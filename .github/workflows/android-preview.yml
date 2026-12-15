@@ -1,0 +1,79 @@
+name: Android Preview
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['codex/**']
+    paths:
+      - '.github/workflows/android-preview.yml'
+      - 'android/**'
+      - 'lib/**'
+      - 'test/**'
+      - 'pubspec.*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.47.7'
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter config --jdk-dir="$JAVA_HOME"
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust -> ../build/rust_lib_Bloomee/build
+          key: android-preview-${{ env.FLUTTER_VERSION }}
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze --no-fatal-infos
+      - name: Configure Isar for Linux test isolates
+        shell: bash
+        run: |
+          ISAR_LIB_DIR="$(python3 - <<'PY'
+          import json
+          from pathlib import Path
+          from urllib.parse import unquote, urljoin, urlparse
+
+          config = Path('.dart_tool/package_config.json').resolve()
+          packages = json.loads(config.read_text())['packages']
+          package = next(p for p in packages if p['name'] == 'isar_community_flutter_libs')
+          root = Path(unquote(urlparse(urljoin(config.as_uri(), package['rootUri'])).path))
+          library_dir = root / 'linux'
+          if not (library_dir / 'libisar.so').is_file():
+              raise SystemExit('The locked Isar package is missing linux/libisar.so')
+          print(library_dir)
+          PY
+          )"
+          echo "LD_LIBRARY_PATH=$ISAR_LIB_DIR${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
+      - name: Run Flutter Tests
+        run: flutter test --no-pub
+      - name: Build ARM64 Debug APK
+        run: flutter build apk --debug --target-platform android-arm64
+      - name: List Built APKs
+        run: ls -lh build/app/outputs/flutter-apk/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Bloomee-Android-ARM64-debug
+          path: build/app/outputs/flutter-apk/*.apk
+          if-no-files-found: error

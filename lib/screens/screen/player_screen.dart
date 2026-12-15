@@ -13,7 +13,9 @@ import 'package:Bloomee/screens/widgets/more_bottom_sheet.dart';
 import 'package:Bloomee/screens/widgets/up_next_panel.dart';
 import 'package:Bloomee/screens/widgets/volume_slider.dart';
 import 'package:Bloomee/screens/widgets/media_metadata_links.dart';
+import 'package:Bloomee/screens/screen/player_views/music_haptics_view.dart';
 import 'package:Bloomee/screens/screen/player_views/segments_sheet.dart';
+import 'package:Bloomee/services/player/music_haptics.dart';
 import 'package:Bloomee/services/bloomee_player.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
@@ -113,6 +115,40 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
                       setState(() => _desktopQueueOpen = !_desktopQueueOpen),
                   icon: const Icon(Icons.queue_music_rounded,
                       size: 22, color: Default_Theme.primaryColor1),
+                ),
+              if (MusicHaptics.isAndroid)
+                FutureBuilder<bool>(
+                  future: MusicHaptics.available,
+                  builder: (context, availability) {
+                    if (availability.data != true) {
+                      return const SizedBox.shrink();
+                    }
+                    return StreamBuilder<MusicHapticsConfig>(
+                      stream: musicPlayer.engine.musicHapticsConfigStream,
+                      initialData: musicPlayer.engine.musicHapticsConfig,
+                      builder: (context, snapshot) {
+                        final active = snapshot.data?.enabled == true;
+                        return IconButton(
+                          tooltip: l10n.hapticsTitle,
+                          onPressed: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const MusicHapticsView(),
+                            ),
+                          ),
+                          icon: Icon(
+                            active
+                                ? MingCute.cellphone_vibration_fill
+                                : MingCute.cellphone_vibration_line,
+                            size: 22,
+                            color: active
+                                ? Default_Theme.accentColor2
+                                : Default_Theme.primaryColor1,
+                          ),
+                        );
+                      },
+                    );
+                  },
                 ),
               IconButton(
                 onPressed: () {

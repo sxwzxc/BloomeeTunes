@@ -7,6 +7,7 @@ import android.os.Looper
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import ls.bloomee.musicplayer.haptics.MusicHapticsController
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.Executors
@@ -25,6 +26,9 @@ class MainActivity : AudioServiceActivity() {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ls.bloomee/download_storage")
             .setMethodCallHandler(downloadStorage::handle)
+        val musicHaptics = MusicHapticsController.getInstance(applicationContext)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ls.bloomee/music_haptics")
+            .setMethodCallHandler(musicHaptics::handle)
         channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ls.bloomee/imports")
         channel!!.setMethodCallHandler { call, result ->
             when (call.method) {

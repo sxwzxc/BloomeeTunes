@@ -4417,6 +4417,119 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A small card for news and new apps. Important notices always show.'**
   String get feedOnHomeSubtitle;
+
+
+  String get playerSettingMusicHaptics;
+
+  String get playerSettingMusicHapticsSubtitle;
+
+  String get playerSettingMusicHapticsActive;
+
+  String playerSettingMusicHapticsActiveSummary(String mode, int strength);
+
+  String get hapticsTitle;
+
+  String get hapticsEnabledTitle;
+
+  String get hapticsEnabledSubtitle;
+
+  String get hapticsLocalOnlyNotice;
+
+  String get hapticsStatusAnalyzing;
+
+  String get hapticsStatusIdle;
+
+  String get hapticsStatusUnsupported;
+
+  String get hapticsStatusError;
+
+  String get hapticsStatusUnavailable;
+
+  String get hapticsStatusNoBeats;
+
+  String hapticsStatusBeats(int count);
+
+  String hapticsStatusBeatsLevels(int count, int levels);
+
+  String hapticsStatusPhrases(int count);
+
+  String hapticsStatusPhrasesLevels(int count, int levels);
+
+  String get hapticsSectionStyle;
+
+  String get hapticsFeelMode;
+
+  String get hapticsFeelBeat;
+
+  String get hapticsFeelBeatDesc;
+
+  String get hapticsFeelMelody;
+
+  String get hapticsFeelMelodyDesc;
+
+  String get hapticsOutputMode;
+
+  String get hapticsOutputMiHaptic;
+
+  String get hapticsOutputMiHapticReady;
+
+  String get hapticsOutputMiHapticFallback;
+
+  String get hapticsOutputContinuous;
+
+  String get hapticsOutputContinuousDesc;
+
+  String get hapticsCurveMode;
+
+  String get hapticsCurveLog;
+
+  String get hapticsCurveLogDesc;
+
+  String get hapticsCurveLinear;
+
+  String get hapticsCurveLinearDesc;
+
+  String get hapticsSectionAnalysis;
+
+  String get hapticsAnalysisMode;
+
+  String get hapticsModeAuto;
+
+  String get hapticsModeAutoDesc;
+
+  String get hapticsModeBass;
+
+  String get hapticsModeVoice;
+
+  String get hapticsModeBroad;
+
+  String get hapticsModeCustom;
+
+  String hapticsBandRange(int low, int high);
+
+  String get hapticsBandLow;
+
+  String get hapticsBandHigh;
+
+  String get hapticsBandError;
+
+  String get hapticsBandApply;
+
+  String get hapticsSectionTuning;
+
+  String get hapticsStrength;
+
+  String get hapticsFixedStrengthNote;
+
+  String get hapticsSensitivity;
+
+  String get hapticsPulseLength;
+
+  String get hapticsSyncOffset;
+
+  String get hapticsTestVibration;
+
+  String get hapticsResetDefaults;
 }
 
 class _AppLocalizationsDelegate

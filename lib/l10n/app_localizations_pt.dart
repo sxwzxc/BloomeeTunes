@@ -2488,4 +2488,184 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get feedOnHomeSubtitle =>
       'Um pequeno cartão para novidades e novos apps. Avisos importantes sempre aparecem.';
+
+  @override
+  String get playerSettingMusicHaptics => 'Háptica musical';
+
+  @override
+  String get playerSettingMusicHapticsSubtitle => 'Sincroniza a vibração com batidas e melodias de músicas locais.';
+
+  @override
+  String get playerSettingMusicHapticsActive => 'Ativo';
+
+  @override
+  String playerSettingMusicHapticsActiveSummary(String mode, int strength) {
+    return '${mode} · ${strength}%';
+  }
+
+  @override
+  String get hapticsTitle => 'Háptica musical';
+
+  @override
+  String get hapticsEnabledTitle => 'Vibrar com a música';
+
+  @override
+  String get hapticsEnabledSubtitle => 'Analisa arquivos locais no dispositivo para vibrar em sincronia.';
+
+  @override
+  String get hapticsLocalOnlyNotice => 'Funciona com arquivos locais; streams online são ignorados.';
+
+  @override
+  String get hapticsStatusAnalyzing => 'Analisando faixa atual...';
+
+  @override
+  String get hapticsStatusIdle => 'Reproduza uma faixa local para sincronizar o retorno háptico.';
+
+  @override
+  String get hapticsStatusUnsupported => 'Stream online ativo; a háptica funciona em arquivos locais.';
+
+  @override
+  String get hapticsStatusError => 'Não foi possível decodificar este arquivo para háptica.';
+
+  @override
+  String get hapticsStatusUnavailable => 'Nenhum motor de vibração detectado neste dispositivo.';
+
+  @override
+  String get hapticsStatusNoBeats => 'Nenhuma batida marcante detectada nesta faixa.';
+
+  @override
+  String hapticsStatusBeats(int count) {
+    return '${count} batidas detectadas';
+  }
+
+  @override
+  String hapticsStatusBeatsLevels(int count, int levels) {
+    return '${count} batidas detectadas (${levels} níveis dinâmicos)';
+  }
+
+  @override
+  String hapticsStatusPhrases(int count) {
+    return '${count} frases melódicas detectadas';
+  }
+
+  @override
+  String hapticsStatusPhrasesLevels(int count, int levels) {
+    return '${count} frases melódicas detectadas (${levels} níveis dinâmicos)';
+  }
+
+  @override
+  String get hapticsSectionStyle => 'Estilo e saída';
+
+  @override
+  String get hapticsFeelMode => 'Estilo de vibração';
+
+  @override
+  String get hapticsFeelBeat => 'Modo batida';
+
+  @override
+  String get hapticsFeelBeatDesc => 'Impulsos rítmicos nítidos com separação limpa para percussão.';
+
+  @override
+  String get hapticsFeelMelody => 'Modo melodia';
+
+  @override
+  String get hapticsFeelMelodyDesc => 'Vibração contínua acompanhando notas longas, vocais e legato.';
+
+  @override
+  String get hapticsOutputMode => 'Motor de saída';
+
+  @override
+  String get hapticsOutputMiHaptic => 'MiHaptic HE (Dinâmico)';
+
+  @override
+  String get hapticsOutputMiHapticReady => 'Canal de hardware MiHaptic HE pronto (frequência e curva).';
+
+  @override
+  String get hapticsOutputMiHapticFallback => 'Forma de onda Android multinível (MiHaptic indisponível).';
+
+  @override
+  String get hapticsOutputContinuous => 'Envelope contínuo';
+
+  @override
+  String get hapticsOutputContinuousDesc => 'Envelope de amplitude suave e contínuo via Android Vibrator.';
+
+  @override
+  String get hapticsCurveMode => 'Curva de intensidade';
+
+  @override
+  String get hapticsCurveLog => 'Logarítmica';
+
+  @override
+  String get hapticsCurveLogDesc => 'Curva perceptual: trechos suaves delicados e picos marcantes.';
+
+  @override
+  String get hapticsCurveLinear => 'Linear';
+
+  @override
+  String get hapticsCurveLinearDesc => 'Saída proporcional direta com maior presença em batidas suaves.';
+
+  @override
+  String get hapticsSectionAnalysis => 'Análise de frequência';
+
+  @override
+  String get hapticsAnalysisMode => 'Faixa de análise';
+
+  @override
+  String get hapticsModeAuto => 'Adaptativo inteligente';
+
+  @override
+  String get hapticsModeAutoDesc => 'Adapta-se a mixes calmos ou densos acompanhando batidas e melodia.';
+
+  @override
+  String get hapticsModeBass => 'Graves';
+
+  @override
+  String get hapticsModeVoice => 'Faixa vocal';
+
+  @override
+  String get hapticsModeBroad => 'Espectro amplo';
+
+  @override
+  String get hapticsModeCustom => 'Faixa personalizada';
+
+  @override
+  String hapticsBandRange(int low, int high) {
+    return '${low} a ${high} Hz';
+  }
+
+  @override
+  String get hapticsBandLow => 'Frequência mínima (Hz)';
+
+  @override
+  String get hapticsBandHigh => 'Frequência máxima (Hz)';
+
+  @override
+  String get hapticsBandError => 'Use de 40 a 8000 Hz com pelo menos 40 Hz de diferença.';
+
+  @override
+  String get hapticsBandApply => 'Aplicar faixa';
+
+  @override
+  String get hapticsSectionTuning => 'Ajuste fino';
+
+  @override
+  String get hapticsStrength => 'Intensidade';
+
+  @override
+  String get hapticsFixedStrengthNote => 'Motor de força fixa; duração e sincronização continuam ativos.';
+
+  @override
+  String get hapticsSensitivity => 'Sensibilidade';
+
+  @override
+  String get hapticsPulseLength => 'Duração do pulso';
+
+  @override
+  String get hapticsSyncOffset => 'Deslocamento de sincronia';
+
+  @override
+  String get hapticsTestVibration => 'Testar vibração';
+
+  @override
+  String get hapticsResetDefaults => 'Restaurar padrões';
 }

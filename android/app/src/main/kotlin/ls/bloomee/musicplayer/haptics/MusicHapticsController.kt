@@ -1,0 +1,366 @@
+package ls.bloomee.musicplayer.haptics
+
+import android.content.Context
+import android.net.Uri
+import android.os.Process
+import android.os.SystemClock
+import android.util.Log
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
+
+/**
+ * Application-scoped music haptics controller for BloomeeTunes on Android.
+ *
+ * Kept at application scope so Activity recreation or background/lock-screen playback under
+ * [com.ryanheise.audioservice.AudioService] never drops the analysis cache or interrupts
+ * active rhythm-synchronized vibration.
+ */
+class MusicHapticsController private constructor(context: Context) {
+    private data class CacheKey(
+        val uri: String,
+        val analysisProfile: HapticAnalysisProfile,
+        val feelMode: HapticFeelMode,
+    )
+
+    private data class PlaybackClock(
+        val anchorTrackMs: Long,
+        val anchorRealtimeMs: Long,
+        val rate: Double,
+    ) {
+        fun currentPositionMs(): Long {
+            val elapsed = (SystemClock.elapsedRealtime() - anchorRealtimeMs).coerceAtLeast(0L)
+            return (anchorTrackMs + (elapsed * rate).toLong()).coerceAtLeast(0L)
+        }
+    }
+
+    private val appContext = context.applicationContext
+    private val vibrator = TrackVibrator(appContext)
+    private val analyzer = HapticTrackAnalyzer(appContext)
+    private val analysisExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "BloomeeHapticsAnalyzer").apply { isDaemon = true }
+    }
+
+    private val stateLock = Any()
+    private val cache = object : LinkedHashMap<CacheKey, List<VibrationPulse>>(4, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<CacheKey, List<VibrationPulse>>?): Boolean =
+            size > 3
+    }
+
+    @Volatile private var vibrationProfile = VibrationProfile.DEFAULT
+    @Volatile private var analysisProfile = HapticAnalysisProfile()
+    @Volatile private var currentUri: String? = null
+    @Volatile private var currentPulses: List<VibrationPulse> = emptyList()
+    @Volatile private var analysisState: String = STATE_IDLE
+
+    private val analysisGeneration = AtomicLong(0L)
+    private val clockRef = AtomicReference<PlaybackClock?>(null)
+
+    private var schedulerThread: Thread? = null
+    private var schedulerStopFlag: AtomicBoolean? = null
+    private var schedulerConfigVersion = 0L
+
+    fun handle(call: MethodCall, result: MethodChannel.Result) {
+        when (call.method) {
+            "available" -> result.success(vibrator.available)
+            "capabilities" -> result.success(vibrator.capabilities.toMap())
+            "status" -> result.success(buildStatusMap())
+            "configure" -> {
+                val map = call.arguments as? Map<*, *>
+                applyConfiguration(map)
+                result.success(null)
+            }
+            "source" -> {
+                val uri = call.argument<String>("uri")
+                setSource(uri)
+                result.success(null)
+            }
+            "sync" -> {
+                val positionMs = (call.argument<Number>("position"))?.toLong() ?: 0L
+                val rate = (call.argument<Number>("rate"))?.toDouble()?.coerceIn(0.25, 4.0) ?: 1.0
+                syncClock(positionMs, rate)
+                result.success(null)
+            }
+            "suspend" -> {
+                suspendPlayback()
+                result.success(null)
+            }
+            "clear" -> {
+                clearSource()
+                result.success(null)
+            }
+            "preview" -> {
+                val map = call.arguments as? Map<*, *>
+                val previewProfile = if (map != null) VibrationProfile.fromMap(map) else vibrationProfile
+                vibrator.preview(previewProfile)
+                result.success(null)
+            }
+            else -> result.notImplemented()
+        }
+    }
+
+    private fun applyConfiguration(map: Map<*, *>?) {
+        if (map == null) return
+        val nextVibration = VibrationProfile.fromMap(map)
+        val nextAnalysis = HapticAnalysisProfile.restore(
+            mode = map["analysisMode"] as? String,
+            low = (map["customLowHz"] as? Number)?.toInt() ?: 80,
+            high = (map["customHighHz"] as? Number)?.toInt() ?: 1_000,
+        )
+
+        var shouldAnalyzeUri: String? = null
+        synchronized(stateLock) {
+            val prevVibration = vibrationProfile
+            val prevAnalysis = analysisProfile
+            if (prevVibration == nextVibration && prevAnalysis == nextAnalysis) return
+
+            vibrationProfile = nextVibration
+            analysisProfile = nextAnalysis
+
+            if (!nextVibration.enabled || !vibrator.available) {
+                stopSchedulerLocked()
+                analysisGeneration.incrementAndGet()
+                if (currentUri == null) {
+                    analysisState = STATE_IDLE
+                }
+                return
+            }
+
+            val uri = currentUri
+            val needsReanalysis = uri != null && (
+                prevVibration.feelMode != nextVibration.feelMode ||
+                    prevAnalysis.mode != nextAnalysis.mode ||
+                    prevAnalysis.band != nextAnalysis.band ||
+                    (analysisState != STATE_READY && analysisState != STATE_ANALYZING)
+                )
+
+            if (needsReanalysis) {
+                stopSchedulerLocked()
+                currentPulses = emptyList()
+                shouldAnalyzeUri = uri
+            } else {
+                // Live parameter tweak (strength, sensitivity, length, timing, curve, output mode):
+                // restart scheduler with the updated profile immediately without re-decoding audio.
+                restartSchedulerIfActiveLocked()
+            }
+        }
+
+        shouldAnalyzeUri?.let { startAnalysis(it) }
+    }
+
+    private fun setSource(uri: String?) {
+        var shouldAnalyzeUri: String? = null
+        synchronized(stateLock) {
+            if (uri == currentUri && (analysisState == STATE_READY || analysisState == STATE_ANALYZING)) {
+                return
+            }
+            stopSchedulerLocked()
+            clockRef.set(null)
+            currentUri = uri
+            currentPulses = emptyList()
+            analysisGeneration.incrementAndGet()
+
+            if (uri.isNullOrBlank()) {
+                analysisState = STATE_IDLE
+                return
+            }
+            if (!isLocalUri(uri)) {
+                analysisState = STATE_UNSUPPORTED_SOURCE
+                return
+            }
+            if (!vibrator.available) {
+                analysisState = STATE_IDLE
+                return
+            }
+            if (vibrationProfile.enabled) {
+                shouldAnalyzeUri = uri
+            } else {
+                analysisState = STATE_IDLE
+            }
+        }
+
+        shouldAnalyzeUri?.let { startAnalysis(it) }
+    }
+
+    private fun clearSource() {
+        synchronized(stateLock) {
+            stopSchedulerLocked()
+            clockRef.set(null)
+            currentUri = null
+            currentPulses = emptyList()
+            analysisState = STATE_IDLE
+            analysisGeneration.incrementAndGet()
+        }
+    }
+
+    private fun syncClock(positionMs: Long, rate: Double) {
+        val nowRt = SystemClock.elapsedRealtime()
+        val prev = clockRef.get()
+        val next = PlaybackClock(positionMs.coerceAtLeast(0L), nowRt, rate)
+        clockRef.set(next)
+
+        val discontinuity = prev != null && kotlin.math.abs(prev.currentPositionMs() - positionMs) > 180L
+        synchronized(stateLock) {
+            if (!vibrationProfile.enabled || !vibrator.available || currentPulses.isEmpty()) {
+                return
+            }
+            if (discontinuity || schedulerThread?.isAlive != true) {
+                restartSchedulerIfActiveLocked()
+            }
+        }
+    }
+
+    private fun suspendPlayback() {
+        clockRef.set(null)
+        synchronized(stateLock) {
+            stopSchedulerLocked()
+        }
+    }
+
+    private fun startAnalysis(uri: String) {
+        if (!isLocalUri(uri)) {
+            synchronized(stateLock) {
+                if (currentUri == uri) analysisState = STATE_UNSUPPORTED_SOURCE
+            }
+            return
+        }
+
+        val profileSnapshot: VibrationProfile
+        val analysisSnapshot: HapticAnalysisProfile
+        val cacheKey: CacheKey
+        val cached: List<VibrationPulse>?
+        val gen: Long
+
+        synchronized(stateLock) {
+            profileSnapshot = vibrationProfile
+            analysisSnapshot = analysisProfile
+            if (!profileSnapshot.enabled || !vibrator.available || currentUri != uri) return
+            cacheKey = CacheKey(uri, analysisSnapshot, profileSnapshot.feelMode)
+            cached = cache[cacheKey]
+            gen = analysisGeneration.incrementAndGet()
+            if (cached != null) {
+                currentPulses = cached
+                analysisState = STATE_READY
+                restartSchedulerIfActiveLocked()
+                return
+            }
+            analysisState = STATE_ANALYZING
+        }
+
+        analysisExecutor.execute {
+            val cancelled = { analysisGeneration.get() != gen }
+            if (cancelled()) return@execute
+            try {
+                val pulses = analyzer.analyzeLocalTrack(
+                    uriString = uri,
+                    analysisProfile = analysisSnapshot,
+                    feelMode = profileSnapshot.feelMode,
+                    cancelled = cancelled,
+                )
+                if (cancelled()) return@execute
+                synchronized(stateLock) {
+                    if (analysisGeneration.get() != gen || currentUri != uri) return@synchronized
+                    cache[cacheKey] = pulses
+                    currentPulses = pulses
+                    analysisState = STATE_READY
+                    restartSchedulerIfActiveLocked()
+                }
+            } catch (error: Throwable) {
+                Log.w(TAG, "Local haptic analysis failed: ${error.javaClass.simpleName}: ${error.message}")
+                synchronized(stateLock) {
+                    if (analysisGeneration.get() != gen || currentUri != uri) return@synchronized
+                    currentPulses = emptyList()
+                    analysisState = STATE_ERROR
+                }
+            }
+        }
+    }
+
+    private fun restartSchedulerIfActiveLocked() {
+        stopSchedulerLocked()
+        val profile = vibrationProfile
+        val pulses = currentPulses
+        if (!profile.enabled || !vibrator.available || pulses.isEmpty() || clockRef.get() == null) {
+            return
+        }
+
+        val stopFlag = AtomicBoolean(false)
+        val sessionId = vibrator.beginSession()
+        val version = ++schedulerConfigVersion
+        val thread = Thread(
+            {
+                runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO) }
+                vibrator.followLoop(
+                    sessionId = sessionId,
+                    pulses = pulses,
+                    profile = profile,
+                    position = { clockRef.get()?.currentPositionMs() },
+                    shouldStop = { stopFlag.get() },
+                )
+            },
+            "BloomeeHapticsScheduler-$version",
+        ).apply {
+            isDaemon = true
+        }
+        schedulerStopFlag = stopFlag
+        schedulerThread = thread
+        thread.start()
+    }
+
+    private fun stopSchedulerLocked() {
+        schedulerStopFlag?.set(true)
+        schedulerThread?.interrupt()
+        schedulerStopFlag = null
+        schedulerThread = null
+        vibrator.cancel()
+    }
+
+    private fun buildStatusMap(): Map<String, Any> {
+        val pulsesSnapshot: List<VibrationPulse>
+        val profileSnapshot: VibrationProfile
+        val stateSnapshot: String
+        synchronized(stateLock) {
+            pulsesSnapshot = currentPulses
+            profileSnapshot = vibrationProfile
+            stateSnapshot = analysisState
+        }
+        val threshold = profileSnapshot.sensitivityThreshold()
+        val active = pulsesSnapshot.filter { it.intensity >= threshold }
+        val levelCount = active.map { it.level }.distinct().size
+        val caps = vibrator.capabilities
+        return mapOf(
+            "state" to stateSnapshot,
+            "pulseCount" to active.size,
+            "levelCount" to levelCount,
+            "isMelody" to (profileSnapshot.feelMode == HapticFeelMode.MELODY),
+            "available" to caps.hasMotor,
+            "adjustableStrength" to caps.adjustableStrength,
+            "miHapticAvailable" to caps.miHapticAvailable,
+        )
+    }
+
+    private fun isLocalUri(uriString: String): Boolean {
+        val scheme = Uri.parse(uriString).scheme?.lowercase()
+        return scheme == "file" || scheme == "content" || (scheme == null && uriString.startsWith("/"))
+    }
+
+    companion object {
+        private const val TAG = "MusicHapticsController"
+        private const val STATE_IDLE = "idle"
+        private const val STATE_ANALYZING = "analyzing"
+        private const val STATE_READY = "ready"
+        private const val STATE_UNSUPPORTED_SOURCE = "unsupported_source"
+        private const val STATE_ERROR = "error"
+
+        @Volatile
+        private var instance: MusicHapticsController? = null
+
+        fun getInstance(context: Context): MusicHapticsController =
+            instance ?: synchronized(this) {
+                instance ?: MusicHapticsController(context.applicationContext).also { instance = it }
+            }
+    }
+}

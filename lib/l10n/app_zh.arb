@@ -1,6 +1,5 @@
 {
   "@@locale": "zh",
-
   "onboardingTitle": "欢迎使用 Bloomee",
   "onboardingSubtitle": "让我们开始设置您的语言和地区。",
   "continueButton": "继续",
@@ -9,7 +8,6 @@
   "navSearch": "搜索",
   "navLocal": "本地",
   "navOffline": "离线",
-
   "playerEnjoyingFrom": "播放自",
   "playerPlayWithMix": "智能混音播放",
   "playerPlayNext": "下一首播放",
@@ -24,7 +22,13 @@
   "localMusicAddFolder": "添加音乐文件夹",
   "localMusicScanNow": "立即扫描",
   "localMusicScanFailed": "扫描失败: {message}",
-  "@localMusicScanFailed": { "placeholders": { "message": { "type": "String" } } },
+  "@localMusicScanFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
   "localMusicScanning": "正在扫描设备中的音频文件...",
   "localMusicShuffle": "随机播放",
   "localMusicPlayAll": "播放全部",
@@ -38,19 +42,32 @@
   "buttonLater": "稍后",
   "buttonInfo": "详情",
   "buttonMore": "更多",
-
   "dialogDeleteTrack": "删除音轨",
   "dialogDeleteTrackMessage": "确定要从设备中删除 \"{title}\" 吗？此操作不可撤销。",
-  "@dialogDeleteTrackMessage": { "placeholders": { "title": { "type": "String" } } },
+  "@dialogDeleteTrackMessage": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "dialogDeleteTrackLinkedPlaylists": "该音轨也将从以下位置移除：",
   "dialogDontAskAgain": "不再询问",
   "dialogUpdateAvailable": "发现新版本",
   "dialogUpdateNow": "立即更新",
   "dialogDownloadPlaylist": "下载歌单",
   "dialogDownloadPlaylistMessage": "要下载 \"{title}\" 中的 {count} 首歌曲吗？它们将被添加到下载队列。",
-  "@dialogDownloadPlaylistMessage": { "placeholders": { "count": { "type": "int" }, "title": { "type": "String" } } },
+  "@dialogDownloadPlaylistMessage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "dialogDownloadAll": "全部下载",
-
   "playlistEdit": "编辑歌单",
   "playlistShareFile": "分享文件",
   "playlistExportFile": "导出文件",
@@ -69,11 +86,25 @@
   "createPlaylistDialogNameHint": "夏日氛围",
   "createPlaylistDialogCreate": "创建",
   "playlistSongCount": "{count} 首歌曲",
-  "@playlistSongCount": { "placeholders": { "count": { "type": "int" } } },
+  "@playlistSongCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "playlistRemovedTrack": "已从 {playlist} 中移除 {title}",
-  "@playlistRemovedTrack": { "placeholders": { "title": { "type": "String" }, "playlist": { "type": "String" } } },
+  "@playlistRemovedTrack": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "playlist": {
+        "type": "String"
+      }
+    }
+  },
   "playlistFailedToLoad": "加载歌单失败",
-
   "settingsTitle": "设置",
   "settingsPlugins": "插件管理",
   "settingsPluginsSubtitle": "安装、加载和管理插件。",
@@ -107,30 +138,64 @@
   "settingsHomeScreen": "主页设置",
   "settingsChartVisibility": "排行榜可见性",
   "dialogAddingToDownloadQueue": "正在添加到下载队列",
-
   "emptyNoInternet": "无网络连接！",
   "emptyNoContentPlugin": "未加载内容插件。请在插件管理器中加载一个内容解析器。",
   "emptyRefreshingSource": "正在刷新发现源... 之前的来源已不可用。",
   "emptyNoTracks": "暂无音轨",
   "emptyNoResults": "未找到匹配项",
-
   "snackbarDeletedTrack": "已删除 \"{title}\"",
-  "@snackbarDeletedTrack": { "placeholders": { "title": { "type": "String" } } },
+  "@snackbarDeletedTrack": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "snackbarDeleteFailed": "删除 \"{title}\" 失败",
-  "@snackbarDeleteFailed": { "placeholders": { "title": { "type": "String" } } },
+  "@snackbarDeleteFailed": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "snackbarAddedToNextQueue": "已添加到下一首播放",
   "snackbarAddedToQueue": "已添加到队列",
   "snackbarAddedToLiked": "已将 {title} 添加到喜欢的音乐！",
-  "@snackbarAddedToLiked": { "placeholders": { "title": { "type": "String" } } },
+  "@snackbarAddedToLiked": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "snackbarNowPlaying": "正在播放 {name}",
-  "@snackbarNowPlaying": { "placeholders": { "name": { "type": "String" } } },
+  "@snackbarNowPlaying": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "snackbarPlaylistAddedToQueue": "已将 {name} 添加到队列",
-  "@snackbarPlaylistAddedToQueue": { "placeholders": { "name": { "type": "String" } } },
+  "@snackbarPlaylistAddedToQueue": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "snackbarPlaylistUpdated": "歌单已更新！",
   "snackbarLinkCopied": "链接已复制",
   "snackbarCouldNotOpenLink": "无法打开链接",
   "snackbarSongsAddedToQueue": "已将 {count} 首歌曲添加到下载队列",
-  "@snackbarSongsAddedToQueue": { "placeholders": { "count": { "type": "int" } } },
+  "@snackbarSongsAddedToQueue": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "searchHintExplore": "想听点什么？",
   "searchHintLibrary": "搜索库...",
   "searchHintPlaylists": "搜索歌单...",
@@ -145,17 +210,20 @@
   "searchAlbums": "专辑",
   "searchArtists": "艺人",
   "searchPlaylists": "歌单",
-
   "exploreDiscover": "发现",
   "exploreRecently": "最近播放",
   "exploreLastFmPicks": "Last.Fm 精选",
   "exploreFailedToLoad": "加载主页版块失败。",
-
   "libraryTitle": "音乐库",
   "libraryEmptyState": "您的音乐库有些冷清。添加一些音乐让它亮起来吧！",
   "libraryIn": "位于 {playlistName}",
-  "@libraryIn": { "placeholders": { "playlistName": { "type": "String" } } },
-
+  "@libraryIn": {
+    "placeholders": {
+      "playlistName": {
+        "type": "String"
+      }
+    }
+  },
   "menuAddToPlaylist": "添加到歌单",
   "menuSmartReplace": "智能替换",
   "menuShare": "分享",
@@ -163,7 +231,6 @@
   "menuDownload": "下载",
   "menuOpenOriginalLink": "打开原始链接",
   "menuDeleteTrack": "删除",
-
   "tooltipRemoveFromLibrary": "从音乐库移除",
   "tooltipSaveToLibrary": "保存到音乐库",
   "tooltipOpenOriginalLink": "打开原始链接",
@@ -176,21 +243,18 @@
   "appuiNoChartsAvailable": "暂无可用榜单。请加载榜单提供程序插件。",
   "appuiLoginToLastFm": "请先登录 Last.FM。",
   "appuiShowInCarousel": "在主页轮播图中显示。",
-
   "countrySettingTitle": "国家与语言",
   "countrySettingAutoDetect": "自动检测国家",
   "countrySettingAutoDetectSubtitle": "打开应用时自动检测您所在的国家。",
   "countrySettingCountryLabel": "国家",
   "countrySettingLanguageLabel": "语言",
   "countrySettingSystemDefault": "系统默认",
-
   "downloadSettingTitle": "下载",
   "downloadSettingQuality": "下载音质",
   "downloadSettingQualitySubtitle": "下载音轨时的通用音质偏好。",
   "downloadSettingFolder": "下载文件夹",
   "downloadSettingResetFolder": "重置下载文件夹",
   "downloadSettingResetFolderSubtitle": "恢复默认下载路径。",
-
   "lastfmTitle": "Last.FM",
   "lastfmScrobbleTracks": "记录播放记录(Scrobble)",
   "lastfmScrobbleTracksSubtitle": "将播放过的音轨发送到您的 Last.FM 档案。",
@@ -205,7 +269,6 @@
   "lastfmGetSession": "2. 获取并保存会话密钥",
   "lastfmRemoveKeys": "移除密钥",
   "lastfmStartAuthFirst": "请先开始认证，然后在浏览器中批准。",
-
   "localSettingTitle": "本地音轨",
   "localSettingAutoScan": "启动时自动扫描",
   "localSettingAutoScanSubtitle": "应用启动时自动扫描新的本地音轨。",
@@ -215,7 +278,6 @@
   "localSettingScanNowSubtitle": "手动触发全量音乐库扫描。",
   "localSettingNoFolders": "尚未添加文件夹。添加文件夹以开始扫描。",
   "localSettingAddFolder": "添加文件夹",
-
   "playerSettingTitle": "播放器设置",
   "playerSettingStreamingHeader": "串流",
   "playerSettingStreamQuality": "串流音质",
@@ -232,13 +294,24 @@
   "playerSettingCrossfadeOff": "关闭",
   "playerSettingCrossfadeInstant": "歌曲即时切换",
   "playerSettingCrossfadeBlend": "曲间 {seconds} 秒混音",
-  "@playerSettingCrossfadeBlend": { "placeholders": { "seconds": { "type": "int" } } },
+  "@playerSettingCrossfadeBlend": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "playerSettingEqualizer": "均衡器",
   "playerSettingEqualizerActive": "已开启",
   "playerSettingEqualizerActivePreset": "已开启 — {preset} 预设",
-  "@playerSettingEqualizerActivePreset": { "placeholders": { "preset": { "type": "String" } } },
+  "@playerSettingEqualizerActivePreset": {
+    "placeholders": {
+      "preset": {
+        "type": "String"
+      }
+    }
+  },
   "playerSettingEqualizerSubtitle": "通过 FFmpeg 实现的 10 段参数均衡器。",
-
   "pluginDefaultsTitle": "插件默认项",
   "pluginDefaultsDiscoverHeader": "发现源",
   "pluginDefaultsNoResolver": "未加载内容解析器。加载插件以选择发现源。",
@@ -253,16 +326,33 @@
   "pluginDefaultsSuggestionsNone": "未加载建议提供程序。",
   "pluginDefaultsSuggestionsHistoryOnlyTitle": "无",
   "pluginDefaultsSuggestionsHistoryOnlySubtitle": "仅使用搜索历史。",
-
   "storageSettingTitle": "存储",
   "storageClearHistoryEvery": "定期清除历史记录",
   "storageClearHistorySubtitle": "在选定的时间段后清除播放历史。",
   "storageDays": "{count} 天",
-  "@storageDays": { "placeholders": { "count": { "type": "int" } } },
+  "@storageDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "storageBackupCreatedAt": "备份已创建于 {path}",
-  "@storageBackupCreatedAt": { "placeholders": { "path": { "type": "String" } } },
+  "@storageBackupCreatedAt": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
   "storageBackupShareFailed": "分享备份失败: {error}",
-  "@storageBackupShareFailed": { "placeholders": { "error": { "type": "String" } } },
+  "@storageBackupShareFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "storageRestoreBackup": "恢复备份",
   "storageRestoreBackupSubtitle": "从备份文件恢复您的设置和数据。",
   "storageAutoBackup": "自动备份",
@@ -286,13 +376,30 @@
   "updateUpToDate": "Bloomee🌸 已经是最新版本！",
   "updateViewPreRelease": "查看最新预发布版",
   "updateCurrentVersion": "当前版本: {curr} + {build}",
-  "@updateCurrentVersion": { "placeholders": { "curr": { "type": "String" }, "build": { "type": "String" } } },
+  "@updateCurrentVersion": {
+    "placeholders": {
+      "curr": {
+        "type": "String"
+      },
+      "build": {
+        "type": "String"
+      }
+    }
+  },
   "updateNewVersionAvailable": "Bloomee🌸 新版本现已可用！",
   "updateVersion": "版本: {ver}+{build}",
-  "@updateVersion": { "placeholders": { "ver": { "type": "String" }, "build": { "type": "String" } } },
+  "@updateVersion": {
+    "placeholders": {
+      "ver": {
+        "type": "String"
+      },
+      "build": {
+        "type": "String"
+      }
+    }
+  },
   "updateDownloadNow": "立即下载",
   "updateChecking": "正在检查是否有新版本！",
-
   "timerTitle": "睡眠定时器",
   "timerInterludeMessage": "音乐将在以下时间后停止...",
   "timerHours": "小时",
@@ -303,14 +410,17 @@
   "timerGotIt": "知道了！",
   "timerSetTimeError": "请设置时间",
   "timerStart": "启动定时器",
-
   "notificationsTitle": "通知",
   "recentsTitle": "历史记录",
-
   "playlistByCreator": "创建者：{creator}",
-  "@playlistByCreator": { "placeholders": { "creator": { "type": "String" } } },
+  "@playlistByCreator": {
+    "placeholders": {
+      "creator": {
+        "type": "String"
+      }
+    }
+  },
   "playlistYou": "您",
-
   "pluginManagerTitle": "插件",
   "pluginManagerEmpty": "未安装插件。\n点击 + 添加 .bex 文件。",
   "pluginManagerFilterAll": "全部",
@@ -323,7 +433,13 @@
   "pluginManagerTooltipInstall": "安装插件",
   "pluginManagerNoMatch": "没有匹配此过滤器的插件",
   "pluginManagerPickFailed": "选择文件失败: {error}",
-  "@pluginManagerPickFailed": { "placeholders": { "error": { "type": "String" } } },
+  "@pluginManagerPickFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "pluginManagerInstalling": "正在安装插件...",
   "pluginManagerTypeContentResolver": "内容解析器",
   "pluginManagerTypeChartProvider": "榜单提供程序",
@@ -332,7 +448,13 @@
   "pluginManagerTypeContentImporter": "内容导入程序",
   "pluginManagerDeleteTitle": "删除插件？",
   "pluginManagerDeleteMessage": "确定要删除 \"{name}\" 吗？这将永久移除其文件。",
-  "@pluginManagerDeleteMessage": { "placeholders": { "name": { "type": "String" } } },
+  "@pluginManagerDeleteMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "pluginManagerDeleteAction": "删除",
   "pluginManagerCancel": "取消",
   "pluginManagerEnablePlugin": "启用插件",
@@ -349,34 +471,66 @@
   "pluginManagerDetailHomepage": "主页",
   "pluginManagerDeleteStorageTitle": "删除插件数据？",
   "pluginManagerDeleteStorageMessage": "是否同时移除 \"{name}\" 保存的 API 密钥和设置？",
-  "@pluginManagerDeleteStorageMessage": { "placeholders": { "name": { "type": "String" } } },
+  "@pluginManagerDeleteStorageMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "pluginManagerDeleteStorageKeep": "保留数据",
   "pluginManagerDeleteStorageRemove": "移除数据",
-
   "segmentsSheetTitle": "片段",
   "segmentsSheetEmpty": "暂无可用片段",
   "segmentsSheetUntitled": "无标题片段",
-
   "smartReplaceTitle": "智能替换",
   "smartReplaceSubtitle": "为 \"{title}\" 选择一个可播放的替代源，并更新已保存的歌单引用。",
-  "@smartReplaceSubtitle": { "placeholders": { "title": { "type": "String" } } },
+  "@smartReplaceSubtitle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "smartReplaceClose": "关闭",
   "smartReplaceNoMatch": "未找到替代源",
   "smartReplaceNoMatchSubtitle": "加载的解析器插件均未返回足够匹配的结果。",
   "smartReplaceBestMatch": "最佳匹配",
   "smartReplaceSearchFailed": "搜索失败",
   "smartReplaceApplyFailed": "智能替换失败: {error}",
-  "@smartReplaceApplyFailed": { "placeholders": { "error": { "type": "String" } } },
+  "@smartReplaceApplyFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "smartReplaceApplied": "已应用替代源{queue}。",
-  "@smartReplaceApplied": { "placeholders": { "queue": { "type": "String" } } },
+  "@smartReplaceApplied": {
+    "placeholders": {
+      "queue": {
+        "type": "String"
+      }
+    }
+  },
   "smartReplaceQueueUpdated": "并更新了队列",
-
   "playerUnknownQueue": "未知",
   "playerLiked": "已喜欢 {title}！！",
-  "@playerLiked": { "placeholders": { "title": { "type": "String" } } },
+  "@playerLiked": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "playerUnliked": "已取消喜欢 {title}！！",
-  "@playerUnliked": { "placeholders": { "title": { "type": "String" } } },
-
+  "@playerUnliked": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "offlineNoDownloads": "暂无下载",
   "offlineTitle": "离线",
   "offlineSearchHint": "搜索您的歌曲...",
@@ -385,11 +539,15 @@
   "offlineSearchTooltip": "搜索",
   "offlineOpenFailed": "无法打开此离线音轨。请尝试刷新下载项。",
   "offlinePlayFailed": "无法播放此离线歌曲。请重试。",
-
   "albumViewTrackCount": "{count} 首歌曲",
-  "@albumViewTrackCount": { "placeholders": { "count": { "type": "int" } } },
+  "@albumViewTrackCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "albumViewLoadFailed": "加载专辑失败",
-
   "aboutCraftingSubtitle": "用代码编织交响乐。",
   "aboutFollowGitHub": "在 GitHub 上关注他",
   "aboutSendInquiry": "发送商务咨询",
@@ -398,7 +556,6 @@
   "aboutTipButton": "我要赞赏",
   "aboutTipDesc": "我希望 Bloomee 越来越好。",
   "aboutGitHub": "GitHub",
-
   "songInfoSectionDetails": "歌曲详情",
   "songInfoSectionTechnical": "技术信息",
   "songInfoSectionActions": "操作",
@@ -423,7 +580,6 @@
   "songInfoSearchTitle": "在 Bloomee 中搜索此歌曲",
   "songInfoSearchArtist": "在 Bloomee 中搜索此艺人",
   "songInfoSearchAlbum": "在 Bloomee 中搜索此专辑",
-
   "eqTitle": "均衡器",
   "chartNoItems": "此榜单中没有项目",
   "chartLoadFailed": "加载榜单失败",
@@ -438,11 +594,15 @@
   "chartStatPeak": "最高",
   "chartStatWeeks": "周数",
   "chartStatChange": "变化",
-
   "menuSharePreparing": "正在准备分享 \"{title}\"。",
-  "@menuSharePreparing": { "placeholders": { "title": { "type": "String" } } },
+  "@menuSharePreparing": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "menuOpenLinkFailed": "无法打开链接",
-
   "localMusicFolders": "音乐文件夹",
   "localMusicRemoveFolder": "移除文件夹",
   "localMusicCloseSearch": "关闭搜索",
@@ -450,8 +610,13 @@
   "localMusicNoMusicFound": "未找到本地音乐",
   "localMusicNoSearchResults": "未找到匹配搜索的音轨。",
   "localMusicTrackCount": "{count} 首歌曲",
-  "@localMusicTrackCount": { "placeholders": { "count": { "type": "int" } } },
-
+  "@localMusicTrackCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importSongsTitle": "导入歌曲",
   "importNoPluginsLoaded": "未加载内容导入插件。\n请安装导入插件以从外部服务导入歌单。",
   "importBloomeeFiles": "导入 Bloomee 文件",
@@ -468,13 +633,40 @@
   "importPasteUrlHint": "粘贴歌单或专辑 URL 以导入",
   "importAction": "导入",
   "importTrackCount": "{count} 首歌曲",
-  "@importTrackCount": { "placeholders": { "count": { "type": "int" } } },
+  "@importTrackCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importResolvingProgress": "正在解析音轨：{done} / {total}",
-  "@importResolvingProgress": { "placeholders": { "done": { "type": "int" }, "total": { "type": "int" } } },
+  "@importResolvingProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "importSaveTracks": "保存 {count} 首音轨",
-  "@importSaveTracks": { "placeholders": { "count": { "type": "int" } } },
+  "@importSaveTracks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importTracksSaved": "已保存 {count} 首音轨！",
-  "@importTracksSaved": { "placeholders": { "count": { "type": "int" } } },
+  "@importTracksSaved": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importDone": "完成",
   "importMore": "导入更多",
   "importUnknownError": "未知错误",
@@ -486,17 +678,39 @@
   "importErrorCannotHandleUrl": "此插件无法处理提供的 URL。",
   "importErrorUnexpectedResponse": "插件返回意外响应。",
   "importErrorFailedToCheck": "检查 URL 失败: {error}",
-  "@importErrorFailedToCheck": { "placeholders": { "error": { "type": "String" } } },
+  "@importErrorFailedToCheck": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "importErrorFailedToFetchInfo": "获取集合信息失败: {error}",
-  "@importErrorFailedToFetchInfo": { "placeholders": { "error": { "type": "String" } } },
+  "@importErrorFailedToFetchInfo": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "importErrorFailedToFetchTracks": "获取音轨失败: {error}",
-  "@importErrorFailedToFetchTracks": { "placeholders": { "error": { "type": "String" } } },
+  "@importErrorFailedToFetchTracks": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "importErrorFailedToSave": "保存歌单失败: {error}",
-  "@importErrorFailedToSave": { "placeholders": { "error": { "type": "String" } } },
-
+  "@importErrorFailedToSave": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "playlistPinToTop": "置顶",
   "playlistUnpin": "取消置顶",
-
   "snackbarInvalidFileFormat": "无效的文件格式",
   "snackbarProcessingFile": "正在处理文件...",
   "pluginManagerTabInstalled": "已安装",
@@ -505,7 +719,6 @@
   "pluginManagerOutdatedManifest": "此插件使用旧版清单。某些功能可能会失效。请考虑更新。",
   "pluginManagerStatusActive": "已启用",
   "pluginManagerStatusInactive": "未启用",
-
   "pluginRepositoryAddTitle": "添加仓库",
   "pluginRepositoryAddSubtitle": "输入有效的插件仓库 JSON 文件 URL。",
   "pluginRepositoryAddAction": "添加仓库",
@@ -516,11 +729,29 @@
   "pluginRepositoryNoDescription": "未提供描述。",
   "pluginRepositoryUrlCopied": "仓库 URL 已复制到剪贴板",
   "pluginRepositoryPluginsCount": "{count} 个插件",
-  "@pluginRepositoryPluginsCount": { "placeholders": { "count": { "type": "int" } } },
+  "@pluginRepositoryPluginsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "pluginRepositoryUpdatedOn": "更新于 {date}",
-  "@pluginRepositoryUpdatedOn": { "placeholders": { "date": { "type": "String" } } },
+  "@pluginRepositoryUpdatedOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "pluginRepositoryAvailableCount": "{count} 个可用插件",
-  "@pluginRepositoryAvailableCount": { "placeholders": { "count": { "type": "int" } } },
+  "@pluginRepositoryAvailableCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "pluginRepositoryOutdatedManifest": "清单版本过旧。功能可能失效。",
   "pluginRepositoryUnknownPublisher": "未知发布者",
   "pluginRepositoryActionRetry": "重试",
@@ -530,18 +761,37 @@
   "pluginRepositoryActionUnavailable": "不可用",
   "pluginRepositoryInstallFailed": "安装失败。",
   "pluginRepositoryDownloadFailed": "下载 {name} 失败。",
-  "@pluginRepositoryDownloadFailed": { "placeholders": { "name": { "type": "String" } } },
+  "@pluginRepositoryDownloadFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "pluginRepositoryErrorLoad": "加载仓库失败。",
   "pluginRepositoryErrorInvalid": "无效的仓库 URL 或仓库文件。",
   "pluginRepositoryErrorRemove": "移除仓库失败。",
-
   "smartReplaceAppliedPlaylistsSummary": "已在 {count} 个歌单中替换{queue}。",
-  "@smartReplaceAppliedPlaylistsSummary": { "placeholders": { "count": { "type": "int" }, "queue": { "type": "String" } } },
-
+  "@smartReplaceAppliedPlaylistsSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "queue": {
+        "type": "String"
+      }
+    }
+  },
   "lyricsSearchFieldLabel": "搜索歌词...",
   "lyricsSearchEmptyPrompt": "输入歌曲或艺人名以查找歌词。",
   "lyricsSearchNoResults": "未找到 \"{query}\" 的歌词",
-  "@lyricsSearchNoResults": { "placeholders": { "query": { "type": "String" } } },
+  "@lyricsSearchNoResults": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
   "lyricsSearchApplied": "歌词应用成功",
   "lyricsSearchFetchFailed": "获取歌词失败",
   "lyricsSearchPreview": "预览",
@@ -558,32 +808,59 @@
   "lyricsSettingsDeleteTitle": "删除已保存歌词",
   "lyricsSettingsDeleteSubtitle": "移除离线歌词数据",
   "lyricsSyncTapToReset": "点击以重置",
-
   "upNextTitle": "接下来播放",
   "upNextItemsInQueue": "队列中有 {count} 个项目",
-  "@upNextItemsInQueue": { "placeholders": { "count": { "type": "int" } } },
+  "@upNextItemsInQueue": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "tooltipCopyToClipboard": "复制到剪贴板",
   "snackbarCopiedToClipboard": "已复制到剪贴板",
   "tooltipSongInfo": "歌曲信息",
   "snackbarCannotDeletePlayingSong": "无法删除当前播放的歌曲",
-
   "playerLoopOff": "关闭循环",
   "playerLoopOne": "单曲循环",
   "playerLoopAll": "全部循环",
-
   "snackbarOpeningAlbumPage": "正在打开原始专辑页面。",
-
   "updateAvailableBody": "Bloomee🌸 新版本现已可用！\n\n版本：{ver}+{build}",
-  "@updateAvailableBody": { "placeholders": { "ver": { "type": "String" }, "build": { "type": "String" } } },
-
+  "@updateAvailableBody": {
+    "placeholders": {
+      "ver": {
+        "type": "String"
+      },
+      "build": {
+        "type": "String"
+      }
+    }
+  },
   "pluginSnackbarInstalled": "插件 \"{id}\" 安装成功",
-  "@pluginSnackbarInstalled": { "placeholders": { "id": { "type": "String" } } },
+  "@pluginSnackbarInstalled": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
   "pluginSnackbarDeleted": "插件 \"{id}\" 已删除",
-  "@pluginSnackbarDeleted": { "placeholders": { "id": { "type": "String" } } },
-
+  "@pluginSnackbarDeleted": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
   "pluginBootstrapTitle": "正在设置 Bloomee",
   "pluginBootstrapProgress": "正在设置新插件引擎... {percent}%",
-  "@pluginBootstrapProgress": { "placeholders": { "percent": { "type": "int" } } },
+  "@pluginBootstrapProgress": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
   "pluginBootstrapHint": "此操作仅执行一次。",
   "backupSave": "将备份保存为 JSON",
   "backupShare": "分享 JSON 备份",
@@ -600,9 +877,33 @@
   "backupResetDetails": "下次启动应用时重置数据库中的所有数据。已下载的音频文件和已安装的插件文件仍会保留在设备上。操作前会创建一份私有恢复副本。",
   "backupResetPending": "已安排重置。请关闭并重新打开 Bloomee 以完成重置。",
   "backupPreviewCounts": "播放列表：{playlists} 个 · 歌曲：{tracks} 首",
-  "@backupPreviewCounts": {"placeholders": {"playlists": {"type": "int"}, "tracks": {"type": "int"}}},
+  "@backupPreviewCounts": {
+    "placeholders": {
+      "playlists": {
+        "type": "int"
+      },
+      "tracks": {
+        "type": "int"
+      }
+    }
+  },
   "backupImportResult": "导入完成。已创建 {playlists} 个播放列表，添加 {tracks} 条歌曲记录和 {history} 条历史记录，并应用 {settings} 项偏好设置。",
-  "@backupImportResult": {"placeholders": {"playlists": {"type": "int"}, "tracks": {"type": "int"}, "history": {"type": "int"}, "settings": {"type": "int"}}},
+  "@backupImportResult": {
+    "placeholders": {
+      "playlists": {
+        "type": "int"
+      },
+      "tracks": {
+        "type": "int"
+      },
+      "history": {
+        "type": "int"
+      },
+      "settings": {
+        "type": "int"
+      }
+    }
+  },
   "backupRefreshFailed": "数据已导入。请关闭并重新打开 Bloomee 以刷新所有偏好设置。",
   "backupRecoveryCopies": "恢复副本",
   "backupNoRecoveryCopies": "暂无恢复副本。",
@@ -615,13 +916,43 @@
   "libraryRecoveryChooseSource": "选择要扫描的保留数据库。当前音乐库和原始文件会保留。",
   "libraryRecoveryNoSources": "未找到保留的数据库。仅凭音频文件无法恢复歌曲原先所属的播放列表。",
   "libraryRecoverySummary": "找到 {tracks} 首歌曲、{playlists} 个播放列表和 {downloads} 条下载记录。目前有 {unavailable} 个文件不可用，其记录会保留。",
-  "@libraryRecoverySummary": {"placeholders": {"tracks": {"type": "int"}, "playlists": {"type": "int"}, "downloads": {"type": "int"}, "unavailable": {"type": "int"}}},
+  "@libraryRecoverySummary": {
+    "placeholders": {
+      "tracks": {
+        "type": "int"
+      },
+      "playlists": {
+        "type": "int"
+      },
+      "downloads": {
+        "type": "int"
+      },
+      "unavailable": {
+        "type": "int"
+      }
+    }
+  },
   "libraryRecoveryWarnings": "此副本中有 {broken} 条损坏的播放列表引用无法重建。",
-  "@libraryRecoveryWarnings": {"placeholders": {"broken": {"type": "int"}}},
+  "@libraryRecoveryWarnings": {
+    "placeholders": {
+      "broken": {
+        "type": "int"
+      }
+    }
+  },
   "libraryRecoveryMergeDetails": "恢复操作会添加缺少的歌曲、播放列表条目和下载记录。现有播放列表、文件关联和设置会保留。操作前会创建一份恢复副本。如果其他保留副本中包含更多音乐库数据，可再次使用该副本执行恢复。",
   "libraryRecoveryMerge": "合并恢复的音乐库",
   "libraryRecoveryComplete": "恢复完成。已添加 {entries} 个播放列表条目和 {downloads} 条下载记录。",
-  "@libraryRecoveryComplete": {"placeholders": {"entries": {"type": "int"}, "downloads": {"type": "int"}}},
+  "@libraryRecoveryComplete": {
+    "placeholders": {
+      "entries": {
+        "type": "int"
+      },
+      "downloads": {
+        "type": "int"
+      }
+    }
+  },
   "backupStartupFailed": "Bloomee 无法启动",
   "backupStartupFailedDetails": "启动已停止，未自动修复或替换数据库。请关闭应用后重试。报告此错误时，请保留应用数据。",
   "lyricsTitle": "歌词",
@@ -653,7 +984,13 @@
   "changelogLatest": "最新",
   "changelogNext": "下一版本",
   "changelogVersion": "版本 {version}",
-  "@changelogVersion": {"placeholders": {"version": {"type": "String"}}},
+  "@changelogVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
   "pluginBootstrapIncomplete": "设置未完成",
   "pluginBootstrapRetryBody": "部分插件暂时无法安装，请重试以完成设置。",
   "pluginBootstrapInternetTitle": "需要网络连接",
@@ -675,7 +1012,13 @@
   "shortcutLiked": "已添加到收藏",
   "shortcutUnliked": "已从收藏移除",
   "downloadFolderSelectFailed": "无法选择下载文件夹：{error}",
-  "@downloadFolderSelectFailed": {"placeholders": {"error": {"type": "String"}}},
+  "@downloadFolderSelectFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "aboutVersionUnavailable": "无法获取版本信息",
   "backupNewCopyDetails": "创建独立的播放列表并合并收藏的歌曲。现有播放列表会保留。所选历史记录和偏好设置也会导入。",
   "changelogCurrent": "当前",
@@ -804,7 +1147,13 @@
   "feedKindNotice": "重要",
   "feedKindUpdate": "更新",
   "feedUpdateTitle": "Bloomee {version} 已发布",
-  "@feedUpdateTitle": {"placeholders": {"version": {"type": "String"}}},
+  "@feedUpdateTitle": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
   "feedUpdateBody": "查看新功能并下载。",
   "feedUpdateAction": "查看更新",
   "feedOpen": "打开",
@@ -818,5 +1167,61 @@
   "settingsNotificationsSubtitle": "更新提醒、动态和公告",
   "feedSection": "动态与公告",
   "feedOnHome": "在首页显示",
-  "feedOnHomeSubtitle": "用小卡片显示动态和新应用。重要通知始终显示。"
+  "feedOnHomeSubtitle": "用小卡片显示动态和新应用。重要通知始终显示。",
+  "playerSettingMusicHaptics": "音乐触感",
+  "playerSettingMusicHapticsSubtitle": "让手机震动随本地音乐的节拍与旋律实时同步。",
+  "playerSettingMusicHapticsActive": "已开启",
+  "playerSettingMusicHapticsActiveSummary": "{mode} · {strength}%",
+  "hapticsTitle": "音乐触感",
+  "hapticsEnabledTitle": "随音乐震动",
+  "hapticsEnabledSubtitle": "在设备本地分析音频文件，驱动马达随音乐实时震动。",
+  "hapticsLocalOnlyNotice": "当前仅支持本地音频文件，在线播放时自动跳过。",
+  "hapticsStatusAnalyzing": "正在分析当前曲目...",
+  "hapticsStatusIdle": "播放本地曲目后将自动同步触感反馈。",
+  "hapticsStatusUnsupported": "当前为在线曲目，播放本地音频时自动启用触感。",
+  "hapticsStatusError": "无法解析当前音频文件的触感信息。",
+  "hapticsStatusUnavailable": "当前设备未检测到震动马达。",
+  "hapticsStatusNoBeats": "当前曲目未检测到明显节拍。",
+  "hapticsStatusBeats": "已识别节拍：{count}",
+  "hapticsStatusBeatsLevels": "已识别节拍：{count}（{levels} 级细微力度）",
+  "hapticsStatusPhrases": "已识别旋律段：{count}",
+  "hapticsStatusPhrasesLevels": "已识别旋律段：{count}（{levels} 级细微力度）",
+  "hapticsSectionStyle": "风格与输出",
+  "hapticsFeelMode": "震动风格",
+  "hapticsFeelBeat": "鼓点模式",
+  "hapticsFeelBeatDesc": "干脆利落的点状节奏与呼吸间隙，适合鼓点与强律动。",
+  "hapticsFeelMelody": "旋律模式",
+  "hapticsFeelMelodyDesc": "随长音、连音与主旋律连续起伏，跟随响度与音高变化。",
+  "hapticsOutputMode": "输出引擎",
+  "hapticsOutputMiHaptic": "小米 MiHaptic 精细波形",
+  "hapticsOutputMiHapticReady": "MiHaptic HE 硬件通道已就绪（支持频率与包络曲线）。",
+  "hapticsOutputMiHapticFallback": "未检测到 MiHaptic，自动使用多级双调制波形。",
+  "hapticsOutputContinuous": "连续包络波形",
+  "hapticsOutputContinuousDesc": "通过 Android 马达输出柔和连贯的连续振幅包络。",
+  "hapticsCurveMode": "震感曲线",
+  "hapticsCurveLog": "对数",
+  "hapticsCurveLogDesc": "符合人手感知的对数曲线：轻音细腻克制、强音冲击分明。",
+  "hapticsCurveLinear": "线性",
+  "hapticsCurveLinearDesc": "按比例直出，轻弱节拍也能保持较明显震感。",
+  "hapticsSectionAnalysis": "分析频段",
+  "hapticsAnalysisMode": "分析模式",
+  "hapticsModeAuto": "智能自适应",
+  "hapticsModeAutoDesc": "自适应安静与嘈杂背景，自动抓取主旋律与核心节奏。",
+  "hapticsModeBass": "低频鼓点",
+  "hapticsModeVoice": "人声频段",
+  "hapticsModeBroad": "全频谱",
+  "hapticsModeCustom": "自定义频段",
+  "hapticsBandRange": "{low} 至 {high} Hz",
+  "hapticsBandLow": "最低频率 (Hz)",
+  "hapticsBandHigh": "最高频率 (Hz)",
+  "hapticsBandError": "请输入 40 至 8000 Hz，且上下限至少相差 40 Hz。",
+  "hapticsBandApply": "应用频段",
+  "hapticsSectionTuning": "精细微调",
+  "hapticsStrength": "震动强度",
+  "hapticsFixedStrengthNote": "当前马达不支持力度调节，时长与同步微调仍可使用。",
+  "hapticsSensitivity": "触发灵敏度",
+  "hapticsPulseLength": "脉冲时长",
+  "hapticsSyncOffset": "同步微调",
+  "hapticsTestVibration": "分级试震",
+  "hapticsResetDefaults": "恢复默认"
 }

@@ -1,0 +1,92 @@
+import 'package:Bloomee/services/player/music_haptics.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  group('MusicHapticsConfig', () {
+    test('defaults match BeatVibrator profile with haptics initially off', () {
+      const config = MusicHapticsConfig.defaults;
+      expect(config.enabled, isFalse);
+      expect(config.strengthPercent, 100);
+      expect(config.sensitivityPercent, 85);
+      expect(config.lengthPercent, 100);
+      expect(config.timingMs, 0);
+      expect(config.outputMode, MusicHapticsOutputMode.mihapticWaveform);
+      expect(config.feelMode, MusicHapticsFeelMode.beat);
+      expect(config.responseCurve, MusicHapticsResponseCurve.logarithmic);
+      expect(config.analysisMode, MusicHapticsAnalysisMode.auto);
+      expect(config.customLowHz, 80);
+      expect(config.customHighHz, 1000);
+    });
+
+    test('round-trips through JSON and preserves all fields', () {
+      const original = MusicHapticsConfig(
+        enabled: true,
+        strengthPercent: 165,
+        sensitivityPercent: 60,
+        lengthPercent: 135,
+        timingMs: -45,
+        outputMode: MusicHapticsOutputMode.continuousEnvelope,
+        feelMode: MusicHapticsFeelMode.melody,
+        responseCurve: MusicHapticsResponseCurve.linear,
+        analysisMode: MusicHapticsAnalysisMode.custom,
+        customLowHz: 120,
+        customHighHz: 2400,
+      );
+
+      final restored = MusicHapticsConfig.fromJson(original.toJson());
+      expect(restored, original);
+    });
+
+    test('clamps out-of-range values and enforces minimum custom band width',
+        () {
+      final normalized = const MusicHapticsConfig(
+        enabled: true,
+        strengthPercent: 999,
+        sensitivityPercent: -15,
+        lengthPercent: 10,
+        timingMs: 900,
+        customLowHz: 7990,
+        customHighHz: 7995,
+      ).normalized();
+
+      expect(normalized.strengthPercent, MusicHapticsConfig.maxStrengthPercent);
+      expect(normalized.sensitivityPercent,
+          MusicHapticsConfig.minSensitivityPercent);
+      expect(normalized.lengthPercent, MusicHapticsConfig.minLengthPercent);
+      expect(normalized.timingMs, MusicHapticsConfig.maxTimingMs);
+      expect(normalized.customLowHz, 7960);
+      expect(normalized.customHighHz, 8000);
+    });
+
+    test('validates custom frequency range rules', () {
+      expect(MusicHapticsConfig.isValidCustomBand(40, 80), isTrue);
+      expect(MusicHapticsConfig.isValidCustomBand(40, 8000), isTrue);
+      expect(MusicHapticsConfig.isValidCustomBand(39, 1000), isFalse);
+      expect(MusicHapticsConfig.isValidCustomBand(100, 139), isFalse);
+      expect(MusicHapticsConfig.isValidCustomBand(100, 8001), isFalse);
+    });
+
+    test('identifies local audio URIs vs online streams', () {
+      expect(
+          MusicHapticsConfig.isLocalUri(Uri.file('/storage/emulated/0/a.mp3')),
+          isTrue);
+      expect(
+          MusicHapticsConfig.isLocalUri(
+              Uri.parse('content://media/external/audio/media/42')),
+          isTrue);
+      expect(
+          MusicHapticsConfig.isLocalUri(
+              Uri.parse('https://example.com/song.mp3')),
+          isFalse);
+      expect(MusicHapticsConfig.isLocalUri(null), isFalse);
+    });
+
+    test('falls back safely when persisted JSON is corrupt', () {
+      final restored = MusicHapticsConfig.fromJson(
+        '{not-valid-json',
+        fallbackEnabled: true,
+      );
+      expect(restored, MusicHapticsConfig.defaults.copyWith(enabled: true));
+    });
+  });
+}

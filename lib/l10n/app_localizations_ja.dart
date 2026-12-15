@@ -2326,4 +2326,184 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get feedOnHomeSubtitle => 'お知らせや新しいアプリを小さなカードで表示します。重要なお知らせは常に表示されます。';
+
+  @override
+  String get playerSettingMusicHaptics => '音楽ハプティクス';
+
+  @override
+  String get playerSettingMusicHapticsSubtitle => 'ローカル音楽のビートやメロディに合わせて端末を振動させます。';
+
+  @override
+  String get playerSettingMusicHapticsActive => '有効';
+
+  @override
+  String playerSettingMusicHapticsActiveSummary(String mode, int strength) {
+    return '${mode} · ${strength}%';
+  }
+
+  @override
+  String get hapticsTitle => '音楽ハプティクス';
+
+  @override
+  String get hapticsEnabledTitle => '音楽に合わせて振動';
+
+  @override
+  String get hapticsEnabledSubtitle => 'ローカル音声を端末内で解析し、モーターを同期駆動します。';
+
+  @override
+  String get hapticsLocalOnlyNotice => 'ローカル音声ファイルのみ対応し、オンライン再生時はスキップされます。';
+
+  @override
+  String get hapticsStatusAnalyzing => '現在の曲を解析中...';
+
+  @override
+  String get hapticsStatusIdle => 'ローカル曲を再生すると触覚フィードバックが同期されます。';
+
+  @override
+  String get hapticsStatusUnsupported => 'オンライン再生中です。ローカル音声ファイルで有効になります。';
+
+  @override
+  String get hapticsStatusError => 'この音声ファイルはハプティクス用にデコードできませんでした。';
+
+  @override
+  String get hapticsStatusUnavailable => 'この端末では振動モーターが検出されませんでした。';
+
+  @override
+  String get hapticsStatusNoBeats => 'この曲では明確なビートが検出されませんでした。';
+
+  @override
+  String hapticsStatusBeats(int count) {
+    return '${count} 個のビートを検出';
+  }
+
+  @override
+  String hapticsStatusBeatsLevels(int count, int levels) {
+    return '${count} 個のビートを検出（${levels} 段階の強度）';
+  }
+
+  @override
+  String hapticsStatusPhrases(int count) {
+    return '${count} 個のメロディ区間を検出';
+  }
+
+  @override
+  String hapticsStatusPhrasesLevels(int count, int levels) {
+    return '${count} 個のメロディ区間を検出（${levels} 段階の強度）';
+  }
+
+  @override
+  String get hapticsSectionStyle => 'スタイルと出力';
+
+  @override
+  String get hapticsFeelMode => '振動スタイル';
+
+  @override
+  String get hapticsFeelBeat => 'ビートモード';
+
+  @override
+  String get hapticsFeelBeatDesc => 'ドラムやグルーヴ向けにキレのある打感と余白を再現します。';
+
+  @override
+  String get hapticsFeelMelody => 'メロディモード';
+
+  @override
+  String get hapticsFeelMelodyDesc => 'ロングトーンやボーカル、レガートに沿って滑らかに連続振動します。';
+
+  @override
+  String get hapticsOutputMode => '出力エンジン';
+
+  @override
+  String get hapticsOutputMiHaptic => 'MiHaptic HE（ダイナミック）';
+
+  @override
+  String get hapticsOutputMiHapticReady => 'MiHaptic HE ハードウェア出力準備完了（周波数・カーブ対応）。';
+
+  @override
+  String get hapticsOutputMiHapticFallback => '多段階デュアル変調 Android 波形（MiHaptic 非対応）。';
+
+  @override
+  String get hapticsOutputContinuous => '連続エンベロープ';
+
+  @override
+  String get hapticsOutputContinuousDesc => 'Android Vibrator による滑らかな連続振幅エンベロープ出力。';
+
+  @override
+  String get hapticsCurveMode => '強度カーブ';
+
+  @override
+  String get hapticsCurveLog => '対数';
+
+  @override
+  String get hapticsCurveLogDesc => '知覚特性に沿ったカーブ：静かな部分は繊細、強い音は力強く。';
+
+  @override
+  String get hapticsCurveLinear => '線形';
+
+  @override
+  String get hapticsCurveLinearDesc => '比例出力で、静かなビートでもしっかりした振動感を維持します。';
+
+  @override
+  String get hapticsSectionAnalysis => '周波数解析';
+
+  @override
+  String get hapticsAnalysisMode => '解析帯域';
+
+  @override
+  String get hapticsModeAuto => 'スマート自動';
+
+  @override
+  String get hapticsModeAutoDesc => '静かな曲から密なミックスまで自動適応し、主要ビートと旋律を追従。';
+
+  @override
+  String get hapticsModeBass => '低音ビート';
+
+  @override
+  String get hapticsModeVoice => 'ボーカル帯域';
+
+  @override
+  String get hapticsModeBroad => '広帯域';
+
+  @override
+  String get hapticsModeCustom => 'カスタム帯域';
+
+  @override
+  String hapticsBandRange(int low, int high) {
+    return '${low}〜${high} Hz';
+  }
+
+  @override
+  String get hapticsBandLow => '下限周波数 (Hz)';
+
+  @override
+  String get hapticsBandHigh => '上限周波数 (Hz)';
+
+  @override
+  String get hapticsBandError => '40〜8000 Hz の範囲で、上下限は 40 Hz 以上離してください。';
+
+  @override
+  String get hapticsBandApply => '帯域を適用';
+
+  @override
+  String get hapticsSectionTuning => '微調整';
+
+  @override
+  String get hapticsStrength => '振動の強さ';
+
+  @override
+  String get hapticsFixedStrengthNote => '固定強度のモーターです。長さと同期オフセットは利用できます。';
+
+  @override
+  String get hapticsSensitivity => '検出感度';
+
+  @override
+  String get hapticsPulseLength => 'パルス長';
+
+  @override
+  String get hapticsSyncOffset => '同期オフセット';
+
+  @override
+  String get hapticsTestVibration => '振動テスト';
+
+  @override
+  String get hapticsResetDefaults => '初期値に戻す';
 }

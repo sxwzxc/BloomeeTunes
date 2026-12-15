@@ -2314,4 +2314,184 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get feedOnHomeSubtitle => '用小卡片显示动态和新应用。重要通知始终显示。';
+
+  @override
+  String get playerSettingMusicHaptics => '音乐触感';
+
+  @override
+  String get playerSettingMusicHapticsSubtitle => '让手机震动随本地音乐的节拍与旋律实时同步。';
+
+  @override
+  String get playerSettingMusicHapticsActive => '已开启';
+
+  @override
+  String playerSettingMusicHapticsActiveSummary(String mode, int strength) {
+    return '${mode} · ${strength}%';
+  }
+
+  @override
+  String get hapticsTitle => '音乐触感';
+
+  @override
+  String get hapticsEnabledTitle => '随音乐震动';
+
+  @override
+  String get hapticsEnabledSubtitle => '在设备本地分析音频文件，驱动马达随音乐实时震动。';
+
+  @override
+  String get hapticsLocalOnlyNotice => '当前仅支持本地音频文件，在线播放时自动跳过。';
+
+  @override
+  String get hapticsStatusAnalyzing => '正在分析当前曲目...';
+
+  @override
+  String get hapticsStatusIdle => '播放本地曲目后将自动同步触感反馈。';
+
+  @override
+  String get hapticsStatusUnsupported => '当前为在线曲目，播放本地音频时自动启用触感。';
+
+  @override
+  String get hapticsStatusError => '无法解析当前音频文件的触感信息。';
+
+  @override
+  String get hapticsStatusUnavailable => '当前设备未检测到震动马达。';
+
+  @override
+  String get hapticsStatusNoBeats => '当前曲目未检测到明显节拍。';
+
+  @override
+  String hapticsStatusBeats(int count) {
+    return '已识别节拍：${count}';
+  }
+
+  @override
+  String hapticsStatusBeatsLevels(int count, int levels) {
+    return '已识别节拍：${count}（${levels} 级细微力度）';
+  }
+
+  @override
+  String hapticsStatusPhrases(int count) {
+    return '已识别旋律段：${count}';
+  }
+
+  @override
+  String hapticsStatusPhrasesLevels(int count, int levels) {
+    return '已识别旋律段：${count}（${levels} 级细微力度）';
+  }
+
+  @override
+  String get hapticsSectionStyle => '风格与输出';
+
+  @override
+  String get hapticsFeelMode => '震动风格';
+
+  @override
+  String get hapticsFeelBeat => '鼓点模式';
+
+  @override
+  String get hapticsFeelBeatDesc => '干脆利落的点状节奏与呼吸间隙，适合鼓点与强律动。';
+
+  @override
+  String get hapticsFeelMelody => '旋律模式';
+
+  @override
+  String get hapticsFeelMelodyDesc => '随长音、连音与主旋律连续起伏，跟随响度与音高变化。';
+
+  @override
+  String get hapticsOutputMode => '输出引擎';
+
+  @override
+  String get hapticsOutputMiHaptic => '小米 MiHaptic 精细波形';
+
+  @override
+  String get hapticsOutputMiHapticReady => 'MiHaptic HE 硬件通道已就绪（支持频率与包络曲线）。';
+
+  @override
+  String get hapticsOutputMiHapticFallback => '未检测到 MiHaptic，自动使用多级双调制波形。';
+
+  @override
+  String get hapticsOutputContinuous => '连续包络波形';
+
+  @override
+  String get hapticsOutputContinuousDesc => '通过 Android 马达输出柔和连贯的连续振幅包络。';
+
+  @override
+  String get hapticsCurveMode => '震感曲线';
+
+  @override
+  String get hapticsCurveLog => '对数';
+
+  @override
+  String get hapticsCurveLogDesc => '符合人手感知的对数曲线：轻音细腻克制、强音冲击分明。';
+
+  @override
+  String get hapticsCurveLinear => '线性';
+
+  @override
+  String get hapticsCurveLinearDesc => '按比例直出，轻弱节拍也能保持较明显震感。';
+
+  @override
+  String get hapticsSectionAnalysis => '分析频段';
+
+  @override
+  String get hapticsAnalysisMode => '分析模式';
+
+  @override
+  String get hapticsModeAuto => '智能自适应';
+
+  @override
+  String get hapticsModeAutoDesc => '自适应安静与嘈杂背景，自动抓取主旋律与核心节奏。';
+
+  @override
+  String get hapticsModeBass => '低频鼓点';
+
+  @override
+  String get hapticsModeVoice => '人声频段';
+
+  @override
+  String get hapticsModeBroad => '全频谱';
+
+  @override
+  String get hapticsModeCustom => '自定义频段';
+
+  @override
+  String hapticsBandRange(int low, int high) {
+    return '${low} 至 ${high} Hz';
+  }
+
+  @override
+  String get hapticsBandLow => '最低频率 (Hz)';
+
+  @override
+  String get hapticsBandHigh => '最高频率 (Hz)';
+
+  @override
+  String get hapticsBandError => '请输入 40 至 8000 Hz，且上下限至少相差 40 Hz。';
+
+  @override
+  String get hapticsBandApply => '应用频段';
+
+  @override
+  String get hapticsSectionTuning => '精细微调';
+
+  @override
+  String get hapticsStrength => '震动强度';
+
+  @override
+  String get hapticsFixedStrengthNote => '当前马达不支持力度调节，时长与同步微调仍可使用。';
+
+  @override
+  String get hapticsSensitivity => '触发灵敏度';
+
+  @override
+  String get hapticsPulseLength => '脉冲时长';
+
+  @override
+  String get hapticsSyncOffset => '同步微调';
+
+  @override
+  String get hapticsTestVibration => '分级试震';
+
+  @override
+  String get hapticsResetDefaults => '恢复默认';
 }

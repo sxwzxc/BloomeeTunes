@@ -16,6 +16,8 @@ class SettingsState extends Equatable {
   final bool autoSaveLyrics;
   final bool autoPlay;
   final bool autoResolveUnavailableTracks;
+  final bool musicHapticsEnabled;
+  final MusicHapticsConfig musicHapticsConfig;
   final String languageCode;
   final String countryCode;
   final Map chartMap;
@@ -52,6 +54,8 @@ class SettingsState extends Equatable {
     required this.chartMap,
     required this.autoPlay,
     required this.autoResolveUnavailableTracks,
+    this.musicHapticsEnabled = false,
+    this.musicHapticsConfig = MusicHapticsConfig.defaults,
     required this.crossfadeDuration,
     required this.eqEnabled,
     required this.eqBandGains,
@@ -82,6 +86,8 @@ class SettingsState extends Equatable {
     bool? autoSaveLyrics,
     bool? autoPlay,
     bool? autoResolveUnavailableTracks,
+    bool? musicHapticsEnabled,
+    MusicHapticsConfig? musicHapticsConfig,
     int? crossfadeDuration,
     bool? eqEnabled,
     List<double>? eqBandGains,
@@ -112,6 +118,12 @@ class SettingsState extends Equatable {
       autoPlay: autoPlay ?? this.autoPlay,
       autoResolveUnavailableTracks:
           autoResolveUnavailableTracks ?? this.autoResolveUnavailableTracks,
+      musicHapticsEnabled:
+          musicHapticsEnabled ?? musicHapticsConfig?.enabled ?? this.musicHapticsEnabled,
+      musicHapticsConfig: musicHapticsConfig ??
+          (musicHapticsEnabled != null
+              ? this.musicHapticsConfig.copyWith(enabled: musicHapticsEnabled)
+              : this.musicHapticsConfig),
       crossfadeDuration: crossfadeDuration ?? this.crossfadeDuration,
       eqEnabled: eqEnabled ?? this.eqEnabled,
       eqBandGains: eqBandGains != null
@@ -150,6 +162,8 @@ class SettingsState extends Equatable {
         autoSaveLyrics,
         autoPlay,
         autoResolveUnavailableTracks,
+        musicHapticsEnabled,
+        musicHapticsConfig,
         crossfadeDuration,
         eqEnabled,
         eqBandGains,

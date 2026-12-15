@@ -1,6 +1,5 @@
 {
   "@@locale": "es",
-
   "onboardingTitle": "Bienvenido a Bloomee",
   "onboardingSubtitle": "Selecciona tu idioma y región.",
   "continueButton": "Continuar",
@@ -9,7 +8,6 @@
   "navSearch": "Buscar",
   "navLocal": "En el dispositivo",
   "navOffline": "Sin conexión",
-
   "playerEnjoyingFrom": "Escuchando desde",
   "playerPlayWithMix": "Reproducir con mezcla automática",
   "playerPlayNext": "Reproducir a continuación",
@@ -24,7 +22,13 @@
   "localMusicAddFolder": "Añadir carpeta de música",
   "localMusicScanNow": "Escanear ahora",
   "localMusicScanFailed": "Error al escanear: {message}",
-  "@localMusicScanFailed": { "placeholders": { "message": { "type": "String" } } },
+  "@localMusicScanFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
   "localMusicScanning": "Buscando archivos de audio en el dispositivo…",
   "localMusicShuffle": "Aleatorio",
   "localMusicPlayAll": "Reproducir todo",
@@ -38,19 +42,32 @@
   "buttonLater": "Más tarde",
   "buttonInfo": "Información",
   "buttonMore": "Más",
-
   "dialogDeleteTrack": "Eliminar pista",
   "dialogDeleteTrackMessage": "¿Quieres eliminar «{title}» del dispositivo? Esta acción no se puede deshacer.",
-  "@dialogDeleteTrackMessage": { "placeholders": { "title": { "type": "String" } } },
+  "@dialogDeleteTrackMessage": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "dialogDeleteTrackLinkedPlaylists": "Esta pista también se eliminará de:",
   "dialogDontAskAgain": "No volver a preguntar",
   "dialogUpdateAvailable": "Actualización disponible",
   "dialogUpdateNow": "Actualizar ahora",
   "dialogDownloadPlaylist": "Descargar lista",
   "dialogDownloadPlaylistMessage": "¿Quieres descargar las canciones de «{title}»? Total: {count}. Se añadirán a la cola de descargas.",
-  "@dialogDownloadPlaylistMessage": { "placeholders": { "count": { "type": "int" }, "title": { "type": "String" } } },
+  "@dialogDownloadPlaylistMessage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "dialogDownloadAll": "Descargar todo",
-
   "playlistEdit": "Editar lista",
   "playlistShareFile": "Compartir archivo",
   "playlistExportFile": "Exportar archivo",
@@ -69,11 +86,25 @@
   "createPlaylistDialogNameHint": "Música de verano",
   "createPlaylistDialogCreate": "Crear",
   "playlistSongCount": "{count, plural, =1{1 canción} other{{count} canciones}}",
-  "@playlistSongCount": { "placeholders": { "count": { "type": "int" } } },
+  "@playlistSongCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "playlistRemovedTrack": "{title} eliminada de {playlist}",
-  "@playlistRemovedTrack": { "placeholders": { "title": { "type": "String" }, "playlist": { "type": "String" } } },
+  "@playlistRemovedTrack": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "playlist": {
+        "type": "String"
+      }
+    }
+  },
   "playlistFailedToLoad": "Error al cargar la lista",
-
   "settingsTitle": "Ajustes",
   "settingsPlugins": "Complementos",
   "settingsPluginsSubtitle": "Instala, activa y gestiona complementos.",
@@ -107,30 +138,64 @@
   "settingsHomeScreen": "Pantalla de inicio",
   "settingsChartVisibility": "Visibilidad de listas de éxitos",
   "dialogAddingToDownloadQueue": "Añadiendo a la cola de descarga",
-
   "emptyNoInternet": "Sin conexión a internet",
   "emptyNoContentPlugin": "No hay fuentes de contenido activas. Activa un complemento en el gestor de complementos.",
   "emptyRefreshingSource": "Actualizando la fuente de Descubrir… La fuente anterior ya no está disponible.",
   "emptyNoTracks": "No hay pistas disponibles",
   "emptyNoResults": "No se encontraron coincidencias",
-
   "snackbarDeletedTrack": "Se eliminó \"{title}\"",
-  "@snackbarDeletedTrack": { "placeholders": { "title": { "type": "String" } } },
+  "@snackbarDeletedTrack": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "snackbarDeleteFailed": "Error al eliminar \"{title}\"",
-  "@snackbarDeleteFailed": { "placeholders": { "title": { "type": "String" } } },
+  "@snackbarDeleteFailed": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "snackbarAddedToNextQueue": "Añadido para reproducir a continuación",
   "snackbarAddedToQueue": "Añadido a la cola",
   "snackbarAddedToLiked": "{title} añadido a favoritos",
-  "@snackbarAddedToLiked": { "placeholders": { "title": { "type": "String" } } },
+  "@snackbarAddedToLiked": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "snackbarNowPlaying": "Reproduciendo {name}",
-  "@snackbarNowPlaying": { "placeholders": { "name": { "type": "String" } } },
+  "@snackbarNowPlaying": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "snackbarPlaylistAddedToQueue": "Se añadió {name} a la cola",
-  "@snackbarPlaylistAddedToQueue": { "placeholders": { "name": { "type": "String" } } },
+  "@snackbarPlaylistAddedToQueue": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "snackbarPlaylistUpdated": "Lista de reproducción actualizada",
   "snackbarLinkCopied": "Enlace copiado",
   "snackbarCouldNotOpenLink": "No se pudo abrir el enlace",
   "snackbarSongsAddedToQueue": "Se añadieron {count} canciones a la cola de descarga",
-  "@snackbarSongsAddedToQueue": { "placeholders": { "count": { "type": "int" } } },
+  "@snackbarSongsAddedToQueue": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "searchHintExplore": "¿Qué quieres escuchar?",
   "searchHintLibrary": "Buscar en la biblioteca...",
   "searchHintPlaylists": "Buscar listas...",
@@ -145,17 +210,20 @@
   "searchAlbums": "Álbumes",
   "searchArtists": "Artistas",
   "searchPlaylists": "Listas",
-
   "exploreDiscover": "Descubrir",
   "exploreRecently": "Escuchado recientemente",
   "exploreLastFmPicks": "Recomendaciones de Last.fm",
   "exploreFailedToLoad": "Error al cargar las secciones de inicio.",
-
   "libraryTitle": "Biblioteca",
   "libraryEmptyState": "Tu biblioteca está vacía. Añade canciones y listas de reproducción para empezar.",
   "libraryIn": "en {playlistName}",
-  "@libraryIn": { "placeholders": { "playlistName": { "type": "String" } } },
-
+  "@libraryIn": {
+    "placeholders": {
+      "playlistName": {
+        "type": "String"
+      }
+    }
+  },
   "menuAddToPlaylist": "Añadir a lista",
   "menuSmartReplace": "Reemplazo inteligente",
   "menuShare": "Compartir",
@@ -163,7 +231,6 @@
   "menuDownload": "Descargar",
   "menuOpenOriginalLink": "Abrir enlace original",
   "menuDeleteTrack": "Eliminar",
-
   "tooltipRemoveFromLibrary": "Quitar de la biblioteca",
   "tooltipSaveToLibrary": "Guardar en la biblioteca",
   "tooltipOpenOriginalLink": "Abrir enlace original",
@@ -176,21 +243,18 @@
   "appuiNoChartsAvailable": "No hay listas de éxitos disponibles. Activa un complemento de listas de éxitos.",
   "appuiLoginToLastFm": "Inicia sesión en Last.fm primero.",
   "appuiShowInCarousel": "Mostrar en el carrusel de inicio.",
-
   "countrySettingTitle": "País e idioma",
   "countrySettingAutoDetect": "Detectar país automáticamente",
   "countrySettingAutoDetectSubtitle": "Detectar tu país al abrir la aplicación.",
   "countrySettingCountryLabel": "País",
   "countrySettingLanguageLabel": "Idioma",
   "countrySettingSystemDefault": "Predeterminado del sistema",
-
   "downloadSettingTitle": "Descargas",
   "downloadSettingQuality": "Calidad de descarga",
   "downloadSettingQualitySubtitle": "Calidad de audio preferida para pistas descargadas.",
   "downloadSettingFolder": "Carpeta de descargas",
   "downloadSettingResetFolder": "Restablecer carpeta",
   "downloadSettingResetFolderSubtitle": "Restaurar la ruta de descarga predeterminada.",
-
   "lastfmTitle": "Last.fm",
   "lastfmScrobbleTracks": "Enviar historial de reproducción",
   "lastfmScrobbleTracksSubtitle": "Enviar pistas escuchadas a tu perfil de Last.fm.",
@@ -205,7 +269,6 @@
   "lastfmGetSession": "2. Obtener y guardar clave de sesión",
   "lastfmRemoveKeys": "Eliminar claves",
   "lastfmStartAuthFirst": "Inicia la autenticación primero, luego aprueba en el navegador.",
-
   "localSettingTitle": "Pistas locales",
   "localSettingAutoScan": "Escanear al inicio",
   "localSettingAutoScanSubtitle": "Escanear música local automáticamente al abrir la app.",
@@ -215,7 +278,6 @@
   "localSettingScanNowSubtitle": "Activar un escaneo manual de la biblioteca.",
   "localSettingNoFolders": "No hay carpetas. Añade una para empezar a escanear.",
   "localSettingAddFolder": "Añadir carpeta",
-
   "playerSettingTitle": "Ajustes del reproductor",
   "playerSettingStreamingHeader": "Audio en línea",
   "playerSettingStreamQuality": "Calidad de audio en línea",
@@ -232,13 +294,24 @@
   "playerSettingCrossfadeOff": "Desactivado",
   "playerSettingCrossfadeInstant": "Cambio instantáneo",
   "playerSettingCrossfadeBlend": "Fundido de {seconds} s entre canciones",
-  "@playerSettingCrossfadeBlend": { "placeholders": { "seconds": { "type": "int" } } },
+  "@playerSettingCrossfadeBlend": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "playerSettingEqualizer": "Ecualizador",
   "playerSettingEqualizerActive": "Activo",
   "playerSettingEqualizerActivePreset": "Habilitado — Perfil {preset}",
-  "@playerSettingEqualizerActivePreset": { "placeholders": { "preset": { "type": "String" } } },
+  "@playerSettingEqualizerActivePreset": {
+    "placeholders": {
+      "preset": {
+        "type": "String"
+      }
+    }
+  },
   "playerSettingEqualizerSubtitle": "Ecualizador paramétrico de 10 bandas (vía FFmpeg).",
-
   "pluginDefaultsTitle": "Complementos predeterminados",
   "pluginDefaultsDiscoverHeader": "Fuente de Descubrir",
   "pluginDefaultsNoResolver": "No hay fuentes de contenido activas. Activa un complemento para elegir una fuente de Descubrir.",
@@ -253,16 +326,33 @@
   "pluginDefaultsSuggestionsNone": "No hay proveedores de sugerencias.",
   "pluginDefaultsSuggestionsHistoryOnlyTitle": "Ninguno",
   "pluginDefaultsSuggestionsHistoryOnlySubtitle": "Usar solo el historial de búsqueda.",
-
   "storageSettingTitle": "Almacenamiento",
   "storageClearHistoryEvery": "Limpiar historial cada",
   "storageClearHistorySubtitle": "Borrar el historial tras el periodo elegido.",
   "storageDays": "{count, plural, =1{1 día} other{{count} días}}",
-  "@storageDays": { "placeholders": { "count": { "type": "int" } } },
+  "@storageDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "storageBackupCreatedAt": "Copia creada en {path}",
-  "@storageBackupCreatedAt": { "placeholders": { "path": { "type": "String" } } },
+  "@storageBackupCreatedAt": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
   "storageBackupShareFailed": "Error al compartir copia: {error}",
-  "@storageBackupShareFailed": { "placeholders": { "error": { "type": "String" } } },
+  "@storageBackupShareFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "storageRestoreBackup": "Restaurar copia",
   "storageRestoreBackupSubtitle": "Restaura tus datos desde un archivo de copia de seguridad.",
   "storageAutoBackup": "Copia automática",
@@ -286,13 +376,30 @@
   "updateUpToDate": "Bloomee está actualizado",
   "updateViewPreRelease": "Ver la última versión preliminar",
   "updateCurrentVersion": "Versión actual: {curr} + {build}",
-  "@updateCurrentVersion": { "placeholders": { "curr": { "type": "String" }, "build": { "type": "String" } } },
+  "@updateCurrentVersion": {
+    "placeholders": {
+      "curr": {
+        "type": "String"
+      },
+      "build": {
+        "type": "String"
+      }
+    }
+  },
   "updateNewVersionAvailable": "Hay una nueva versión de Bloomee disponible",
   "updateVersion": "Versión: {ver}+{build}",
-  "@updateVersion": { "placeholders": { "ver": { "type": "String" }, "build": { "type": "String" } } },
+  "@updateVersion": {
+    "placeholders": {
+      "ver": {
+        "type": "String"
+      },
+      "build": {
+        "type": "String"
+      }
+    }
+  },
   "updateDownloadNow": "Descargar ahora",
   "updateChecking": "Comprobando disponibilidad de versiones...",
-
   "timerTitle": "Temporizador de apagado",
   "timerInterludeMessage": "La música se detendrá en…",
   "timerHours": "Horas",
@@ -303,14 +410,17 @@
   "timerGotIt": "Entendido",
   "timerSetTimeError": "Por favor, elige un tiempo",
   "timerStart": "Iniciar temporizador",
-
   "notificationsTitle": "Notificaciones",
   "recentsTitle": "Historial",
-
   "playlistByCreator": "por {creator}",
-  "@playlistByCreator": { "placeholders": { "creator": { "type": "String" } } },
+  "@playlistByCreator": {
+    "placeholders": {
+      "creator": {
+        "type": "String"
+      }
+    }
+  },
   "playlistYou": "Tú",
-
   "pluginManagerTitle": "Complementos",
   "pluginManagerEmpty": "No hay complementos instalados.\nToca + para añadir un archivo .bex.",
   "pluginManagerFilterAll": "Todos",
@@ -323,7 +433,13 @@
   "pluginManagerTooltipInstall": "Instalar complemento",
   "pluginManagerNoMatch": "Ningún complemento coincide con el filtro",
   "pluginManagerPickFailed": "Error al elegir archivo: {error}",
-  "@pluginManagerPickFailed": { "placeholders": { "error": { "type": "String" } } },
+  "@pluginManagerPickFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "pluginManagerInstalling": "Instalando complemento...",
   "pluginManagerTypeContentResolver": "Fuente de contenido",
   "pluginManagerTypeChartProvider": "Proveedor de listas de éxitos",
@@ -332,7 +448,13 @@
   "pluginManagerTypeContentImporter": "Importador",
   "pluginManagerDeleteTitle": "¿Eliminar complemento?",
   "pluginManagerDeleteMessage": "¿Seguro que quieres eliminar \"{name}\"? Se borrarán sus archivos.",
-  "@pluginManagerDeleteMessage": { "placeholders": { "name": { "type": "String" } } },
+  "@pluginManagerDeleteMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "pluginManagerDeleteAction": "Eliminar",
   "pluginManagerCancel": "Cancelar",
   "pluginManagerEnablePlugin": "Activar complemento",
@@ -349,34 +471,66 @@
   "pluginManagerDetailHomepage": "Sitio web",
   "pluginManagerDeleteStorageTitle": "¿Borrar datos del complemento?",
   "pluginManagerDeleteStorageMessage": "¿Quieres borrar también las claves API y ajustes de \"{name}\"?",
-  "@pluginManagerDeleteStorageMessage": { "placeholders": { "name": { "type": "String" } } },
+  "@pluginManagerDeleteStorageMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "pluginManagerDeleteStorageKeep": "Mantener datos",
   "pluginManagerDeleteStorageRemove": "Borrar datos",
-
   "segmentsSheetTitle": "Segmentos",
   "segmentsSheetEmpty": "No hay segmentos disponibles",
   "segmentsSheetUntitled": "Segmento sin título",
-
   "smartReplaceTitle": "Reemplazo inteligente",
   "smartReplaceSubtitle": "Elige una versión reproducible de «{title}» para actualizar sus referencias en las listas guardadas.",
-  "@smartReplaceSubtitle": { "placeholders": { "title": { "type": "String" } } },
+  "@smartReplaceSubtitle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "smartReplaceClose": "Cerrar",
   "smartReplaceNoMatch": "No se encontró reemplazo",
   "smartReplaceNoMatchSubtitle": "Ninguna de las fuentes de contenido activas encontró una coincidencia adecuada.",
   "smartReplaceBestMatch": "Mejor coincidencia",
   "smartReplaceSearchFailed": "Fallo en la búsqueda",
   "smartReplaceApplyFailed": "Fallo en el reemplazo: {error}",
-  "@smartReplaceApplyFailed": { "placeholders": { "error": { "type": "String" } } },
+  "@smartReplaceApplyFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "smartReplaceApplied": "Reemplazo aplicado{queue}.",
-  "@smartReplaceApplied": { "placeholders": { "queue": { "type": "String" } } },
+  "@smartReplaceApplied": {
+    "placeholders": {
+      "queue": {
+        "type": "String"
+      }
+    }
+  },
   "smartReplaceQueueUpdated": " y se actualizó la cola",
-
   "playerUnknownQueue": "Desconocido",
   "playerLiked": "{title} añadido a favoritos",
-  "@playerLiked": { "placeholders": { "title": { "type": "String" } } },
+  "@playerLiked": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "playerUnliked": "{title} eliminado de favoritos",
-  "@playerUnliked": { "placeholders": { "title": { "type": "String" } } },
-
+  "@playerUnliked": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "offlineNoDownloads": "No hay descargas",
   "offlineTitle": "Sin conexión",
   "offlineSearchHint": "Buscar en tus canciones...",
@@ -385,11 +539,15 @@
   "offlineSearchTooltip": "Buscar",
   "offlineOpenFailed": "No se pudo abrir esta pista. Prueba a actualizar las descargas.",
   "offlinePlayFailed": "No se pudo reproducir. Inténtalo de nuevo.",
-
   "albumViewTrackCount": "{count, plural, =1{1 pista} other{{count} pistas}}",
-  "@albumViewTrackCount": { "placeholders": { "count": { "type": "int" } } },
+  "@albumViewTrackCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "albumViewLoadFailed": "Fallo al cargar álbum",
-
   "aboutCraftingSubtitle": "Desarrollado para la música.",
   "aboutFollowGitHub": "Síguelo en GitHub",
   "aboutSendInquiry": "Consulta de negocios",
@@ -398,7 +556,6 @@
   "aboutTipButton": "Apoyar el proyecto",
   "aboutTipDesc": "Tu aportación ayuda a mejorar Bloomee.",
   "aboutGitHub": "GitHub",
-
   "songInfoSectionDetails": "Detalles de la canción",
   "songInfoSectionTechnical": "Información técnica",
   "songInfoSectionActions": "Acciones",
@@ -423,7 +580,6 @@
   "songInfoSearchTitle": "Buscar esta canción en Bloomee",
   "songInfoSearchArtist": "Buscar este artista en Bloomee",
   "songInfoSearchAlbum": "Buscar este álbum en Bloomee",
-
   "eqTitle": "Ecualizador",
   "chartNoItems": "No hay elementos en esta lista",
   "chartLoadFailed": "Fallo al cargar lista de éxitos",
@@ -438,11 +594,15 @@
   "chartStatPeak": "Mejor posición",
   "chartStatWeeks": "Semanas",
   "chartStatChange": "Cambio",
-
   "menuSharePreparing": "Preparando \"{title}\" para compartir.",
-  "@menuSharePreparing": { "placeholders": { "title": { "type": "String" } } },
+  "@menuSharePreparing": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "menuOpenLinkFailed": "No se pudo abrir el enlace",
-
   "localMusicFolders": "Carpetas de música",
   "localMusicRemoveFolder": "Quitar carpeta",
   "localMusicCloseSearch": "Cerrar búsqueda",
@@ -450,8 +610,13 @@
   "localMusicNoMusicFound": "No se encontró música local",
   "localMusicNoSearchResults": "Sin resultados para tu búsqueda.",
   "localMusicTrackCount": "{count, plural, =1{1 pista} other{{count} pistas}}",
-  "@localMusicTrackCount": { "placeholders": { "count": { "type": "int" } } },
-
+  "@localMusicTrackCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importSongsTitle": "Importar canciones",
   "importNoPluginsLoaded": "No hay complementos importadores cargados.\nInstala uno para importar desde servicios externos.",
   "importBloomeeFiles": "Importar archivos Bloomee",
@@ -468,13 +633,40 @@
   "importPasteUrlHint": "Pega la URL de una lista o álbum",
   "importAction": "Importar",
   "importTrackCount": "{count, plural, one{{count} pista} other{{count} pistas}}",
-  "@importTrackCount": { "placeholders": { "count": { "type": "int" } } },
+  "@importTrackCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importResolvingProgress": "Resolviendo pistas: {done} / {total}",
-  "@importResolvingProgress": { "placeholders": { "done": { "type": "int" }, "total": { "type": "int" } } },
+  "@importResolvingProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "importSaveTracks": "Guardar {count} pistas",
-  "@importSaveTracks": { "placeholders": { "count": { "type": "int" } } },
+  "@importSaveTracks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importTracksSaved": "Pistas guardadas: {count}",
-  "@importTracksSaved": { "placeholders": { "count": { "type": "int" } } },
+  "@importTracksSaved": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importDone": "Hecho",
   "importMore": "Importar más",
   "importUnknownError": "Error desconocido",
@@ -486,17 +678,39 @@
   "importErrorCannotHandleUrl": "Este complemento no soporta la URL proporcionada.",
   "importErrorUnexpectedResponse": "Respuesta inesperada del complemento.",
   "importErrorFailedToCheck": "Error al comprobar URL: {error}",
-  "@importErrorFailedToCheck": { "placeholders": { "error": { "type": "String" } } },
+  "@importErrorFailedToCheck": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "importErrorFailedToFetchInfo": "Error al obtener información: {error}",
-  "@importErrorFailedToFetchInfo": { "placeholders": { "error": { "type": "String" } } },
+  "@importErrorFailedToFetchInfo": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "importErrorFailedToFetchTracks": "Error al obtener pistas: {error}",
-  "@importErrorFailedToFetchTracks": { "placeholders": { "error": { "type": "String" } } },
+  "@importErrorFailedToFetchTracks": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "importErrorFailedToSave": "Error al guardar lista: {error}",
-  "@importErrorFailedToSave": { "placeholders": { "error": { "type": "String" } } },
-
+  "@importErrorFailedToSave": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "playlistPinToTop": "Fijar arriba",
   "playlistUnpin": "Desfijar",
-
   "snackbarInvalidFileFormat": "Formato de archivo no válido",
   "snackbarProcessingFile": "Procesando archivo...",
   "pluginManagerTabInstalled": "Instalados",
@@ -505,7 +719,6 @@
   "pluginManagerOutdatedManifest": "El complemento usa un manifiesto antiguo. Algunas funciones podrían fallar.",
   "pluginManagerStatusActive": "Activo",
   "pluginManagerStatusInactive": "Inactivo",
-
   "pluginRepositoryAddTitle": "Añadir repositorio",
   "pluginRepositoryAddSubtitle": "Introduce el enlace de un archivo JSON válido de un repositorio de complementos.",
   "pluginRepositoryAddAction": "Añadir repositorio",
@@ -516,11 +729,29 @@
   "pluginRepositoryNoDescription": "Sin descripción.",
   "pluginRepositoryUrlCopied": "URL copiada al portapapeles",
   "pluginRepositoryPluginsCount": "{count, plural, =1{1 complemento} other{{count} complementos}}",
-  "@pluginRepositoryPluginsCount": { "placeholders": { "count": { "type": "int" } } },
+  "@pluginRepositoryPluginsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "pluginRepositoryUpdatedOn": "Actualizado el {date}",
-  "@pluginRepositoryUpdatedOn": { "placeholders": { "date": { "type": "String" } } },
+  "@pluginRepositoryUpdatedOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "pluginRepositoryAvailableCount": "{count, plural, =1{1 complemento disponible} other{{count} complementos disponibles}}",
-  "@pluginRepositoryAvailableCount": { "placeholders": { "count": { "type": "int" } } },
+  "@pluginRepositoryAvailableCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "pluginRepositoryOutdatedManifest": "Manifiesto antiguo. Riesgo de errores.",
   "pluginRepositoryUnknownPublisher": "Editor desconocido",
   "pluginRepositoryActionRetry": "Reintentar",
@@ -530,18 +761,37 @@
   "pluginRepositoryActionUnavailable": "No disponible",
   "pluginRepositoryInstallFailed": "Fallo en la instalación.",
   "pluginRepositoryDownloadFailed": "Error al descargar {name}.",
-  "@pluginRepositoryDownloadFailed": { "placeholders": { "name": { "type": "String" } } },
+  "@pluginRepositoryDownloadFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "pluginRepositoryErrorLoad": "Fallo al cargar repositorios.",
   "pluginRepositoryErrorInvalid": "URL o archivo de repositorio no válido.",
   "pluginRepositoryErrorRemove": "Fallo al eliminar el repositorio.",
-
   "smartReplaceAppliedPlaylistsSummary": "{count, plural, =1{Reemplazado en 1 lista{queue}.} other{Reemplazado en {count} listas{queue}.}}",
-  "@smartReplaceAppliedPlaylistsSummary": { "placeholders": { "count": { "type": "int" }, "queue": { "type": "String" } } },
-
+  "@smartReplaceAppliedPlaylistsSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "queue": {
+        "type": "String"
+      }
+    }
+  },
   "lyricsSearchFieldLabel": "Buscar letras...",
   "lyricsSearchEmptyPrompt": "Escribe el nombre de una canción o de un artista para encontrar letras.",
   "lyricsSearchNoResults": "Sin letras para \"{query}\"",
-  "@lyricsSearchNoResults": { "placeholders": { "query": { "type": "String" } } },
+  "@lyricsSearchNoResults": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
   "lyricsSearchApplied": "Letra aplicada",
   "lyricsSearchFetchFailed": "Fallo al obtener letras",
   "lyricsSearchPreview": "Vista previa",
@@ -558,32 +808,59 @@
   "lyricsSettingsDeleteTitle": "Borrar letras guardadas",
   "lyricsSettingsDeleteSubtitle": "Elimina la letra guardada sin conexión",
   "lyricsSyncTapToReset": "Toca para restablecer",
-
   "upNextTitle": "A continuación",
   "upNextItemsInQueue": "{count, plural, =1{1 elemento en cola} other{{count} elementos en cola}}",
-  "@upNextItemsInQueue": { "placeholders": { "count": { "type": "int" } } },
+  "@upNextItemsInQueue": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "tooltipCopyToClipboard": "Copiar al portapapeles",
   "snackbarCopiedToClipboard": "Copiado al portapapeles",
   "tooltipSongInfo": "Info de la canción",
   "snackbarCannotDeletePlayingSong": "No se puede borrar la canción que suena",
-
   "playerLoopOff": "No repetir",
   "playerLoopOne": "Repetir una",
   "playerLoopAll": "Repetir todas",
-
   "snackbarOpeningAlbumPage": "Abriendo página original del álbum.",
-
   "updateAvailableBody": "Hay una nueva versión de Bloomee disponible.\n\nVersión: {ver}+{build}",
-  "@updateAvailableBody": { "placeholders": { "ver": { "type": "String" }, "build": { "type": "String" } } },
-
+  "@updateAvailableBody": {
+    "placeholders": {
+      "ver": {
+        "type": "String"
+      },
+      "build": {
+        "type": "String"
+      }
+    }
+  },
   "pluginSnackbarInstalled": "Complemento \"{id}\" instalado con éxito",
-  "@pluginSnackbarInstalled": { "placeholders": { "id": { "type": "String" } } },
+  "@pluginSnackbarInstalled": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
   "pluginSnackbarDeleted": "Complemento \"{id}\" eliminado con éxito",
-  "@pluginSnackbarDeleted": { "placeholders": { "id": { "type": "String" } } },
-
+  "@pluginSnackbarDeleted": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
   "pluginBootstrapTitle": "Configurando Bloomee",
   "pluginBootstrapProgress": "Configurando nuevo motor de complementos... {percent}%",
-  "@pluginBootstrapProgress": { "placeholders": { "percent": { "type": "int" } } },
+  "@pluginBootstrapProgress": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
   "pluginBootstrapHint": "Esto solo sucede una vez.",
   "backupSave": "Guardar copia de seguridad como JSON",
   "backupShare": "Compartir copia de seguridad JSON",
@@ -600,9 +877,33 @@
   "backupResetDetails": "Restablece todos los datos de la base de datos al iniciar de nuevo la aplicación. Los archivos de audio descargados y los archivos de complementos instalados permanecen en el dispositivo. Primero se creará una copia de recuperación privada.",
   "backupResetPending": "Restablecimiento programado. Cierra y vuelve a abrir Bloomee para completarlo.",
   "backupPreviewCounts": "Listas: {playlists} · Pistas: {tracks}",
-  "@backupPreviewCounts": {"placeholders": {"playlists": {"type": "int"}, "tracks": {"type": "int"}}},
+  "@backupPreviewCounts": {
+    "placeholders": {
+      "playlists": {
+        "type": "int"
+      },
+      "tracks": {
+        "type": "int"
+      }
+    }
+  },
   "backupImportResult": "Importación completada. Listas creadas: {playlists}; entradas de pistas añadidas: {tracks}; registros de historial añadidos: {history}; preferencias aplicadas: {settings}.",
-  "@backupImportResult": {"placeholders": {"playlists": {"type": "int"}, "tracks": {"type": "int"}, "history": {"type": "int"}, "settings": {"type": "int"}}},
+  "@backupImportResult": {
+    "placeholders": {
+      "playlists": {
+        "type": "int"
+      },
+      "tracks": {
+        "type": "int"
+      },
+      "history": {
+        "type": "int"
+      },
+      "settings": {
+        "type": "int"
+      }
+    }
+  },
   "backupRefreshFailed": "Los datos se han importado. Cierra y vuelve a abrir Bloomee para actualizar todas las preferencias.",
   "backupRecoveryCopies": "Copias de recuperación",
   "backupNoRecoveryCopies": "Aún no hay copias de recuperación.",
@@ -615,13 +916,43 @@
   "libraryRecoveryChooseSource": "Elige una base de datos conservada para analizarla. Tu biblioteca actual y los archivos originales se conservarán.",
   "libraryRecoveryNoSources": "No se encontraron bases de datos conservadas. Los archivos de audio por sí solos no permiten recuperar las listas a las que pertenecían.",
   "libraryRecoverySummary": "Se encontraron {tracks} pistas, {playlists} listas y {downloads} registros de descargas. Archivos no disponibles actualmente: {unavailable}; sus registros se conservarán.",
-  "@libraryRecoverySummary": {"placeholders": {"tracks": {"type": "int"}, "playlists": {"type": "int"}, "downloads": {"type": "int"}, "unavailable": {"type": "int"}}},
+  "@libraryRecoverySummary": {
+    "placeholders": {
+      "tracks": {
+        "type": "int"
+      },
+      "playlists": {
+        "type": "int"
+      },
+      "downloads": {
+        "type": "int"
+      },
+      "unavailable": {
+        "type": "int"
+      }
+    }
+  },
   "libraryRecoveryWarnings": "Referencias de listas dañadas que no se pudieron reconstruir a partir de esta copia: {broken}.",
-  "@libraryRecoveryWarnings": {"placeholders": {"broken": {"type": "int"}}},
+  "@libraryRecoveryWarnings": {
+    "placeholders": {
+      "broken": {
+        "type": "int"
+      }
+    }
+  },
   "libraryRecoveryMergeDetails": "La recuperación añade las pistas, las entradas de listas y los registros de descargas que faltan. Se conservan las listas, las asociaciones de archivos y los ajustes existentes. Primero se crea una copia de recuperación. Repite el proceso con otra copia conservada si contiene más elementos de tu biblioteca.",
   "libraryRecoveryMerge": "Combinar biblioteca recuperada",
   "libraryRecoveryComplete": "Recuperación completada. Entradas de listas añadidas: {entries}; registros de descargas añadidos: {downloads}.",
-  "@libraryRecoveryComplete": {"placeholders": {"entries": {"type": "int"}, "downloads": {"type": "int"}}},
+  "@libraryRecoveryComplete": {
+    "placeholders": {
+      "entries": {
+        "type": "int"
+      },
+      "downloads": {
+        "type": "int"
+      }
+    }
+  },
   "backupStartupFailed": "Bloomee no pudo iniciarse",
   "backupStartupFailedDetails": "El inicio se detuvo sin reparar ni reemplazar automáticamente tu base de datos. Cierra la aplicación y vuelve a intentarlo. Conserva los datos de la aplicación al informar de este error.",
   "lyricsTitle": "Letra",
@@ -653,7 +984,13 @@
   "changelogLatest": "Última",
   "changelogNext": "Próxima versión",
   "changelogVersion": "Versión {version}",
-  "@changelogVersion": {"placeholders": {"version": {"type": "String"}}},
+  "@changelogVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
   "pluginBootstrapIncomplete": "Configuración incompleta",
   "pluginBootstrapRetryBody": "No se pudieron instalar algunos complementos. Reinténtalo para completar la configuración.",
   "pluginBootstrapInternetTitle": "Se requiere conexión a internet",
@@ -675,7 +1012,13 @@
   "shortcutLiked": "Añadido a favoritos",
   "shortcutUnliked": "Eliminado de favoritos",
   "downloadFolderSelectFailed": "No se pudo seleccionar la carpeta de descargas: {error}",
-  "@downloadFolderSelectFailed": {"placeholders": {"error": {"type": "String"}}},
+  "@downloadFolderSelectFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "aboutVersionUnavailable": "Versión no disponible",
   "backupNewCopyDetails": "Crea listas independientes y combina los favoritos. Se conservan las listas existentes. También se importan los historiales y las preferencias seleccionados.",
   "changelogCurrent": "Actual",
@@ -804,7 +1147,13 @@
   "feedKindNotice": "Importante",
   "feedKindUpdate": "Actualización",
   "feedUpdateTitle": "Bloomee {version} está disponible",
-  "@feedUpdateTitle": {"placeholders": {"version": {"type": "String"}}},
+  "@feedUpdateTitle": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
   "feedUpdateBody": "Mira las novedades y descárgala.",
   "feedUpdateAction": "Ver actualización",
   "feedOpen": "Abrir",
@@ -818,5 +1167,61 @@
   "settingsNotificationsSubtitle": "Avisos de actualización, novedades y anuncios",
   "feedSection": "Novedades y anuncios",
   "feedOnHome": "Mostrar en Inicio",
-  "feedOnHomeSubtitle": "Una pequeña tarjeta con novedades y nuevas apps. Los avisos importantes siempre se muestran."
+  "feedOnHomeSubtitle": "Una pequeña tarjeta con novedades y nuevas apps. Los avisos importantes siempre se muestran.",
+  "playerSettingMusicHaptics": "Háptica musical",
+  "playerSettingMusicHapticsSubtitle": "Sincroniza la vibración con los ritmos y melodías de música local.",
+  "playerSettingMusicHapticsActive": "Activo",
+  "playerSettingMusicHapticsActiveSummary": "{mode} · {strength}%",
+  "hapticsTitle": "Háptica musical",
+  "hapticsEnabledTitle": "Vibrar con la música",
+  "hapticsEnabledSubtitle": "Analiza archivos locales en el dispositivo para vibrar en sincronía.",
+  "hapticsLocalOnlyNotice": "Funciona con archivos locales; las transmisiones en línea se omiten.",
+  "hapticsStatusAnalyzing": "Analizando pista actual...",
+  "hapticsStatusIdle": "Reproduce una pista local para sincronizar la vibración.",
+  "hapticsStatusUnsupported": "Transmisión en línea activa; la háptica funciona con archivos locales.",
+  "hapticsStatusError": "No se pudo decodificar este archivo para háptica.",
+  "hapticsStatusUnavailable": "No se detectó motor de vibración en este dispositivo.",
+  "hapticsStatusNoBeats": "No se detectaron ritmos destacados en esta pista.",
+  "hapticsStatusBeats": "{count} golpes detectados",
+  "hapticsStatusBeatsLevels": "{count} golpes detectados ({levels} niveles dinámicos)",
+  "hapticsStatusPhrases": "{count} frases melódicas detectadas",
+  "hapticsStatusPhrasesLevels": "{count} frases melódicas detectadas ({levels} niveles dinámicos)",
+  "hapticsSectionStyle": "Estilo y salida",
+  "hapticsFeelMode": "Estilo de vibración",
+  "hapticsFeelBeat": "Modo ritmo",
+  "hapticsFeelBeatDesc": "Impulsos rítmicos nítidos con separación limpia para percusión.",
+  "hapticsFeelMelody": "Modo melodía",
+  "hapticsFeelMelodyDesc": "Vibración continua que sigue notas sostenidas, voces y legato.",
+  "hapticsOutputMode": "Motor de salida",
+  "hapticsOutputMiHaptic": "MiHaptic HE (Dinámico)",
+  "hapticsOutputMiHapticReady": "Canal de hardware MiHaptic HE listo (frecuencia y curva).",
+  "hapticsOutputMiHapticFallback": "Onda Android multinivel (MiHaptic no disponible).",
+  "hapticsOutputContinuous": "Envolvente continua",
+  "hapticsOutputContinuousDesc": "Envolvente de amplitud suave y continua mediante Android Vibrator.",
+  "hapticsCurveMode": "Curva de intensidad",
+  "hapticsCurveLog": "Logarítmica",
+  "hapticsCurveLogDesc": "Curva perceptual: pasajes suaves delicados y picos potentes.",
+  "hapticsCurveLinear": "Lineal",
+  "hapticsCurveLinearDesc": "Salida proporcional directa con mayor presencia en golpes suaves.",
+  "hapticsSectionAnalysis": "Análisis de frecuencia",
+  "hapticsAnalysisMode": "Banda de análisis",
+  "hapticsModeAuto": "Adaptativo inteligente",
+  "hapticsModeAutoDesc": "Se adapta a mezclas suaves o ruidosas siguiendo ritmo y melodía.",
+  "hapticsModeBass": "Graves",
+  "hapticsModeVoice": "Rango vocal",
+  "hapticsModeBroad": "Espectro amplio",
+  "hapticsModeCustom": "Rango personalizado",
+  "hapticsBandRange": "{low} a {high} Hz",
+  "hapticsBandLow": "Frecuencia mínima (Hz)",
+  "hapticsBandHigh": "Frecuencia máxima (Hz)",
+  "hapticsBandError": "Usa de 40 a 8000 Hz con al menos 40 Hz de diferencia.",
+  "hapticsBandApply": "Aplicar rango",
+  "hapticsSectionTuning": "Ajuste fino",
+  "hapticsStrength": "Intensidad",
+  "hapticsFixedStrengthNote": "Motor de intensidad fija; el tiempo y la duración siguen activos.",
+  "hapticsSensitivity": "Sensibilidad",
+  "hapticsPulseLength": "Duración del pulso",
+  "hapticsSyncOffset": "Desfase de sincronía",
+  "hapticsTestVibration": "Probar vibración",
+  "hapticsResetDefaults": "Restablecer"
 }

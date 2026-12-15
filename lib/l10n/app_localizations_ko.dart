@@ -2327,4 +2327,184 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get feedOnHomeSubtitle => '소식과 새 앱을 작은 카드로 보여줍니다. 중요한 공지는 항상 표시됩니다.';
+
+  @override
+  String get playerSettingMusicHaptics => '음악 햅틱';
+
+  @override
+  String get playerSettingMusicHapticsSubtitle => '로컬 음악의 비트와 멜로디에 맞춰 진동을 동기화합니다.';
+
+  @override
+  String get playerSettingMusicHapticsActive => '활성';
+
+  @override
+  String playerSettingMusicHapticsActiveSummary(String mode, int strength) {
+    return '${mode} · ${strength}%';
+  }
+
+  @override
+  String get hapticsTitle => '음악 햅틱';
+
+  @override
+  String get hapticsEnabledTitle => '음악에 맞춰 진동';
+
+  @override
+  String get hapticsEnabledSubtitle => '기기에서 로컬 오디오를 분석해 리니어 모터를 실시간 동기화합니다.';
+
+  @override
+  String get hapticsLocalOnlyNotice => '로컬 오디오 파일에서 작동하며 온라인 스트림은 건너뜁니다.';
+
+  @override
+  String get hapticsStatusAnalyzing => '현재 트랙 분석 중...';
+
+  @override
+  String get hapticsStatusIdle => '로컬 트랙을 재생하면 햅틱 피드백이 동기화됩니다.';
+
+  @override
+  String get hapticsStatusUnsupported => '온라인 스트림 재생 중입니다. 로컬 파일에서 활성화됩니다.';
+
+  @override
+  String get hapticsStatusError => '햅틱용으로 이 오디오 파일을 디코딩할 수 없습니다.';
+
+  @override
+  String get hapticsStatusUnavailable => '이 기기에서 진동 모터를 찾을 수 없습니다.';
+
+  @override
+  String get hapticsStatusNoBeats => '이 트랙에서 뚜렷한 비트가 감지되지 않았습니다.';
+
+  @override
+  String hapticsStatusBeats(int count) {
+    return '감지된 비트: ${count}개';
+  }
+
+  @override
+  String hapticsStatusBeatsLevels(int count, int levels) {
+    return '감지된 비트: ${count}개 (${levels}단계 강도)';
+  }
+
+  @override
+  String hapticsStatusPhrases(int count) {
+    return '감지된 멜로디 구간: ${count}개';
+  }
+
+  @override
+  String hapticsStatusPhrasesLevels(int count, int levels) {
+    return '감지된 멜로디 구간: ${count}개 (${levels}단계 강도)';
+  }
+
+  @override
+  String get hapticsSectionStyle => '스타일 및 출력';
+
+  @override
+  String get hapticsFeelMode => '진동 스타일';
+
+  @override
+  String get hapticsFeelBeat => '비트 모드';
+
+  @override
+  String get hapticsFeelBeatDesc => '드럼과 리듬에 맞춘 또렷한 타격감과 깔끔한 여백을 제공합니다.';
+
+  @override
+  String get hapticsFeelMelody => '멜로디 모드';
+
+  @override
+  String get hapticsFeelMelodyDesc => '지속음, 보컬, 레가토 선율을 따라 부드럽게 연속 진동합니다.';
+
+  @override
+  String get hapticsOutputMode => '출력 엔진';
+
+  @override
+  String get hapticsOutputMiHaptic => 'MiHaptic HE (다이내믹)';
+
+  @override
+  String get hapticsOutputMiHapticReady => 'MiHaptic HE 하드웨어 채널 준비됨 (주파수 및 커브 지원).';
+
+  @override
+  String get hapticsOutputMiHapticFallback => '다단계 이중 변조 Android 파형 (MiHaptic 미지원).';
+
+  @override
+  String get hapticsOutputContinuous => '연속 엔벨로프';
+
+  @override
+  String get hapticsOutputContinuousDesc => 'Android 진동기를 통해 부드러운 연속 진폭 엔벨로프를 출력합니다.';
+
+  @override
+  String get hapticsCurveMode => '강도 커브';
+
+  @override
+  String get hapticsCurveLog => '로그';
+
+  @override
+  String get hapticsCurveLogDesc => '체감 특성에 맞춘 커브: 약한 구간은 섬세하고 강한 비트는 선명하게.';
+
+  @override
+  String get hapticsCurveLinear => '선형';
+
+  @override
+  String get hapticsCurveLinearDesc => '비례 출력으로 약한 비트에서도 존재감 있는 진동을 유지합니다.';
+
+  @override
+  String get hapticsSectionAnalysis => '주파수 분석';
+
+  @override
+  String get hapticsAnalysisMode => '분석 대역';
+
+  @override
+  String get hapticsModeAuto => '스마트 자동';
+
+  @override
+  String get hapticsModeAutoDesc => '조용한 곡과 복잡한 믹스에 자동 적응해 주요 비트와 멜로디를 추적.';
+
+  @override
+  String get hapticsModeBass => '저음 비트';
+
+  @override
+  String get hapticsModeVoice => '보컬 대역';
+
+  @override
+  String get hapticsModeBroad => '광대역';
+
+  @override
+  String get hapticsModeCustom => '사용자 지정';
+
+  @override
+  String hapticsBandRange(int low, int high) {
+    return '${low}~${high} Hz';
+  }
+
+  @override
+  String get hapticsBandLow => '최저 주파수 (Hz)';
+
+  @override
+  String get hapticsBandHigh => '최고 주파수 (Hz)';
+
+  @override
+  String get hapticsBandError => '40~8000 Hz 범위에서 최소 40 Hz 이상 차이를 두세요.';
+
+  @override
+  String get hapticsBandApply => '대역 적용';
+
+  @override
+  String get hapticsSectionTuning => '세부 조정';
+
+  @override
+  String get hapticsStrength => '진동 세기';
+
+  @override
+  String get hapticsFixedStrengthNote => '고정 강도 모터입니다. 펄스 길이와 싱크 오프셋은 계속 적용됩니다.';
+
+  @override
+  String get hapticsSensitivity => '감지 민감도';
+
+  @override
+  String get hapticsPulseLength => '펄스 길이';
+
+  @override
+  String get hapticsSyncOffset => '싱크 오프셋';
+
+  @override
+  String get hapticsTestVibration => '진동 테스트';
+
+  @override
+  String get hapticsResetDefaults => '기본값 복원';
 }

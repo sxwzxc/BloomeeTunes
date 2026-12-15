@@ -2418,4 +2418,184 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get feedOnHomeSubtitle =>
       'Haberler ve yeni uygulamalar için küçük bir kart. Önemli bildirimler her zaman görünür.';
+
+  @override
+  String get playerSettingMusicHaptics => 'Müzik Dokunsalı';
+
+  @override
+  String get playerSettingMusicHapticsSubtitle => 'Telefon titreşimini yerel müzik ritimleri ve melodiyle senkronize eder.';
+
+  @override
+  String get playerSettingMusicHapticsActive => 'Aktif';
+
+  @override
+  String playerSettingMusicHapticsActiveSummary(String mode, int strength) {
+    return '${mode} · ${strength}%';
+  }
+
+  @override
+  String get hapticsTitle => 'Müzik Dokunsalı';
+
+  @override
+  String get hapticsEnabledTitle => 'Müzikle Titreş';
+
+  @override
+  String get hapticsEnabledSubtitle => 'Yerel ses dosyalarını cihazda analiz edip motoru eşzamanlı sürer.';
+
+  @override
+  String get hapticsLocalOnlyNotice => 'Yerel ses dosyalarıyla çalışır; çevrimiçi akışlar atlanır.';
+
+  @override
+  String get hapticsStatusAnalyzing => 'Geçerli parça analiz ediliyor...';
+
+  @override
+  String get hapticsStatusIdle => 'Dokunsal geri bildirimi senkronize etmek için yerel bir parça çalın.';
+
+  @override
+  String get hapticsStatusUnsupported => 'Çevrimiçi akış etkin; dokunsal özellik yerel dosyalarda çalışır.';
+
+  @override
+  String get hapticsStatusError => 'Bu ses dosyası dokunsal analiz için çözümlenemedi.';
+
+  @override
+  String get hapticsStatusUnavailable => 'Bu cihazda titreşim motoru algılanmadı.';
+
+  @override
+  String get hapticsStatusNoBeats => 'Bu parçada belirgin ritim algılanmadı.';
+
+  @override
+  String hapticsStatusBeats(int count) {
+    return '${count} vuruş algılandı';
+  }
+
+  @override
+  String hapticsStatusBeatsLevels(int count, int levels) {
+    return '${count} vuruş algılandı (${levels} dinamik seviye)';
+  }
+
+  @override
+  String hapticsStatusPhrases(int count) {
+    return '${count} melodi cümlesi algılandı';
+  }
+
+  @override
+  String hapticsStatusPhrasesLevels(int count, int levels) {
+    return '${count} melodi cümlesi algılandı (${levels} dinamik seviye)';
+  }
+
+  @override
+  String get hapticsSectionStyle => 'Stil ve Çıkış';
+
+  @override
+  String get hapticsFeelMode => 'Titreşim Stili';
+
+  @override
+  String get hapticsFeelBeat => 'Ritim Modu';
+
+  @override
+  String get hapticsFeelBeatDesc => 'Davul ve ritimler için net ayrışan keskin vuruşlar.';
+
+  @override
+  String get hapticsFeelMelody => 'Melodi Modu';
+
+  @override
+  String get hapticsFeelMelodyDesc => 'Uzayan notalar, vokaller ve legato cümleler boyunca akıcı titreşim.';
+
+  @override
+  String get hapticsOutputMode => 'Çıkış Motoru';
+
+  @override
+  String get hapticsOutputMiHaptic => 'MiHaptic HE (Dinamik)';
+
+  @override
+  String get hapticsOutputMiHapticReady => 'MiHaptic HE donanım kanalı hazır (frekans ve eğri).';
+
+  @override
+  String get hapticsOutputMiHapticFallback => 'Çok seviyeli Android dalga formu (MiHaptic kullanılamıyor).';
+
+  @override
+  String get hapticsOutputContinuous => 'Sürekli Zarf';
+
+  @override
+  String get hapticsOutputContinuousDesc => 'Android Vibrator üzerinden pürüzsüz sürekli genlik zarfı.';
+
+  @override
+  String get hapticsCurveMode => 'Yoğunluk Eğrisi';
+
+  @override
+  String get hapticsCurveLog => 'Logaritmik';
+
+  @override
+  String get hapticsCurveLogDesc => 'Algısal eğri: yumuşak pasajlarda narin, güçlü vuruşlarda belirgin.';
+
+  @override
+  String get hapticsCurveLinear => 'Doğrusal';
+
+  @override
+  String get hapticsCurveLinearDesc => 'Sessiz ritimlerde bile daha belirgin orantılı çıkış.';
+
+  @override
+  String get hapticsSectionAnalysis => 'Frekans Analizi';
+
+  @override
+  String get hapticsAnalysisMode => 'Analiz Bandı';
+
+  @override
+  String get hapticsModeAuto => 'Akıllı Uyarlamalı';
+
+  @override
+  String get hapticsModeAutoDesc => 'Sessiz ve yoğun mikslere uyum sağlayarak ana ritmi ve melodiyi izler.';
+
+  @override
+  String get hapticsModeBass => 'Bas Vuruşları';
+
+  @override
+  String get hapticsModeVoice => 'Vokal Aralığı';
+
+  @override
+  String get hapticsModeBroad => 'Geniş Spektrum';
+
+  @override
+  String get hapticsModeCustom => 'Özel Aralık';
+
+  @override
+  String hapticsBandRange(int low, int high) {
+    return '${low} - ${high} Hz';
+  }
+
+  @override
+  String get hapticsBandLow => 'Alt frekans (Hz)';
+
+  @override
+  String get hapticsBandHigh => 'Üst frekans (Hz)';
+
+  @override
+  String get hapticsBandError => 'Aralarında en az 40 Hz olacak şekilde 40 ile 8000 Hz arası girin.';
+
+  @override
+  String get hapticsBandApply => 'Aralığı Uygula';
+
+  @override
+  String get hapticsSectionTuning => 'İnce Ayar';
+
+  @override
+  String get hapticsStrength => 'Güç';
+
+  @override
+  String get hapticsFixedStrengthNote => 'Sabit güçlü motor; süre ve senkronizasyon ayarları hâlâ geçerlidir.';
+
+  @override
+  String get hapticsSensitivity => 'Hassasiyet';
+
+  @override
+  String get hapticsPulseLength => 'Darbe Süresi';
+
+  @override
+  String get hapticsSyncOffset => 'Senkronizasyon Sapması';
+
+  @override
+  String get hapticsTestVibration => 'Titreşimi Test Et';
+
+  @override
+  String get hapticsResetDefaults => 'Varsayılanlara Sıfırla';
 }

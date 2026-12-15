@@ -15,6 +15,8 @@ class SettingKeys {
   static const String autoPlay = "autoPlaySimilarItems";
   static const String autoResolveUnavailableTracks =
       "autoResolveUnavailableTracks";
+  static const String musicHapticsEnabled = "musicHapticsEnabled";
+  static const String musicHapticsConfig = "musicHapticsConfig";
 
   // ── Crossfade ───────────────────────────────────────────────────────────────
   /// Crossfade duration in seconds (0 = disabled). Stored as String.

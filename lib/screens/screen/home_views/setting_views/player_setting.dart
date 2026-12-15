@@ -5,6 +5,8 @@ import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/setting_shared_widgets.dart';
 import 'package:Bloomee/screens/screen/player_views/equalizer_view.dart';
+import 'package:Bloomee/screens/screen/player_views/music_haptics_view.dart';
+import 'package:Bloomee/services/player/music_haptics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
@@ -53,6 +55,8 @@ class PlayerSettings extends StatelessWidget {
             prev.autoResolveUnavailableTracks !=
                 curr.autoResolveUnavailableTracks ||
             prev.crossfadeDuration != curr.crossfadeDuration ||
+            prev.musicHapticsEnabled != curr.musicHapticsEnabled ||
+            prev.musicHapticsConfig != curr.musicHapticsConfig ||
             prev.eqEnabled != curr.eqEnabled ||
             prev.eqPreset != curr.eqPreset,
         builder: (context, state) {
@@ -115,6 +119,44 @@ class PlayerSettings extends StatelessWidget {
                           .setCrossfadeDuration(Duration(seconds: v));
                     },
                   ),
+                  if (MusicHaptics.isAndroid)
+                    FutureBuilder<bool>(
+                      future: MusicHaptics.available,
+                      builder: (context, snapshot) {
+                        if (snapshot.data != true) {
+                          return const SizedBox.shrink();
+                        }
+                        final haptics = state.musicHapticsConfig;
+                        final feelLabel =
+                            haptics.feelMode == MusicHapticsFeelMode.melody
+                                ? l10n.hapticsFeelMelody
+                                : l10n.hapticsFeelBeat;
+                        return Column(
+                          children: [
+                            const SettingDivider(),
+                            SettingNavTile(
+                              icon: MingCute.cellphone_vibration_line,
+                              title: l10n.playerSettingMusicHaptics,
+                              subtitle: haptics.enabled
+                                  ? l10n.playerSettingMusicHapticsActiveSummary(
+                                      feelLabel,
+                                      haptics.strengthPercent,
+                                    )
+                                  : l10n.playerSettingMusicHapticsSubtitle,
+                              badge: haptics.enabled
+                                  ? l10n.playerSettingMusicHapticsActive
+                                  : null,
+                              onTap: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const MusicHapticsView(),
+                                ),
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
                   const SettingDivider(),
                   SettingNavTile(
                     icon: Icons.equalizer_rounded,

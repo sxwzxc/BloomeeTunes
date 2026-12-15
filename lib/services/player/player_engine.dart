@@ -4,6 +4,8 @@ import 'dart:developer';
 import 'package:media_kit/media_kit.dart';
 import 'package:rxdart/rxdart.dart';
 
+import 'music_haptics.dart';
+
 enum EngineState { idle, loading, buffering, ready, completed, error }
 
 enum LoopMode { off, one, all }
@@ -104,6 +106,12 @@ class PlayerEngine {
   double _playerAVolume = 100.0;
   double _playerBVolume = 100.0;
   bool _hasMedia = false;
+  final _musicHaptics = MusicHaptics();
+  final BehaviorSubject<MusicHapticsConfig> _musicHapticsConfigSubject =
+      BehaviorSubject.seeded(MusicHapticsConfig.defaults);
+  bool _hapticsPauseRequested = false;
+  int _hapticsSeekEpoch = 0;
+  bool _hapticsSeeking = false;
 
   /// Last native error message per player. media_kit also reports errors mpv
   /// recovers from (e.g. a reconnected `tcp:` read), so a diagnostic only
@@ -223,6 +231,7 @@ class PlayerEngine {
         }
         _positionSubject.add(pos);
         _checkCrossfadeTrigger(pos);
+        _syncMusicHaptics();
       }),
       _activePlayerSubject.switchMap((p) => p.stream.duration).listen((d) {
         _durationSubject.add(d);
@@ -314,6 +323,7 @@ class PlayerEngine {
   void _triggerEngineFailure(String error) {
     if (_disposed || state == EngineState.error) return;
     _hasMedia = false;
+    _musicHaptics.setSource(null);
     _suppressIdleUntilMediaLoads = false;
     _playingSubject.add(false);
     _stateSubject.add(EngineState.error);
@@ -354,6 +364,7 @@ class PlayerEngine {
 
   void _handleCompletion() {
     if (_disposed || !_hasMedia || _loopMode == LoopMode.one) return;
+    _musicHaptics.suspend();
     _stateSubject.add(EngineState.completed);
     _completionController.add(null);
   }
@@ -379,6 +390,54 @@ class PlayerEngine {
     } else {
       _stateSubject.add(EngineState.loading);
     }
+    _syncMusicHaptics();
+  }
+
+  MusicHapticsConfig get musicHapticsConfig => _musicHapticsConfigSubject.value;
+  Stream<MusicHapticsConfig> get musicHapticsConfigStream =>
+      _musicHapticsConfigSubject.stream;
+
+  void setMusicHapticsConfig(MusicHapticsConfig config) {
+    if (_disposed) return;
+    final normalized = config.normalized();
+    _musicHaptics.setConfig(normalized);
+    _musicHapticsConfigSubject.add(normalized);
+    _syncMusicHaptics();
+  }
+
+  void setMusicHapticsEnabled(bool enabled) {
+    setMusicHapticsConfig(musicHapticsConfig.copyWith(enabled: enabled));
+  }
+
+  void previewMusicHaptics([MusicHapticsConfig? config]) {
+    if (_disposed) return;
+    _musicHaptics.preview(config ?? musicHapticsConfig);
+  }
+
+  void _setHapticSource(Uri uri, Map<String, String>? headers) {
+    _hapticsPauseRequested = false;
+    _hapticsSeeking = false;
+    _hapticsSeekEpoch++;
+    _musicHaptics.setSource(uri, headers: headers);
+    _syncMusicHaptics();
+  }
+
+  void _syncMusicHaptics() {
+    if (!MusicHaptics.isAndroid) return;
+    final player = _active.state;
+    if (_disposed ||
+        !_hasMedia ||
+        _switchingTrack ||
+        _hapticsPauseRequested ||
+        _hapticsSeeking ||
+        state != EngineState.ready ||
+        !player.playing ||
+        player.buffering ||
+        _userVolume == 0) {
+      _musicHaptics.suspend();
+      return;
+    }
+    _musicHaptics.sync(player.position, player.rate);
   }
 
   EngineState get state => _stateSubject.value;
@@ -401,6 +460,7 @@ class PlayerEngine {
 
   void setLoadingState() {
     if (_disposed) return;
+    _musicHaptics.setSource(null);
     _suppressIdleUntilMediaLoads = true;
     _stateSubject.add(EngineState.loading);
   }
@@ -441,6 +501,7 @@ class PlayerEngine {
       // when it becomes active (after _swapActivePlayer in crossfade paths).
       if (_eqEnabled) await _applyEqualizerToPlayer(_active);
       _deriveState();
+      _setHapticSource(uri, httpHeaders);
       return EngineSuccess();
     } catch (e) {
       if (_generation != gen) return EngineCanceled();
@@ -504,6 +565,7 @@ class PlayerEngine {
       _hasMedia = true;
 
       _swapActivePlayer();
+      _setHapticSource(nextUri, nextHeaders);
       // FIX M-09: Apply EQ to the newly active player after swap.
       if (_eqEnabled) await _applyEqualizerToPlayer(_active);
 
@@ -572,6 +634,7 @@ class PlayerEngine {
       _hasMedia = true;
 
       _swapActivePlayer();
+      _setHapticSource(nextUri, nextHeaders);
       // FIX M-09: Apply EQ to the new active player immediately after swap.
       if (_eqEnabled) await _applyEqualizerToPlayer(_active);
 
@@ -613,6 +676,7 @@ class PlayerEngine {
 
   void fadeOutActive(Duration duration) {
     if (_disposed) return;
+    _musicHaptics.setSource(null);
     final player = _active;
     if (!player.state.playing) {
       _stopPlayer(player);
@@ -636,6 +700,7 @@ class PlayerEngine {
 
   Future<void> stop({bool keepLoadingState = false}) async {
     if (_disposed) return;
+    _musicHaptics.setSource(null);
     _switchingTrack = false;
     _lastPlaybackPosition = Duration.zero;
     ++_generation;
@@ -675,11 +740,14 @@ class PlayerEngine {
 
   Future<void> play() async {
     if (_disposed) return;
+    _hapticsPauseRequested = false;
     await _active.play();
   }
 
   Future<void> pause() async {
     if (_disposed) return;
+    _hapticsPauseRequested = true;
+    _musicHaptics.suspend();
     await _active.pause();
   }
 
@@ -691,12 +759,20 @@ class PlayerEngine {
         milliseconds:
             position.inMilliseconds.clamp(0, actualDuration.inMilliseconds));
     _lastPlaybackPosition = clamped;
-    await _active.seek(clamped);
+    final epoch = ++_hapticsSeekEpoch;
+    _hapticsSeeking = true;
+    _musicHaptics.suspend();
+    try {
+      await _active.seek(clamped);
+    } finally {
+      if (_hapticsSeekEpoch == epoch) _hapticsSeeking = false;
+    }
   }
 
   Future<void> setVolume(double value) async {
     if (_disposed) return;
     _userVolume = value.clamp(0.0, 1.0);
+    _syncMusicHaptics();
     if (!_isTransitioning) {
       final vol = _userVolume * 100.0;
       await Future.wait([_playerA.setVolume(vol), _playerB.setVolume(vol)]);
@@ -707,6 +783,7 @@ class PlayerEngine {
   Future<void> setSpeed(double speed) async {
     if (_disposed) return;
     await _active.setRate(speed);
+    _syncMusicHaptics();
     _speedSubject.add(speed);
   }
 
@@ -898,6 +975,8 @@ class PlayerEngine {
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
+    _musicHaptics.setEnabled(false);
+    _musicHaptics.setSource(null);
     ++_generation;
 
     _oldPlayerFader.dispose();
@@ -925,5 +1004,6 @@ class PlayerEngine {
     await _errorController.close();
     await _eqEnabledSubject.close();
     await _eqBandGainsSubject.close();
+    await _musicHapticsConfigSubject.close();
   }
 }

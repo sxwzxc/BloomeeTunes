@@ -4,6 +4,7 @@ import 'dart:developer';
 import 'package:Bloomee/core/constants/setting_keys.dart';
 import 'package:Bloomee/core/constants/cache_keys.dart';
 import 'package:Bloomee/repository/bloomee/settings_repository.dart';
+import 'package:Bloomee/services/player/music_haptics.dart';
 import 'package:Bloomee/services/player/stream_quality_selector.dart';
 import 'package:Bloomee/utils/country_info.dart';
 import 'package:equatable/equatable.dart';
@@ -173,6 +174,16 @@ class SettingsCubit extends Cubit<SettingsState> {
             defaultValue: ''),
         SettingKeys.suggestionPluginId,
       ),
+      // [26] musicHapticsEnabled (device-local).
+      _readSetting(
+        () => _settingsRepo.getSettingBool(SettingKeys.musicHapticsEnabled),
+        SettingKeys.musicHapticsEnabled,
+      ),
+      // [27] musicHapticsConfig (device-local JSON).
+      _readSetting(
+        () => _settingsRepo.getSettingStr(SettingKeys.musicHapticsConfig),
+        SettingKeys.musicHapticsConfig,
+      ),
     ]);
 
     // Normalize stream quality labels.
@@ -284,6 +295,11 @@ class SettingsCubit extends Cubit<SettingsState> {
       resolverPriority: resolverPriority,
       lyricsPriority: lyricsPriority,
       suggestionPluginId: (results[25] as String?) ?? '',
+      musicHapticsEnabled: (results[26] as bool?) ?? false,
+      musicHapticsConfig: MusicHapticsConfig.fromJson(
+        results[27] as String?,
+        fallbackEnabled: (results[26] as bool?) ?? false,
+      ).copyWith(enabled: (results[26] as bool?) ?? false),
     ));
   }
 
@@ -335,6 +351,28 @@ class SettingsCubit extends Cubit<SettingsState> {
   Future<void> setAutoPlay(bool v) async {
     await _settingsRepo.putSettingBool(SettingKeys.autoPlay, v);
     emit(state.copyWith(autoPlay: v));
+  }
+
+  void setMusicHapticsEnabled(bool enabled) {
+    setMusicHapticsConfig(state.musicHapticsConfig.copyWith(enabled: enabled));
+  }
+
+  void setMusicHapticsConfig(MusicHapticsConfig config) {
+    final normalized = config.normalized();
+    _settingsRepo.putSettingBool(
+        SettingKeys.musicHapticsEnabled, normalized.enabled);
+    _settingsRepo.putSettingStr(
+        SettingKeys.musicHapticsConfig, normalized.toJson());
+    emit(state.copyWith(
+      musicHapticsEnabled: normalized.enabled,
+      musicHapticsConfig: normalized,
+    ));
+  }
+
+  void resetMusicHapticsConfig() {
+    setMusicHapticsConfig(
+      MusicHapticsConfig.defaults.copyWith(enabled: state.musicHapticsEnabled),
+    );
   }
 
   Future<void> setAutoResolveUnavailableTracks(bool v) async {

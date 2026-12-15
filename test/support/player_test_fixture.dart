@@ -1,6 +1,7 @@
 import 'package:Bloomee/core/adapters/track_adapter.dart';
 import 'package:Bloomee/core/models/exported.dart' hide MediaItem;
 import 'package:Bloomee/services/bloomee_player.dart';
+import 'package:Bloomee/services/player/music_haptics.dart';
 import 'package:Bloomee/services/player/player_engine.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:rxdart/rxdart.dart';
@@ -25,6 +26,11 @@ class TestPlayerEngine implements PlayerEngine {
   Stream<EngineState> get stateStream => Stream.value(EngineState.ready);
   @override
   Stream<double> get volumeStream => Stream.value(0.7);
+  @override
+  MusicHapticsConfig get musicHapticsConfig => MusicHapticsConfig.defaults;
+  @override
+  Stream<MusicHapticsConfig> get musicHapticsConfigStream =>
+      Stream.value(MusicHapticsConfig.defaults);
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

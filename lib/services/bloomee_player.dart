@@ -13,6 +13,7 @@ import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:Bloomee/services/db/db_provider.dart';
 import 'package:Bloomee/services/db/dao/settings_dao.dart';
 import 'package:Bloomee/services/player/media_resolver_service.dart';
+import 'package:Bloomee/services/player/music_haptics.dart';
 import 'package:Bloomee/services/player/player_engine.dart';
 import 'package:Bloomee/services/player/player_error_handler.dart';
 import 'package:Bloomee/services/player/queue_manager.dart';
@@ -296,6 +297,17 @@ class BloomeeMusicPlayer extends BaseAudioHandler
       engine.crossfadeDuration =
           Duration(seconds: int.tryParse(cfStr ?? '0') ?? 0);
 
+      final hapticsEnabled =
+          await dao.getSettingBool(SettingKeys.musicHapticsEnabled) ?? false;
+      final hapticsJson =
+          await dao.getSettingStr(SettingKeys.musicHapticsConfig);
+      engine.setMusicHapticsConfig(
+        MusicHapticsConfig.fromJson(
+          hapticsJson,
+          fallbackEnabled: hapticsEnabled,
+        ).copyWith(enabled: hapticsEnabled),
+      );
+
       final eqSource = await dao.getSettingStr(SettingKeys.eqSource);
       if (eqSource == EqSourceValues.device) {
         // Device EQ mode: in-app EQ must stay off.
@@ -578,6 +590,14 @@ class BloomeeMusicPlayer extends BaseAudioHandler
 
   void setCrossfadeDuration(Duration duration) {
     engine.crossfadeDuration = duration;
+  }
+
+  void setMusicHapticsConfig(MusicHapticsConfig config) {
+    engine.setMusicHapticsConfig(config);
+  }
+
+  void setMusicHapticsEnabled(bool enabled) {
+    engine.setMusicHapticsEnabled(enabled);
   }
 
   Future<void> shuffle(bool enabled) async {

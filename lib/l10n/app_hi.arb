@@ -1,6 +1,5 @@
 {
   "@@locale": "hi",
-
   "onboardingTitle": "Bloomee में आपका स्वागत है",
   "onboardingSubtitle": "आइए आपकी भाषा और क्षेत्र सेट करें।",
   "continueButton": "आगे बढ़ें",
@@ -9,7 +8,6 @@
   "navSearch": "खोजें",
   "navLocal": "लोकल",
   "navOffline": "ऑफ़लाइन",
-
   "playerEnjoyingFrom": "यहाँ से सुन रहे हैं",
   "playerPlayWithMix": "ऑटो-मिक्स प्ले",
   "playerPlayNext": "अगला चलाएँ",
@@ -24,7 +22,13 @@
   "localMusicAddFolder": "म्यूज़िक फ़ोल्डर जोड़ें",
   "localMusicScanNow": "अभी स्कैन करें",
   "localMusicScanFailed": "स्कैन विफल: {message}",
-  "@localMusicScanFailed": { "placeholders": { "message": { "type": "String" } } },
+  "@localMusicScanFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
   "localMusicScanning": "ऑडियो फ़ाइलों के लिए डिवाइस को स्कैन किया जा रहा है...",
   "localMusicShuffle": "शफ़ल",
   "localMusicPlayAll": "सभी चलाएँ",
@@ -38,19 +42,32 @@
   "buttonLater": "बाद में",
   "buttonInfo": "जानकारी",
   "buttonMore": "और विकल्प",
-
   "dialogDeleteTrack": "ट्रैक हटाएँ",
   "dialogDeleteTrackMessage": "क्या आप वाकई \"{title}\" को अपने डिवाइस से हटाना चाहते हैं? यह कार्रवाई वापस नहीं ली जा सकेगी।",
-  "@dialogDeleteTrackMessage": { "placeholders": { "title": { "type": "String" } } },
+  "@dialogDeleteTrackMessage": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "dialogDeleteTrackLinkedPlaylists": "यह ट्रैक यहाँ से भी हटा दिया जाएगा:",
   "dialogDontAskAgain": "मुझसे दोबारा न पूछें",
   "dialogUpdateAvailable": "अपडेट उपलब्ध है",
   "dialogUpdateNow": "अभी अपडेट करें",
   "dialogDownloadPlaylist": "प्लेलिस्ट डाउनलोड करें",
   "dialogDownloadPlaylistMessage": "क्या आप \"{title}\" से {count} गाने डाउनलोड करना चाहते हैं? इससे वे डाउनलोड कतार में जुड़ जाएँगे।",
-  "@dialogDownloadPlaylistMessage": { "placeholders": { "count": { "type": "int" }, "title": { "type": "String" } } },
+  "@dialogDownloadPlaylistMessage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "dialogDownloadAll": "सभी डाउनलोड करें",
-
   "playlistEdit": "प्लेलिस्ट संपादित करें",
   "playlistShareFile": "फ़ाइल शेयर करें",
   "playlistExportFile": "फ़ाइल एक्सपोर्ट करें",
@@ -69,11 +86,25 @@
   "createPlaylistDialogNameHint": "समर वाइब्स",
   "createPlaylistDialogCreate": "बनाएँ",
   "playlistSongCount": "{count, plural, one{{count} गाना} other{{count} गाने}}",
-  "@playlistSongCount": { "placeholders": { "count": { "type": "int" } } },
+  "@playlistSongCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "playlistRemovedTrack": "{playlist} से {title} हटा दिया गया",
-  "@playlistRemovedTrack": { "placeholders": { "title": { "type": "String" }, "playlist": { "type": "String" } } },
+  "@playlistRemovedTrack": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "playlist": {
+        "type": "String"
+      }
+    }
+  },
   "playlistFailedToLoad": "प्लेलिस्ट लोड करने में विफल",
-
   "settingsTitle": "सेटिंग्स",
   "settingsPlugins": "प्लगइन्स",
   "settingsPluginsSubtitle": "प्लगइन्स इंस्टॉल, लोड और मैनेज करें।",
@@ -107,30 +138,64 @@
   "settingsHomeScreen": "होम स्क्रीन",
   "settingsChartVisibility": "चार्ट दिखाएँ",
   "dialogAddingToDownloadQueue": "डाउनलोड कतार में जोड़ा जा रहा है...",
-
   "emptyNoInternet": "कोई इंटरनेट कनेक्शन नहीं!",
   "emptyNoContentPlugin": "कोई कंटेंट प्लगइन मौजूद नहीं है। प्लगइन मैनेजर से एक कंटेंट रिज़ॉल्वर इंस्टॉल करें।",
   "emptyRefreshingSource": "डिस्कवर सोर्स को रीफ्रेश किया जा रहा है... पुराना सोर्स अब उपलब्ध नहीं है।",
   "emptyNoTracks": "कोई गाना मौजूद नहीं है",
   "emptyNoResults": "कोई परिणाम नहीं मिला",
-
   "snackbarDeletedTrack": "\"{title}\" हटा दिया गया",
-  "@snackbarDeletedTrack": { "placeholders": { "title": { "type": "String" } } },
+  "@snackbarDeletedTrack": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "snackbarDeleteFailed": "\"{title}\" हटाने में विफल",
-  "@snackbarDeleteFailed": { "placeholders": { "title": { "type": "String" } } },
+  "@snackbarDeleteFailed": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "snackbarAddedToNextQueue": "कतार में आगे जोड़ा गया",
   "snackbarAddedToQueue": "कतार में जोड़ा गया",
   "snackbarAddedToLiked": "{title} को पसंदीदा में जोड़ा गया!!",
-  "@snackbarAddedToLiked": { "placeholders": { "title": { "type": "String" } } },
+  "@snackbarAddedToLiked": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "snackbarNowPlaying": "{name} चल रहा है",
-  "@snackbarNowPlaying": { "placeholders": { "name": { "type": "String" } } },
+  "@snackbarNowPlaying": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "snackbarPlaylistAddedToQueue": "{name} को कतार में जोड़ा गया",
-  "@snackbarPlaylistAddedToQueue": { "placeholders": { "name": { "type": "String" } } },
+  "@snackbarPlaylistAddedToQueue": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "snackbarPlaylistUpdated": "प्लेलिस्ट अपडेट हो गई!",
   "snackbarLinkCopied": "लिंक कॉपी किया गया",
   "snackbarCouldNotOpenLink": "लिंक नहीं खोला जा सका",
   "snackbarSongsAddedToQueue": "{count} गानों को डाउनलोड कतार में जोड़ा गया",
-  "@snackbarSongsAddedToQueue": { "placeholders": { "count": { "type": "int" } } },
+  "@snackbarSongsAddedToQueue": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "searchHintExplore": "आप क्या सुनना चाहते हैं?",
   "searchHintLibrary": "लाइब्रेरी में खोजें...",
   "searchHintPlaylists": "प्लेलिस्ट्स खोजें...",
@@ -145,17 +210,20 @@
   "searchAlbums": "एल्बम्स",
   "searchArtists": "कलाकार",
   "searchPlaylists": "प्लेलिस्ट्स",
-
   "exploreDiscover": "डिस्कवर",
   "exploreRecently": "हाल ही में बजाए गए",
   "exploreLastFmPicks": "Last.Fm पिक्स",
   "exploreFailedToLoad": "होम सेक्शन लोड नहीं हो पाया।",
-
   "libraryTitle": "लाइब्रेरी",
   "libraryEmptyState": "आपकी लाइब्रेरी एकदम सूनी है। अपनी पसंद के कुछ बेहतरीन गाने जोड़ें!",
   "libraryIn": "{playlistName} में",
-  "@libraryIn": { "placeholders": { "playlistName": { "type": "String" } } },
-
+  "@libraryIn": {
+    "placeholders": {
+      "playlistName": {
+        "type": "String"
+      }
+    }
+  },
   "menuAddToPlaylist": "प्लेलिस्ट में जोड़ें",
   "menuSmartReplace": "स्मार्ट रिप्लेस",
   "menuShare": "शेयर करें",
@@ -163,7 +231,6 @@
   "menuDownload": "डाउनलोड करें",
   "menuOpenOriginalLink": "मूल लिंक खोलें",
   "menuDeleteTrack": "हटाएँ",
-
   "tooltipRemoveFromLibrary": "लाइब्रेरी से हटाएँ",
   "tooltipSaveToLibrary": "लाइब्रेरी में सेव करें",
   "tooltipOpenOriginalLink": "मूल लिंक खोलें",
@@ -176,21 +243,18 @@
   "appuiNoChartsAvailable": "कोई चार्ट उपलब्ध नहीं है। कृपया कोई चार्ट प्रोवाइडर प्लगइन इंस्टॉल करें।",
   "appuiLoginToLastFm": "कृपया पहले Last.FM में लॉगिन करें।",
   "appuiShowInCarousel": "होम कैरोसेल में दिखाएँ।",
-
   "countrySettingTitle": "देश और भाषा",
   "countrySettingAutoDetect": "देश का स्वतः पता लगाएँ",
   "countrySettingAutoDetectSubtitle": "ऐप खुलने पर स्वचालित रूप से आपके देश की पहचान करेगा।",
   "countrySettingCountryLabel": "देश",
   "countrySettingLanguageLabel": "भाषा",
   "countrySettingSystemDefault": "सिस्टम डिफ़ॉल्ट",
-
   "downloadSettingTitle": "डाउनलोड्स",
   "downloadSettingQuality": "डाउनलोड क्वालिटी",
   "downloadSettingQualitySubtitle": "डाउनलोड होने वाले सभी गानों की डिफ़ॉल्ट ऑडियो क्वालिटी।",
   "downloadSettingFolder": "डाउनलोड फ़ोल्डर",
   "downloadSettingResetFolder": "डाउनलोड फ़ोल्डर रीसेट करें",
   "downloadSettingResetFolderSubtitle": "डिफ़ॉल्ट डाउनलोड पाथ को वापस सेट करें।",
-
   "lastfmTitle": "Last.FM",
   "lastfmScrobbleTracks": "ट्रैक्स स्क्रॉबल करें",
   "lastfmScrobbleTracksSubtitle": "बजाए गए गानों को अपनी Last.FM प्रोफ़ाइल पर सिंक करें।",
@@ -205,7 +269,6 @@
   "lastfmGetSession": "2. सेशन Key प्राप्त करें और सहेजें",
   "lastfmRemoveKeys": "Keys हटाएँ",
   "lastfmStartAuthFirst": "पहले प्रमाणीकरण शुरू करें, फिर ब्राउज़र में स्वीकृति दें।",
-
   "localSettingTitle": "लोकल ट्रैक्स",
   "localSettingAutoScan": "ऐप शुरू होने पर स्वतः स्कैन करें",
   "localSettingAutoScanSubtitle": "ऐप खुलने पर नए लोकल गानों के लिए अपने-आप स्कैन करेगा।",
@@ -215,7 +278,6 @@
   "localSettingScanNowSubtitle": "पूरी लाइब्रेरी को मैन्युअल रूप से स्कैन करें।",
   "localSettingNoFolders": "कोई फ़ोल्डर नहीं जुड़ा है। स्कैनिंग शुरू करने के लिए एक फ़ोल्डर जोड़ें।",
   "localSettingAddFolder": "फ़ोल्डर जोड़ें",
-
   "playerSettingTitle": "प्लेयर सेटिंग्स",
   "playerSettingStreamingHeader": "स्ट्रीमिंग",
   "playerSettingStreamQuality": "स्ट्रीमिंग क्वालिटी",
@@ -232,13 +294,24 @@
   "playerSettingCrossfadeOff": "बंद",
   "playerSettingCrossfadeInstant": "गाने तुरंत बदलेंगे",
   "playerSettingCrossfadeBlend": "गानों के बीच {seconds} सेकंड का ब्लेंड",
-  "@playerSettingCrossfadeBlend": { "placeholders": { "seconds": { "type": "int" } } },
+  "@playerSettingCrossfadeBlend": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "playerSettingEqualizer": "इक्वलाइज़र",
   "playerSettingEqualizerActive": "चालू",
   "playerSettingEqualizerActivePreset": "चालू — {preset} प्रीसेट",
-  "@playerSettingEqualizerActivePreset": { "placeholders": { "preset": { "type": "String" } } },
+  "@playerSettingEqualizerActivePreset": {
+    "placeholders": {
+      "preset": {
+        "type": "String"
+      }
+    }
+  },
   "playerSettingEqualizerSubtitle": "FFmpeg के ज़रिए 10-बैंड पैरामेट्रिक EQ।",
-
   "pluginDefaultsTitle": "प्लगइन डिफ़ॉल्ट्स",
   "pluginDefaultsDiscoverHeader": "डिस्कवर सोर्स",
   "pluginDefaultsNoResolver": "कोई कंटेंट रिज़ॉल्वर इंस्टॉल नहीं है। डिस्कवर सोर्स चुनने के लिए प्लगइन लोड करें।",
@@ -253,16 +326,33 @@
   "pluginDefaultsSuggestionsNone": "खोज सुझाव वाला कोई प्लगइन मौजूद नहीं है।",
   "pluginDefaultsSuggestionsHistoryOnlyTitle": "कोई नहीं",
   "pluginDefaultsSuggestionsHistoryOnlySubtitle": "केवल मेरी पुरानी खोज (History) का इस्तेमाल करें।",
-
   "storageSettingTitle": "स्टोरेज",
   "storageClearHistoryEvery": "हिस्ट्री कितने दिनों में साफ करें",
   "storageClearHistorySubtitle": "चुने गए समय के बाद सुनने की हिस्ट्री अपने-आप मिटा दी जाएगी।",
   "storageDays": "{count, plural, one{{count} दिन} other{{count} दिन}}",
-  "@storageDays": { "placeholders": { "count": { "type": "int" } } },
+  "@storageDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "storageBackupCreatedAt": "बैकअप {path} में बन गया है",
-  "@storageBackupCreatedAt": { "placeholders": { "path": { "type": "String" } } },
+  "@storageBackupCreatedAt": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
   "storageBackupShareFailed": "बैकअप शेयर करने में विफल: {error}",
-  "@storageBackupShareFailed": { "placeholders": { "error": { "type": "String" } } },
+  "@storageBackupShareFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "storageRestoreBackup": "बैकअप रीस्टोर करें",
   "storageRestoreBackupSubtitle": "किसी बैकअप फ़ाइल से अपनी सेटिंग्स और डेटा वापस लाएँ।",
   "storageAutoBackup": "ऑटो बैकअप",
@@ -286,13 +376,30 @@
   "updateUpToDate": "Bloomee🌸 पूरी तरह से अपडेटेड है!",
   "updateViewPreRelease": "नया प्री-रिलीज़ वर्शन देखें",
   "updateCurrentVersion": "वर्तमान वर्शन: {curr} + {build}",
-  "@updateCurrentVersion": { "placeholders": { "curr": { "type": "String" }, "build": { "type": "String" } } },
+  "@updateCurrentVersion": {
+    "placeholders": {
+      "curr": {
+        "type": "String"
+      },
+      "build": {
+        "type": "String"
+      }
+    }
+  },
   "updateNewVersionAvailable": "Bloomee🌸 का एक नया वर्शन उपलब्ध है!",
   "updateVersion": "वर्शन: {ver}+{build}",
-  "@updateVersion": { "placeholders": { "ver": { "type": "String" }, "build": { "type": "String" } } },
+  "@updateVersion": {
+    "placeholders": {
+      "ver": {
+        "type": "String"
+      },
+      "build": {
+        "type": "String"
+      }
+    }
+  },
   "updateDownloadNow": "अभी डाउनलोड करें",
   "updateChecking": "नए वर्शन की जाँच की जा रही है!",
-
   "timerTitle": "स्लीप टाइमर",
   "timerInterludeMessage": "कुछ ही देर में संगीत रुक जाएगा…",
   "timerHours": "घंटे",
@@ -303,14 +410,17 @@
   "timerGotIt": "समझ गया!",
   "timerSetTimeError": "कृपया एक समय सेट करें",
   "timerStart": "टाइमर शुरू करें",
-
   "notificationsTitle": "नोटिफ़िकेशन्स",
   "recentsTitle": "हिस्ट्री",
-
   "playlistByCreator": "{creator} के द्वारा",
-  "@playlistByCreator": { "placeholders": { "creator": { "type": "String" } } },
+  "@playlistByCreator": {
+    "placeholders": {
+      "creator": {
+        "type": "String"
+      }
+    }
+  },
   "playlistYou": "आप",
-
   "pluginManagerTitle": "प्लगइन्स",
   "pluginManagerEmpty": "कोई प्लगइन इंस्टॉल नहीं है।\n.bex फ़ाइल जोड़ने के लिए + पर टैप करें।",
   "pluginManagerFilterAll": "सभी",
@@ -323,7 +433,13 @@
   "pluginManagerTooltipInstall": "प्लगइन इंस्टॉल करें",
   "pluginManagerNoMatch": "इस फ़िल्टर से कोई प्लगइन मैच नहीं हुआ।",
   "pluginManagerPickFailed": "फ़ाइल चुनने में दिक्कत आई: {error}",
-  "@pluginManagerPickFailed": { "placeholders": { "error": { "type": "String" } } },
+  "@pluginManagerPickFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "pluginManagerInstalling": "प्लगइन इंस्टॉल हो रहा है...",
   "pluginManagerTypeContentResolver": "कंटेंट रिज़ॉल्वर",
   "pluginManagerTypeChartProvider": "चार्ट प्रदाता",
@@ -332,7 +448,13 @@
   "pluginManagerTypeContentImporter": "कंटेंट इम्पोर्टर",
   "pluginManagerDeleteTitle": "प्लगइन हटाएँ?",
   "pluginManagerDeleteMessage": "क्या आप वाकई \"{name}\" को हटाना चाहते हैं? यह इसकी फ़ाइलों को हमेशा के लिए मिटा देगा।",
-  "@pluginManagerDeleteMessage": { "placeholders": { "name": { "type": "String" } } },
+  "@pluginManagerDeleteMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "pluginManagerDeleteAction": "हटाएँ",
   "pluginManagerCancel": "रद्द करें",
   "pluginManagerEnablePlugin": "प्लगइन चालू करें",
@@ -349,34 +471,66 @@
   "pluginManagerDetailHomepage": "होमपेज",
   "pluginManagerDeleteStorageTitle": "प्लगइन डेटा भी हटाएँ?",
   "pluginManagerDeleteStorageMessage": "क्या \"{name}\" के लिए सेव की गई API कुंजियाँ और सेटिंग्स भी हटा दी जाएँ?",
-  "@pluginManagerDeleteStorageMessage": { "placeholders": { "name": { "type": "String" } } },
+  "@pluginManagerDeleteStorageMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "pluginManagerDeleteStorageKeep": "डेटा रखें",
   "pluginManagerDeleteStorageRemove": "डेटा हटाएँ",
-
   "segmentsSheetTitle": "सेगमेंट्स",
   "segmentsSheetEmpty": "कोई सेगमेंट उपलब्ध नहीं है",
   "segmentsSheetUntitled": "बिना नाम का सेगमेंट",
-
   "smartReplaceTitle": "स्मार्ट रिप्लेस",
   "smartReplaceSubtitle": "\"{title}\" की जगह चलने वाला कोई दूसरा ट्रैक चुनें और सेव की गई प्लेलिस्ट को अपडेट करें।",
-  "@smartReplaceSubtitle": { "placeholders": { "title": { "type": "String" } } },
+  "@smartReplaceSubtitle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "smartReplaceClose": "बंद करें",
   "smartReplaceNoMatch": "कोई विकल्प नहीं मिला",
   "smartReplaceNoMatchSubtitle": "किसी भी रिज़ॉल्वर प्लगइन को सही मैच नहीं मिला।",
   "smartReplaceBestMatch": "सर्वश्रेष्ठ मैच",
   "smartReplaceSearchFailed": "खोज विफल रही",
   "smartReplaceApplyFailed": "स्मार्ट रिप्लेस विफल: {error}",
-  "@smartReplaceApplyFailed": { "placeholders": { "error": { "type": "String" } } },
+  "@smartReplaceApplyFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "smartReplaceApplied": "नया गाना लागू किया गया{queue}।",
-  "@smartReplaceApplied": { "placeholders": { "queue": { "type": "String" } } },
+  "@smartReplaceApplied": {
+    "placeholders": {
+      "queue": {
+        "type": "String"
+      }
+    }
+  },
   "smartReplaceQueueUpdated": " और कतार अपडेट की गई",
-
   "playerUnknownQueue": "अज्ञात",
   "playerLiked": "{title} को पसंद किया गया!!",
-  "@playerLiked": { "placeholders": { "title": { "type": "String" } } },
+  "@playerLiked": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "playerUnliked": "{title} से पसंद हटाई गई!!",
-  "@playerUnliked": { "placeholders": { "title": { "type": "String" } } },
-
+  "@playerUnliked": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "offlineNoDownloads": "कोई गाना डाउनलोड नहीं है",
   "offlineTitle": "ऑफ़लाइन",
   "offlineSearchHint": "अपने गाने खोजें...",
@@ -385,11 +539,15 @@
   "offlineSearchTooltip": "खोजें",
   "offlineOpenFailed": "इस ऑफ़लाइन ट्रैक को नहीं खोला जा सका। कृपया डाउनलोड्स को रीफ्रेश करके देखें।",
   "offlinePlayFailed": "यह ऑफ़लाइन गाना नहीं चल पाया। कृपया दोबारा कोशिश करें।",
-
   "albumViewTrackCount": "{count, plural, one{{count} ट्रैक} other{{count} ट्रैक्स}}",
-  "@albumViewTrackCount": { "placeholders": { "count": { "type": "int" } } },
+  "@albumViewTrackCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "albumViewLoadFailed": "एल्बम लोड नहीं हो पाया",
-
   "aboutCraftingSubtitle": "कोड के ज़रिए संगीत पिरोना।",
   "aboutFollowGitHub": "GitHub पर फ़ॉलो करें",
   "aboutSendInquiry": "बिज़नेस के लिए संपर्क करें",
@@ -398,7 +556,6 @@
   "aboutTipButton": "मैं सहायता करना चाहता/चाहती हूँ",
   "aboutTipDesc": "Bloomee को और बेहतर बनाने में अपना योगदान दें।",
   "aboutGitHub": "GitHub",
-
   "songInfoSectionDetails": "गाने का विवरण",
   "songInfoSectionTechnical": "तकनीकी जानकारी",
   "songInfoSectionActions": "कार्रवाइयाँ",
@@ -423,7 +580,6 @@
   "songInfoSearchTitle": "Bloomee में यह गाना खोजें",
   "songInfoSearchArtist": "Bloomee में इस कलाकार को खोजें",
   "songInfoSearchAlbum": "Bloomee में इस एल्बम को खोजें",
-
   "eqTitle": "इक्वलाइज़र",
   "chartNoItems": "इस चार्ट में कोई गाना नहीं है",
   "chartLoadFailed": "चार्ट लोड करने में समस्या आई",
@@ -438,11 +594,15 @@
   "chartStatPeak": "शिखर (Peak)",
   "chartStatWeeks": "सप्ताह",
   "chartStatChange": "बदलाव",
-
   "menuSharePreparing": "{title} को शेयर करने के लिए तैयार किया जा रहा है।",
-  "@menuSharePreparing": { "placeholders": { "title": { "type": "String" } } },
+  "@menuSharePreparing": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "menuOpenLinkFailed": "लिंक नहीं खुल पाया",
-
   "localMusicFolders": "म्यूज़िक फ़ोल्डर्स",
   "localMusicRemoveFolder": "फ़ोल्डर हटाएँ",
   "localMusicCloseSearch": "खोज बंद करें",
@@ -450,8 +610,13 @@
   "localMusicNoMusicFound": "कोई लोकल गाना नहीं मिला",
   "localMusicNoSearchResults": "आपकी खोज से मिलता-जुलता कोई ट्रैक नहीं मिला।",
   "localMusicTrackCount": "{count, plural, one{{count} ट्रैक} other{{count} ट्रैक्स}}",
-  "@localMusicTrackCount": { "placeholders": { "count": { "type": "int" } } },
-
+  "@localMusicTrackCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importSongsTitle": "गाने इम्पोर्ट करें",
   "importNoPluginsLoaded": "कोई इम्पोर्टर प्लगइन मौजूद नहीं है।\nबाहरी जगहों से प्लेलिस्ट लाने के लिए पहले कोई इम्पोर्टर प्लगइन इंस्टॉल करें।",
   "importBloomeeFiles": "Bloomee फ़ाइलें इम्पोर्ट करें",
@@ -468,13 +633,40 @@
   "importPasteUrlHint": "इम्पोर्ट करने के लिए किसी प्लेलिस्ट या एल्बम का URL यहाँ पेस्ट करें",
   "importAction": "इम्पोर्ट करें",
   "importTrackCount": "{count} गाने",
-  "@importTrackCount": { "placeholders": { "count": { "type": "int" } } },
+  "@importTrackCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importResolvingProgress": "गानों को ढूँढा जा रहा है: {done} / {total}",
-  "@importResolvingProgress": { "placeholders": { "done": { "type": "int" }, "total": { "type": "int" } } },
+  "@importResolvingProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "importSaveTracks": "{count} गाने सेव करें",
-  "@importSaveTracks": { "placeholders": { "count": { "type": "int" } } },
+  "@importSaveTracks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importTracksSaved": "{count} गाने सेव हो गए!",
-  "@importTracksSaved": { "placeholders": { "count": { "type": "int" } } },
+  "@importTracksSaved": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importDone": "हो गया",
   "importMore": "और इम्पोर्ट करें",
   "importUnknownError": "कुछ अज्ञात समस्या आ गई",
@@ -486,17 +678,39 @@
   "importErrorCannotHandleUrl": "यह प्लगइन इस URL को सपोर्ट नहीं करता।",
   "importErrorUnexpectedResponse": "प्लगइन से सही जवाब नहीं मिला।",
   "importErrorFailedToCheck": "URL जाँचने में विफल: {error}",
-  "@importErrorFailedToCheck": { "placeholders": { "error": { "type": "String" } } },
+  "@importErrorFailedToCheck": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "importErrorFailedToFetchInfo": "कलेक्शन की जानकारी नहीं मिल पाई: {error}",
-  "@importErrorFailedToFetchInfo": { "placeholders": { "error": { "type": "String" } } },
+  "@importErrorFailedToFetchInfo": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "importErrorFailedToFetchTracks": "गाने नहीं मिल पाए: {error}",
-  "@importErrorFailedToFetchTracks": { "placeholders": { "error": { "type": "String" } } },
+  "@importErrorFailedToFetchTracks": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "importErrorFailedToSave": "प्लेलिस्ट सेव करने में विफल: {error}",
-  "@importErrorFailedToSave": { "placeholders": { "error": { "type": "String" } } },
-
+  "@importErrorFailedToSave": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "playlistPinToTop": "सबसे ऊपर पिन करें",
   "playlistUnpin": "अनपिन करें",
-
   "snackbarInvalidFileFormat": "फ़ाइल का फ़ॉर्मैट सही नहीं है",
   "snackbarProcessingFile": "फ़ाइल को प्रोसेस किया जा रहा है...",
   "pluginManagerTabInstalled": "इंस्टॉल किए गए",
@@ -505,7 +719,6 @@
   "pluginManagerOutdatedManifest": "यह प्लगइन बहुत पुराना है। कुछ फ़ीचर्स काम करना बंद कर सकते हैं। इसे अपडेट करने पर विचार करें।",
   "pluginManagerStatusActive": "चालू",
   "pluginManagerStatusInactive": "बंद",
-
   "pluginRepositoryAddTitle": "रिपॉज़िटरी जोड़ें",
   "pluginRepositoryAddSubtitle": "किसी सही प्लगइन रिपॉज़िटरी JSON फ़ाइल का URL डालें।",
   "pluginRepositoryAddAction": "रिपॉज़िटरी जोड़ें",
@@ -516,11 +729,29 @@
   "pluginRepositoryNoDescription": "कोई विवरण नहीं दिया गया है।",
   "pluginRepositoryUrlCopied": "रिपॉज़िटरी URL क्लिपबोर्ड पर कॉपी हो गया।",
   "pluginRepositoryPluginsCount": "{count, plural, one{{count} प्लगइन} other{{count} प्लगइन्स}}",
-  "@pluginRepositoryPluginsCount": { "placeholders": { "count": { "type": "int" } } },
+  "@pluginRepositoryPluginsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "pluginRepositoryUpdatedOn": "{date} को अपडेट हुआ",
-  "@pluginRepositoryUpdatedOn": { "placeholders": { "date": { "type": "String" } } },
+  "@pluginRepositoryUpdatedOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "pluginRepositoryAvailableCount": "{count, plural, one{{count} प्लगइन मौजूद} other{{count} प्लगइन्स मौजूद}}",
-  "@pluginRepositoryAvailableCount": { "placeholders": { "count": { "type": "int" } } },
+  "@pluginRepositoryAvailableCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "pluginRepositoryOutdatedManifest": "पुराना मैनिफेस्ट। फ़ीचर्स ठीक से काम नहीं कर सकते।",
   "pluginRepositoryUnknownPublisher": "प्रकाशक अज्ञात है",
   "pluginRepositoryActionRetry": "दोबारा कोशिश करें",
@@ -530,18 +761,37 @@
   "pluginRepositoryActionUnavailable": "उपलब्ध नहीं",
   "pluginRepositoryInstallFailed": "इंस्टॉलेशन पूरा नहीं हो सका।",
   "pluginRepositoryDownloadFailed": "{name} को डाउनलोड करने में समस्या आई।",
-  "@pluginRepositoryDownloadFailed": { "placeholders": { "name": { "type": "String" } } },
+  "@pluginRepositoryDownloadFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "pluginRepositoryErrorLoad": "रिपॉज़िटरीज़ लोड करने में विफल।",
   "pluginRepositoryErrorInvalid": "रिपॉज़िटरी URL या फ़ाइल सही नहीं है।",
   "pluginRepositoryErrorRemove": "रिपॉज़िटरी नहीं हटाई जा सकी।",
-
   "smartReplaceAppliedPlaylistsSummary": "{count, plural, one{{count} प्लेलिस्ट में गाना बदल दिया गया{queue}।} other{{count} प्लेलिस्ट्स में गाना बदल दिया गया{queue}।}}",
-  "@smartReplaceAppliedPlaylistsSummary": { "placeholders": { "count": { "type": "int" }, "queue": { "type": "String" } } },
-
+  "@smartReplaceAppliedPlaylistsSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "queue": {
+        "type": "String"
+      }
+    }
+  },
   "lyricsSearchFieldLabel": "लिरिक्स खोजें...",
   "lyricsSearchEmptyPrompt": "लिरिक्स खोजने के लिए गाने या कलाकार का नाम टाइप करें।",
   "lyricsSearchNoResults": "\"{query}\" के लिए कोई लिरिक्स नहीं मिले",
-  "@lyricsSearchNoResults": { "placeholders": { "query": { "type": "String" } } },
+  "@lyricsSearchNoResults": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
   "lyricsSearchApplied": "लिरिक्स सफलतापूर्वक सेट कर दिए गए हैं",
   "lyricsSearchFetchFailed": "लिरिक्स नहीं मिल पाए",
   "lyricsSearchPreview": "पूर्वावलोकन (Preview)",
@@ -558,32 +808,59 @@
   "lyricsSettingsDeleteTitle": "सेव किए गए लिरिक्स हटाएँ",
   "lyricsSettingsDeleteSubtitle": "ऑफ़लाइन लिरिक्स का डेटा हटा दें",
   "lyricsSyncTapToReset": "रीसेट करने के लिए टैप करें",
-
   "upNextTitle": "आगे क्या बजेगा",
   "upNextItemsInQueue": "{count, plural, =1{कतार में 1 गाना है} other{कतार में {count} गाने हैं}}",
-  "@upNextItemsInQueue": { "placeholders": { "count": { "type": "int" } } },
+  "@upNextItemsInQueue": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "tooltipCopyToClipboard": "क्लिपबोर्ड पर कॉपी करें",
   "snackbarCopiedToClipboard": "क्लिपबोर्ड पर कॉपी हो गया",
   "tooltipSongInfo": "गाने की जानकारी",
   "snackbarCannotDeletePlayingSong": "जो गाना अभी बज रहा है, उसे हटाया नहीं जा सकता",
-
   "playerLoopOff": "रिपीट बंद",
   "playerLoopOne": "यही गाना दोहराएँ",
   "playerLoopAll": "सभी दोहराएँ",
-
   "snackbarOpeningAlbumPage": "मूल एल्बम का पेज खोला जा रहा है।",
-
   "updateAvailableBody": "Bloomee🌸 का नया वर्शन आ गया है!\n\nवर्शन: {ver}+{build}",
-  "@updateAvailableBody": { "placeholders": { "ver": { "type": "String" }, "build": { "type": "String" } } },
-
+  "@updateAvailableBody": {
+    "placeholders": {
+      "ver": {
+        "type": "String"
+      },
+      "build": {
+        "type": "String"
+      }
+    }
+  },
   "pluginSnackbarInstalled": "प्लगइन \"{id}\" सफलतापूर्वक इंस्टॉल हो गया",
-  "@pluginSnackbarInstalled": { "placeholders": { "id": { "type": "String" } } },
+  "@pluginSnackbarInstalled": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
   "pluginSnackbarDeleted": "प्लगइन \"{id}\" सफलतापूर्वक हटा दिया गया",
-  "@pluginSnackbarDeleted": { "placeholders": { "id": { "type": "String" } } },
-
+  "@pluginSnackbarDeleted": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
   "pluginBootstrapTitle": "Bloomee को तैयार किया जा रहा है",
   "pluginBootstrapProgress": "नया प्लगइन इंजन सेट हो रहा है... {percent}%",
-  "@pluginBootstrapProgress": { "placeholders": { "percent": { "type": "int" } } },
+  "@pluginBootstrapProgress": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
   "pluginBootstrapHint": "ऐसा सिर्फ़ पहली बार होता है।",
   "backupSave": "बैकअप JSON के रूप में सहेजें",
   "backupShare": "JSON बैकअप साझा करें",
@@ -600,9 +877,33 @@
   "backupResetDetails": "ऐप अगली बार शुरू होने पर डेटाबेस का सारा डेटा रीसेट करें। डाउनलोड की गई ऑडियो फ़ाइलें और इंस्टॉल किए गए प्लगइन की फ़ाइलें डिवाइस पर रहेंगी। पहले एक निजी रिकवरी कॉपी बनाई जाएगी।",
   "backupResetPending": "रीसेट तय किया गया है। इसे पूरा करने के लिए Bloomee बंद करके फिर खोलें।",
   "backupPreviewCounts": "प्लेलिस्ट: {playlists} · गाने: {tracks}",
-  "@backupPreviewCounts": {"placeholders": {"playlists": {"type": "int"}, "tracks": {"type": "int"}}},
+  "@backupPreviewCounts": {
+    "placeholders": {
+      "playlists": {
+        "type": "int"
+      },
+      "tracks": {
+        "type": "int"
+      }
+    }
+  },
   "backupImportResult": "आयात पूरा हुआ। बनाई गई प्लेलिस्ट: {playlists}; जोड़ी गई गानों की प्रविष्टियाँ: {tracks}; जोड़े गए इतिहास रिकॉर्ड: {history}; लागू की गई सेटिंग: {settings}।",
-  "@backupImportResult": {"placeholders": {"playlists": {"type": "int"}, "tracks": {"type": "int"}, "history": {"type": "int"}, "settings": {"type": "int"}}},
+  "@backupImportResult": {
+    "placeholders": {
+      "playlists": {
+        "type": "int"
+      },
+      "tracks": {
+        "type": "int"
+      },
+      "history": {
+        "type": "int"
+      },
+      "settings": {
+        "type": "int"
+      }
+    }
+  },
   "backupRefreshFailed": "डेटा आयात हो गया है। सभी सेटिंग अपडेट करने के लिए Bloomee बंद करके फिर खोलें।",
   "backupRecoveryCopies": "रिकवरी कॉपी",
   "backupNoRecoveryCopies": "अभी कोई रिकवरी कॉपी नहीं है।",
@@ -615,13 +916,43 @@
   "libraryRecoveryChooseSource": "स्कैन करने के लिए बचा हुआ डेटाबेस चुनें। आपकी मौजूदा लाइब्रेरी और मूल फ़ाइलें सुरक्षित रहेंगी।",
   "libraryRecoveryNoSources": "कोई पुराना डेटाबेस नहीं मिला। केवल ऑडियो फ़ाइलों से यह पता नहीं चल सकता कि वे पहले किन प्लेलिस्ट में थीं।",
   "libraryRecoverySummary": "{tracks} गाने, {playlists} प्लेलिस्ट और {downloads} डाउनलोड रिकॉर्ड मिले। अभी अनुपलब्ध फ़ाइलें: {unavailable}; उनके रिकॉर्ड सुरक्षित रखे जाएँगे।",
-  "@libraryRecoverySummary": {"placeholders": {"tracks": {"type": "int"}, "playlists": {"type": "int"}, "downloads": {"type": "int"}, "unavailable": {"type": "int"}}},
+  "@libraryRecoverySummary": {
+    "placeholders": {
+      "tracks": {
+        "type": "int"
+      },
+      "playlists": {
+        "type": "int"
+      },
+      "downloads": {
+        "type": "int"
+      },
+      "unavailable": {
+        "type": "int"
+      }
+    }
+  },
   "libraryRecoveryWarnings": "इस कॉपी से दोबारा न बनाए जा सके टूटे हुए प्लेलिस्ट संदर्भ: {broken}।",
-  "@libraryRecoveryWarnings": {"placeholders": {"broken": {"type": "int"}}},
+  "@libraryRecoveryWarnings": {
+    "placeholders": {
+      "broken": {
+        "type": "int"
+      }
+    }
+  },
   "libraryRecoveryMergeDetails": "रिकवरी से छूटे हुए गाने, प्लेलिस्ट प्रविष्टियाँ और डाउनलोड रिकॉर्ड जुड़ते हैं। मौजूदा प्लेलिस्ट, फ़ाइलों के संबंध और सेटिंग सुरक्षित रहते हैं। पहले एक रिकवरी कॉपी बनाई जाती है। यदि किसी अन्य पुरानी कॉपी में आपकी लाइब्रेरी का और डेटा हो, तो उसके साथ यह प्रक्रिया दोहराएँ।",
   "libraryRecoveryMerge": "वापस मिली लाइब्रेरी को मिलाएँ",
   "libraryRecoveryComplete": "रिकवरी पूरी हुई। जोड़ी गई प्लेलिस्ट प्रविष्टियाँ: {entries}; डाउनलोड रिकॉर्ड: {downloads}।",
-  "@libraryRecoveryComplete": {"placeholders": {"entries": {"type": "int"}, "downloads": {"type": "int"}}},
+  "@libraryRecoveryComplete": {
+    "placeholders": {
+      "entries": {
+        "type": "int"
+      },
+      "downloads": {
+        "type": "int"
+      }
+    }
+  },
   "backupStartupFailed": "Bloomee शुरू नहीं हो सका",
   "backupStartupFailedDetails": "आपके डेटाबेस को अपने आप सुधारे या बदले बिना ऐप का शुरू होना रोक दिया गया। ऐप बंद करके फिर कोशिश करें। इस त्रुटि की रिपोर्ट करते समय ऐप का डेटा सुरक्षित रखें।",
   "lyricsTitle": "गाने के बोल",
@@ -653,7 +984,13 @@
   "changelogLatest": "नवीनतम",
   "changelogNext": "अगला संस्करण",
   "changelogVersion": "संस्करण {version}",
-  "@changelogVersion": {"placeholders": {"version": {"type": "String"}}},
+  "@changelogVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
   "pluginBootstrapIncomplete": "सेटअप अधूरा है",
   "pluginBootstrapRetryBody": "कुछ प्लगइन अभी इंस्टॉल नहीं हो सके। सेटअप पूरा करने के लिए फिर कोशिश करें।",
   "pluginBootstrapInternetTitle": "इंटरनेट आवश्यक है",
@@ -675,7 +1012,13 @@
   "shortcutLiked": "पसंदीदा में जोड़ा गया",
   "shortcutUnliked": "पसंदीदा से हटाया गया",
   "downloadFolderSelectFailed": "डाउनलोड फ़ोल्डर नहीं चुना जा सका: {error}",
-  "@downloadFolderSelectFailed": {"placeholders": {"error": {"type": "String"}}},
+  "@downloadFolderSelectFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "aboutVersionUnavailable": "संस्करण उपलब्ध नहीं है",
   "backupNewCopyDetails": "अलग प्लेलिस्ट बनाता है और पसंदीदा गाने मिलाता है। मौजूदा प्लेलिस्ट सुरक्षित रहती हैं। चुने गए इतिहास और सेटिंग भी आयात होते हैं।",
   "changelogCurrent": "वर्तमान",
@@ -804,7 +1147,13 @@
   "feedKindNotice": "ज़रूरी",
   "feedKindUpdate": "अपडेट",
   "feedUpdateTitle": "Bloomee {version} उपलब्ध है",
-  "@feedUpdateTitle": {"placeholders": {"version": {"type": "String"}}},
+  "@feedUpdateTitle": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
   "feedUpdateBody": "नया क्या है देखें और डाउनलोड करें।",
   "feedUpdateAction": "अपडेट देखें",
   "feedOpen": "खोलें",
@@ -818,5 +1167,61 @@
   "settingsNotificationsSubtitle": "अपडेट सूचनाएँ, समाचार और घोषणाएँ",
   "feedSection": "समाचार और घोषणाएँ",
   "feedOnHome": "होम पर दिखाएँ",
-  "feedOnHomeSubtitle": "समाचार और नए ऐप के लिए एक छोटा कार्ड। ज़रूरी सूचनाएँ हमेशा दिखती हैं।"
+  "feedOnHomeSubtitle": "समाचार और नए ऐप के लिए एक छोटा कार्ड। ज़रूरी सूचनाएँ हमेशा दिखती हैं।",
+  "playerSettingMusicHaptics": "म्यूज़िक हैप्टिक्स",
+  "playerSettingMusicHapticsSubtitle": "लोकल संगीत की बीट्स और धुन के साथ फ़ोन वाइब्रेशन सिंक करें।",
+  "playerSettingMusicHapticsActive": "सक्रिय",
+  "playerSettingMusicHapticsActiveSummary": "{mode} · {strength}%",
+  "hapticsTitle": "म्यूज़िक हैप्टिक्स",
+  "hapticsEnabledTitle": "संगीत के साथ वाइब्रेट करें",
+  "hapticsEnabledSubtitle": "डिवाइस पर लोकल ऑडियो का विश्लेषण करके मोटर को सिंक में चलाएँ।",
+  "hapticsLocalOnlyNotice": "लोकल ऑडियो फ़ाइलों के लिए काम करता है; ऑनलाइन स्ट्रीम छोड़ी जाती हैं।",
+  "hapticsStatusAnalyzing": "वर्तमान ट्रैक का विश्लेषण हो रहा है...",
+  "hapticsStatusIdle": "हैप्टिक फ़ीडबैक सिंक करने के लिए लोकल ट्रैक चलाएँ।",
+  "hapticsStatusUnsupported": "ऑनलाइन स्ट्रीम चल रही है; हैप्टिक्स लोकल फ़ाइलों पर चलता है।",
+  "hapticsStatusError": "हैप्टिक्स के लिए यह ऑडियो फ़ाइल डिकोड नहीं हो सकी।",
+  "hapticsStatusUnavailable": "इस डिवाइस पर कोई वाइब्रेशन मोटर नहीं मिला।",
+  "hapticsStatusNoBeats": "इस ट्रैक में कोई स्पष्ट बीट नहीं मिली।",
+  "hapticsStatusBeats": "{count} बीट्स मिलीं",
+  "hapticsStatusBeatsLevels": "{count} बीट्स मिलीं ({levels} डायनामिक स्तर)",
+  "hapticsStatusPhrases": "{count} मेलोडी खंड मिले",
+  "hapticsStatusPhrasesLevels": "{count} मेलोडी खंड मिले ({levels} डायनामिक स्तर)",
+  "hapticsSectionStyle": "शैली और आउटपुट",
+  "hapticsFeelMode": "वाइब्रेशन शैली",
+  "hapticsFeelBeat": "बीट मोड",
+  "hapticsFeelBeatDesc": "ड्रम और रिदम के लिए साफ़ अंतराल वाले सटीक झटके।",
+  "hapticsFeelMelody": "मेलोडी मोड",
+  "hapticsFeelMelodyDesc": "लंबे सुरों, आवाज़ और निरंतर धुन के साथ बहता हुआ वाइब्रेशन।",
+  "hapticsOutputMode": "आउटपुट इंजन",
+  "hapticsOutputMiHaptic": "MiHaptic HE (डायनामिक)",
+  "hapticsOutputMiHapticReady": "MiHaptic HE हार्डवेयर चैनल तैयार है (फ़्रीक्वेंसी व कर्व)।",
+  "hapticsOutputMiHapticFallback": "मल्टी-लेवल Android वेवफ़ॉर्म (MiHaptic उपलब्ध नहीं)।",
+  "hapticsOutputContinuous": "कंटीन्यूअस एनवेलप",
+  "hapticsOutputContinuousDesc": "Android Vibrator द्वारा सहज निरंतर एम्प्लिट्यूड एनवेलप।",
+  "hapticsCurveMode": "तीव्रता कर्व",
+  "hapticsCurveLog": "लॉगरिदमिक",
+  "hapticsCurveLogDesc": "संवेदनशील कर्व: हल्के स्वर कोमल और तेज़ बीट्स दमदार।",
+  "hapticsCurveLinear": "लीनियर",
+  "hapticsCurveLinearDesc": "सीधा आनुपातिक आउटपुट जिसमें हल्की बीट्स भी स्पष्ट रहती हैं।",
+  "hapticsSectionAnalysis": "फ़्रीक्वेंसी विश्लेषण",
+  "hapticsAnalysisMode": "विश्लेषण बैंड",
+  "hapticsModeAuto": "स्मार्ट अडैप्टिव",
+  "hapticsModeAutoDesc": "शांत व शोर वाले मिक्स के अनुकूल होकर मुख्य बीट और धुन पकड़ता है।",
+  "hapticsModeBass": "बेस बीट्स",
+  "hapticsModeVoice": "वॉइस रेंज",
+  "hapticsModeBroad": "ब्रॉड स्पेक्ट्रम",
+  "hapticsModeCustom": "कस्टम रेंज",
+  "hapticsBandRange": "{low} से {high} Hz",
+  "hapticsBandLow": "न्यूनतम फ़्रीक्वेंसी (Hz)",
+  "hapticsBandHigh": "अधिकतम फ़्रीक्वेंसी (Hz)",
+  "hapticsBandError": "40 से 8000 Hz दर्ज करें और कम से कम 40 Hz का अंतर रखें।",
+  "hapticsBandApply": "रेंज लागू करें",
+  "hapticsSectionTuning": "सूक्ष्म समायोजन",
+  "hapticsStrength": "तीव्रता",
+  "hapticsFixedStrengthNote": "फ़िक्स्ड-स्ट्रेंथ मोटर; अवधि और सिंक ऑफ़सेट अभी भी लागू होते हैं।",
+  "hapticsSensitivity": "संवेदनशीलता",
+  "hapticsPulseLength": "पल्स अवधि",
+  "hapticsSyncOffset": "सिंक ऑफ़सेट",
+  "hapticsTestVibration": "वाइब्रेशन जांचें",
+  "hapticsResetDefaults": "डिफ़ॉल्ट रीसेट करें"
 }
