@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:developer';
 
+import 'package:Bloomee/core/constants/app_features.dart';
 import 'package:Bloomee/core/constants/setting_keys.dart';
 import 'package:Bloomee/core/di/service_locator.dart';
 import 'package:Bloomee/services/db/dao/settings_dao.dart';
@@ -17,7 +18,7 @@ import 'package:path_provider/path_provider.dart';
 /// - Initialize platform path constants.
 /// - Open the Isar database via [DBProvider].
 /// - Schedule periodic DB maintenance tasks.
-/// - Wire the [ServiceLocator] and initialize the plugin system.
+/// - Wire the [ServiceLocator] and initialize plugins when enabled.
 Future<void> bootstrapApp() async {
   // Initialize flutter_rust_bridge before any Rust API call.
   await RustLib.init();
@@ -39,8 +40,9 @@ Future<void> bootstrapApp() async {
     log('Backup staging cleanup skipped', error: error, name: 'Bootstrap');
   }
 
-  // Ensure hosted repositories are persisted in settings (idempotent).
-  // Missing URLs are added, existing ones are left untouched.
+  // Local mode still needs the Rust library for audio metadata and scanning.
+  if (!onlineMusicEnabled) return;
+
   try {
     await PluginBootstrapService.ensureHostedRepositoriesPresent(
       repositoryService: ServiceLocator.pluginRepositoryService,
@@ -63,7 +65,7 @@ Future<void> bootstrapApp() async {
         error: e, stackTrace: stack, name: 'Bootstrap');
   }
 
-  // Auto-scan local music folders if enabled (fire-and-forget).
+  // In online mode the local music screen is not opened on startup.
   try {
     final settingsDao = SettingsDAO(DBProvider.db);
     final autoScan =

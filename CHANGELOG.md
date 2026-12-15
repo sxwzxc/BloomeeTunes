@@ -1,3 +1,16 @@
+## [3.1.4] - 2026-12-15
+
+### Added
+- **Music Haptics**: On Android, local tracks can vibrate the phone in time with the music. Player settings offer beat or melody style, strength, and output engine. Online streams are skipped, and the analysis stays on the device.
+
+### Changed
+- **Local playback by default**: Bloomee opens on Local Music. It does not fetch plugin repositories, install or update online plugins, or load existing plugins. Existing music and plugin files are left untouched.
+- **Online sources are opt-in**: Home, Search, online import, plugin settings, smart replace, metadata refresh, and online downloads are included when the app is built with `--dart-define=BLOOMEE_ONLINE_MUSIC=true`. Without that flag, Explore and Search open Local Music, and songs without a local file are not resolved through plugins.
+- **Local Music**: Opening Local Music refreshes the library when automatic scanning is on. With online sources off, navigation shows Library, Local, and Offline, and Settings is available from Local Music.
+
+### Developer Notes
+- Online features are gated by `BLOOMEE_ONLINE_MUSIC` in `lib/core/constants/app_features.dart`. Leave it unset for the local playback build.
+
 ## [3.1.2] - 2026-11-23
 
 ### Added

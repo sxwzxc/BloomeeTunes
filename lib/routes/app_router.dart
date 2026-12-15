@@ -1,3 +1,4 @@
+import 'package:Bloomee/core/constants/app_features.dart';
 import 'package:Bloomee/core/constants/route_paths.dart';
 import 'package:Bloomee/screens/widgets/global_footer.dart';
 import 'package:flutter/material.dart';
@@ -22,8 +23,17 @@ class AppRouter {
   static final globalRouterKey = GlobalKey<NavigatorState>();
 
   static final globalRouter = GoRouter(
-    initialLocation: '/Explore',
+    initialLocation: onlineMusicEnabled ? '/Explore' : '/LocalMusic',
     navigatorKey: globalRouterKey,
+    redirect: (context, state) {
+      if (onlineMusicEnabled) return null;
+      return switch (state.uri.pathSegments) {
+        ['Explore', ...] || ['Search', ...] => '/LocalMusic',
+        ['Library', RoutePaths.importMediaFromPlatforms] ||
+        ['Library', RoutePaths.importProcess] => '/Library',
+        _ => null,
+      };
+    },
     routes: [
       GoRoute(
         path: '/AddToPlaylist',

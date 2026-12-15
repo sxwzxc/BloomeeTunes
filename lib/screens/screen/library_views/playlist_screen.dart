@@ -10,6 +10,7 @@ import 'package:rxdart/rxdart.dart';
 import 'package:Bloomee/blocs/current_playlist/cubit/current_playlist_cubit.dart';
 import 'package:Bloomee/blocs/downloader/cubit/downloader_cubit.dart';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
+import 'package:Bloomee/core/constants/app_features.dart';
 import 'package:Bloomee/core/models/exported.dart';
 import 'package:Bloomee/core/models/media_playlist_model.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
@@ -419,9 +420,11 @@ class _PlaylistViewState extends State<PlaylistView> {
               onTap: isEmpty ? null : _shuffle,
             ),
             const SizedBox(width: 12),
-            _DownloadAction(
-              onDownload: isEmpty ? null : () => _handleDownload(context, l10n),
-            ),
+            if (onlineMusicEnabled)
+              _DownloadAction(
+                onDownload:
+                    isEmpty ? null : () => _handleDownload(context, l10n),
+              ),
             const SizedBox(width: 16),
             _PlaylistPlayButton(
               playlistTitle: title,

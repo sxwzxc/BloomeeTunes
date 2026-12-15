@@ -1,4 +1,5 @@
 // ignore_for_file: public_member_api_docs, sort_constructors_first
+import 'package:Bloomee/core/constants/app_features.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/about.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/appui_setting.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/local_music_setting.dart';
@@ -52,26 +53,27 @@ class SettingsView extends StatelessWidget {
               // ── Group 1: Core App & Plugins ──
               _SettingsSection(
                 children: [
-                  _SettingsTile(
-                    title: AppLocalizations.of(context)!.settingsPlugins,
-                    subtitle:
-                        AppLocalizations.of(context)!.settingsPluginsSubtitle,
-                    icon: MingCute.plugin_2_fill,
-                    iconColor: Default_Theme.accentColor2,
-                    isHighlightIcon:
-                        true, // Gives the accent color a bit more pop
-                    onTap: () =>
-                        _navigate(context, const PluginManagerScreen()),
-                  ),
-                  _SettingsTile(
-                    title: AppLocalizations.of(context)!.settingsPluginDefaults,
-                    subtitle: AppLocalizations.of(context)!
-                        .settingsPluginDefaultsSubtitle,
-                    icon: MingCute.settings_6_fill,
-                    iconColor: Default_Theme.accentColor2,
-                    onTap: () =>
-                        _navigate(context, const PluginDefaultsSettings()),
-                  ),
+                  if (onlineMusicEnabled) ...[
+                    _SettingsTile(
+                      title: AppLocalizations.of(context)!.settingsPlugins,
+                      subtitle:
+                          AppLocalizations.of(context)!.settingsPluginsSubtitle,
+                      icon: MingCute.plugin_2_fill,
+                      iconColor: Default_Theme.accentColor2,
+                      isHighlightIcon: true,
+                      onTap: () =>
+                          _navigate(context, const PluginManagerScreen()),
+                    ),
+                    _SettingsTile(
+                      title: AppLocalizations.of(context)!.settingsPluginDefaults,
+                      subtitle: AppLocalizations.of(context)!
+                          .settingsPluginDefaultsSubtitle,
+                      icon: MingCute.settings_6_fill,
+                      iconColor: Default_Theme.accentColor2,
+                      onTap: () =>
+                          _navigate(context, const PluginDefaultsSettings()),
+                    ),
+                  ],
                   _SettingsTile(
                     title: AppLocalizations.of(context)!.settingsNotifications,
                     subtitle: AppLocalizations.of(context)!

@@ -2,8 +2,9 @@ import 'package:Bloomee/services/download/download_storage.dart';
 import 'dart:developer';
 import 'dart:async';
 
-import 'package:Bloomee/core/events/global_event_bus.dart';
+import 'package:Bloomee/core/constants/app_features.dart';
 import 'package:Bloomee/core/constants/setting_keys.dart';
+import 'package:Bloomee/core/events/global_event_bus.dart';
 import 'package:Bloomee/core/models/exported.dart';
 import 'package:Bloomee/plugins/errors/plugin_exceptions.dart';
 import 'package:Bloomee/plugins/utils/media_id.dart';
@@ -32,20 +33,23 @@ class ResolvedMediaSource {
 ///
 /// Resolution order:
 /// 1. Local downloaded file (offline).
-/// 2. Plugin system — asks the owning plugin for stream URIs via [GetStreams].
+/// 2. If enabled, ask the owning plugin for stream URIs via [GetStreams].
 class MediaResolverService {
   final Map<String, Future<ResolvedMediaSource>> _resolutions = {};
   final DownloadDAO _downloadDao;
   final SettingsDAO _settingsDao;
   final PluginService _pluginService;
+  final bool _allowOnlineFallback;
 
   MediaResolverService({
     required DownloadDAO downloadDao,
     required SettingsDAO settingsDao,
     required PluginService pluginService,
+    bool allowOnlineFallback = true,
   })  : _downloadDao = downloadDao,
         _settingsDao = settingsDao,
-        _pluginService = pluginService;
+        _pluginService = pluginService,
+        _allowOnlineFallback = allowOnlineFallback;
 
   /// Factory that creates its own DAO instances from [DBProvider.db].
   factory MediaResolverService.create(PluginService pluginService) {
@@ -55,6 +59,7 @@ class MediaResolverService {
       downloadDao: DownloadDAO(DBProvider.db, trackDao, playlistDao),
       settingsDao: SettingsDAO(DBProvider.db),
       pluginService: pluginService,
+      allowOnlineFallback: onlineMusicEnabled,
     );
   }
 
@@ -94,7 +99,6 @@ class MediaResolverService {
       // Non-fatal — continue to online resolution
     }
 
-    // 2. Plugin-based stream resolution.
     final parts = tryParseMediaId(track.id);
     if (parts == null) {
       GlobalEventBus.instance.emitError(
@@ -111,6 +115,10 @@ class MediaResolverService {
         'Local file not found for "${track.title}" — '
         'it may have been deleted or moved.',
       );
+    }
+
+    if (!_allowOnlineFallback) {
+      throw StateError('No offline file available for "${track.title}".');
     }
 
     log(

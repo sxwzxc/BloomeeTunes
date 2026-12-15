@@ -15,6 +15,7 @@ import 'package:Bloomee/blocs/explore/cubit/recently_cubit.dart';
 import 'package:Bloomee/blocs/player_overlay/player_overlay_cubit.dart';
 import 'package:Bloomee/blocs/search_suggestions/search_suggestion_bloc.dart';
 import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
+import 'package:Bloomee/core/constants/app_features.dart';
 import 'package:Bloomee/plugins/blocs/plugin/plugin_bloc.dart';
 import 'package:Bloomee/plugins/blocs/plugin/plugin_event.dart';
 import 'package:Bloomee/repository/bloomee/download_repository.dart';
@@ -177,8 +178,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
 
-    _onboardingPending = !OnboardingService.onboardingDone;
-    _pluginBootstrapPending = !PluginBootstrapService.bootstrapDone;
+    _onboardingPending = onlineMusicEnabled && !OnboardingService.onboardingDone;
+    _pluginBootstrapPending =
+        onlineMusicEnabled && !PluginBootstrapService.bootstrapDone;
     //--------------------------------------------------------------------
 
     if (io.Platform.isAndroid) {
@@ -193,8 +195,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       unawaited(_ensurePlayerHealthyOnResume());
-      // Check for plugin updates when app resumes (30-min cooldown enforced).
-      unawaited(_checkPluginUpdatesOnResume());
+      if (onlineMusicEnabled) unawaited(_checkPluginUpdatesOnResume());
     }
   }
 
@@ -254,7 +255,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       onFile: _openIncomingFile,
       onText: (text) async {
         await Future.any([_importReady.future, _disposed.future]);
-        if (mounted) await processIncomingText(text);
+        if (mounted && onlineMusicEnabled) await processIncomingText(text);
       },
       onError: (message) => unawaited(_showIncomingError(message)),
     );
@@ -317,13 +318,17 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                 refreshPreferences:
                     bloomeePlayerCubit.bloomeePlayer.reloadPreferences)),
         BlocProvider(
-          create: (context) => PluginBloc(
-            pluginService: ServiceLocator.pluginService,
-            eventBus: ServiceLocator.pluginEventBus,
-            repositoryService: ServiceLocator.pluginRepositoryService,
-            settingsDao: SettingsDAO(DBProvider.db),
-          )..add(const InitializePluginSystem()),
-          lazy: false,
+          create: (context) {
+            final bloc = PluginBloc(
+              pluginService: ServiceLocator.pluginService,
+              eventBus: ServiceLocator.pluginEventBus,
+              repositoryService: ServiceLocator.pluginRepositoryService,
+              settingsDao: SettingsDAO(DBProvider.db),
+            );
+            if (onlineMusicEnabled) bloc.add(const InitializePluginSystem());
+            return bloc;
+          },
+          lazy: !onlineMusicEnabled,
         ),
         BlocProvider(
           create: (context) => bloomeePlayerCubit,

@@ -10,6 +10,7 @@ import 'package:Bloomee/src/rust/api/downloader/types.dart';
 import 'package:Bloomee/utils/download_types.dart';
 import 'package:path/path.dart' as path;
 import 'package:Bloomee/blocs/internet_connectivity/cubit/connectivity_cubit.dart';
+import 'package:Bloomee/core/constants/app_features.dart';
 import 'package:Bloomee/core/models/exported.dart';
 import 'package:Bloomee/core/constants/setting_keys.dart';
 import 'package:Bloomee/repository/bloomee/download_repository.dart';
@@ -56,7 +57,7 @@ class DownloaderCubit extends Cubit<DownloaderState> {
         super(DownloaderInitial()) {
     _setupLibrarySubscription();
     _loadDownloadedSongs();
-    unawaited(_warmUpDownloadService());
+    if (onlineMusicEnabled) unawaited(_warmUpDownloadService());
   }
 
   /// Waits for initial downloaded songs to be loaded from database.
@@ -84,6 +85,9 @@ class DownloaderCubit extends Cubit<DownloaderState> {
   }
 
   Future<void> _ensureDownloadServiceReady() {
+    if (!onlineMusicEnabled) {
+      return Future.error(StateError('Online downloads are disabled.'));
+    }
     if (_downloadService.isInitialized && _downloadSubscription != null) {
       return Future.value();
     }

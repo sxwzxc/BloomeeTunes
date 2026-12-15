@@ -11,16 +11,17 @@ part 'local_music_state.dart';
 
 class LocalMusicCubit extends Cubit<LocalMusicState> {
   final LocalMusicService _service;
+  bool _scanInProgress = false;
 
   LocalMusicCubit({LocalMusicService? service})
       : _service = service ?? LocalMusicService.create(),
         super(const LocalMusicInitial());
 
   /// Loads persisted tracks from DB, checks permission on Android, and
-  /// auto-triggers a background scan if no tracks are cached yet.
-  /// Always resolves to LocalMusicLoaded (or error/no-permission).
-  Future<void> load() async {
-    if (state is LocalMusicScanning) return;
+  /// scans on open when requested and enabled, or to populate an empty library
+  /// in the online-enabled app where this screen is not the startup screen.
+  Future<void> load({bool refreshOnOpen = false}) async {
+    if (_scanInProgress) return;
     emit(const LocalMusicLoading());
     try {
       if (LocalMusicService.isMobile) {
@@ -33,7 +34,9 @@ class LocalMusicCubit extends Cubit<LocalMusicState> {
       final tracks = await _service.getLocalTracks();
       final folders = await _service.getFolders();
       emit(LocalMusicLoaded(tracks: tracks, folders: folders));
-      if (tracks.isEmpty) scan();
+      if (refreshOnOpen ? await _service.getAutoScan() : tracks.isEmpty) {
+        await scan();
+      }
     } catch (e, stack) {
       log('load failed: $e\n$stack', name: 'LocalMusicCubit');
       emit(LocalMusicError(e.toString()));
@@ -41,18 +44,14 @@ class LocalMusicCubit extends Cubit<LocalMusicState> {
   }
 
   Future<void> scan() async {
-    if (LocalMusicService.isMobile) {
-      final granted = await _service.ensureScanPermission();
-      if (!granted) {
+    if (_scanInProgress) return;
+    _scanInProgress = true;
+    try {
+      if (LocalMusicService.isMobile && !await _service.ensureScanPermission()) {
         emit(const LocalMusicNoPermission());
         return;
       }
-    }
-
-    if (state is LocalMusicScanning) return;
-    final folders = await _service.getFolders();
-    emit(LocalMusicScanning(folders: folders));
-    try {
+      emit(LocalMusicScanning(folders: await _service.getFolders()));
       final tracks = await _service.scanAndPersist();
       emit(LocalMusicLoaded(
         tracks: tracks,
@@ -61,6 +60,8 @@ class LocalMusicCubit extends Cubit<LocalMusicState> {
     } catch (e, stack) {
       log('scan failed: $e\n$stack', name: 'LocalMusicCubit');
       emit(LocalMusicError(e.toString()));
+    } finally {
+      _scanInProgress = false;
     }
   }
 
@@ -95,7 +96,7 @@ class LocalMusicCubit extends Cubit<LocalMusicState> {
     final granted =
         await _service.requestPermission(openSettingsIfDenied: true);
     if (granted) {
-      await load();
+      await scan();
       return;
     }
 

@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
+import 'package:Bloomee/core/constants/app_features.dart';
 import 'package:Bloomee/plugins/blocs/import/content_import_cubit.dart';
 import 'package:Bloomee/plugins/blocs/import/content_import_state.dart';
 import 'package:Bloomee/core/models/media_playlist_model.dart';
@@ -423,25 +424,24 @@ class _LibraryScreenViewState extends State<_LibraryScreenView> {
           icon: const Icon(MingCute.add_fill,
               size: 25, color: Default_Theme.primaryColor1),
         ),
-        IconButton(
-          padding: const EdgeInsets.all(8),
-          onPressed: () {
-            final importPhase = context.read<ContentImportCubit>().state.phase;
-            final isOngoing = importPhase != ImportPhase.idle &&
-                importPhase != ImportPhase.done &&
-                importPhase != ImportPhase.error;
-            if (isOngoing) {
-              final pluginId =
-                  context.read<ContentImportCubit>().state.pluginId ?? '';
-              context.pushNamed(RoutePaths.importProcess,
-                  queryParameters: {'pluginId': pluginId});
-            } else {
-              context.pushNamed(RoutePaths.importMediaFromPlatforms);
-            }
-          },
-          icon: const Icon(FontAwesome.file_import_solid,
-              size: 22, color: Default_Theme.primaryColor1),
-        ),
+        if (onlineMusicEnabled)
+          IconButton(
+            padding: const EdgeInsets.all(8),
+            onPressed: () {
+              final state = context.read<ContentImportCubit>().state;
+              final isOngoing = state.phase != ImportPhase.idle &&
+                  state.phase != ImportPhase.done &&
+                  state.phase != ImportPhase.error;
+              if (isOngoing) {
+                context.pushNamed(RoutePaths.importProcess,
+                    queryParameters: {'pluginId': state.pluginId ?? ''});
+              } else {
+                context.pushNamed(RoutePaths.importMediaFromPlatforms);
+              }
+            },
+            icon: const Icon(FontAwesome.file_import_solid,
+                size: 22, color: Default_Theme.primaryColor1),
+          ),
       ],
     );
   }

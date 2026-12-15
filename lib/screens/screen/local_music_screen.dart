@@ -2,10 +2,12 @@ import 'dart:developer';
 
 import 'package:Bloomee/blocs/local_music/cubit/local_music_cubit.dart';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
+import 'package:Bloomee/core/constants/app_features.dart';
 import 'package:Bloomee/core/models/exported.dart';
 import 'package:Bloomee/core/models/media_playlist_model.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
+import 'package:Bloomee/screens/screen/home_views/setting_view.dart';
 import 'package:Bloomee/screens/widgets/bloomee_ui_kit/bloomee_dialog.dart';
 import 'package:Bloomee/screens/widgets/more_bottom_sheet.dart';
 import 'package:Bloomee/screens/widgets/sign_board_widget.dart';
@@ -33,7 +35,7 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
   void initState() {
     super.initState();
     _searchController.addListener(_filterTracks);
-    context.read<LocalMusicCubit>().load();
+    context.read<LocalMusicCubit>().load(refreshOnOpen: !onlineMusicEnabled);
   }
 
   @override
@@ -546,17 +548,16 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
                 style: Default_Theme.secondoryTextStyle.merge(const TextStyle(
                     color: Default_Theme.primaryColor1, fontSize: 16.0)),
               )
-            : Row(
+            : Text(
+                AppLocalizations.of(context)!.localMusicTitle,
                 key: const ValueKey('title'),
-                children: [
-                  Text(AppLocalizations.of(context)!.localMusicTitle,
-                      style: Default_Theme.primaryTextStyle.merge(
-                          const TextStyle(
-                              fontSize: 34,
-                              color: Default_Theme.primaryColor1,
-                              fontWeight: FontWeight.w700))),
-                  const Spacer(),
-                ],
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Default_Theme.primaryTextStyle.merge(const TextStyle(
+                  fontSize: 34,
+                  color: Default_Theme.primaryColor1,
+                  fontWeight: FontWeight.w700,
+                )),
               ),
       ),
       actions: [
@@ -583,6 +584,15 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
               color: Default_Theme.primaryColor1),
           onPressed: _toggleSearch,
         ),
+        if (!_isSearch && !onlineMusicEnabled)
+          IconButton(
+            tooltip: AppLocalizations.of(context)!.settingsTitle,
+            icon: const Icon(MingCute.settings_3_line,
+                color: Default_Theme.primaryColor1),
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(builder: (_) => const SettingsView()),
+            ),
+          ),
         const SizedBox(width: 8),
       ],
     );

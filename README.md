@@ -43,6 +43,17 @@
 > These two URLs are the only official and safe sites for Bloomee. Do not trust other websites claiming to be official — unofficial sites may distribute modified APKs or malware. I am **not responsible** for any damage, privacy loss, or issues caused by downloading the app from third-party sources.
 ---
 
+## Local playback build
+
+This checkout opens Local Music by default. It does not fetch plugin
+repositories, install or update online plugins, or load existing plugins.
+Existing music and plugin files are left untouched.
+
+Grant audio access on Android, or select a music folder on desktop. Use the
+scan button in Local Music to refresh the library manually. To build with the
+original online music features, pass `--dart-define=BLOOMEE_ONLINE_MUSIC=true`
+to `flutter run` or `flutter build`.
+
 ## 🚀 Features & Roadmap
 
 - [x] 🚫 **Ad-Free Experience:** Zero interruptions, just pure music.

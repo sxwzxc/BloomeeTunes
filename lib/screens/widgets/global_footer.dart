@@ -1,6 +1,7 @@
 import 'package:Bloomee/blocs/player_overlay/player_overlay_cubit.dart';
 import 'package:Bloomee/screens/widgets/player_overlay_wrapper.dart';
 import 'package:Bloomee/screens/widgets/mini_player_widget.dart';
+import 'package:Bloomee/core/constants/app_features.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
@@ -10,6 +11,24 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_nav_bar/google_nav_bar.dart';
 import 'package:icons_plus/icons_plus.dart';
+
+// The local library is the home destination when online sources are disabled.
+const _visibleBranches = onlineMusicEnabled ? [0, 1, 2, 3, 4] : [3, 1, 4];
+const _branchIcons = [
+  MingCute.home_4_fill,
+  MingCute.book_5_fill,
+  MingCute.search_2_fill,
+  MingCute.music_2_fill,
+  MingCute.folder_download_fill,
+];
+
+List<String> _branchLabels(AppLocalizations l10n) => [
+      l10n.navHome,
+      l10n.navLibrary,
+      l10n.navSearch,
+      l10n.navLocal,
+      l10n.navOffline,
+    ];
 
 /// Whether to show the bottom navigation bar (true) or the side rail (false).
 ///
@@ -151,8 +170,8 @@ class GlobalFooter extends StatelessWidget {
     }
 
     // ④ Navigate to home tab
-    if (navigationShell.currentIndex != 0) {
-      navigationShell.goBranch(0);
+    if (navigationShell.currentIndex != _visibleBranches.first) {
+      navigationShell.goBranch(_visibleBranches.first);
       return;
     }
 
@@ -169,29 +188,21 @@ class VerticalNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
+    final labels = _branchLabels(AppLocalizations.of(context)!);
 
     return NavigationRail(
       backgroundColor: Default_Theme.themeColor.withValues(alpha: 0.3),
       destinations: [
-        NavigationRailDestination(
-            icon: const Icon(MingCute.home_4_fill), label: Text(l10n.navHome)),
-        NavigationRailDestination(
-            icon: const Icon(MingCute.book_5_fill),
-            label: Text(l10n.navLibrary)),
-        NavigationRailDestination(
-            icon: const Icon(MingCute.search_2_fill),
-            label: Text(l10n.navSearch)),
-        NavigationRailDestination(
-            icon: const Icon(MingCute.music_2_fill),
-            label: Text(l10n.navLocal)),
-        NavigationRailDestination(
-            icon: const Icon(MingCute.folder_download_fill),
-            label: Text(l10n.navOffline)),
+        for (final branch in _visibleBranches)
+          NavigationRailDestination(
+            icon: Icon(_branchIcons[branch]),
+            label: Text(labels[branch]),
+          ),
       ],
-      selectedIndex: navigationShell.currentIndex,
+      selectedIndex: _visibleBranches.indexOf(navigationShell.currentIndex),
       minWidth: 70,
-      onDestinationSelected: navigationShell.goBranch,
+      onDestinationSelected: (index) =>
+          navigationShell.goBranch(_visibleBranches[index]),
       groupAlignment: 0.0,
       unselectedIconTheme:
           const IconThemeData(color: Default_Theme.primaryColor2),
@@ -209,16 +220,14 @@ class HorizontalNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
+    final branchLabels = _branchLabels(AppLocalizations.of(context)!);
 
     return LayoutBuilder(builder: (context, constraints) {
       final labels = [
-        l10n.navHome,
-        l10n.navLibrary,
-        l10n.navSearch,
-        l10n.navLocal,
-        l10n.navOffline,
+        for (final branch in _visibleBranches) branchLabels[branch],
       ];
+      final selectedIndex =
+          _visibleBranches.indexOf(navigationShell.currentIndex);
       final textStyle = Default_Theme.secondoryTextStyleMedium.merge(
           const TextStyle(color: Default_Theme.accentColor2, fontSize: 18));
       final compact = constraints.maxWidth < 420 ||
@@ -233,13 +242,6 @@ class HorizontalNavBar extends StatelessWidget {
             painter.dispose();
             return !fits;
           });
-      const icons = [
-        MingCute.home_4_fill,
-        MingCute.book_5_fill,
-        MingCute.search_2_fill,
-        MingCute.music_2_fill,
-        MingCute.folder_download_fill,
-      ];
       // Each icon keeps a 48px target. Cap the selected label at the
       // remaining space, while letting short labels keep their natural width.
       const selectedLabelEndPadding = 8.0;
@@ -259,16 +261,17 @@ class HorizontalNavBar extends StatelessWidget {
             EdgeInsets.symmetric(horizontal: compact ? 12 : 16, vertical: 12),
         backgroundColor: Default_Theme.themeColor.withValues(alpha: 0.3),
         tabs: List.generate(labels.length, (index) {
-          final selected = index == navigationShell.currentIndex;
+          final selected = index == selectedIndex;
+          final icon = _branchIcons[_visibleBranches[index]];
           return GButton(
-            icon: icons[index],
+            icon: icon,
             text: compact ? '' : labels[index],
             semanticLabel: labels[index],
             leading: compact
                 ? Tooltip(
                     message: labels[index],
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(icons[index],
+                      Icon(icon,
                           size: 24,
                           color: selected
                               ? Default_Theme.accentColor2
@@ -290,8 +293,9 @@ class HorizontalNavBar extends StatelessWidget {
                 : null,
           );
         }),
-        selectedIndex: navigationShell.currentIndex,
-        onTabChange: navigationShell.goBranch,
+        selectedIndex: selectedIndex,
+        onTabChange: (index) =>
+            navigationShell.goBranch(_visibleBranches[index]),
       );
     });
   }
