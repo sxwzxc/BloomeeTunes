@@ -1241,6 +1241,14 @@
   "hapticsStatusError": "Could not decode this audio file for haptics.",
   "hapticsStatusUnavailable": "No vibration motor detected on this device.",
   "hapticsStatusNoBeats": "No prominent beats detected in this track.",
+  "hapticsMonitorTitle": "Haptic Monitor",
+  "hapticsMonitorWaveform": "Haptic drive waveform",
+  "hapticsMonitorSpectrum": "Audio spectrum",
+  "hapticsMonitorSpectrogram": "Spectrogram",
+  "hapticsMonitorBars": "Frequency bars",
+  "hapticsMonitorDisabled": "Music haptics are off.",
+  "hapticsMonitorNoTrack": "Play a local track to see its waveform.",
+  "hapticsMonitorUnavailable": "The haptic monitor requires an Android device with a vibration motor.",
   "hapticsStatusBeats": "Detected {count} beats",
   "@hapticsStatusBeats": {
     "placeholders": {

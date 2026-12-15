@@ -23,11 +23,11 @@ internal class HapticTrackAnalyzer(private val context: Context) {
         analysisProfile: HapticAnalysisProfile,
         feelMode: HapticFeelMode,
         cancelled: () -> Boolean,
-    ): List<VibrationPulse> {
+    ): TrackHapticsAnalysis {
         val uri = Uri.parse(uriString)
         val scheme = uri.scheme?.lowercase()
         val isLocal = scheme == "file" || scheme == "content" || (scheme == null && uriString.startsWith("/"))
-        if (!isLocal) return emptyList()
+        if (!isLocal) return TrackHapticsAnalysis()
 
         val extractor = MediaExtractor()
         var decoder: MediaCodec? = null
@@ -44,18 +44,19 @@ internal class HapticTrackAnalyzer(private val context: Context) {
                 }
                 else -> extractor.setDataSource(uriString)
             }
-            if (cancelled()) return emptyList()
+            if (cancelled()) return TrackHapticsAnalysis()
 
             val trackIndex = (0 until extractor.trackCount).firstOrNull {
                 extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
-            } ?: return emptyList()
+            } ?: return TrackHapticsAnalysis()
             val format = extractor.getTrackFormat(trackIndex)
-            val mime = format.getString(MediaFormat.KEY_MIME) ?: return emptyList()
+            val mime = format.getString(MediaFormat.KEY_MIME) ?: return TrackHapticsAnalysis()
             extractor.selectTrack(trackIndex)
 
             val fixedBand = if (analysisProfile.isAdaptive) null else analysisProfile.band
             val candidates = mutableListOf<HapticCandidate>()
             val melodyBuilder = if (feelMode == HapticFeelMode.MELODY) MelodyContourAccumulator() else null
+            val spectrumBuilder = TrackSpectrum.Builder()
 
             decoder = MediaCodec.createDecoderByType(mime)
             decoder.configure(format, null, null, 0)
@@ -71,7 +72,7 @@ internal class HapticTrackAnalyzer(private val context: Context) {
             while (!cancelled()) {
                 val now = SystemClock.elapsedRealtime()
                 if (now - startedAt > MAX_ANALYSIS_TIME_MS || now - lastProgress > STALL_TIMEOUT_MS) {
-                    return emptyList()
+                    error("Audio analysis timed out")
                 }
 
                 if (!inputEnded) {
@@ -125,6 +126,7 @@ internal class HapticTrackAnalyzer(private val context: Context) {
                                 fixedBand = resolvedBand,
                                 candidates = candidates,
                                 melodyAccumulator = melodyBuilder,
+                                spectrumBuilder = spectrumBuilder,
                             ).also { window = it }
                             active.append(samples)
                         }
@@ -135,15 +137,16 @@ internal class HapticTrackAnalyzer(private val context: Context) {
                 }
             }
 
-            if (cancelled()) return emptyList()
+            if (cancelled()) return TrackHapticsAnalysis()
             window?.finish()
-            if (cancelled()) return emptyList()
+            if (cancelled()) return TrackHapticsAnalysis()
 
-            return if (melodyBuilder != null) {
+            val pulses = if (melodyBuilder != null) {
                 BeatPulseShaper.shapeMelody(melodyBuilder.build())
             } else {
                 BeatPulseShaper.shape(candidates)
             }
+            return TrackHapticsAnalysis(pulses, spectrumBuilder.build(window?.sampleRate ?: 44_100))
         } finally {
             runCatching { decoder?.stop() }
             runCatching { decoder?.release() }
@@ -241,6 +244,7 @@ internal class HapticTrackAnalyzer(private val context: Context) {
         private val fixedBand: FrequencyBand?,
         private val candidates: MutableList<HapticCandidate>,
         private val melodyAccumulator: MelodyContourAccumulator?,
+        private val spectrumBuilder: TrackSpectrum.Builder,
     ) {
         private val engine = SmartMusicHapticsEngine(sampleRate)
         private val overlap = (sampleRate * 3) / 4
@@ -277,6 +281,7 @@ internal class HapticTrackAnalyzer(private val context: Context) {
                 startSample = start,
                 endSample = end,
                 fixedBand = fixedBand,
+                onSpectrumFrame = spectrumBuilder::record,
                 onMelodyFrame = melodyAccumulator?.let { acc ->
                     { timeMs, energy, sharpness, flatness -> acc.record(timeMs, energy, sharpness, flatness) }
                 },

@@ -14,6 +14,7 @@ import 'package:Bloomee/screens/widgets/up_next_panel.dart';
 import 'package:Bloomee/screens/widgets/volume_slider.dart';
 import 'package:Bloomee/screens/widgets/media_metadata_links.dart';
 import 'package:Bloomee/screens/screen/player_views/music_haptics_view.dart';
+import 'package:Bloomee/screens/screen/player_views/haptic_monitor_view.dart';
 import 'package:Bloomee/screens/screen/player_views/segments_sheet.dart';
 import 'package:Bloomee/services/player/music_haptics.dart';
 import 'package:Bloomee/services/bloomee_player.dart';
@@ -28,7 +29,6 @@ import 'package:Bloomee/screens/widgets/play_pause_widget.dart';
 import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/utils/load_image.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../blocs/media_player/bloomee_player_cubit.dart';
 import '../../blocs/mini_player/mini_player_cubit.dart';
 import 'player_views/fullscreen_lyrics_view.dart';
@@ -611,7 +611,7 @@ class _PlayerControlsRow extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(height: 70, alignment: Alignment.center, child: top),
-        SizedBox(height: 40, child: bottom),
+        SizedBox(height: 48, child: bottom),
       ],
     );
   }
@@ -666,7 +666,7 @@ class _PlayerControlsRow extends StatelessWidget {
         ),
         _buildControlColumn(
           top: const _ShuffleControl(),
-          bottom: const _ExternalLinkControl(),
+          bottom: _HapticMonitorControl(musicPlayer: musicPlayer),
         ),
       ],
     );
@@ -737,24 +737,22 @@ class _ShuffleControl extends StatelessWidget {
   }
 }
 
-class _ExternalLinkControl extends StatelessWidget {
-  const _ExternalLinkControl();
+class _HapticMonitorControl extends StatelessWidget {
+  const _HapticMonitorControl({required this.musicPlayer});
+
+  final BloomeeMusicPlayer musicPlayer;
 
   @override
   Widget build(BuildContext context) {
-    final player = context.read<BloomeePlayerCubit>().bloomeePlayer;
     return IconButton(
-      icon: const Icon(MingCute.external_link_line,
+      tooltip: AppLocalizations.of(context)!.hapticsMonitorTitle,
+      icon: const Icon(MingCute.heartbeat_2_line,
           color: Default_Theme.primaryColor1, size: 24),
-      onPressed: () async {
-        final url = player.currentTrackInfo.url;
-        if (url != null) {
-          await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
-        } else {
-          SnackbarService.showMessage(
-              AppLocalizations.of(context)!.snackbarCouldNotOpenLink);
-        }
-      },
+      onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => HapticMonitorView(
+          readFrame: () => MusicHaptics.readMonitor(musicPlayer.engine.position),
+        ),
+      )),
     );
   }
 }

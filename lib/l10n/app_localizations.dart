@@ -4447,6 +4447,22 @@ abstract class AppLocalizations {
 
   String get hapticsStatusNoBeats;
 
+  String get hapticsMonitorTitle;
+
+  String get hapticsMonitorWaveform;
+
+  String get hapticsMonitorSpectrum;
+
+  String get hapticsMonitorSpectrogram;
+
+  String get hapticsMonitorBars;
+
+  String get hapticsMonitorDisabled;
+
+  String get hapticsMonitorNoTrack;
+
+  String get hapticsMonitorUnavailable;
+
   String hapticsStatusBeats(int count);
 
   String hapticsStatusBeatsLevels(int count, int levels);

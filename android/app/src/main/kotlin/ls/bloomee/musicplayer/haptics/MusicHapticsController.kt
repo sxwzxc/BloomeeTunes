@@ -43,17 +43,23 @@ class MusicHapticsController private constructor(context: Context) {
     private val analysisExecutor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "BloomeeHapticsAnalyzer").apply { isDaemon = true }
     }
+    private val telemetryExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "BloomeeHapticsMonitor").apply { isDaemon = true }
+    }
+    // Accessed only on the telemetry executor. Reuse the sampler across frames.
+    private var telemetryInput: Pair<TrackHapticsAnalysis, VibrationProfile>? = null
+    private var telemetry: HapticTelemetry? = null
 
     private val stateLock = Any()
-    private val cache = object : LinkedHashMap<CacheKey, List<VibrationPulse>>(4, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<CacheKey, List<VibrationPulse>>?): Boolean =
+    private val cache = object : LinkedHashMap<CacheKey, TrackHapticsAnalysis>(4, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<CacheKey, TrackHapticsAnalysis>?): Boolean =
             size > 3
     }
 
     @Volatile private var vibrationProfile = VibrationProfile.DEFAULT
     @Volatile private var analysisProfile = HapticAnalysisProfile()
     @Volatile private var currentUri: String? = null
-    @Volatile private var currentPulses: List<VibrationPulse> = emptyList()
+    @Volatile private var currentAnalysis = TrackHapticsAnalysis()
     @Volatile private var analysisState: String = STATE_IDLE
 
     private val analysisGeneration = AtomicLong(0L)
@@ -68,6 +74,7 @@ class MusicHapticsController private constructor(context: Context) {
             "available" -> result.success(vibrator.available)
             "capabilities" -> result.success(vibrator.capabilities.toMap())
             "status" -> result.success(buildStatusMap())
+            "telemetry" -> readTelemetry(call.argument<Number>("position")?.toLong() ?: 0L, result)
             "configure" -> {
                 val map = call.arguments as? Map<*, *>
                 applyConfiguration(map)
@@ -116,6 +123,8 @@ class MusicHapticsController private constructor(context: Context) {
             val prevVibration = vibrationProfile
             val prevAnalysis = analysisProfile
             if (prevVibration == nextVibration && prevAnalysis == nextAnalysis) return
+            val analysisChanged = prevVibration.feelMode != nextVibration.feelMode ||
+                prevAnalysis.mode != nextAnalysis.mode || prevAnalysis.band != nextAnalysis.band
 
             vibrationProfile = nextVibration
             analysisProfile = nextAnalysis
@@ -123,7 +132,8 @@ class MusicHapticsController private constructor(context: Context) {
             if (!nextVibration.enabled || !vibrator.available) {
                 stopSchedulerLocked()
                 analysisGeneration.incrementAndGet()
-                if (currentUri == null) {
+                if (analysisChanged || analysisState == STATE_ANALYZING || currentUri == null) {
+                    currentAnalysis = TrackHapticsAnalysis()
                     analysisState = STATE_IDLE
                 }
                 return
@@ -131,15 +141,13 @@ class MusicHapticsController private constructor(context: Context) {
 
             val uri = currentUri
             val needsReanalysis = uri != null && (
-                prevVibration.feelMode != nextVibration.feelMode ||
-                    prevAnalysis.mode != nextAnalysis.mode ||
-                    prevAnalysis.band != nextAnalysis.band ||
+                analysisChanged ||
                     (analysisState != STATE_READY && analysisState != STATE_ANALYZING)
                 )
 
             if (needsReanalysis) {
                 stopSchedulerLocked()
-                currentPulses = emptyList()
+                currentAnalysis = TrackHapticsAnalysis()
                 shouldAnalyzeUri = uri
             } else {
                 // Live parameter tweak (strength, sensitivity, length, timing, curve, output mode):
@@ -160,7 +168,7 @@ class MusicHapticsController private constructor(context: Context) {
             stopSchedulerLocked()
             clockRef.set(null)
             currentUri = uri
-            currentPulses = emptyList()
+            currentAnalysis = TrackHapticsAnalysis()
             analysisGeneration.incrementAndGet()
 
             if (uri.isNullOrBlank()) {
@@ -190,7 +198,7 @@ class MusicHapticsController private constructor(context: Context) {
             stopSchedulerLocked()
             clockRef.set(null)
             currentUri = null
-            currentPulses = emptyList()
+            currentAnalysis = TrackHapticsAnalysis()
             analysisState = STATE_IDLE
             analysisGeneration.incrementAndGet()
         }
@@ -204,7 +212,7 @@ class MusicHapticsController private constructor(context: Context) {
 
         val discontinuity = prev != null && kotlin.math.abs(prev.currentPositionMs() - positionMs) > 180L
         synchronized(stateLock) {
-            if (!vibrationProfile.enabled || !vibrator.available || currentPulses.isEmpty()) {
+            if (!vibrationProfile.enabled || !vibrator.available || currentAnalysis.pulses.isEmpty()) {
                 return
             }
             if (discontinuity || schedulerThread?.isAlive != true) {
@@ -231,7 +239,7 @@ class MusicHapticsController private constructor(context: Context) {
         val profileSnapshot: VibrationProfile
         val analysisSnapshot: HapticAnalysisProfile
         val cacheKey: CacheKey
-        val cached: List<VibrationPulse>?
+        val cached: TrackHapticsAnalysis?
         val gen: Long
 
         synchronized(stateLock) {
@@ -242,7 +250,7 @@ class MusicHapticsController private constructor(context: Context) {
             cached = cache[cacheKey]
             gen = analysisGeneration.incrementAndGet()
             if (cached != null) {
-                currentPulses = cached
+                currentAnalysis = cached
                 analysisState = STATE_READY
                 restartSchedulerIfActiveLocked()
                 return
@@ -254,7 +262,7 @@ class MusicHapticsController private constructor(context: Context) {
             val cancelled = { analysisGeneration.get() != gen }
             if (cancelled()) return@execute
             try {
-                val pulses = analyzer.analyzeLocalTrack(
+                val analysis = analyzer.analyzeLocalTrack(
                     uriString = uri,
                     analysisProfile = analysisSnapshot,
                     feelMode = profileSnapshot.feelMode,
@@ -263,8 +271,8 @@ class MusicHapticsController private constructor(context: Context) {
                 if (cancelled()) return@execute
                 synchronized(stateLock) {
                     if (analysisGeneration.get() != gen || currentUri != uri) return@synchronized
-                    cache[cacheKey] = pulses
-                    currentPulses = pulses
+                    cache[cacheKey] = analysis
+                    currentAnalysis = analysis
                     analysisState = STATE_READY
                     restartSchedulerIfActiveLocked()
                 }
@@ -272,7 +280,7 @@ class MusicHapticsController private constructor(context: Context) {
                 Log.w(TAG, "Local haptic analysis failed: ${error.javaClass.simpleName}: ${error.message}")
                 synchronized(stateLock) {
                     if (analysisGeneration.get() != gen || currentUri != uri) return@synchronized
-                    currentPulses = emptyList()
+                    currentAnalysis = TrackHapticsAnalysis()
                     analysisState = STATE_ERROR
                 }
             }
@@ -282,7 +290,7 @@ class MusicHapticsController private constructor(context: Context) {
     private fun restartSchedulerIfActiveLocked() {
         stopSchedulerLocked()
         val profile = vibrationProfile
-        val pulses = currentPulses
+        val pulses = currentAnalysis.pulses
         if (!profile.enabled || !vibrator.available || pulses.isEmpty() || clockRef.get() == null) {
             return
         }
@@ -323,7 +331,7 @@ class MusicHapticsController private constructor(context: Context) {
         val profileSnapshot: VibrationProfile
         val stateSnapshot: String
         synchronized(stateLock) {
-            pulsesSnapshot = currentPulses
+            pulsesSnapshot = currentAnalysis.pulses
             profileSnapshot = vibrationProfile
             stateSnapshot = analysisState
         }
@@ -340,6 +348,43 @@ class MusicHapticsController private constructor(context: Context) {
             "adjustableStrength" to caps.adjustableStrength,
             "miHapticAvailable" to caps.miHapticAvailable,
         )
+    }
+
+    private fun readTelemetry(fallbackPositionMs: Long, result: MethodChannel.Result) {
+        val analysis: TrackHapticsAnalysis
+        val profile: VibrationProfile
+        val generation: Long
+        val position: Long
+        synchronized(stateLock) {
+            val state = when {
+                !vibrator.available -> "unavailable"
+                !vibrationProfile.enabled -> "disabled"
+                else -> analysisState
+            }
+            if (state != STATE_READY) {
+                result.success(mapOf("state" to state))
+                return
+            }
+            analysis = currentAnalysis
+            profile = vibrationProfile
+            generation = analysisGeneration.get()
+            position = clockRef.get()?.currentPositionMs() ?: fallbackPositionMs.coerceAtLeast(0L)
+        }
+
+        telemetryExecutor.execute {
+            val frame = runCatching {
+                val input = telemetryInput
+                if (input == null || input.first !== analysis || input.second != profile) {
+                    telemetry = HapticTelemetry(analysis, profile)
+                    telemetryInput = analysis to profile
+                }
+                checkNotNull(telemetry).frame(position)
+            }.getOrElse { mapOf("state" to STATE_ERROR) }
+            val stillCurrent = synchronized(stateLock) {
+                generation == analysisGeneration.get() && profile == vibrationProfile
+            }
+            result.success(if (stillCurrent) frame else null)
+        }
     }
 
     private fun isLocalUri(uriString: String): Boolean {

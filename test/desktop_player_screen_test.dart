@@ -64,6 +64,14 @@ void main() {
     expect(find.text('Up Next'), findsOneWidget);
     expect(tester.getSize(find.byType(ArtworkAmbientBackground)),
         const Size(1580, 880));
+    await tester.tap(find.byTooltip('Haptic Monitor'));
+    await tester.pumpAndSettle();
+    expect(find.text('Haptic Monitor'), findsOneWidget);
+    expect(find.textContaining('requires an Android device'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(AudioPlayerView), findsOneWidget);
+
     final originalMedia = player.mediaItem.value!;
     final nextArt = Uri.parse('asset:next-artwork');
     player.mediaItem

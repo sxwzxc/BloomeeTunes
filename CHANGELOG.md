@@ -1,3 +1,8 @@
+## [3.1.5] - 2026-12-15
+
+### Added
+- **Haptic Monitor**: On Android, a heartbeat button on the player opens a live view of the vibration drive and the current track's audio spectrum. Switch between a spectrogram and frequency bars. The view pauses when it is covered or Bloomee is in the background, and it explains when haptics are off, no local track is playing, or the device has no vibration motor.
+
 ## [3.1.4] - 2026-12-15
 
 ### Added

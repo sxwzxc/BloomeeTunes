@@ -333,8 +333,59 @@ class MusicHapticsStatus extends Equatable {
       [state, pulseCount, levelCount, isMelody, capabilities];
 }
 
-/// Bridges the active player's local media source, clock, and BeatVibrator-style
-/// haptic profile to the Android native engine without ever blocking audio.
+enum HapticMonitorState {
+  idle,
+  disabled,
+  unavailable,
+  unsupportedSource,
+  analyzing,
+  ready,
+  error,
+}
+
+class HapticMonitorFrame {
+  const HapticMonitorFrame(
+    this.state, {
+    this.drive = 0,
+    this.waveform,
+    this.spectrum,
+    this.bands = 0,
+    this.minHz = 30,
+    this.maxHz = 8000,
+  });
+
+  factory HapticMonitorFrame.fromMap(Map<Object?, Object?> map) {
+    final state = switch (map['state']) {
+      'idle' => HapticMonitorState.idle,
+      'disabled' => HapticMonitorState.disabled,
+      'unavailable' => HapticMonitorState.unavailable,
+      'unsupported_source' => HapticMonitorState.unsupportedSource,
+      'analyzing' => HapticMonitorState.analyzing,
+      'ready' => HapticMonitorState.ready,
+      _ => HapticMonitorState.error,
+    };
+    return HapticMonitorFrame(
+      state,
+      drive: (map['drive'] as int? ?? 0).clamp(0, 100),
+      waveform: map['waveform'] as Uint8List?,
+      spectrum: map['spectrum'] as Uint8List?,
+      bands: map['bands'] as int? ?? 0,
+      minHz: map['minHz'] as int? ?? 30,
+      maxHz: map['maxHz'] as int? ?? 8000,
+    );
+  }
+
+  final HapticMonitorState state;
+  final int drive;
+  final Uint8List? waveform;
+  final Uint8List? spectrum;
+  final int bands;
+  final int minHz;
+  final int maxHz;
+}
+
+/// Bridges the active player's local media source, clock, and haptic profile
+/// to the Android native engine without blocking audio.
 class MusicHaptics {
   static const _channel = MethodChannel('ls.bloomee/music_haptics');
   static bool get isAndroid => Platform.isAndroid;
@@ -371,6 +422,23 @@ class MusicHaptics {
       return const MusicHapticsStatus();
     } on MissingPluginException {
       return const MusicHapticsStatus();
+    }
+  }
+
+  static Future<HapticMonitorFrame?> readMonitor(Duration position) async {
+    if (!isAndroid) {
+      return const HapticMonitorFrame(HapticMonitorState.unavailable);
+    }
+    try {
+      final result = await _channel.invokeMapMethod<Object?, Object?>(
+        'telemetry',
+        {'position': position.inMilliseconds},
+      );
+      return result == null ? null : HapticMonitorFrame.fromMap(result);
+    } on PlatformException {
+      return const HapticMonitorFrame(HapticMonitorState.error);
+    } on MissingPluginException {
+      return const HapticMonitorFrame(HapticMonitorState.unavailable);
     }
   }
 

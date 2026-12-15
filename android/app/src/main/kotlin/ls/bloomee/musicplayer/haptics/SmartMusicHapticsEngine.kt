@@ -48,9 +48,9 @@ internal class SmartMusicHapticsEngine(private val sampleRate: Int) {
     private val imagBuf = DoubleArray(fftSize)
 
     // Precomputed 24-band logarithmic frequency boundaries (30..8000 Hz) for synchronized spectrogram output.
-    private val specBandCount = 24
-    private val specMinHz = 30f
-    private val specMaxHz = minOf(8_000f, sampleRate * 0.48f).coerceAtLeast(specMinHz * 1.5f)
+    private val specBandCount = TrackSpectrum.BANDS
+    private val specMinHz = TrackSpectrum.MIN_HZ.toFloat()
+    private val specMaxHz = minOf(TrackSpectrum.MAX_HZ.toFloat(), sampleRate * 0.48f)
     private val specBandLo = IntArray(specBandCount)
     private val specBandHi = IntArray(specBandCount)
 

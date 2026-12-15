@@ -2360,6 +2360,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get hapticsStatusNoBeats => '当前曲目未检测到明显节拍。';
 
   @override
+  String get hapticsMonitorTitle => '震动心电图';
+
+  @override
+  String get hapticsMonitorWaveform => '震动驱动波形';
+
+  @override
+  String get hapticsMonitorSpectrum => '音频频谱';
+
+  @override
+  String get hapticsMonitorSpectrogram => '频谱热图';
+
+  @override
+  String get hapticsMonitorBars => '频段柱状图';
+
+  @override
+  String get hapticsMonitorDisabled => '随音乐震动未开启。';
+
+  @override
+  String get hapticsMonitorNoTrack => '播放本地曲目后可查看波形。';
+
+  @override
+  String get hapticsMonitorUnavailable => '震动心电图需要配备震动马达的 Android 设备。';
+
+  @override
   String hapticsStatusBeats(int count) {
     return '已识别节拍：${count}';
   }
