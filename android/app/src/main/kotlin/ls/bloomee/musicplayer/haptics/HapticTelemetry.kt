@@ -64,18 +64,29 @@ internal class TrackSpectrum(
 internal class HapticTelemetry(analysis: TrackHapticsAnalysis, profile: VibrationProfile) {
     private val sampler = HapticEcgSampler(analysis.pulses, profile)
     private val spectrum = analysis.spectrum
+    private var timelineStartMs = Long.MIN_VALUE
+    private var waveform = ByteArray(0)
+    private var spectrumWindow = ByteArray(0)
 
-    fun frame(positionMs: Long): Map<String, Any> {
-        val startMs = positionMs - HISTORY_MS
-        val waveform = ByteArray(WAVE_SAMPLES) { index ->
-            val from = startMs + index * WAVE_STEP_MS
-            (sampler.sampleBucketPeak(from, from + WAVE_STEP_MS).amplitude * 255f).roundToInt().toByte()
+    fun frame(positionMs: Long, rate: Double, revision: Long): Map<String, Any> {
+        val startMs = positionMs / CHUNK_MS * CHUNK_MS - HISTORY_MS - LOOK_BEHIND_MS
+        if (startMs != timelineStartMs) {
+            waveform = ByteArray(WAVE_SAMPLES) { index ->
+                val from = startMs + index * WAVE_STEP_MS
+                (sampler.sampleBucketPeak(from, from + WAVE_STEP_MS).amplitude * 255f).roundToInt().toByte()
+            }
+            spectrumWindow = spectrum.window(startMs, SPECTRUM_COLUMNS, SPECTRUM_STEP_MS)
+            timelineStartMs = startMs
         }
         return mapOf(
             "state" to "ready",
             "drive" to (sampler.sampleAt(positionMs).amplitude * 100f).roundToInt(),
+            "positionMs" to positionMs,
+            "rate" to rate,
+            "timelineStartMs" to timelineStartMs,
+            "timelineRevision" to revision,
             "waveform" to waveform,
-            "spectrum" to spectrum.window(startMs, SPECTRUM_COLUMNS, SPECTRUM_STEP_MS),
+            "spectrum" to spectrumWindow,
             "bands" to TrackSpectrum.BANDS,
             "minHz" to TrackSpectrum.MIN_HZ,
             "maxHz" to spectrum.maxHz,
@@ -84,9 +95,13 @@ internal class HapticTelemetry(analysis: TrackHapticsAnalysis, profile: Vibratio
 
     private companion object {
         const val HISTORY_MS = 4_500L
-        const val WAVE_SAMPLES = 285
+        const val CHUNK_MS = 600L
+        const val LOOK_BEHIND_MS = 100L
+        // 5.7 s viewport plus padding for smooth motion between clock updates.
+        const val TIMELINE_MS = 7_300
         const val WAVE_STEP_MS = 20L
-        const val SPECTRUM_COLUMNS = 114
         const val SPECTRUM_STEP_MS = 50L
+        const val WAVE_SAMPLES = TIMELINE_MS / 20
+        const val SPECTRUM_COLUMNS = TIMELINE_MS / 50
     }
 }

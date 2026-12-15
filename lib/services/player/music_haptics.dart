@@ -94,7 +94,7 @@ class MusicHapticsConfig extends Equatable {
   static const int minLengthPercent = 50;
   static const int maxLengthPercent = 175;
   static const int minTimingMs = -200;
-  static const int maxTimingMs = 500;
+  static const int maxTimingMs = 2000;
   static const int minCustomHz = 40;
   static const int maxCustomHz = 8000;
   static const int minCustomWidthHz = 40;
@@ -352,6 +352,10 @@ class HapticMonitorFrame {
     this.bands = 0,
     this.minHz = 30,
     this.maxHz = 8000,
+    this.positionMs,
+    this.rate = 0,
+    this.timelineStartMs,
+    this.timelineRevision,
   });
 
   factory HapticMonitorFrame.fromMap(Map<Object?, Object?> map) {
@@ -372,6 +376,10 @@ class HapticMonitorFrame {
       bands: map['bands'] as int? ?? 0,
       minHz: map['minHz'] as int? ?? 30,
       maxHz: map['maxHz'] as int? ?? 8000,
+      positionMs: map['positionMs'] as int?,
+      rate: (map['rate'] as num?)?.toDouble() ?? 0,
+      timelineStartMs: map['timelineStartMs'] as int?,
+      timelineRevision: map['timelineRevision'] as int?,
     );
   }
 
@@ -382,6 +390,10 @@ class HapticMonitorFrame {
   final int bands;
   final int minHz;
   final int maxHz;
+  final int? positionMs;
+  final double rate;
+  final int? timelineStartMs;
+  final int? timelineRevision;
 }
 
 /// Bridges the active player's local media source, clock, and haptic profile

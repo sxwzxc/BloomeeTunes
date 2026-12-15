@@ -11,8 +11,10 @@ import 'package:Bloomee/services/db/dao/settings_dao.dart';
 import 'package:Bloomee/services/db/dao/track_dao.dart';
 import 'package:Bloomee/services/db/db_provider.dart';
 import 'package:Bloomee/services/db/global_db.dart';
+import 'package:Bloomee/services/local_music_scan_scope.dart';
 import 'package:Bloomee/src/rust/api/local_music.dart';
 import 'package:Bloomee/src/rust/api/plugin/models.dart';
+import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:photo_manager/photo_manager.dart';
@@ -22,9 +24,11 @@ class LocalMusicService {
   final PlaylistDAO _playlistDao;
   final SettingsDAO _settingsDao;
 
-  /// Android gets automatic full-library discovery via MediaStore.
+  /// Android discovers shared audio via MediaStore.
   /// All other platforms (iOS, Windows, Linux, macOS) use folder-based scanning.
   static bool get isMobile => Platform.isAndroid;
+  static bool get supportsFolderPicker => !Platform.isIOS;
+  static const _audioIndex = MethodChannel('ls.bloomee/local_music');
   static const PermissionRequestOption _audioPermissionRequest =
       PermissionRequestOption(
     androidPermission: AndroidPermission(
@@ -95,22 +99,34 @@ class LocalMusicService {
   }
 
   Future<bool> ensureScanPermission() async {
-    if (!isMobile) return true;
-
-    final permissionState = await getPermissionState();
-    if (permissionState.hasAccess) return true;
-
+    if (await hasScanPermission()) return true;
     return requestPermission();
   }
+
+  Future<bool> hasScanPermission() async =>
+      (await getPermissionState()).hasAccess;
 
   // ── Scanning ────────────────────────────────────────────────────────────────
 
   Future<List<Track>> scanAndPersist() async {
-    return isMobile ? _scanMobile() : _scanDesktop();
+    final scope = LocalMusicScanScope(
+      included: await getFolders(),
+      excluded: await getExcludedFolders(),
+    );
+    if (isMobile) {
+      await _scanMobile(scope);
+    } else {
+      await _scanDesktop(scope);
+    }
+    await _settingsDao.putSettingStr(
+      SettingKeys.localMusicLastScan,
+      DateTime.now().toIso8601String(),
+    );
+    return getLocalTracks();
   }
 
   /// Android: MediaStore enumeration via photo_manager → Lofty metadata.
-  Future<List<Track>> _scanMobile() async {
+  Future<void> _scanMobile(LocalMusicScanScope scope) async {
     final albums = await PhotoManager.getAssetPathList(
       type: RequestType.audio,
       onlyAll: true,
@@ -118,17 +134,15 @@ class LocalMusicService {
       // order produces invalid SQL ("ORDER BY LIMIT ...") on those devices.
       filterOption: FilterOptionGroup(orders: const [OrderOption()]),
     );
-    if (albums.isEmpty) return [];
+    if (albums.isEmpty) return;
 
     final album = albums.first;
     final count = await album.assetCountAsync;
-    if (count == 0) return [];
 
     final coverCacheDir = await _getCoverCacheDir();
     final playlistId =
         await _playlistDao.ensurePlaylist(SettingKeys.localMusicPlaylist);
 
-    final tracks = <Track>[];
     final scannedMediaIds = <String>{};
     const pageSize = 200;
 
@@ -136,19 +150,22 @@ class LocalMusicService {
       final end = (start + pageSize).clamp(0, count);
       final assets = await album.getAssetListRange(start: start, end: end);
 
-      // Parallel platform-channel calls for file paths.
-      final fileResults = await Future.wait(assets.map((a) => a.file));
-
-      for (int i = 0; i < assets.length; i++) {
-        final asset = assets[i];
-        final file = fileResults[i];
-        if (file == null) continue;
-
-        final filePath = file.path;
+      final paths = scope.hasRules && assets.isNotEmpty
+          ? await _audioIndex.invokeMapMethod<String, String>(
+              'indexedPaths', {'ids': assets.map((a) => a.id).toList()})
+          : null;
+      for (final asset in assets) {
+        if (scope.hasRules) {
+          final original = paths?[asset.id];
+          if (original == null || !scope.includesFile(original)) continue;
+        }
         final mediaId = buildMobileLocalMediaId(asset.id);
         scannedMediaIds.add(mediaId);
 
         try {
+          final file = await asset.file;
+          if (file == null) continue;
+          final filePath = file.path;
           final meta = await readAudioMetadata(
             filePath: filePath,
             coverCacheDir: coverCacheDir,
@@ -162,81 +179,81 @@ class LocalMusicService {
           );
 
           final track = _metaToTrack(meta, mediaId, artPath);
-          tracks.add(track);
 
           await _downloadDao.putDownloadRecord(
             fileName: p.basename(filePath),
             filePath: p.dirname(filePath),
             track: track,
-            lastDownloaded: file.lastModifiedSync(),
+            lastDownloaded: _fileLastModified(filePath),
           );
           await _playlistDao.addTrackToPlaylist(playlistId, track);
         } catch (e) {
-          log('Skipping $filePath: $e', name: 'LocalMusicService');
+          log('Skipping MediaStore asset ${asset.id}: $e',
+              name: 'LocalMusicService');
         }
       }
     }
 
-    await _pruneDeletedTracks(playlistId, scannedMediaIds);
-    await _settingsDao.putSettingStr(
-      SettingKeys.localMusicLastScan,
-      DateTime.now().toIso8601String(),
-    );
-    log('Mobile scan done: ${tracks.length} tracks', name: 'LocalMusicService');
-    return tracks;
+    await _reconcileCatalog(playlistId, scannedMediaIds);
   }
 
   /// Desktop: configured folders → Rust/Lofty metadata.
-  /// Seeds default Music/Downloads folders on first run (Windows/Linux/macOS).
-  Future<List<Track>> _scanDesktop() async {
-    var folders = await getFolders();
+  Future<void> _scanDesktop(LocalMusicScanScope scope) async {
+    final coverCacheDir = await _getCoverCacheDir();
+    final playlistId =
+        await _playlistDao.ensurePlaylist(SettingKeys.localMusicPlaylist);
+    final scannedMediaIds = <String>{};
+    final batch = <String>[];
 
-    if (folders.isEmpty) {
-      folders = await _defaultDesktopFolders();
-      for (final f in folders) {
-        await addFolder(f);
+    Future<void> readBatch() async {
+      if (batch.isEmpty) return;
+      final metas = await scanAudioFiles(
+        directories: batch,
+        coverCacheDir: coverCacheDir,
+      );
+      batch.clear();
+      for (final meta in metas) {
+        final mediaId = buildLocalMediaId(meta.filePath);
+        if (!scannedMediaIds.add(mediaId)) continue;
+        final track = _metaToTrack(meta, mediaId, meta.coverArtPath);
+        await _downloadDao.putDownloadRecord(
+          fileName: p.basename(meta.filePath),
+          filePath: p.dirname(meta.filePath),
+          track: track,
+          lastDownloaded: _fileLastModified(meta.filePath),
+        );
+        await _playlistDao.addTrackToPlaylist(playlistId, track);
       }
     }
 
-    if (folders.isEmpty) return [];
-
-    final coverCacheDir = await _getCoverCacheDir();
-    log('Scanning ${folders.length} folder(s)…', name: 'LocalMusicService');
-
-    final metas = await scanAudioFiles(
-      directories: folders,
-      coverCacheDir: coverCacheDir,
-    );
-
-    final playlistId =
-        await _playlistDao.ensurePlaylist(SettingKeys.localMusicPlaylist);
-
-    final tracks = <Track>[];
-    final scannedMediaIds = <String>{};
-
-    for (final meta in metas) {
-      final mediaId = buildLocalMediaId(meta.filePath);
-      scannedMediaIds.add(mediaId);
-      final track = _metaToTrack(meta, mediaId, meta.coverArtPath);
-      tracks.add(track);
-
-      await _downloadDao.putDownloadRecord(
-        fileName: p.basename(meta.filePath),
-        filePath: p.dirname(meta.filePath),
-        track: track,
-        lastDownloaded: _fileLastModified(meta.filePath),
-      );
-      await _playlistDao.addTrackToPlaylist(playlistId, track);
+    await for (final path in _walkScanFolders(scope)) {
+      batch.add(path);
+      if (batch.length >= 128) await readBatch();
     }
+    await readBatch();
+    await _reconcileCatalog(playlistId, scannedMediaIds);
+  }
 
-    await _pruneDeletedTracks(playlistId, scannedMediaIds);
-    await _settingsDao.putSettingStr(
-      SettingKeys.localMusicLastScan,
-      DateTime.now().toIso8601String(),
-    );
-    log('Desktop scan done: ${tracks.length} tracks',
-        name: 'LocalMusicService');
-    return tracks;
+  Stream<String> _walkScanFolders(LocalMusicScanScope scope) async* {
+    final pending = [...scope.included];
+    final visited = <String>{};
+    while (pending.isNotEmpty) {
+      final folder = p.normalize(pending.removeLast());
+      final key = Platform.isWindows ? folder.toLowerCase() : folder;
+      if (scope.isExcluded(folder) || !visited.add(key)) continue;
+      try {
+        await for (final entry in Directory(folder).list(followLinks: false)) {
+          if (scope.isExcluded(entry.path)) continue;
+          if (entry is Directory) {
+            pending.add(entry.path);
+          } else if (entry is File) {
+            yield entry.path;
+          }
+        }
+      } on FileSystemException catch (error) {
+        log('Cannot scan $folder: $error', name: 'LocalMusicService');
+      }
+    }
   }
 
   // ── Library access ──────────────────────────────────────────────────────────
@@ -435,9 +452,9 @@ class LocalMusicService {
   Future<bool> getAutoScan() async {
     final val = await _settingsDao.getSettingBool(
       SettingKeys.localMusicAutoScan,
-      defaultValue: true,
+      defaultValue: false,
     );
-    return val ?? true;
+    return val ?? false;
   }
 
   Future<void> setAutoScan(bool value) async {
@@ -451,35 +468,46 @@ class LocalMusicService {
         ) ??
         '';
   }
-  // ── Folder management (desktop only) ───────────────────────────────────────
+  // ── Folder management ──────────────────────────────────────────────────────
 
   Future<List<String>> getFolders() async {
+    final folders = await _loadFolders(SettingKeys.localMusicFolders);
+    if (folders != null) return folders;
     if (isMobile) return [];
-    final json = await _settingsDao.getSettingStr(
-      SettingKeys.localMusicFolders,
-      defaultValue: '[]',
-    );
+    return _defaultDesktopFolders();
+  }
+
+  Future<List<String>> getExcludedFolders() async =>
+      await _loadFolders(SettingKeys.localMusicExcludedFolders) ?? [];
+
+  Future<List<String>?> _loadFolders(String key) async {
+    final json = await _settingsDao.getSettingStr(key);
+    if (json == null) return null;
     try {
-      return List<String>.from(jsonDecode(json ?? '[]'));
+      return List<String>.from(jsonDecode(json));
     } catch (_) {
       return [];
     }
   }
 
-  Future<void> addFolder(String path) async {
-    if (isMobile) return;
-    final folders = await getFolders();
-    if (!folders.contains(path)) {
-      folders.add(path);
-      await _saveFolders(folders);
+  Future<void> addFolder(String path, {bool excluded = false}) async {
+    if (!p.isAbsolute(path)) throw ArgumentError.value(path, 'path');
+    var normalized = p.normalize(path);
+    try {
+      normalized = p.normalize(await Directory(path).resolveSymbolicLinks());
+    } on FileSystemException {
+      // A document picker path can be valid for MediaStore but not for direct IO.
+    }
+    final folders = excluded ? await getExcludedFolders() : await getFolders();
+    if (!folders.any((folder) => p.equals(folder, normalized))) {
+      await _saveFolders([...folders, normalized], excluded: excluded);
     }
   }
 
-  Future<void> removeFolder(String path) async {
-    if (isMobile) return;
-    final folders = await getFolders();
-    folders.remove(path);
-    await _saveFolders(folders);
+  Future<void> removeFolder(String path, {bool excluded = false}) async {
+    final folders = excluded ? await getExcludedFolders() : await getFolders();
+    folders.removeWhere((folder) => p.equals(folder, path));
+    await _saveFolders(folders, excluded: excluded);
   }
 
   // ── Private ─────────────────────────────────────────────────────────────────
@@ -547,7 +575,7 @@ class LocalMusicService {
     }
   }
 
-  Future<void> _pruneDeletedTracks(
+  Future<void> _reconcileCatalog(
     int playlistId,
     Set<String> scannedMediaIds,
   ) async {
@@ -557,14 +585,15 @@ class LocalMusicService {
       if (scannedMediaIds.contains(trackDB.mediaId)) continue;
 
       await _playlistDao.removeTrackFromPlaylist(playlistId, trackDB.mediaId);
-      await _downloadDao.removeDownloadRecord(trackDB.mediaId);
-      log('Pruned: ${trackDB.title}', name: 'LocalMusicService');
+      // Keep the playback mapping for tracks referenced by other playlists.
     }
   }
 
-  Future<void> _saveFolders(List<String> folders) async {
+  Future<void> _saveFolders(List<String> folders, {required bool excluded}) async {
     await _settingsDao.putSettingStr(
-      SettingKeys.localMusicFolders,
+      excluded
+          ? SettingKeys.localMusicExcludedFolders
+          : SettingKeys.localMusicFolders,
       jsonEncode(folders),
     );
   }

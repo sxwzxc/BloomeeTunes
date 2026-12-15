@@ -437,8 +437,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           lazy: false,
         ),
         BlocProvider(
-          create: (context) => LocalMusicCubit(),
-          lazy: true,
+          create: (context) => LocalMusicCubit()..load(atStartup: true),
+          lazy: false,
         ),
       ],
       child: BlocBuilder<BloomeePlayerCubit, BloomeePlayerState>(

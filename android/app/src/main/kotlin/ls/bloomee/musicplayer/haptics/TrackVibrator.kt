@@ -89,7 +89,7 @@ internal class TrackVibrator(context: Context) {
             while (!shouldStop()) {
                 val now = position()
                 if (now == null) {
-                    cancelIfSession(sessionId)
+                    if (nextHandoffMs != null) cancelIfSession(sessionId)
                     nextHandoffMs = null
                     sleepInterruptible(12L)
                     continue
@@ -165,14 +165,18 @@ internal class TrackVibrator(context: Context) {
         val initialPos = start ?: return
         var cursor = HapticPulseCursor(adjusted, initialPos, allowOpeningBeat = true)
         var lastPos = initialPos
+        var hadClock = true
 
         try {
             while (!shouldStop()) {
                 val now = position()
                 if (now == null) {
+                    if (hadClock) cancelIfSession(sessionId)
+                    hadClock = false
                     sleepInterruptible(12L)
                     continue
                 }
+                hadClock = true
                 if (now < lastPos - 80L || now > lastPos + 450L) {
                     cancelIfSession(sessionId)
                     cursor = HapticPulseCursor(adjusted, now, allowOpeningBeat = now <= 40L)

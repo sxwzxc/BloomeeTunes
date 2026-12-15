@@ -623,7 +623,20 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get localSettingScanNowSubtitle =>
-      'पूरी लाइब्रेरी को मैन्युअल रूप से स्कैन करें।';
+      'मौजूदा फ़ोल्डर नियमों के अनुसार लाइब्रेरी अपडेट करें।';
+
+  @override
+  String get localSettingAndroidAllFolders =>
+      'छोड़े गए फ़ोल्डरों को छोड़कर, Android में सूचीबद्ध सभी ऑडियो।';
+
+  @override
+  String get localSettingExcludedFolders => 'स्कैन से छोड़े गए फ़ोल्डर';
+
+  @override
+  String get localSettingNoExcludedFolders => 'कोई फ़ोल्डर नहीं छोड़ा गया है।';
+
+  @override
+  String get localSettingAddExcludedFolder => 'स्कैन से फ़ोल्डर छोड़ें';
 
   @override
   String get localSettingNoFolders =>

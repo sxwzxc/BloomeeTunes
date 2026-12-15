@@ -1230,6 +1230,14 @@ abstract class AppLocalizations {
   /// **'Manually trigger a full library scan.'**
   String get localSettingScanNowSubtitle;
 
+  String get localSettingAndroidAllFolders;
+
+  String get localSettingExcludedFolders;
+
+  String get localSettingNoExcludedFolders;
+
+  String get localSettingAddExcludedFolder;
+
   /// No description provided for @localSettingNoFolders.
   ///
   /// In en, this message translates to:

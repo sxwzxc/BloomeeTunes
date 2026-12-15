@@ -629,7 +629,20 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get localSettingScanNowSubtitle =>
-      'Lancer une analyse complète de la bibliothèque.';
+      'Actualiser la bibliothèque selon les règles de dossiers en vigueur.';
+
+  @override
+  String get localSettingAndroidAllFolders =>
+      'Tout le contenu audio indexé par Android, sauf les dossiers exclus.';
+
+  @override
+  String get localSettingExcludedFolders => 'Dossiers exclus';
+
+  @override
+  String get localSettingNoExcludedFolders => 'Aucun dossier exclu.';
+
+  @override
+  String get localSettingAddExcludedFolder => 'Exclure un dossier';
 
   @override
   String get localSettingNoFolders =>

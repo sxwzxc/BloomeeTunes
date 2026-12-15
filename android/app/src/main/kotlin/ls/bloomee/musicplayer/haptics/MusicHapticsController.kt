@@ -31,8 +31,11 @@ class MusicHapticsController private constructor(context: Context) {
         val anchorRealtimeMs: Long,
         val rate: Double,
     ) {
-        fun currentPositionMs(): Long {
-            val elapsed = (SystemClock.elapsedRealtime() - anchorRealtimeMs).coerceAtLeast(0L)
+        fun currentPositionMs(nowMs: Long = SystemClock.elapsedRealtime()): Long? {
+            val elapsed = (nowMs - anchorRealtimeMs).coerceAtLeast(0L)
+            // Do not keep advancing vibration on an unconfirmed audio clock,
+            // for example while a Bluetooth route is reconnecting.
+            if (elapsed > MAX_CLOCK_AGE_MS) return null
             return (anchorTrackMs + (elapsed * rate).toLong()).coerceAtLeast(0L)
         }
     }
@@ -49,6 +52,7 @@ class MusicHapticsController private constructor(context: Context) {
     // Accessed only on the telemetry executor. Reuse the sampler across frames.
     private var telemetryInput: Pair<TrackHapticsAnalysis, VibrationProfile>? = null
     private var telemetry: HapticTelemetry? = null
+    private var telemetryRevision = 0L
 
     private val stateLock = Any()
     private val cache = object : LinkedHashMap<CacheKey, TrackHapticsAnalysis>(4, 0.75f, true) {
@@ -210,7 +214,8 @@ class MusicHapticsController private constructor(context: Context) {
         val next = PlaybackClock(positionMs.coerceAtLeast(0L), nowRt, rate)
         clockRef.set(next)
 
-        val discontinuity = prev != null && kotlin.math.abs(prev.currentPositionMs() - positionMs) > 180L
+        val expected = prev?.currentPositionMs(nowRt)
+        val discontinuity = prev != null && (expected == null || kotlin.math.abs(expected - positionMs) > 180L)
         synchronized(stateLock) {
             if (!vibrationProfile.enabled || !vibrator.available || currentAnalysis.pulses.isEmpty()) {
                 return
@@ -291,7 +296,7 @@ class MusicHapticsController private constructor(context: Context) {
         stopSchedulerLocked()
         val profile = vibrationProfile
         val pulses = currentAnalysis.pulses
-        if (!profile.enabled || !vibrator.available || pulses.isEmpty() || clockRef.get() == null) {
+        if (!profile.enabled || !vibrator.available || pulses.isEmpty() || clockRef.get()?.currentPositionMs() == null) {
             return
         }
 
@@ -355,6 +360,7 @@ class MusicHapticsController private constructor(context: Context) {
         val profile: VibrationProfile
         val generation: Long
         val position: Long
+        val rate: Double
         synchronized(stateLock) {
             val state = when {
                 !vibrator.available -> "unavailable"
@@ -368,7 +374,10 @@ class MusicHapticsController private constructor(context: Context) {
             analysis = currentAnalysis
             profile = vibrationProfile
             generation = analysisGeneration.get()
-            position = clockRef.get()?.currentPositionMs() ?: fallbackPositionMs.coerceAtLeast(0L)
+            val clock = clockRef.get()
+            val livePosition = clock?.currentPositionMs()
+            position = livePosition ?: fallbackPositionMs.coerceAtLeast(0L)
+            rate = if (livePosition != null) clock?.rate ?: 0.0 else 0.0
         }
 
         telemetryExecutor.execute {
@@ -377,8 +386,9 @@ class MusicHapticsController private constructor(context: Context) {
                 if (input == null || input.first !== analysis || input.second != profile) {
                     telemetry = HapticTelemetry(analysis, profile)
                     telemetryInput = analysis to profile
+                    telemetryRevision++
                 }
-                checkNotNull(telemetry).frame(position)
+                checkNotNull(telemetry).frame(position, rate, telemetryRevision)
             }.getOrElse { mapOf("state" to STATE_ERROR) }
             val stillCurrent = synchronized(stateLock) {
                 generation == analysisGeneration.get() && profile == vibrationProfile
@@ -394,6 +404,7 @@ class MusicHapticsController private constructor(context: Context) {
 
     companion object {
         private const val TAG = "MusicHapticsController"
+        private const val MAX_CLOCK_AGE_MS = 750L
         private const val STATE_IDLE = "idle"
         private const val STATE_ANALYZING = "analyzing"
         private const val STATE_READY = "ready"

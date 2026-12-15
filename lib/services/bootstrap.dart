@@ -1,11 +1,8 @@
-import 'dart:async';
 import 'dart:developer';
 
 import 'package:Bloomee/core/constants/app_features.dart';
-import 'package:Bloomee/core/constants/setting_keys.dart';
 import 'package:Bloomee/core/di/service_locator.dart';
 import 'package:Bloomee/services/db/dao/settings_dao.dart';
-import 'package:Bloomee/services/local_music_service.dart';
 import 'package:Bloomee/services/plugin_bootstrap_service.dart';
 import 'package:Bloomee/services/onboarding_service.dart';
 import 'package:Bloomee/src/rust/frb_generated.dart';
@@ -63,19 +60,6 @@ Future<void> bootstrapApp() async {
     // with degraded functionality (no plugin content).
     log('Plugin system initialization failed (non-fatal)',
         error: e, stackTrace: stack, name: 'Bootstrap');
-  }
-
-  // In online mode the local music screen is not opened on startup.
-  try {
-    final settingsDao = SettingsDAO(DBProvider.db);
-    final autoScan =
-        await settingsDao.getSettingBool(SettingKeys.localMusicAutoScan) ??
-            true;
-    if (autoScan) {
-      unawaited(LocalMusicService.create().scanAndPersist());
-    }
-  } catch (e) {
-    log('Local music auto-scan skipped', error: e, name: 'Bootstrap');
   }
 
   // Pre-load the plugin-bootstrap done-flag so that _MyAppState can check

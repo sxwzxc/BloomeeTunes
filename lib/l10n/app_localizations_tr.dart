@@ -616,7 +616,21 @@ class AppLocalizationsTr extends AppLocalizations {
   String get localSettingScanInProgress => 'Tarama sürüyor…';
 
   @override
-  String get localSettingScanNowSubtitle => 'Tüm kitaplığı şimdi tara.';
+  String get localSettingScanNowSubtitle =>
+      'Kitaplığı geçerli klasör kurallarına göre yenile.';
+
+  @override
+  String get localSettingAndroidAllFolders =>
+      'Hariç tutulan klasörler dışında Android’in dizine eklediği tüm sesler.';
+
+  @override
+  String get localSettingExcludedFolders => 'Hariç tutulan klasörler';
+
+  @override
+  String get localSettingNoExcludedFolders => 'Hariç tutulan klasör yok.';
+
+  @override
+  String get localSettingAddExcludedFolder => 'Klasörü hariç tut';
 
   @override
   String get localSettingNoFolders =>

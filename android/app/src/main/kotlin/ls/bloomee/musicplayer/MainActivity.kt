@@ -7,6 +7,7 @@ import android.os.Looper
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import io.flutter.plugin.common.StandardMethodCodec
 import ls.bloomee.musicplayer.haptics.MusicHapticsController
 import java.io.File
 import java.util.UUID
@@ -29,6 +30,22 @@ class MainActivity : AudioServiceActivity() {
         val musicHaptics = MusicHapticsController.getInstance(applicationContext)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ls.bloomee/music_haptics")
             .setMethodCallHandler(musicHaptics::handle)
+        val messenger = flutterEngine.dartExecutor.binaryMessenger
+        MethodChannel(
+            messenger,
+            "ls.bloomee/local_music",
+            StandardMethodCodec.INSTANCE,
+            messenger.makeBackgroundTaskQueue(),
+        ).setMethodCallHandler { call, result ->
+            if (call.method == "indexedPaths") {
+                val ids = call.argument<List<String>>("ids").orEmpty()
+                runCatching { LocalMusicPaths.indexedPaths(contentResolver, ids) }
+                    .onSuccess { result.success(it) }
+                    .onFailure { result.error("audio_index", it.message, null) }
+            } else {
+                result.notImplemented()
+            }
+        }
         channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ls.bloomee/imports")
         channel!!.setMethodCallHandler { call, result ->
             when (call.method) {

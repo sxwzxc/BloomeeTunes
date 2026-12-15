@@ -107,12 +107,14 @@ pub fn scan_audio_files(
 ) -> Vec<LocalTrackMeta> {
     let mut results = Vec::new();
 
-    for dir in &directories {
-        let dir_path = Path::new(dir);
-        if !dir_path.is_dir() {
-            continue;
+    // Files can be preselected by the caller so excluded folders are never walked.
+    for input in &directories {
+        let path = Path::new(input);
+        if path.is_dir() {
+            walk_directory(path, &cover_cache_dir, &mut results);
+        } else {
+            read_audio_entry(path, &cover_cache_dir, &mut results);
         }
-        walk_directory(dir_path, &cover_cache_dir, &mut results);
     }
 
     results
@@ -126,14 +128,22 @@ fn walk_directory(dir: &Path, cover_cache_dir: &str, results: &mut Vec<LocalTrac
 
     for entry in entries.flatten() {
         let path = entry.path();
-        if path.is_dir() {
+        // Avoid following directory links back into already visited trees.
+        if entry.file_type().map(|ty| ty.is_dir()).unwrap_or(false) {
             walk_directory(&path, cover_cache_dir, results);
-        } else if is_audio_file(&path) {
-            let path_str = path.to_string_lossy().to_string();
-            match read_audio_metadata(path_str, cover_cache_dir.to_string()) {
-                Ok(meta) => results.push(meta),
-                Err(_) => {}
-            }
+        } else {
+            read_audio_entry(&path, cover_cache_dir, results);
+        }
+    }
+}
+
+fn read_audio_entry(path: &Path, cover_cache_dir: &str, results: &mut Vec<LocalTrackMeta>) {
+    if is_audio_file(path) && path.is_file() {
+        if let Ok(meta) = read_audio_metadata(
+            path.to_string_lossy().into_owned(),
+            cover_cache_dir.to_owned(),
+        ) {
+            results.push(meta);
         }
     }
 }

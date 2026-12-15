@@ -35,7 +35,6 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
   void initState() {
     super.initState();
     _searchController.addListener(_filterTracks);
-    context.read<LocalMusicCubit>().load(refreshOnOpen: !onlineMusicEnabled);
   }
 
   @override
@@ -267,7 +266,7 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
 
     final widgets = <Widget>[];
 
-    if (!LocalMusicService.isMobile && state.folders.isNotEmpty) {
+    if (LocalMusicService.supportsFolderPicker && state.folders.isNotEmpty) {
       widgets.add(_buildFolderChips(context, state.folders));
     }
 
@@ -334,7 +333,7 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
                         AppLocalizations.of(context)!.localMusicNoMusicFound,
                     icon: MingCute.music_2_line),
                 const SizedBox(height: 24),
-                if (!LocalMusicService.isMobile)
+                if (LocalMusicService.supportsFolderPicker)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: FilledButton.icon(
@@ -563,12 +562,14 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
       actions: [
         if (!_isSearch && state is LocalMusicLoaded)
           IconButton(
-            tooltip: AppLocalizations.of(context)!.localMusicRescanDevice,
+            tooltip: AppLocalizations.of(context)!.localMusicScanNow,
             icon: const Icon(MingCute.refresh_2_line,
                 color: Default_Theme.primaryColor1),
             onPressed: () => context.read<LocalMusicCubit>().scan(),
           ),
-        if (!_isSearch && !LocalMusicService.isMobile)
+        if (!_isSearch &&
+            state is! LocalMusicScanning &&
+            LocalMusicService.supportsFolderPicker)
           IconButton(
             tooltip: AppLocalizations.of(context)!.localMusicAddFolder,
             icon: const Icon(MingCute.new_folder_line,

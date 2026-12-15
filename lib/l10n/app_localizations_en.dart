@@ -619,7 +619,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get localSettingScanNowSubtitle =>
-      'Manually trigger a full library scan.';
+      'Refresh the library using the current folder rules.';
+
+  @override
+  String get localSettingAndroidAllFolders =>
+      'All audio indexed by Android, except excluded folders.';
+
+  @override
+  String get localSettingExcludedFolders => 'Excluded folders';
+
+  @override
+  String get localSettingNoExcludedFolders => 'No folders excluded.';
+
+  @override
+  String get localSettingAddExcludedFolder => 'Add excluded folder';
 
   @override
   String get localSettingNoFolders =>

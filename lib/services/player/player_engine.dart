@@ -199,6 +199,19 @@ class PlayerEngine {
       await native.observeProperty('idle-active', (value) async {
         if (value == 'yes') _handleNativeIdle(player);
       });
+      if (MusicHaptics.isAndroid) {
+        try {
+          // Keep explicit outputs (including the old emulator's null driver).
+          // AudioTrack updates the output delay from playback timestamps;
+          // OpenSL ES estimates it once when opening the audio device.
+          if (await native.getProperty('options/ao') == 'opensles') {
+            await native.setProperty('options/ao', 'audiotrack,opensles');
+          }
+        } catch (error, stack) {
+          log('Could not prefer Android AudioTrack output',
+              name: 'PlayerEngine', error: error, stackTrace: stack);
+        }
+      }
       try {
         // media_kit enables disk caching by default. In that mode mpv's byte
         // limit caps packet metadata, not downloaded audio. Bound both time

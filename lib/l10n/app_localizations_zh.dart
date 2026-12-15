@@ -589,7 +589,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get localSettingScanInProgress => '扫描中...';
 
   @override
-  String get localSettingScanNowSubtitle => '手动触发全量音乐库扫描。';
+  String get localSettingScanNowSubtitle => '按当前目录规则刷新本地音乐库。';
+
+  @override
+  String get localSettingAndroidAllFolders => '扫描 Android 已索引的音频，跳过排除目录。';
+
+  @override
+  String get localSettingExcludedFolders => '排除目录';
+
+  @override
+  String get localSettingNoExcludedFolders => '未排除任何目录。';
+
+  @override
+  String get localSettingAddExcludedFolder => '添加排除目录';
 
   @override
   String get localSettingNoFolders => '尚未添加文件夹。添加文件夹以开始扫描。';

@@ -1,11 +1,8 @@
-import 'dart:io';
-
 import 'package:Bloomee/blocs/local_music/cubit/local_music_cubit.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/setting_shared_widgets.dart';
 import 'package:Bloomee/services/local_music_service.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:icons_plus/icons_plus.dart';
@@ -19,9 +16,10 @@ class LocalMusicSettings extends StatefulWidget {
 }
 
 class _LocalMusicSettingsState extends State<LocalMusicSettings> {
-  bool _autoScan = true;
+  bool _autoScan = false;
   String _lastScan = '';
   List<String> _folders = [];
+  List<String> _excludedFolders = [];
   bool _scanning = false;
 
   LocalMusicCubit get _cubit => context.read<LocalMusicCubit>();
@@ -33,39 +31,93 @@ class _LocalMusicSettingsState extends State<LocalMusicSettings> {
   }
 
   Future<void> _load() async {
-    final autoScan = await _cubit.getAutoScan();
-    final lastScan = await _cubit.getLastScan();
-    final folders = await _cubit.getFolders();
+    final cubit = _cubit;
+    final autoScan = await cubit.getAutoScan();
+    final lastScan = await cubit.getLastScan();
+    final folders = await cubit.getFolders();
+    final excludedFolders = await cubit.getExcludedFolders();
+    if (!mounted) return;
     setState(() {
       _autoScan = autoScan;
       _lastScan = lastScan;
       _folders = folders;
+      _excludedFolders = excludedFolders;
     });
   }
 
   Future<void> _scanNow() async {
+    final cubit = _cubit;
     setState(() => _scanning = true);
     try {
-      await _cubit.scan();
-      final lastScan = await _cubit.getLastScan();
+      await cubit.scan();
+      final lastScan = await cubit.getLastScan();
       if (mounted) setState(() => _lastScan = lastScan);
     } finally {
       if (mounted) setState(() => _scanning = false);
     }
   }
 
-  Future<void> _addFolder() async {
-    final path = await FilePicker.platform.getDirectoryPath();
-    if (path == null) return;
-    await _cubit.addFolder(path);
-    final folders = await _cubit.getFolders();
-    if (mounted) setState(() => _folders = folders);
+  Future<void> _refreshFolders() async {
+    final cubit = _cubit;
+    final folders = await cubit.getFolders();
+    final excludedFolders = await cubit.getExcludedFolders();
+    if (!mounted) return;
+    setState(() {
+      _folders = folders;
+      _excludedFolders = excludedFolders;
+    });
   }
 
-  Future<void> _removeFolder(String path) async {
-    await _cubit.removeFolder(path);
-    final folders = await _cubit.getFolders();
-    if (mounted) setState(() => _folders = folders);
+  Future<void> _editFolder({required bool excluded, String? path}) async {
+    final cubit = _cubit;
+    if (path == null) {
+      await cubit.addFolderViaPicker(excluded: excluded);
+    } else {
+      await cubit.removeFolder(path, excluded: excluded);
+    }
+    if (mounted) await _refreshFolders();
+  }
+
+  Widget _folderList({
+    required List<String> folders,
+    required bool excluded,
+    required String emptyLabel,
+    required String addLabel,
+    required String removeLabel,
+    required bool enabled,
+  }) {
+    return SettingCard(
+      children: [
+        if (folders.isEmpty)
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(emptyLabel),
+          ),
+        for (final folder in folders) ...[
+          ListTile(
+            leading: const SettingIconBox(icon: MingCute.folder_open_line),
+            title: Text(p.basename(folder)),
+            subtitle: Tooltip(
+              message: folder,
+              child: Text(folder, maxLines: 2, overflow: TextOverflow.ellipsis),
+            ),
+            trailing: IconButton(
+              tooltip: removeLabel,
+              icon: const Icon(Icons.remove_circle_outline),
+              onPressed: enabled
+                  ? () => _editFolder(excluded: excluded, path: folder)
+                  : null,
+            ),
+          ),
+          const SettingDivider(),
+        ],
+        ListTile(
+          leading: const SettingIconBox(icon: Icons.create_new_folder_outlined),
+          title: Text(addLabel),
+          onTap: enabled ? () => _editFolder(excluded: excluded) : null,
+        ),
+      ],
+    );
   }
 
   String _formatLastScan(String iso, String neverLabel) {
@@ -82,6 +134,10 @@ class _LocalMusicSettingsState extends State<LocalMusicSettings> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final scanning = context.select(
+          (LocalMusicCubit cubit) => cubit.state is LocalMusicScanning,
+        ) ||
+        _scanning;
     return Scaffold(
       backgroundColor: Default_Theme.themeColor,
       appBar: AppBar(
@@ -112,179 +168,50 @@ class _LocalMusicSettingsState extends State<LocalMusicSettings> {
           ).merge(Default_Theme.secondoryTextStyleMedium),
         ),
       ),
-      body: ListView(
-        physics: const BouncingScrollPhysics(),
-        padding: settingsPagePadding(context),
-        children: [
-          SettingSectionHeader(label: l10n.settingsScanning),
-          SettingCard(
-            children: [
-              SettingToggleTile(
-                icon: MingCute.refresh_2_line,
-                title: l10n.localSettingAutoScan,
-                subtitle: l10n.localSettingAutoScanSubtitle,
-                value: _autoScan,
-                onChanged: (v) async {
-                  setState(() => _autoScan = v);
-                  await _cubit.setAutoScan(v);
-                },
-              ),
-              const SettingDivider(),
-              SettingNavTile(
-                icon: MingCute.time_line,
-                title: l10n.localSettingLastScan,
-                subtitle:
-                    _formatLastScan(_lastScan, l10n.localSettingNeverScanned),
-                onTap: () {},
-              ),
-              const SettingDivider(),
-              Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: _scanning ? null : _scanNow,
-                  borderRadius:
-                      const BorderRadius.vertical(bottom: Radius.circular(20)),
-                  highlightColor:
-                      Default_Theme.primaryColor2.withValues(alpha: 0.05),
-                  splashColor:
-                      Default_Theme.primaryColor2.withValues(alpha: 0.05),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 16),
-                    child: Row(
-                      children: [
-                        SettingIconBox(
-                          icon: _scanning
-                              ? Icons.hourglass_empty_rounded
-                              : MingCute.search_line,
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                l10n.localMusicScanNow,
-                                style: const TextStyle(
-                                  color: Default_Theme.primaryColor2,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                  letterSpacing: -0.2,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                _scanning
-                                    ? l10n.localSettingScanInProgress
-                                    : l10n.localSettingScanNowSubtitle,
-                                style: TextStyle(
-                                  color: Default_Theme.primaryColor2
-                                      .withValues(alpha: 0.5),
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        if (_scanning)
-                          const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Default_Theme.accentColor2,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-
-          // Folder management — desktop only
-          if (!LocalMusicService.isMobile && !Platform.isIOS) ...[
-            const SizedBox(height: 28),
-            SettingSectionHeader(label: l10n.settingsMusicFolders),
+      body: BlocListener<LocalMusicCubit, LocalMusicState>(
+        listener: (context, state) {
+          if (state is LocalMusicError) {
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+              content: Text(l10n.localMusicScanFailed(state.message)),
+            ));
+          } else if (state is LocalMusicNoPermission) {
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+              content: Text(l10n.localMusicStorageAccessRequired),
+            ));
+          }
+        },
+        child: ListView(
+          physics: const BouncingScrollPhysics(),
+          padding: settingsPagePadding(context),
+          children: [
+            SettingSectionHeader(label: l10n.settingsScanning),
             SettingCard(
               children: [
-                if (_folders.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 16),
-                    child: Text(
-                      l10n.localSettingNoFolders,
-                      style: TextStyle(
-                        color:
-                            Default_Theme.primaryColor2.withValues(alpha: 0.5),
-                        fontSize: 13,
-                      ),
-                    ),
-                  ),
-                ..._folders.asMap().entries.map((entry) {
-                  final idx = entry.key;
-                  final folder = entry.value;
-                  final isLast = idx == _folders.length - 1;
-                  return Column(
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 12),
-                        child: Row(
-                          children: [
-                            const SettingIconBox(
-                                icon: MingCute.folder_open_line),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    p.basename(folder),
-                                    style: const TextStyle(
-                                      color: Default_Theme.primaryColor2,
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    folder,
-                                    style: TextStyle(
-                                      color: Default_Theme.primaryColor2
-                                          .withValues(alpha: 0.45),
-                                      fontSize: 12,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            IconButton(
-                              icon: Icon(
-                                Icons.remove_circle_outline,
-                                size: 20,
-                                color: Default_Theme.primaryColor2
-                                    .withValues(alpha: 0.6),
-                              ),
-                              onPressed: () => _removeFolder(folder),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (!isLast) const SettingDivider(),
-                    ],
-                  );
-                }),
-                if (_folders.isNotEmpty) const SettingDivider(),
+                SettingToggleTile(
+                  icon: MingCute.refresh_2_line,
+                  title: l10n.localSettingAutoScan,
+                  subtitle: l10n.localSettingAutoScanSubtitle,
+                  value: _autoScan,
+                  onChanged: (v) async {
+                    setState(() => _autoScan = v);
+                    await _cubit.setAutoScan(v);
+                  },
+                ),
+                const SettingDivider(),
+                SettingNavTile(
+                  icon: MingCute.time_line,
+                  title: l10n.localSettingLastScan,
+                  subtitle:
+                      _formatLastScan(_lastScan, l10n.localSettingNeverScanned),
+                  onTap: () {},
+                ),
+                const SettingDivider(),
                 Material(
                   color: Colors.transparent,
                   child: InkWell(
-                    onTap: _addFolder,
-                    borderRadius: const BorderRadius.vertical(
-                        bottom: Radius.circular(20)),
+                    onTap: scanning ? null : _scanNow,
+                    borderRadius:
+                        const BorderRadius.vertical(bottom: Radius.circular(20)),
                     highlightColor:
                         Default_Theme.primaryColor2.withValues(alpha: 0.05),
                     splashColor:
@@ -294,20 +221,48 @@ class _LocalMusicSettingsState extends State<LocalMusicSettings> {
                           horizontal: 16, vertical: 16),
                       child: Row(
                         children: [
-                          const SettingIconBox(
-                            icon: Icons.create_new_folder_outlined,
-                            color: Default_Theme.accentColor2,
+                          SettingIconBox(
+                            icon: scanning
+                                ? Icons.hourglass_empty_rounded
+                                : MingCute.search_line,
                           ),
                           const SizedBox(width: 14),
-                          Text(
-                            l10n.localSettingAddFolder,
-                            style: const TextStyle(
-                              color: Default_Theme.accentColor2,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: -0.2,
-                            ).merge(Default_Theme.secondoryTextStyleMedium),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  l10n.localMusicScanNow,
+                                  style: const TextStyle(
+                                    color: Default_Theme.primaryColor2,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: -0.2,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  scanning
+                                      ? l10n.localSettingScanInProgress
+                                      : l10n.localSettingScanNowSubtitle,
+                                  style: TextStyle(
+                                    color: Default_Theme.primaryColor2
+                                        .withValues(alpha: 0.5),
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
+                          if (scanning)
+                            const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Default_Theme.accentColor2,
+                              ),
+                            ),
                         ],
                       ),
                     ),
@@ -315,10 +270,35 @@ class _LocalMusicSettingsState extends State<LocalMusicSettings> {
                 ),
               ],
             ),
-          ],
 
-          const SizedBox(height: 40),
-        ],
+            if (LocalMusicService.supportsFolderPicker) ...[
+              const SizedBox(height: 28),
+              SettingSectionHeader(label: l10n.settingsMusicFolders),
+              _folderList(
+                folders: _folders,
+                excluded: false,
+                emptyLabel: LocalMusicService.isMobile
+                    ? l10n.localSettingAndroidAllFolders
+                    : l10n.localSettingNoFolders,
+                addLabel: l10n.localSettingAddFolder,
+                removeLabel: l10n.localMusicRemoveFolder,
+                enabled: !scanning,
+              ),
+              const SizedBox(height: 28),
+              SettingSectionHeader(label: l10n.localSettingExcludedFolders),
+              _folderList(
+                folders: _excludedFolders,
+                excluded: true,
+                emptyLabel: l10n.localSettingNoExcludedFolders,
+                addLabel: l10n.localSettingAddExcludedFolder,
+                removeLabel: l10n.localMusicRemoveFolder,
+                enabled: !scanning,
+              ),
+            ],
+
+            const SizedBox(height: 40),
+          ],
+        ),
       ),
     );
   }

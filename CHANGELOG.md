@@ -1,3 +1,12 @@
+## [3.1.7] - 2026-12-15
+
+### Added
+- **Excluded music folders**: Local Music settings can skip chosen folders. A rule covers that folder and everything inside it, and it does not skip a neighboring folder that only shares the start of the name. On Android, the rules use the original file locations from the system music index.
+
+### Changed
+- **Local library scanning**: Opening Local Music reads the saved library. Bloomee scans at startup only when automatic scanning is on, and an empty library no longer starts a scan by itself.
+- **Haptic Monitor**: The vibration waveform and spectrogram stay aligned with playback. Small timing drift is eased, a seek jumps the charts to the new position, and the charts show a time axis.
+
 ## [3.1.6] - 2026-12-15
 
 ### Changed

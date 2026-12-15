@@ -590,7 +590,20 @@ class AppLocalizationsKo extends AppLocalizations {
   String get localSettingScanInProgress => '스캔 중…';
 
   @override
-  String get localSettingScanNowSubtitle => '전체 라이브러리를 수동으로 스캔합니다.';
+  String get localSettingScanNowSubtitle => '현재 폴더 규칙에 따라 라이브러리를 새로 고칩니다.';
+
+  @override
+  String get localSettingAndroidAllFolders =>
+      '제외된 폴더를 빼고 Android에 색인된 모든 오디오를 검색합니다.';
+
+  @override
+  String get localSettingExcludedFolders => '제외된 폴더';
+
+  @override
+  String get localSettingNoExcludedFolders => '제외된 폴더가 없습니다.';
+
+  @override
+  String get localSettingAddExcludedFolder => '제외할 폴더 추가';
 
   @override
   String get localSettingNoFolders => '추가된 폴더가 없습니다. 폴더를 추가하여 스캔을 시작하세요.';

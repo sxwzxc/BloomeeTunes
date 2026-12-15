@@ -127,6 +127,9 @@ class SettingKeys {
   /// JSON-encoded list of directory paths to scan for local audio files.
   static const String localMusicFolders = "localMusicFolders";
 
+  /// JSON-encoded list of directory paths to skip when scanning local audio.
+  static const String localMusicExcludedFolders = "localMusicExcludedFolders";
+
   /// Whether to auto-scan local music folders on app startup.
   static const String localMusicAutoScan = "localMusicAutoScan";
 

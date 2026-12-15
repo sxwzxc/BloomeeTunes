@@ -44,7 +44,7 @@ void main() {
         strengthPercent: 999,
         sensitivityPercent: -15,
         lengthPercent: 10,
-        timingMs: 900,
+        timingMs: 2500,
         customLowHz: 7990,
         customHighHz: 7995,
       ).normalized();
@@ -56,6 +56,16 @@ void main() {
       expect(normalized.timingMs, MusicHapticsConfig.maxTimingMs);
       expect(normalized.customLowHz, 7960);
       expect(normalized.customHighHz, 8000);
+    });
+
+    test('retains a full two-second delay across the saved setting and bridge',
+        () {
+      const config = MusicHapticsConfig(timingMs: 2000);
+      final restored = MusicHapticsConfig.fromJson(config.toJson());
+
+      expect(restored.timingMs, 2000);
+      expect(restored.toMap()['timingMs'], 2000);
+      expect(config.copyWith(timingMs: -250).normalized().timingMs, -200);
     });
 
     test('validates custom frequency range rules', () {

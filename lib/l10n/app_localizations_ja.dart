@@ -591,7 +591,20 @@ class AppLocalizationsJa extends AppLocalizations {
   String get localSettingScanInProgress => 'スキャン中…';
 
   @override
-  String get localSettingScanNowSubtitle => '手動でライブラリ全体をスキャンします。';
+  String get localSettingScanNowSubtitle => '現在のフォルダー設定に従ってライブラリを更新します。';
+
+  @override
+  String get localSettingAndroidAllFolders =>
+      '除外フォルダーを除き、Android がインデックスに登録したすべての音声を対象にします。';
+
+  @override
+  String get localSettingExcludedFolders => '除外フォルダー';
+
+  @override
+  String get localSettingNoExcludedFolders => '除外フォルダーはありません。';
+
+  @override
+  String get localSettingAddExcludedFolder => '除外フォルダーを追加';
 
   @override
   String get localSettingNoFolders => 'フォルダーが追加されていません。スキャンを開始するには追加してください。';

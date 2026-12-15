@@ -1,5 +1,4 @@
 import 'dart:developer';
-import 'dart:io';
 
 import 'package:Bloomee/services/local_music_service.dart';
 import 'package:Bloomee/src/rust/api/plugin/models.dart';
@@ -12,80 +11,88 @@ part 'local_music_state.dart';
 class LocalMusicCubit extends Cubit<LocalMusicState> {
   final LocalMusicService _service;
   bool _scanInProgress = false;
+  bool _editingFolders = false;
 
   LocalMusicCubit({LocalMusicService? service})
       : _service = service ?? LocalMusicService.create(),
         super(const LocalMusicInitial());
 
-  /// Loads persisted tracks from DB, checks permission on Android, and
-  /// scans on open when requested and enabled, or to populate an empty library
-  /// in the online-enabled app where this screen is not the startup screen.
-  Future<void> load({bool refreshOnOpen = false}) async {
+  /// Opening the library only reads the saved index unless the user opted
+  /// into a startup scan. An empty index is not a reason to scan on its own.
+  Future<void> load({bool atStartup = false}) async {
     if (_scanInProgress) return;
     emit(const LocalMusicLoading());
     try {
-      if (LocalMusicService.isMobile) {
-        final granted = await _service.requestPermission();
-        if (!granted) {
-          emit(const LocalMusicNoPermission());
-          return;
-        }
-      }
-      final tracks = await _service.getLocalTracks();
-      final folders = await _service.getFolders();
-      emit(LocalMusicLoaded(tracks: tracks, folders: folders));
-      if (refreshOnOpen ? await _service.getAutoScan() : tracks.isEmpty) {
-        await scan();
+      await _refreshLoadedTracks();
+      if (atStartup && await _service.getAutoScan()) {
+        await scan(requestPermission: false);
       }
     } catch (e, stack) {
       log('load failed: $e\n$stack', name: 'LocalMusicCubit');
-      emit(LocalMusicError(e.toString()));
+      if (!isClosed) emit(LocalMusicError(e.toString()));
     }
   }
 
-  Future<void> scan() async {
-    if (_scanInProgress) return;
+  Future<void> scan({bool requestPermission = true}) async {
+    if (isClosed || _scanInProgress || _editingFolders) return;
     _scanInProgress = true;
     try {
-      if (LocalMusicService.isMobile && !await _service.ensureScanPermission()) {
-        emit(const LocalMusicNoPermission());
-        return;
+      if (LocalMusicService.isMobile) {
+        final granted = requestPermission
+            ? await _service.ensureScanPermission()
+            : await _service.hasScanPermission();
+        if (!granted) {
+          if (requestPermission && !isClosed) {
+            emit(const LocalMusicNoPermission());
+          }
+          return;
+        }
       }
-      emit(LocalMusicScanning(folders: await _service.getFolders()));
+      final folders = await _service.getFolders();
+      if (isClosed) return;
+      emit(LocalMusicScanning(folders: folders));
       final tracks = await _service.scanAndPersist();
-      emit(LocalMusicLoaded(
-        tracks: tracks,
-        folders: await _service.getFolders(),
-      ));
+      if (!isClosed) emit(LocalMusicLoaded(tracks: tracks, folders: folders));
     } catch (e, stack) {
       log('scan failed: $e\n$stack', name: 'LocalMusicCubit');
-      emit(LocalMusicError(e.toString()));
+      if (!isClosed) emit(LocalMusicError(e.toString()));
     } finally {
       _scanInProgress = false;
     }
   }
 
-  Future<void> addFolderViaPicker() async {
-    // Folder management only makes sense on desktop platforms.
-    if (LocalMusicService.isMobile || Platform.isIOS) return;
-    final result = await FilePicker.platform.getDirectoryPath();
-    if (result == null) return;
-    await _service.addFolder(result);
-    await scan();
-  }
+  Future<void> addFolderViaPicker({bool excluded = false}) =>
+      _editFolders(() async {
+        if (!LocalMusicService.supportsFolderPicker) return;
+        final result = await FilePicker.platform.getDirectoryPath();
+        if (result == null || isClosed) return;
+        await _service.addFolder(result, excluded: excluded);
+        await _refreshLoadedTracks();
+      });
 
-  Future<void> removeFolder(String path) async {
-    await _service.removeFolder(path);
-    await scan();
-  }
+  Future<void> removeFolder(String path, {bool excluded = false}) =>
+      _editFolders(() async {
+        await _service.removeFolder(path, excluded: excluded);
+        await _refreshLoadedTracks();
+      });
 
-  /// Add a folder to the scan list (desktop only).
-  Future<void> addFolder(String path) async {
-    await _service.addFolder(path);
+  Future<void> _editFolders(Future<void> Function() action) async {
+    if (_scanInProgress || _editingFolders || isClosed) return;
+    _editingFolders = true;
+    try {
+      await action();
+    } catch (error, stack) {
+      log('Cannot update scan folders', error: error, stackTrace: stack,
+          name: 'LocalMusicCubit');
+      if (!isClosed) emit(LocalMusicError(error.toString()));
+    } finally {
+      _editingFolders = false;
+    }
   }
 
   /// Get the current list of scan folders.
   Future<List<String>> getFolders() => _service.getFolders();
+  Future<List<String>> getExcludedFolders() => _service.getExcludedFolders();
 
   Future<void> resolvePermissionAction() async {
     if (!LocalMusicService.isMobile) {
@@ -100,7 +107,7 @@ class LocalMusicCubit extends Cubit<LocalMusicState> {
       return;
     }
 
-    emit(const LocalMusicNoPermission());
+    if (!isClosed) emit(const LocalMusicNoPermission());
   }
 
   /// Delete a track and refresh the loaded list.
@@ -117,7 +124,7 @@ class LocalMusicCubit extends Cubit<LocalMusicState> {
   Future<void> _refreshLoadedTracks() async {
     final tracks = await _service.getLocalTracks();
     final folders = await _service.getFolders();
-    emit(LocalMusicLoaded(tracks: tracks, folders: folders));
+    if (!isClosed) emit(LocalMusicLoaded(tracks: tracks, folders: folders));
   }
 
   Future<bool> shouldConfirmDelete() => _service.shouldConfirmDelete();

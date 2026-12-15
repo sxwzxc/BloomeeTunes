@@ -623,7 +623,20 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get localSettingScanNowSubtitle =>
-      'Manuellen vollständigen Mediathek-Scan starten.';
+      'Die Mediathek nach den aktuellen Ordnerregeln aktualisieren.';
+
+  @override
+  String get localSettingAndroidAllFolders =>
+      'Alle von Android indexierten Audiodateien außer in ausgeschlossenen Ordnern.';
+
+  @override
+  String get localSettingExcludedFolders => 'Ausgeschlossene Ordner';
+
+  @override
+  String get localSettingNoExcludedFolders => 'Keine Ordner ausgeschlossen.';
+
+  @override
+  String get localSettingAddExcludedFolder => 'Ordner ausschließen';
 
   @override
   String get localSettingNoFolders =>

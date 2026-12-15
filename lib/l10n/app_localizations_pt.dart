@@ -626,7 +626,20 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get localSettingScanNowSubtitle =>
-      'Inicie uma busca completa na biblioteca.';
+      'Atualize a biblioteca de acordo com as regras de pastas atuais.';
+
+  @override
+  String get localSettingAndroidAllFolders =>
+      'Todo o áudio indexado pelo Android, exceto nas pastas excluídas.';
+
+  @override
+  String get localSettingExcludedFolders => 'Pastas excluídas';
+
+  @override
+  String get localSettingNoExcludedFolders => 'Nenhuma pasta excluída.';
+
+  @override
+  String get localSettingAddExcludedFolder => 'Excluir uma pasta';
 
   @override
   String get localSettingNoFolders =>
