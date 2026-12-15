@@ -1,3 +1,8 @@
+## [3.1.6] - 2026-12-15
+
+### Changed
+- **Haptic Monitor languages**: The monitor title, waveform, spectrum, and status messages are now translated in German, Spanish, French, Hindi, Japanese, Korean, Portuguese, and Turkish.
+
 ## [3.1.5] - 2026-12-15
 
 ### Added

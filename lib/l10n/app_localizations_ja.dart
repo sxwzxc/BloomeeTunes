@@ -2372,29 +2372,29 @@ class AppLocalizationsJa extends AppLocalizations {
   String get hapticsStatusNoBeats => 'この曲では明確なビートが検出されませんでした。';
 
   @override
-  String get hapticsMonitorTitle => 'Haptic Monitor';
+  String get hapticsMonitorTitle => 'ハプティクスモニター';
 
   @override
-  String get hapticsMonitorWaveform => 'Haptic drive waveform';
+  String get hapticsMonitorWaveform => '振動の駆動波形';
 
   @override
-  String get hapticsMonitorSpectrum => 'Audio spectrum';
+  String get hapticsMonitorSpectrum => '音声スペクトル';
 
   @override
-  String get hapticsMonitorSpectrogram => 'Spectrogram';
+  String get hapticsMonitorSpectrogram => 'スペクトログラム';
 
   @override
-  String get hapticsMonitorBars => 'Frequency bars';
+  String get hapticsMonitorBars => '周波数バー';
 
   @override
-  String get hapticsMonitorDisabled => 'Music haptics are off.';
+  String get hapticsMonitorDisabled => '音楽ハプティクスはオフです。';
 
   @override
-  String get hapticsMonitorNoTrack => 'Play a local track to see its waveform.';
+  String get hapticsMonitorNoTrack => '波形を表示するには、端末に保存した曲を再生してください。';
 
   @override
   String get hapticsMonitorUnavailable =>
-      'The haptic monitor requires an Android device with a vibration motor.';
+      'ハプティクスモニターには、振動モーターを搭載した Android 端末が必要です。';
 
   @override
   String hapticsStatusBeats(int count) {

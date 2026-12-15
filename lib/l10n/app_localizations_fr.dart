@@ -2549,29 +2549,30 @@ class AppLocalizationsFr extends AppLocalizations {
   String get hapticsStatusNoBeats => 'Aucun battement marqué détecté sur ce morceau.';
 
   @override
-  String get hapticsMonitorTitle => 'Haptic Monitor';
+  String get hapticsMonitorTitle => 'Moniteur haptique';
 
   @override
-  String get hapticsMonitorWaveform => 'Haptic drive waveform';
+  String get hapticsMonitorWaveform => 'Forme d’onde du signal haptique';
 
   @override
-  String get hapticsMonitorSpectrum => 'Audio spectrum';
+  String get hapticsMonitorSpectrum => 'Spectre audio';
 
   @override
-  String get hapticsMonitorSpectrogram => 'Spectrogram';
+  String get hapticsMonitorSpectrogram => 'Spectrogramme';
 
   @override
-  String get hapticsMonitorBars => 'Frequency bars';
+  String get hapticsMonitorBars => 'Barres de fréquence';
 
   @override
-  String get hapticsMonitorDisabled => 'Music haptics are off.';
+  String get hapticsMonitorDisabled => 'L’haptique musicale est désactivée.';
 
   @override
-  String get hapticsMonitorNoTrack => 'Play a local track to see its waveform.';
+  String get hapticsMonitorNoTrack =>
+      'Lisez un morceau local pour afficher sa forme d’onde.';
 
   @override
   String get hapticsMonitorUnavailable =>
-      'The haptic monitor requires an Android device with a vibration motor.';
+      'Le moniteur haptique nécessite un appareil Android équipé d’un moteur de vibration.';
 
   @override
   String hapticsStatusBeats(int count) {

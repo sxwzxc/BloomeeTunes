@@ -2373,29 +2373,29 @@ class AppLocalizationsKo extends AppLocalizations {
   String get hapticsStatusNoBeats => '이 트랙에서 뚜렷한 비트가 감지되지 않았습니다.';
 
   @override
-  String get hapticsMonitorTitle => 'Haptic Monitor';
+  String get hapticsMonitorTitle => '햅틱 모니터';
 
   @override
-  String get hapticsMonitorWaveform => 'Haptic drive waveform';
+  String get hapticsMonitorWaveform => '진동 구동 파형';
 
   @override
-  String get hapticsMonitorSpectrum => 'Audio spectrum';
+  String get hapticsMonitorSpectrum => '오디오 스펙트럼';
 
   @override
-  String get hapticsMonitorSpectrogram => 'Spectrogram';
+  String get hapticsMonitorSpectrogram => '스펙트로그램';
 
   @override
-  String get hapticsMonitorBars => 'Frequency bars';
+  String get hapticsMonitorBars => '주파수 막대';
 
   @override
-  String get hapticsMonitorDisabled => 'Music haptics are off.';
+  String get hapticsMonitorDisabled => '음악 햅틱이 꺼져 있습니다.';
 
   @override
-  String get hapticsMonitorNoTrack => 'Play a local track to see its waveform.';
+  String get hapticsMonitorNoTrack => '파형을 보려면 기기에 저장된 곡을 재생하세요.';
 
   @override
   String get hapticsMonitorUnavailable =>
-      'The haptic monitor requires an Android device with a vibration motor.';
+      '햅틱 모니터를 사용하려면 진동 모터가 있는 Android 기기가 필요합니다.';
 
   @override
   String hapticsStatusBeats(int count) {

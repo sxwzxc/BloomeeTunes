@@ -2464,29 +2464,30 @@ class AppLocalizationsTr extends AppLocalizations {
   String get hapticsStatusNoBeats => 'Bu parçada belirgin ritim algılanmadı.';
 
   @override
-  String get hapticsMonitorTitle => 'Haptic Monitor';
+  String get hapticsMonitorTitle => 'Titreşim monitörü';
 
   @override
-  String get hapticsMonitorWaveform => 'Haptic drive waveform';
+  String get hapticsMonitorWaveform => 'Titreşim sinyalinin dalga biçimi';
 
   @override
-  String get hapticsMonitorSpectrum => 'Audio spectrum';
+  String get hapticsMonitorSpectrum => 'Ses spektrumu';
 
   @override
-  String get hapticsMonitorSpectrogram => 'Spectrogram';
+  String get hapticsMonitorSpectrogram => 'Spektrogram';
 
   @override
-  String get hapticsMonitorBars => 'Frequency bars';
+  String get hapticsMonitorBars => 'Frekans çubukları';
 
   @override
-  String get hapticsMonitorDisabled => 'Music haptics are off.';
+  String get hapticsMonitorDisabled => 'Müzikle titreşim kapalı.';
 
   @override
-  String get hapticsMonitorNoTrack => 'Play a local track to see its waveform.';
+  String get hapticsMonitorNoTrack =>
+      'Dalga biçimini görmek için cihazdaki bir parçayı çal.';
 
   @override
   String get hapticsMonitorUnavailable =>
-      'The haptic monitor requires an Android device with a vibration motor.';
+      'Titreşim monitörü için titreşim motoru olan bir Android cihaz gerekir.';
 
   @override
   String hapticsStatusBeats(int count) {

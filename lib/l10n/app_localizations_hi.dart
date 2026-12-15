@@ -2514,29 +2514,30 @@ class AppLocalizationsHi extends AppLocalizations {
   String get hapticsStatusNoBeats => 'इस ट्रैक में कोई स्पष्ट बीट नहीं मिली।';
 
   @override
-  String get hapticsMonitorTitle => 'Haptic Monitor';
+  String get hapticsMonitorTitle => 'हैप्टिक मॉनिटर';
 
   @override
-  String get hapticsMonitorWaveform => 'Haptic drive waveform';
+  String get hapticsMonitorWaveform => 'कंपन सिग्नल की तरंग';
 
   @override
-  String get hapticsMonitorSpectrum => 'Audio spectrum';
+  String get hapticsMonitorSpectrum => 'ऑडियो स्पेक्ट्रम';
 
   @override
-  String get hapticsMonitorSpectrogram => 'Spectrogram';
+  String get hapticsMonitorSpectrogram => 'स्पेक्ट्रोग्राम';
 
   @override
-  String get hapticsMonitorBars => 'Frequency bars';
+  String get hapticsMonitorBars => 'आवृत्ति बार';
 
   @override
-  String get hapticsMonitorDisabled => 'Music haptics are off.';
+  String get hapticsMonitorDisabled => 'म्यूज़िक हैप्टिक्स बंद हैं।';
 
   @override
-  String get hapticsMonitorNoTrack => 'Play a local track to see its waveform.';
+  String get hapticsMonitorNoTrack =>
+      'तरंग देखने के लिए डिवाइस पर सहेजा गया गाना चलाएँ।';
 
   @override
   String get hapticsMonitorUnavailable =>
-      'The haptic monitor requires an Android device with a vibration motor.';
+      'हैप्टिक मॉनिटर के लिए वाइब्रेशन मोटर वाला Android डिवाइस चाहिए।';
 
   @override
   String hapticsStatusBeats(int count) {
