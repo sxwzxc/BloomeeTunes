@@ -1,0 +1,250 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: ['main']
+    tags: ['v*']
+    paths-ignore:
+      - '**/*.md'
+      - 'LICENSE'
+      - 'fastlane/**'
+      - '.github/FUNDING.yml'
+      - 'ghpage/**'
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: Publish signed Release APK to GitHub Releases
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-android-apk-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type == 'branch' }}
+
+env:
+  FLUTTER_VERSION: '3.47.7'
+
+jobs:
+  build:
+    if: github.event.deleted != true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      apk-name: BloomeeTunes-arm64-release.apk
+    env:
+      GRADLE_OPTS: -Dorg.gradle.caching=true
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Select Build JDK
+        run: flutter config --jdk-dir="$JAVA_HOME"
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust -> ../build/rust_lib_Bloomee/build
+          key: android-release-${{ env.FLUTTER_VERSION }}
+
+      - name: Install dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Static analysis
+        run: flutter analyze --no-fatal-infos
+
+      - name: Configure Isar for Linux test isolates
+        shell: bash
+        run: |
+          ISAR_LIB_DIR="$(python3 - <<'PY'
+          import json
+          from pathlib import Path
+          from urllib.parse import unquote, urljoin, urlparse
+
+          config = Path('.dart_tool/package_config.json').resolve()
+          packages = json.loads(config.read_text())['packages']
+          package = next(p for p in packages if p['name'] == 'isar_community_flutter_libs')
+          root = Path(unquote(urlparse(urljoin(config.as_uri(), package['rootUri'])).path))
+          library_dir = root / 'linux'
+          if not (library_dir / 'libisar.so').is_file():
+              raise SystemExit('The locked Isar package is missing linux/libisar.so')
+          print(library_dir)
+          PY
+          )"
+          echo "LD_LIBRARY_PATH=$ISAR_LIB_DIR${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
+
+      - name: Run Flutter tests
+        run: flutter test --no-pub
+
+      - name: Extract version from pubspec.yaml
+        id: version
+        run: |
+          VERSION=$(awk '/^version:/ { split($2, parts, "+"); print parts[1]; exit }' pubspec.yaml)
+          test -n "$VERSION"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Configure Release signing
+        env:
+          KEY_STORE: ${{ secrets.KEY_STORE }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          umask 077
+          python3 - <<'PY'
+          import base64
+          import os
+          from pathlib import Path
+
+          def required(name):
+              value = os.environ.get(name, '')
+              if not value:
+                  raise SystemExit(f'{name} secret is required for release signing')
+              return value
+
+          def property_value(name):
+              value = required(name).encode('utf-16-be')
+              return ''.join('\\u' + value[i:i + 2].hex() for i in range(0, len(value), 2))
+
+          encoded_store = ''.join(required('KEY_STORE').split())
+          keystore = base64.b64decode(encoded_store, validate=True)
+          if not keystore:
+              raise SystemExit('KEY_STORE must contain a nonempty base64 keystore')
+          properties = '\n'.join(
+              key + '=' + property_value(secret) for key, secret in (
+                  ('keyPassword', 'KEY_PASSWORD'),
+                  ('storePassword', 'STORE_PASSWORD'),
+                  ('keyAlias', 'KEY_ALIAS'),
+              )
+          ) + '\n'
+          Path('android/bloomee.jks').write_bytes(keystore)
+          Path('android/key.properties').write_text(properties, encoding='ascii')
+          PY
+
+      - name: Build signed ARM64 Release APK
+        run: flutter build apk --release --target-platform android-arm64 --build-number "$GITHUB_RUN_NUMBER"
+
+      - name: Verify and stage signed Release APK
+        run: |
+          BUILD_TOOLS=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
+          test -x "$BUILD_TOOLS/apksigner"
+          APK="build/app/outputs/flutter-apk/app-arm64-v8a-release.apk"
+          test -s "$APK"
+          "$BUILD_TOOLS/apksigner" verify --print-certs "$APK"
+          mkdir -p dist
+          cp "$APK" "dist/BloomeeTunes-arm64-release.apk"
+          ls -lh dist/
+
+      - name: Upload signed Release APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BloomeeTunes-arm64-release
+          path: dist/BloomeeTunes-arm64-release.apk
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+
+      - name: Remove signing files
+        if: always()
+        run: rm -f android/key.properties android/bloomee.jks
+
+  release:
+    if: github.event.deleted != true && (github.event_name == 'push' || inputs.publish_release)
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: apk-release-${{ github.ref }}
+    steps:
+      - name: Download signed Release APK
+        uses: actions/download-artifact@v4
+        with:
+          name: BloomeeTunes-arm64-release
+          path: ${{ runner.temp }}/release
+
+      - name: Publish Release APK to GitHub Releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+          APK_NAME: ${{ needs.build.outputs.apk-name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          cd "$RUNNER_TEMP/release"
+          test -s "$APK_NAME"
+
+          if [[ "$REF_TYPE" == "tag" ]]; then
+            RELEASE_TAG="$REF_NAME"
+          else
+            RELEASE_TAG="v${VERSION}-build-${GITHUB_RUN_ID}"
+            if existing_sha=$(gh api "repos/$GH_REPO/git/ref/tags/$RELEASE_TAG" --jq '.object.sha' 2>/dev/null); then
+              if [[ "$existing_sha" != "$GITHUB_SHA" ]]; then
+                echo "::error::Tag $RELEASE_TAG already points to a different commit ($existing_sha)."
+                exit 1
+              fi
+            else
+              gh api "repos/$GH_REPO/git/refs" --method POST \
+                -f "ref=refs/tags/$RELEASE_TAG" \
+                -f "sha=$GITHUB_SHA" \
+                --silent
+            fi
+          fi
+
+          TITLE="BloomeeTunes v${VERSION} (#${GITHUB_RUN_NUMBER})"
+          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" "$APK_NAME" \
+              --verify-tag \
+              --latest \
+              --title "$TITLE" \
+              --generate-notes
+          else
+            gh release upload "$RELEASE_TAG" "$APK_NAME" --clobber
+          fi
+
+          download_url=
+          for attempt in 1 2 3 4 5 6; do
+            if download_url=$(gh release view "$RELEASE_TAG" --json isDraft,assets --jq \
+              "select(.isDraft | not) | .assets[] | select(.name == \"$APK_NAME\" and .size > 0) | .url") \
+              && [[ -n "$download_url" ]]; then
+              break
+            fi
+            download_url=
+            if (( attempt < 6 )); then sleep 5; fi
+          done
+          if [[ -z "$download_url" ]]; then
+            echo "::error::Release $RELEASE_TAG has no published signed APK."
+            exit 1
+          fi
+          printf 'Published signed Release APK: [Download %s](%s) from Release `%s`.\n' \
+            "$APK_NAME" "$download_url" "$RELEASE_TAG" >> "$GITHUB_STEP_SUMMARY"
