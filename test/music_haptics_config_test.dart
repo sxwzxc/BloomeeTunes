@@ -58,13 +58,14 @@ void main() {
       expect(normalized.customHighHz, 8000);
     });
 
-    test('retains a full two-second delay across the saved setting and bridge',
+    test('retains a full one-second delay across the saved setting and bridge',
         () {
-      const config = MusicHapticsConfig(timingMs: 2000);
+      const config = MusicHapticsConfig(timingMs: 1000);
       final restored = MusicHapticsConfig.fromJson(config.toJson());
 
-      expect(restored.timingMs, 2000);
-      expect(restored.toMap()['timingMs'], 2000);
+      expect(restored.timingMs, 1000);
+      expect(restored.toMap()['timingMs'], 1000);
+      expect(MusicHapticsConfig.fromMap({'timingMs': 2000}).timingMs, 1000);
       expect(config.copyWith(timingMs: -250).normalized().timingMs, -200);
     });
 

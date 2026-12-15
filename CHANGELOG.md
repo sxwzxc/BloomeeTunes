@@ -1,3 +1,8 @@
+## [3.1.8] - 2026-12-15
+
+### Changed
+- **Music Haptics**: A local track's vibration pattern is remembered, so playing it again does not analyze the file again. Bloomee also prepares the next local track in the background once the current one is ready. Changing the file, the app version, or the haptic style starts a fresh analysis.
+
 ## [3.1.7] - 2026-12-15
 
 ### Added

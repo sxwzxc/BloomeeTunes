@@ -170,7 +170,7 @@ internal data class VibrationProfile(
         val strengthRange = 10..200
         val sensitivityRange = 0..100
         val lengthRange = 50..175
-        val timingRange = -200..2_000
+        val timingRange = -200..1_000
 
         fun fromMap(map: Map<*, *>?): VibrationProfile {
             if (map == null) return DEFAULT

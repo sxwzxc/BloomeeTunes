@@ -20,12 +20,6 @@ import java.util.concurrent.atomic.AtomicReference
  * active rhythm-synchronized vibration.
  */
 class MusicHapticsController private constructor(context: Context) {
-    private data class CacheKey(
-        val uri: String,
-        val analysisProfile: HapticAnalysisProfile,
-        val feelMode: HapticFeelMode,
-    )
-
     private data class PlaybackClock(
         val anchorTrackMs: Long,
         val anchorRealtimeMs: Long,
@@ -43,6 +37,7 @@ class MusicHapticsController private constructor(context: Context) {
     private val appContext = context.applicationContext
     private val vibrator = TrackVibrator(appContext)
     private val analyzer = HapticTrackAnalyzer(appContext)
+    private val analysisCache = HapticAnalysisCache(appContext)
     private val analysisExecutor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "BloomeeHapticsAnalyzer").apply { isDaemon = true }
     }
@@ -55,10 +50,6 @@ class MusicHapticsController private constructor(context: Context) {
     private var telemetryRevision = 0L
 
     private val stateLock = Any()
-    private val cache = object : LinkedHashMap<CacheKey, TrackHapticsAnalysis>(4, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<CacheKey, TrackHapticsAnalysis>?): Boolean =
-            size > 3
-    }
 
     @Volatile private var vibrationProfile = VibrationProfile.DEFAULT
     @Volatile private var analysisProfile = HapticAnalysisProfile()
@@ -67,7 +58,10 @@ class MusicHapticsController private constructor(context: Context) {
     @Volatile private var analysisState: String = STATE_IDLE
 
     private val analysisGeneration = AtomicLong(0L)
+    private val preloadGeneration = AtomicLong(0L)
     private val clockRef = AtomicReference<PlaybackClock?>(null)
+    private var nextUri: String? = null
+    private var preloadQueued = false
 
     private var schedulerThread: Thread? = null
     private var schedulerStopFlag: AtomicBoolean? = null
@@ -87,6 +81,10 @@ class MusicHapticsController private constructor(context: Context) {
             "source" -> {
                 val uri = call.argument<String>("uri")
                 setSource(uri)
+                result.success(null)
+            }
+            "nextSource" -> {
+                setNextSource(call.argument<String>("uri"))
                 result.success(null)
             }
             "sync" -> {
@@ -132,6 +130,7 @@ class MusicHapticsController private constructor(context: Context) {
 
             vibrationProfile = nextVibration
             analysisProfile = nextAnalysis
+            if (analysisChanged || !nextVibration.enabled) cancelPreloadLocked()
 
             if (!nextVibration.enabled || !vibrator.available) {
                 stopSchedulerLocked()
@@ -152,11 +151,13 @@ class MusicHapticsController private constructor(context: Context) {
             if (needsReanalysis) {
                 stopSchedulerLocked()
                 currentAnalysis = TrackHapticsAnalysis()
+                analysisGeneration.incrementAndGet()
                 shouldAnalyzeUri = uri
             } else {
                 // Live parameter tweak (strength, sensitivity, length, timing, curve, output mode):
                 // restart scheduler with the updated profile immediately without re-decoding audio.
                 restartSchedulerIfActiveLocked()
+                queuePreloadIfReadyLocked()
             }
         }
 
@@ -174,6 +175,7 @@ class MusicHapticsController private constructor(context: Context) {
             currentUri = uri
             currentAnalysis = TrackHapticsAnalysis()
             analysisGeneration.incrementAndGet()
+            cancelPreloadLocked(clearSource = true)
 
             if (uri.isNullOrBlank()) {
                 analysisState = STATE_IDLE
@@ -205,6 +207,7 @@ class MusicHapticsController private constructor(context: Context) {
             currentAnalysis = TrackHapticsAnalysis()
             analysisState = STATE_IDLE
             analysisGeneration.incrementAndGet()
+            cancelPreloadLocked(clearSource = true)
         }
     }
 
@@ -217,12 +220,11 @@ class MusicHapticsController private constructor(context: Context) {
         val expected = prev?.currentPositionMs(nowRt)
         val discontinuity = prev != null && (expected == null || kotlin.math.abs(expected - positionMs) > 180L)
         synchronized(stateLock) {
-            if (!vibrationProfile.enabled || !vibrator.available || currentAnalysis.pulses.isEmpty()) {
-                return
-            }
-            if (discontinuity || schedulerThread?.isAlive != true) {
+            if (!vibrationProfile.enabled || !vibrator.available) return
+            if (currentAnalysis.pulses.isNotEmpty() && (discontinuity || schedulerThread?.isAlive != true)) {
                 restartSchedulerIfActiveLocked()
             }
+            queuePreloadIfReadyLocked()
         }
     }
 
@@ -243,23 +245,14 @@ class MusicHapticsController private constructor(context: Context) {
 
         val profileSnapshot: VibrationProfile
         val analysisSnapshot: HapticAnalysisProfile
-        val cacheKey: CacheKey
-        val cached: TrackHapticsAnalysis?
         val gen: Long
 
         synchronized(stateLock) {
             profileSnapshot = vibrationProfile
             analysisSnapshot = analysisProfile
             if (!profileSnapshot.enabled || !vibrator.available || currentUri != uri) return
-            cacheKey = CacheKey(uri, analysisSnapshot, profileSnapshot.feelMode)
-            cached = cache[cacheKey]
             gen = analysisGeneration.incrementAndGet()
-            if (cached != null) {
-                currentAnalysis = cached
-                analysisState = STATE_READY
-                restartSchedulerIfActiveLocked()
-                return
-            }
+            cancelPreloadLocked()
             analysisState = STATE_ANALYZING
         }
 
@@ -267,19 +260,14 @@ class MusicHapticsController private constructor(context: Context) {
             val cancelled = { analysisGeneration.get() != gen }
             if (cancelled()) return@execute
             try {
-                val analysis = analyzer.analyzeLocalTrack(
-                    uriString = uri,
-                    analysisProfile = analysisSnapshot,
-                    feelMode = profileSnapshot.feelMode,
-                    cancelled = cancelled,
-                )
-                if (cancelled()) return@execute
-                synchronized(stateLock) {
-                    if (analysisGeneration.get() != gen || currentUri != uri) return@synchronized
-                    cache[cacheKey] = analysis
-                    currentAnalysis = analysis
-                    analysisState = STATE_READY
-                    restartSchedulerIfActiveLocked()
+                analyzeWithCache(uri, analysisSnapshot, profileSnapshot.feelMode, cancelled) { analysis ->
+                    synchronized(stateLock) {
+                        if (cancelled() || currentUri != uri) return@synchronized
+                        currentAnalysis = analysis
+                        analysisState = STATE_READY
+                        restartSchedulerIfActiveLocked()
+                        queuePreloadIfReadyLocked()
+                    }
                 }
             } catch (error: Throwable) {
                 Log.w(TAG, "Local haptic analysis failed: ${error.javaClass.simpleName}: ${error.message}")
@@ -289,6 +277,81 @@ class MusicHapticsController private constructor(context: Context) {
                     analysisState = STATE_ERROR
                 }
             }
+        }
+    }
+
+    private fun setNextSource(uri: String?) {
+        val candidate = uri?.takeIf(::isLocalUri)
+        synchronized(stateLock) {
+            if (candidate != nextUri) {
+                cancelPreloadLocked()
+                nextUri = candidate
+            }
+            queuePreloadIfReadyLocked()
+        }
+    }
+
+    private fun cancelPreloadLocked(clearSource: Boolean = false) {
+        preloadGeneration.incrementAndGet()
+        preloadQueued = false
+        if (clearSource) nextUri = null
+    }
+
+    private fun queuePreloadIfReadyLocked() {
+        val uri = nextUri ?: return
+        if (preloadQueued || currentUri == uri || analysisState != STATE_READY ||
+            !vibrationProfile.enabled || !vibrator.available || clockRef.get()?.currentPositionMs() == null
+        ) return
+
+        preloadQueued = true
+        val gen = preloadGeneration.get()
+        val profile = analysisProfile
+        val feelMode = vibrationProfile.feelMode
+        analysisExecutor.execute {
+            val cancelled = { preloadGeneration.get() != gen }
+            synchronized(stateLock) {
+                if (cancelled()) return@execute
+                if (clockRef.get()?.currentPositionMs() == null) {
+                    preloadQueued = false
+                    return@execute
+                }
+            }
+            try {
+                runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND) }
+                analyzeWithCache(uri, profile, feelMode, cancelled)
+            } catch (error: Exception) {
+                if (!cancelled()) Log.w(TAG, "Haptic preload failed: ${error.javaClass.simpleName}")
+            } finally {
+                runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_DEFAULT) }
+            }
+        }
+    }
+
+    private fun analyzeWithCache(
+        uri: String,
+        profile: HapticAnalysisProfile,
+        feelMode: HapticFeelMode,
+        cancelled: () -> Boolean,
+        publish: (TrackHapticsAnalysis) -> Unit = {},
+    ) {
+        if (cancelled()) return
+        val key = analysisCache.keyFor(uri, profile, feelMode)
+        val cached = key?.let { runCatching { analysisCache.read(it) }.getOrNull() }
+        if (cancelled()) return
+        if (cached != null) {
+            publish(cached)
+            return
+        }
+        val analysis = analyzer.analyzeLocalTrack(uri, profile, feelMode, cancelled)
+        if (cancelled()) return
+        // Start the current track's motor as soon as the result is ready; disk
+        // writing must not extend the time it waits for vibration.
+        publish(analysis)
+        if (key != null && (analysis.pulses.isNotEmpty() || analysis.spectrum.frames.isNotEmpty()) &&
+            analysisCache.keyFor(uri, profile, feelMode) == key
+        ) {
+            analysisCache.remember(key, analysis)
+            analysisCache.save(key, analysis)
         }
     }
 

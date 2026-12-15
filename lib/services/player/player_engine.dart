@@ -107,6 +107,7 @@ class PlayerEngine {
   double _playerBVolume = 100.0;
   bool _hasMedia = false;
   final _musicHaptics = MusicHaptics();
+  Uri? _nextHapticSource;
   final BehaviorSubject<MusicHapticsConfig> _musicHapticsConfigSubject =
       BehaviorSubject.seeded(MusicHapticsConfig.defaults);
   bool _hapticsPauseRequested = false;
@@ -336,6 +337,7 @@ class PlayerEngine {
   void _triggerEngineFailure(String error) {
     if (_disposed || state == EngineState.error) return;
     _hasMedia = false;
+    setNextMusicHapticsSource(null);
     _musicHaptics.setSource(null);
     _suppressIdleUntilMediaLoads = false;
     _playingSubject.add(false);
@@ -427,6 +429,12 @@ class PlayerEngine {
     _musicHaptics.preview(config ?? musicHapticsConfig);
   }
 
+  void setNextMusicHapticsSource(Uri? source) {
+    if (_disposed || (source != null && !_hasMedia)) return;
+    _nextHapticSource = source;
+    _musicHaptics.setNextSource(_loopMode == LoopMode.one ? null : source);
+  }
+
   void _setHapticSource(Uri uri, Map<String, String>? headers) {
     _hapticsPauseRequested = false;
     _hapticsSeeking = false;
@@ -473,6 +481,7 @@ class PlayerEngine {
 
   void setLoadingState() {
     if (_disposed) return;
+    setNextMusicHapticsSource(null);
     _musicHaptics.setSource(null);
     _suppressIdleUntilMediaLoads = true;
     _stateSubject.add(EngineState.loading);
@@ -713,6 +722,7 @@ class PlayerEngine {
 
   Future<void> stop({bool keepLoadingState = false}) async {
     if (_disposed) return;
+    setNextMusicHapticsSource(null);
     _musicHaptics.setSource(null);
     _switchingTrack = false;
     _lastPlaybackPosition = Duration.zero;
@@ -803,6 +813,7 @@ class PlayerEngine {
   Future<void> setLoopMode(LoopMode mode) async {
     if (_disposed) return;
     _loopMode = mode;
+    _musicHaptics.setNextSource(mode == LoopMode.one ? null : _nextHapticSource);
     final mpvMode =
         mode == LoopMode.one ? PlaylistMode.single : PlaylistMode.none;
     await Future.wait(

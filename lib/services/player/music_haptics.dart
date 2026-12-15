@@ -94,7 +94,7 @@ class MusicHapticsConfig extends Equatable {
   static const int minLengthPercent = 50;
   static const int maxLengthPercent = 175;
   static const int minTimingMs = -200;
-  static const int maxTimingMs = 2000;
+  static const int maxTimingMs = 1000;
   static const int minCustomHz = 40;
   static const int maxCustomHz = 8000;
   static const int minCustomWidthHz = 40;
@@ -461,6 +461,7 @@ class MusicHaptics {
 
   MusicHapticsConfig _config = MusicHapticsConfig.defaults;
   Uri? _source;
+  Uri? _nextSource;
   int? _lastPosition;
   double? _lastRate;
 
@@ -481,6 +482,7 @@ class MusicHaptics {
     _send('configure', _config.toMap());
     if (becameEnabled && _source != null) {
       _publishSource();
+      _publishNextSource();
     } else if (!_config.enabled) {
       _send('suspend');
     }
@@ -494,10 +496,22 @@ class MusicHaptics {
     if (!isAndroid) return;
     if (_source == source) return;
     _source = source;
+    _nextSource = null;
     _lastPosition = null;
     _lastRate = null;
     _publishSource();
   }
+
+  void setNextSource(Uri? source) {
+    if (!isAndroid) return;
+    final local = MusicHapticsConfig.isLocalUri(source) ? source : null;
+    if (_nextSource == local) return;
+    _nextSource = local;
+    _publishNextSource();
+  }
+
+  void _publishNextSource() =>
+      _send('nextSource', {'uri': _nextSource?.toString()});
 
   void _publishSource() {
     final source = _source;

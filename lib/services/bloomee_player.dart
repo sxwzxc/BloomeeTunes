@@ -839,7 +839,9 @@ class BloomeeMusicPlayer extends BaseAudioHandler
 
   void _preResolveNextTrack() {
     final next = _queueManager.peekNext(loopMode: loopMode.value);
+    final play = _playCompleter;
     _preResolveOp?.cancel();
+    engine.setNextMusicHapticsSource(null);
     _preloadTargetId = next?.id;
     if (next == null) {
       _clearPreloadedMarker();
@@ -849,24 +851,30 @@ class BloomeeMusicPlayer extends BaseAudioHandler
 
     final op = CancelableOperation.fromFuture(_resolveWithFallback(next));
     _preResolveOp = op;
+    bool isCurrent() => !_isDisposed &&
+        !op.isCanceled &&
+        identical(_preResolveOp, op) &&
+        identical(_playCompleter, play);
     op.value.then((resolved) async {
       // [track] is a replacement if [next] was unavailable; the queue
       // already holds it in [next]'s place.
       final (track, source) = resolved;
-      if (_isDisposed || op.isCanceled) return;
+      if (!isCurrent()) return;
       if (_queueManager.peekNext(loopMode: loopMode.value)?.id != track.id) {
         _clearPreloadedMarker();
         engine.clearPreload(); // ignore: discarded_futures
         return;
       }
+      engine.setNextMusicHapticsSource(source.isOffline ? source.uri : null);
       final ok =
           await engine.preloadNext(source.uri, httpHeaders: source.headers);
-      if (!_isDisposed && ok && identical(_preResolveOp, op)) {
+      if (ok && isCurrent()) {
         _preloadedTrackId = track.id;
         _preloadedTrackOffline = source.isOffline;
       }
     }).catchError((Object _) {
-      if (!identical(_preResolveOp, op)) return;
+      if (!isCurrent()) return;
+      engine.setNextMusicHapticsSource(null);
       _clearPreloadedMarker();
       engine.clearPreload(); // ignore: discarded_futures
     });

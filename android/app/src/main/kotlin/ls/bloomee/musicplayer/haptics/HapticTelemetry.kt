@@ -9,7 +9,7 @@ internal data class TrackHapticsAnalysis(
 
 internal class TrackSpectrum(
     val maxHz: Int = MAX_HZ,
-    private val frames: ByteArray = ByteArray(0),
+    internal val frames: ByteArray = ByteArray(0),
 ) {
     fun window(startMs: Long, columns: Int, stepMs: Long): ByteArray {
         if (frames.isEmpty()) return ByteArray(0)
@@ -58,6 +58,7 @@ internal class TrackSpectrum(
         const val MAX_HZ = 8_000
         private const val FRAME_MS = 25L
         private const val MAX_FRAMES = 72_000
+        const val MAX_BYTES = BANDS * MAX_FRAMES
     }
 }
 
