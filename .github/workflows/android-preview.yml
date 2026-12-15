@@ -25,6 +25,8 @@ jobs:
   verify:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
+    env:
+      GRADLE_OPTS: -Dorg.gradle.caching=true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v6
@@ -68,12 +70,66 @@ jobs:
           echo "LD_LIBRARY_PATH=$ISAR_LIB_DIR${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
       - name: Run Flutter Tests
         run: flutter test --no-pub
-      - name: Build ARM64 Debug APK
-        run: flutter build apk --debug --target-platform android-arm64
-      - name: List Built APKs
-        run: ls -lh build/app/outputs/flutter-apk/
+      - name: Extract version from pubspec.yaml
+        run: |
+          VERSION=$(awk '/^version:/ { split($2, parts, "+"); print parts[1]; exit }' pubspec.yaml)
+          test -n "$VERSION"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+      - name: Configure Release Signing
+        env:
+          KEY_STORE: ${{ secrets.KEY_STORE }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          umask 077
+          python3 - <<'PY'
+          import base64
+          import os
+          from pathlib import Path
+
+          def required(name):
+              value = os.environ.get(name, '')
+              if not value:
+                  raise SystemExit(f'{name} secret is required for release signing')
+              return value
+
+          def property_value(name):
+              value = required(name).encode('utf-16-be')
+              return ''.join('\\u' + value[i:i + 2].hex() for i in range(0, len(value), 2))
+
+          encoded_store = ''.join(required('KEY_STORE').split())
+          keystore = base64.b64decode(encoded_store, validate=True)
+          if not keystore:
+              raise SystemExit('KEY_STORE must contain a nonempty base64 keystore')
+          properties = '\n'.join(
+              key + '=' + property_value(secret) for key, secret in (
+                  ('keyPassword', 'KEY_PASSWORD'),
+                  ('storePassword', 'STORE_PASSWORD'),
+                  ('keyAlias', 'KEY_ALIAS'),
+              )
+          ) + '\n'
+          Path('android/bloomee.jks').write_bytes(keystore)
+          Path('android/key.properties').write_text(properties, encoding='ascii')
+          PY
+      - name: Build Signed ARM64 Release APK
+        run: flutter build apk --release --target-platform android-arm64 --build-number "$GITHUB_RUN_NUMBER"
+      - name: Verify and Stage Signed Release APK
+        run: |
+          BUILD_TOOLS=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
+          test -x "$BUILD_TOOLS/apksigner"
+          ls -lh build/app/outputs/flutter-apk/
+          APK="build/app/outputs/flutter-apk/app-arm64-v8a-release.apk"
+          test -s "$APK"
+          "$BUILD_TOOLS/apksigner" verify --print-certs "$APK"
+          mkdir -p dist
+          cp "$APK" "dist/bloomee_tunes_android_v${VERSION}+${GITHUB_RUN_NUMBER}_arm64-v8a-release.apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: Bloomee-Android-ARM64-debug
-          path: build/app/outputs/flutter-apk/*.apk
+          name: Bloomee-Android-ARM64-release
+          path: dist/*.apk
           if-no-files-found: error
+          compression-level: 0
+      - name: Remove Signing Files
+        if: always()
+        run: rm -f android/key.properties android/bloomee.jks
