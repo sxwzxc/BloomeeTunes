@@ -3,7 +3,7 @@ name: Android Preview
 on:
   workflow_dispatch:
   push:
-    branches: ['codex/**']
+    branches: ['main', 'codex/**']
     paths:
       - '.github/workflows/android-preview.yml'
       - 'android/**'
