@@ -2552,6 +2552,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get hapticsBackendReaccent => 'Rust：強拍前の間';
 
   @override
+  String get hapticsBackendCrisp => 'Rust：鋭い瞬間振動';
+
+  @override
+  String get hapticsBackendCrispHint =>
+      'スマート自動のビートモード：一部のドラムやシンバルの打音に短く鋭い振動を加えます。';
+
+  @override
   String get hapticsBackendEnhanced => 'Rust：強化版';
 
   @override

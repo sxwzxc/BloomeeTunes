@@ -1,37 +1,67 @@
-use super::{cache, Pulse};
+#[cfg(any(target_os = "android", test))]
+use super::cache;
+use super::{scaled_pulse_duration, Pulse, RenderProfile};
 
 const STRONG: f32 = 0.72;
 const DIRECT_PAUSE_MS: u32 = 36;
 // Android's continuous renderer takes peaks over 28 ms buckets, including
 // both edges. Allow at least one full silent bucket when spacing permits.
+#[cfg(any(target_os = "android", test))]
 const ENVELOPE_PAUSE_MS: u32 = 70;
 const MIN_BODY_MS: u32 = 26;
 const MAX_TAIL_MS: u32 = 540;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum ReaccentOutput {
+    #[cfg(any(target_os = "android", test))]
+    AndroidDirect,
+    #[cfg(any(target_os = "android", test))]
+    AndroidEnvelope,
+    CoreHaptics,
+}
+
+#[derive(PartialEq, Eq)]
 pub(super) struct Reaccent {
     pub length: u32,
     pub sensitivity: u32,
     pub strength: u32,
     pub timing: i32,
-    pub continuous: bool,
+    pub output: ReaccentOutput,
 }
 
 impl Reaccent {
+    pub(super) fn core_haptics(profile: RenderProfile) -> Self {
+        Self {
+            length: profile.length.clamp(50, 175),
+            sensitivity: profile.sensitivity.min(100),
+            strength: 100,
+            timing: profile.offset.clamp(-200, 1000),
+            output: ReaccentOutput::CoreHaptics,
+        }
+    }
+
+    #[cfg(any(target_os = "android", test))]
     pub(super) fn apply(&self, bytes: &[u8]) -> Option<Vec<u8>> {
         let mut score = cache::decode(bytes)?;
         self.shape(&mut score.beats);
         Some(cache::encode(&score))
     }
 
-    fn shape(&self, beats: &mut [Pulse]) {
+    pub(super) fn shape(&self, beats: &mut [Pulse]) {
         let threshold = 0.92 - 0.88 * self.sensitivity.min(100) as f32 / 100.0;
         let strong = STRONG.max(threshold);
         let timing = self.timing.clamp(-200, 1000);
         let start = |pulse: &Pulse| pulse.ms.saturating_add_signed(timing);
-        let pause = if self.continuous {
-            ENVELOPE_PAUSE_MS
-        } else {
-            DIRECT_PAUSE_MS
+        let pause = match self.output {
+            #[cfg(any(target_os = "android", test))]
+            ReaccentOutput::AndroidEnvelope => ENVELOPE_PAUSE_MS,
+            _ => DIRECT_PAUSE_MS,
+        };
+        // Core Haptics transients have no adjustable tail. They can trigger a
+        // reaccent, but cannot supply the preceding sustained hit.
+        let has_tail = |pulse: &Pulse| {
+            self.output != ReaccentOutput::CoreHaptics
+                || (pulse.texture != 0 && pulse.points.is_empty())
         };
 
         for index in 1..beats.len() {
@@ -48,7 +78,8 @@ impl Reaccent {
             // tail entering the desired pause just like an overlapping hit.
             if !earlier.iter().any(|pulse| {
                 let began = start(pulse);
-                pulse.intensity >= strong
+                has_tail(pulse)
+                    && pulse.intensity >= strong
                     && began < at
                     && began + self.duration(pulse.duration) > gap_start
             }) {
@@ -57,7 +88,7 @@ impl Reaccent {
 
             for pulse in earlier {
                 let elapsed = at - start(pulse);
-                if pulse.intensity < threshold || elapsed <= MIN_BODY_MS {
+                if !has_tail(pulse) || pulse.intensity < threshold || elapsed <= MIN_BODY_MS {
                     continue;
                 }
                 let budget = elapsed.saturating_sub(pause).max(MIN_BODY_MS);
@@ -81,15 +112,16 @@ impl Reaccent {
     }
 
     fn duration(&self, nominal: u16) -> u32 {
-        let scaled = (u32::from(nominal) * self.length.clamp(50, 175) / 100).clamp(16, 450);
-        if self.continuous {
-            return scaled;
+        let scaled = scaled_pulse_duration(nominal, self.length);
+        #[cfg(any(target_os = "android", test))]
+        if self.output == ReaccentOutput::AndroidDirect {
+            // The Android device may stretch a hit by up to 18% at 200% strength.
+            let overdrive = self.strength.clamp(100, 200) - 100;
+            return (scaled * (10_000 + 18 * overdrive))
+                .div_ceil(10_000)
+                .max(24);
         }
-        // The Android device may stretch a hit by up to 18% at 200% strength.
-        let overdrive = self.strength.clamp(100, 200) - 100;
-        (scaled * (10_000 + 18 * overdrive))
-            .div_ceil(10_000)
-            .max(24)
+        scaled
     }
 }
 
@@ -144,7 +176,7 @@ mod tests {
             sensitivity: 85,
             strength: 100,
             timing: 0,
-            continuous: false,
+            output: ReaccentOutput::AndroidDirect,
         }
     }
 
@@ -166,7 +198,7 @@ mod tests {
     fn continuous_output_gets_a_longer_pause_when_there_is_room() {
         let original = score(vec![beat(100, 142, 1.0), beat(220, 131, 0.9)]);
         let config = Reaccent {
-            continuous: true,
+            output: ReaccentOutput::AndroidEnvelope,
             ..profile()
         };
         let changed = cache::decode(&config.apply(&cache::encode(&original)).unwrap()).unwrap();
@@ -220,13 +252,13 @@ mod tests {
             },
             Reaccent {
                 length: 175,
-                continuous: true,
+                output: ReaccentOutput::AndroidEnvelope,
                 ..profile()
             },
         ] {
             let changed = cache::decode(&config.apply(&bytes).unwrap()).unwrap();
             let previous = config.duration(changed.beats[0].duration);
-            if config.continuous {
+            if config.output == ReaccentOutput::AndroidEnvelope {
                 assert_eq!(previous, 26);
             } else {
                 assert!((24..=44).contains(&previous), "{previous}");

@@ -55,7 +55,8 @@ enum MusicHapticsAnalysisBackend {
   kotlin('KOTLIN'),
   rust('RUST'),
   rustReaccent('RUST_REACCENT'),
-  rustEnhanced('RUST_ENHANCED');
+  rustEnhanced('RUST_ENHANCED'),
+  rustCrisp('RUST_CRISP');
 
   final String wireName;
   const MusicHapticsAnalysisBackend(this.wireName);

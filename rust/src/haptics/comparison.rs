@@ -1,4 +1,8 @@
-use super::{cache, decode, decode_with_enhancements, reaccent::Reaccent, Band, Pulse, Score};
+use super::{
+    cache, decode,
+    reaccent::{Reaccent, ReaccentOutput},
+    AnalysisStyle, Band, Pulse, Score,
+};
 use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
@@ -16,16 +20,29 @@ fn haptics_export_comparison_scores() {
     assert!(!clips.is_empty(), "No comparison WAV clips found");
     let canceled = AtomicBool::new(false);
     for clip in clips {
-        let score = decode(&clip, Band::new(0, 0, 0), &canceled)
-            .unwrap_or_else(|| panic!("Could not analyze {clip:?}"));
+        let score = decode(
+            &clip,
+            Band::new(0, 0, 0),
+            &canceled,
+            AnalysisStyle::Original,
+        )
+        .unwrap_or_else(|| panic!("Could not analyze {clip:?}"));
         fs::write(clip.with_extension("bh2"), cache::encode(&score)).unwrap();
-        let enhanced = decode_with_enhancements(&clip, Band::new(0, 0, 0), &canceled, true)
-            .unwrap_or_else(|| panic!("Could not analyze {clip:?} with Rust Enhanced"));
+        let enhanced = decode(
+            &clip,
+            Band::new(0, 0, 0),
+            &canceled,
+            AnalysisStyle::Enhanced,
+        )
+        .unwrap_or_else(|| panic!("Could not analyze {clip:?} with Rust Enhanced"));
         fs::write(
             clip.with_extension("enhanced.bh2"),
             cache::encode(&enhanced),
         )
         .unwrap();
+        let crisp = decode(&clip, Band::new(0, 0, 0), &canceled, AnalysisStyle::Crisp)
+            .unwrap_or_else(|| panic!("Could not analyze {clip:?} with Rust Crisp Hits"));
+        fs::write(clip.with_extension("crisp.bh2"), cache::encode(&crisp)).unwrap();
     }
     let pulse = |ms| Pulse {
         ms,
@@ -58,7 +75,7 @@ fn haptics_export_comparison_scores() {
         sensitivity: 85,
         strength: 100,
         timing: 0,
-        continuous: true,
+        output: ReaccentOutput::AndroidEnvelope,
     };
     fs::write(dir.join("overlapping-beats.bh2"), &base).unwrap();
     fs::write(

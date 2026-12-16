@@ -1235,6 +1235,8 @@
   "hapticsBackendDescription": "Android 原版算法或与 iPhone 共用的算法。",
   "hapticsBackendRust": "Rust（实验）",
   "hapticsBackendReaccent": "Rust：断点重拍",
+  "hapticsBackendCrisp": "Rust：清脆瞬击",
+  "hapticsBackendCrispHint": "智能自适应的节拍模式：在部分鼓点和镲片起音处给出清脆的短触感。",
   "hapticsBackendEnhanced": "Rust：增强版",
   "hapticsBackendEnhancedHint": "智能自适应：精修起音、增强低音旋律和小节重音。节拍模式包含断点重拍。",
   "hapticsBackendReaccentHint": "仅节拍模式：相邻强拍间隙太短时，提前收掉上一拍的震尾。",

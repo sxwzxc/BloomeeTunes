@@ -7,12 +7,14 @@ private struct HapticBand: Equatable {
   let mode: UInt32
   let low: UInt32
   let high: UInt32
+  let crisp: Bool
 
   init(_ args: [String: Any]) {
     mode = ["AUTO", "BASS", "VOICE", "BROAD", "CUSTOM"].firstIndex(of: args["analysisMode"] as? String ?? "AUTO")
       .map { UInt32($0) } ?? 0
     low = mode == 4 ? UInt32(clamping: args["customLowHz"] as? Int ?? 80) : 0
     high = mode == 4 ? UInt32(clamping: args["customHighHz"] as? Int ?? 1000) : 0
+    crisp = mode == 0 && args["analysisBackend"] as? String == "RUST_CRISP"
   }
 }
 
@@ -157,6 +159,7 @@ final class IOSMusicHaptics {
   private var enabled = false
   private var band = HapticBand([:])
   private var profile = hapticProfile([:])
+  private var reaccent = false
   private var state = "idle"
   private var current: String?
   private var next: String?
@@ -232,9 +235,11 @@ final class IOSMusicHaptics {
         state = "idle"
       }
       profile = hapticProfile(args)
+      reaccent = args["analysisBackend"] as? String == "RUST_REACCENT"
       enabled = args["enabled"] as? Bool ?? false
       revision += 1
       resetWindow()
+      bh_score_set_reaccent(score?.raw, profile, enabled && reaccent)
       if !enabled {
         suspend()
         cancelJobs()
@@ -276,7 +281,7 @@ final class IOSMusicHaptics {
         sync(position: max(0, position.doubleValue), rate: rate.doubleValue)
       }
     case "suspend": suspend()
-    case "preview": preview(hapticProfile(args))
+    case "preview": preview(hapticProfile(args), crisp: HapticBand(args).crisp)
     default: result(FlutterMethodNotImplemented); return
     }
     result(nil)
@@ -327,6 +332,7 @@ final class IOSMusicHaptics {
     guard !job.cancelled, foreground, enabled else { return }
     if currentJob === job {
       currentJob = nil
+      bh_score_set_reaccent(timeline?.raw, profile, reaccent)
       score = timeline
       state = timeline == nil ? "error" : "ready"
       revision += 1
@@ -346,14 +352,15 @@ final class IOSMusicHaptics {
     let values = try? url.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
     let version = lease.version ?? (values?.fileSize).map { "\($0):\(values?.contentModificationDate?.timeIntervalSince1970 ?? 0)" }
     let band = job.band
-    if let version, !cache.isEmpty, let cached = bh_load(cache, job.uri, version, band.mode, band.low, band.high) {
+    let key = band.crisp ? "crisp-v1:\(job.uri)" : job.uri
+    if let version, !cache.isEmpty, let cached = bh_load(cache, key, version, band.mode, band.low, band.high) {
       return HapticScore(cached)
     }
-    let decoded = url.isFileURL ? bh_decode(url.path, band.mode, band.low, band.high, job.raw) : nil
+    let decoded = url.isFileURL ? bh_decode(url.path, band.mode, band.low, band.high, band.crisp, job.raw) : nil
     guard let handle = decoded ?? (bh_task_is_cancelled(job.raw) ? nil : readAsset(url, job: job)) else { return nil }
     let score = HapticScore(handle)
     guard !bh_task_is_cancelled(job.raw) else { return nil }
-    if let version, !cache.isEmpty { bh_store(score.raw, cache, job.uri, version) }
+    if let version, !cache.isEmpty { bh_store(score.raw, cache, key, version) }
     return score
   }
 
@@ -385,7 +392,7 @@ final class IOSMusicHaptics {
         guard bytes > 0, bytes <= 4 * 1024 * 1024, bytes % MemoryLayout<Float>.size == 0 else { return false }
         if pcm == nil {
           rate = UInt32(format.mSampleRate)
-          pcm = bh_pcm_new(rate, job.band.mode, job.band.low, job.band.high)
+          pcm = bh_pcm_new(rate, job.band.mode, job.band.low, job.band.high, job.band.crisp)
         }
         guard let pcm, rate == UInt32(format.mSampleRate) else { return false }
         var values = [Float](repeating: 0, count: bytes / MemoryLayout<Float>.size)
@@ -449,11 +456,11 @@ final class IOSMusicHaptics {
     } catch { output.deactivate() }
   }
 
-  private func preview(_ profile: BHProfile) {
+  private func preview(_ profile: BHProfile, crisp: Bool) {
     guard foreground, output.available else { return }
     resetWindow()
     let capacity = buffer.count
-    let count = bh_preview(profile, &buffer, capacity)
+    let count = bh_preview(profile, crisp, &buffer, capacity)
     let events = buffer.prefix(count)
     do {
       let engine = try output.prepare()

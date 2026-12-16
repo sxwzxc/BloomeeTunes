@@ -1236,6 +1236,8 @@
   "hapticsBackendRust": "Rust (experimental)",
   "hapticsBackendReaccent": "Rust: Pausa rítmica",
   "hapticsBackendEnhanced": "Rust: Aprimorado",
+  "hapticsBackendCrisp": "Rust: Toques nítidos",
+  "hapticsBackendCrispHint": "Adaptação inteligente no modo batida: pulsos curtos e nítidos em algumas batidas de tambor e prato.",
   "hapticsBackendEnhancedHint": "Adaptação inteligente: ataques mais precisos, melodias graves e acentos de compasso. Inclui pausas no modo batida.",
   "hapticsBackendReaccentHint": "Modo batida: pausas breves entre batidas fortes muito próximas.",
   "hapticsBackendFallback": "O Rust não conseguiu analisar esta faixa. Usando Kotlin no lugar.",

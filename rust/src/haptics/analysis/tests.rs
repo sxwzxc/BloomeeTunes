@@ -1,5 +1,5 @@
 use super::adaptive::{self, Bands, Dynamics};
-use super::{Analyzer, Band, Frame, Score};
+use super::{AnalysisStyle, Analyzer, Band, Frame, Score};
 use crate::haptics::RenderProfile;
 use std::f32::consts::TAU;
 use std::sync::atomic::AtomicBool;
@@ -25,12 +25,125 @@ fn analyze(pcm: &[f32]) -> Score {
 }
 
 fn at_48_khz(pcm: &[f32], enhanced: bool) -> Score {
-    let mut analyzer = Analyzer::with_enhancements(48_000, Band::new(0, 0, 0), enhanced).unwrap();
+    at_48_khz_with_style(
+        pcm,
+        if enhanced {
+            AnalysisStyle::Enhanced
+        } else {
+            AnalysisStyle::Original
+        },
+    )
+}
+
+fn at_48_khz_with_style(pcm: &[f32], style: AnalysisStyle) -> Score {
+    let mut analyzer = Analyzer::with_style(48_000, Band::new(0, 0, 0), style).unwrap();
     let canceled = AtomicBool::new(false);
     for chunk in pcm.chunks(773) {
         assert!(analyzer.push(chunk, 1, &canceled));
     }
     analyzer.finish().unwrap()
+}
+
+#[test]
+fn crisp_hits_render_as_single_taps_at_drum_and_cymbal_attacks() {
+    let kicks = [127, 1151, 2179, 3203];
+    let snares = [463, 1489, 2513, 3539];
+    let hats = [798, 1827, 2852, 3877];
+    let mut pcm: Vec<_> = (0..48 * 4200)
+        .map(|i| 0.11 * (TAU * 233.0 * i as f32 / 48_000.0).sin())
+        .collect();
+    for start in kicks {
+        for (i, sample) in pcm[start * 48..][..4800].iter_mut().enumerate() {
+            let t = i as f32 / 48_000.0;
+            *sample += 0.29 * (TAU * 64.0 * t).sin() * (-t / 0.036).exp();
+        }
+    }
+    let mut seed = 1189u32;
+    for (starts, decay, gain, smoothing) in
+        [(snares, 0.028f32, 0.56, 0.36), (hats, 0.009, 0.42, 0.65)]
+    {
+        for start in starts {
+            // A loud snare accent gets a continuous tail in the original
+            // engine; quieter hats already use discrete pulses.
+            let gain = if start == snares[1] {
+                gain * 1.85
+            } else {
+                gain
+            };
+            let mut band = 0.0;
+            let mut low = 0.0;
+            for (i, sample) in pcm[start * 48..][..3600].iter_mut().enumerate() {
+                seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+                let noise = seed as f32 / (u32::MAX as f32 / 2.0) - 1.0;
+                band += smoothing * (noise - band);
+                low += 0.08 * (band - low);
+                *sample += gain * (band - low) * (-(i as f32) / (48_000.0 * decay)).exp();
+            }
+        }
+    }
+    let original = at_48_khz_with_style(&pcm, AnalysisStyle::Original);
+    let crisp = at_48_khz_with_style(&pcm, AnalysisStyle::Crisp);
+    assert_eq!(crisp.melody, original.melody);
+    assert_eq!(crisp.beats.len(), original.beats.len());
+    assert!(
+        original.beats.iter().any(|beat| {
+            beat.texture == 1 && snares.iter().any(|&ms| beat.ms.abs_diff(ms as u32) < 28)
+        }),
+        "expected a snare tail in the original: {:?}",
+        original
+            .beats
+            .iter()
+            .map(|b| (b.ms, b.texture, b.intensity))
+            .collect::<Vec<_>>()
+    );
+    let mut events = Vec::new();
+    let mut config = profile(85);
+    config.length = 175;
+    crisp.render(config, 0, crisp.duration, |event| events.push(event));
+    let hits_near = |ms: u32, tolerance| {
+        events
+            .iter()
+            .filter(move |event| event.start.abs_diff(ms) <= tolerance)
+    };
+    for ms in snares.into_iter().chain(hats).map(|ms| ms as u32) {
+        let taps: Vec<_> = hits_near(ms, 5).collect();
+        assert_eq!(
+            taps.len(),
+            1,
+            "at {ms}: {:?}",
+            hits_near(ms, 20).collect::<Vec<_>>()
+        );
+        assert_eq!(taps[0].texture, 0, "expected a single transient at {ms}");
+        assert!(taps[0].sharpness >= 0.72);
+        assert!(!events.iter().any(|e| e.start > ms + 5 && e.start < ms + 70));
+    }
+    for ms in kicks.map(|ms| ms as u32) {
+        let base = original
+            .beats
+            .iter()
+            .find(|p| p.ms.abs_diff(ms) < 28)
+            .unwrap();
+        assert_eq!(base.texture, 1);
+        assert!(crisp.beats.contains(base), "changed the kick at {ms}");
+    }
+}
+
+#[test]
+fn crisp_hits_do_not_turn_bright_sustained_tones_into_taps() {
+    let pcm: Vec<_> = (0..96_000)
+        .map(|n| {
+            let t = n as f32 / 48_000.0;
+            let hz = if n < 48_000 { 3330.0 } else { 4670.0 };
+            if !(0.25..1.75).contains(&t) {
+                0.0
+            } else {
+                0.3 * (TAU * hz * t).sin()
+            }
+        })
+        .collect();
+    let original = at_48_khz_with_style(&pcm, AnalysisStyle::Original);
+    assert!(!original.beats.is_empty());
+    assert_eq!(at_48_khz_with_style(&pcm, AnalysisStyle::Crisp), original);
 }
 
 #[test]

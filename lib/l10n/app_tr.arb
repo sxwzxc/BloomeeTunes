@@ -1236,6 +1236,8 @@
   "hapticsBackendRust": "Rust (deneysel)",
   "hapticsBackendReaccent": "Rust: Vuruş arası",
   "hapticsBackendEnhanced": "Rust: Gelişmiş",
+  "hapticsBackendCrisp": "Rust: Keskin vuruşlar",
+  "hapticsBackendCrispHint": "Ritim modunda Akıllı Uyarlama: seçili davul ve zil vuruşlarında kısa, keskin titreşimler.",
   "hapticsBackendEnhancedHint": "Akıllı uyarlama: daha ince başlangıçlar, pes melodiler ve ölçü vurguları. Ritim modunda vuruş arası da bulunur.",
   "hapticsBackendReaccentHint": "Ritim modu: yakın aralıklarla gelen güçlü vuruşlar arasında kısa duraklamalar.",
   "hapticsBackendFallback": "Rust bu parçayı analiz edemedi. Bunun yerine Kotlin kullanılıyor.",

@@ -2694,6 +2694,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hapticsBackendReaccent => 'Rust: Reaccent';
 
   @override
+  String get hapticsBackendCrisp => 'Rust: Crisp Hits';
+
+  @override
+  String get hapticsBackendCrispHint =>
+      'Smart Adaptive in Beat mode: sharp, short taps on select drum and cymbal hits.';
+
+  @override
   String get hapticsBackendEnhanced => 'Rust: Enhanced';
 
   @override

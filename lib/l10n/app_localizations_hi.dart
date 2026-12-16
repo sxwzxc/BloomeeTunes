@@ -2707,6 +2707,13 @@ class AppLocalizationsHi extends AppLocalizations {
   String get hapticsBackendReaccent => 'Rust: बीट का विराम';
 
   @override
+  String get hapticsBackendCrisp => 'Rust: छोटे तीखे झटके';
+
+  @override
+  String get hapticsBackendCrispHint =>
+      'बीट मोड में स्मार्ट अडैप्टिव: ड्रम और झांझ की चुनिंदा चोटों पर छोटे, साफ़ झटके।';
+
+  @override
   String get hapticsBackendEnhanced => 'Rust: बेहतर';
 
   @override

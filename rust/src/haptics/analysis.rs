@@ -1,9 +1,10 @@
-use super::{Band, Point, Pulse, Score, BANDS, MAX_DURATION, STEP};
+use super::{AnalysisStyle, Band, Point, Pulse, Score, BANDS, MAX_DURATION, STEP};
 use std::f32::consts::TAU;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 mod adaptive;
 mod bass;
+mod crisp;
 mod meter;
 mod onset;
 #[cfg(test)]
@@ -34,6 +35,7 @@ pub(super) struct Analyzer {
     past: [Vec<f32>; 2],
     tones: tonal::Detector,
     onsets: Option<onset::Onsets>,
+    crisp: Option<crisp::Crisp>,
     low_lead: Option<bass::LowLead>,
     frames: Vec<Frame>,
     adaptive: Vec<adaptive::Bands>,
@@ -44,11 +46,12 @@ pub(super) struct Analyzer {
 }
 
 impl Analyzer {
+    #[cfg(test)]
     pub fn new(rate: u32, band: Band) -> Option<Self> {
-        Self::with_enhancements(rate, band, false)
+        Self::with_style(rate, band, AnalysisStyle::Original)
     }
 
-    pub fn with_enhancements(rate: u32, band: Band, enhanced: bool) -> Option<Self> {
+    pub fn with_style(rate: u32, band: Band, style: AnalysisStyle) -> Option<Self> {
         if !(8000..=384_000).contains(&rate) || band.low as f32 >= rate as f32 * 0.48 {
             return None;
         }
@@ -67,7 +70,7 @@ impl Analyzer {
         let spectrum_high_hz = (rate * 48 / 100).min(8000);
         let edge =
             |i: usize| bin(30.0 * (spectrum_high_hz as f32 / 30.0).powf(i as f32 / BANDS as f32));
-        let enhanced = enhanced && band.mode == 0;
+        let enhanced = style == AnalysisStyle::Enhanced && band.mode == 0;
         Some(Self {
             rate,
             band,
@@ -92,6 +95,8 @@ impl Analyzer {
             past: [vec![0.; size / 2 + 1], vec![0.; size / 2 + 1]],
             tones: tonal::Detector::default(),
             onsets: enhanced.then(|| onset::Onsets::new(rate)),
+            crisp: (style == AnalysisStyle::Crisp && band.mode == 0)
+                .then(|| crisp::Crisp::new(rate)),
             low_lead: enhanced.then(|| bass::LowLead::new(rate, size / 4)),
             frames: Vec::new(),
             adaptive: Vec::new(),
@@ -120,6 +125,9 @@ impl Analyzer {
                 .clamp(-1., 1.);
             if let Some(onsets) = &mut self.onsets {
                 onsets.push(mono);
+            }
+            if let Some(crisp) = &mut self.crisp {
+                crisp.push(mono);
             }
             self.pcm.push(mono);
             if self.pcm.len() == self.size {
@@ -195,6 +203,9 @@ impl Analyzer {
                     let b = edges.partition_point(|&edge| edge < k);
                     bands.energy[b] += power;
                     bands.flux[b] += change * change;
+                    if self.crisp.is_some() && b >= 2 {
+                        bands.brightest_bin_power = bands.brightest_bin_power.max(power);
+                    }
                     tonal_peak = tonal_peak.max(if b == 0 { 0.25 * power } else { power });
                 } else {
                     novelty += change;
@@ -291,7 +302,7 @@ impl Analyzer {
         }
         let (beats, melody) = if self.band.mode == 0 {
             let dynamics = adaptive::Dynamics::measure(&self.contour);
-            let beats = adaptive::beats(
+            let mut beats = adaptive::beats(
                 &self.adaptive,
                 self.hop,
                 self.rate,
@@ -299,6 +310,9 @@ impl Analyzer {
                 &dynamics,
                 self.onsets.as_ref(),
             );
+            if let Some(crisp) = self.crisp.take() {
+                crisp.apply(&mut beats, &self.adaptive, self.hop, duration);
+            }
             dynamics.shape_contour(&mut self.contour);
             let melody = self.phrases(duration, 0.04, |frame| frame.energy);
             (beats, melody)

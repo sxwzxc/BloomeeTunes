@@ -1236,6 +1236,8 @@
   "hapticsBackendRust": "Rust (प्रायोगिक)",
   "hapticsBackendReaccent": "Rust: बीट का विराम",
   "hapticsBackendEnhanced": "Rust: बेहतर",
+  "hapticsBackendCrisp": "Rust: छोटे तीखे झटके",
+  "hapticsBackendCrispHint": "बीट मोड में स्मार्ट अडैप्टिव: ड्रम और झांझ की चुनिंदा चोटों पर छोटे, साफ़ झटके।",
   "hapticsBackendEnhancedHint": "स्मार्ट अनुकूलन: सटीक शुरुआत, कम सुरों की धुन और ताल के ज़ोर। बीट मोड में विराम भी शामिल है।",
   "hapticsBackendReaccentHint": "बीट मोड: पास-पास आने वाली तेज़ बीट के बीच छोटे विराम।",
   "hapticsBackendFallback": "Rust इस गाने का विश्लेषण नहीं कर सका। इसकी जगह Kotlin का इस्तेमाल हो रहा है।",

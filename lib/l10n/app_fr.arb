@@ -1236,6 +1236,8 @@
   "hapticsBackendRust": "Rust (expérimental)",
   "hapticsBackendReaccent": "Rust : Pause rythmée",
   "hapticsBackendEnhanced": "Rust : Amélioré",
+  "hapticsBackendCrisp": "Rust : Frappes nettes",
+  "hapticsBackendCrispHint": "Adaptatif intelligent en mode rythme : brèves impulsions nettes sur certaines frappes de tambour et de cymbale.",
   "hapticsBackendEnhancedHint": "Adaptation intelligente : attaques plus précises, mélodies graves et accents de mesure. Inclut la pause en mode rythme.",
   "hapticsBackendReaccentHint": "Mode rythme : courtes pauses entre des temps forts rapprochés.",
   "hapticsBackendFallback": "Rust n’a pas pu analyser ce morceau. Kotlin est utilisé à la place.",

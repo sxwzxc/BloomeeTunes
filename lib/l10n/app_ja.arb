@@ -1236,6 +1236,8 @@
   "hapticsBackendRust": "Rust（試験版）",
   "hapticsBackendReaccent": "Rust：強拍前の間",
   "hapticsBackendEnhanced": "Rust：強化版",
+  "hapticsBackendCrisp": "Rust：鋭い瞬間振動",
+  "hapticsBackendCrispHint": "スマート自動のビートモード：一部のドラムやシンバルの打音に短く鋭い振動を加えます。",
   "hapticsBackendEnhancedHint": "自動適応：立ち上がりを細かく補正し、低音の旋律と小節の強弱を反映します。ビートモードでは強拍前に間を入れます。",
   "hapticsBackendReaccentHint": "ビートモード：強拍が続くときは拍の間に短い間隔を入れます。",
   "hapticsBackendFallback": "Rustでこの曲を解析できなかったため、Kotlinを使用しています。",

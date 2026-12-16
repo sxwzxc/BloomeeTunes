@@ -1236,6 +1236,8 @@
   "hapticsBackendRust": "Rust (experimentell)",
   "hapticsBackendReaccent": "Rust: Taktpause",
   "hapticsBackendEnhanced": "Rust: Erweitert",
+  "hapticsBackendCrisp": "Rust: Knackige Impulse",
+  "hapticsBackendCrispHint": "Smart Adaptiv im Beat-Modus: kurze, prägnante Impulse bei ausgewählten Trommel- und Beckenschlägen.",
   "hapticsBackendEnhancedHint": "Intelligente Anpassung: präzisere Einsätze, tiefe Melodien und Taktakzente. Im Beat-Modus mit Taktpause.",
   "hapticsBackendReaccentHint": "Beat-Modus: kurze Pausen zwischen dicht aufeinanderfolgenden starken Schlägen.",
   "hapticsBackendFallback": "Rust konnte diesen Titel nicht analysieren. Stattdessen wird Kotlin verwendet.",

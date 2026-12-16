@@ -2719,6 +2719,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get hapticsBackendReaccent => 'Rust: Taktpause';
 
   @override
+  String get hapticsBackendCrisp => 'Rust: Knackige Impulse';
+
+  @override
+  String get hapticsBackendCrispHint =>
+      'Smart Adaptiv im Beat-Modus: kurze, prägnante Impulse bei ausgewählten Trommel- und Beckenschlägen.';
+
+  @override
   String get hapticsBackendEnhanced => 'Rust: Erweitert';
 
   @override

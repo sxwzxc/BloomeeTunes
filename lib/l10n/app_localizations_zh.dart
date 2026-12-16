@@ -2531,6 +2531,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get hapticsBackendReaccent => 'Rust：断点重拍';
 
   @override
+  String get hapticsBackendCrisp => 'Rust：清脆瞬击';
+
+  @override
+  String get hapticsBackendCrispHint => '智能自适应的节拍模式：在部分鼓点和镲片起音处给出清脆的短触感。';
+
+  @override
   String get hapticsBackendEnhanced => 'Rust：增强版';
 
   @override

@@ -2658,6 +2658,13 @@ class AppLocalizationsTr extends AppLocalizations {
   String get hapticsBackendReaccent => 'Rust: Vuruş arası';
 
   @override
+  String get hapticsBackendCrisp => 'Rust: Keskin vuruşlar';
+
+  @override
+  String get hapticsBackendCrispHint =>
+      'Ritim modunda Akıllı Uyarlama: seçili davul ve zil vuruşlarında kısa, keskin titreşimler.';
+
+  @override
   String get hapticsBackendEnhanced => 'Rust: Gelişmiş';
 
   @override

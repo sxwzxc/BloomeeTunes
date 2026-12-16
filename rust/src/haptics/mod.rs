@@ -3,7 +3,6 @@ mod cache;
 #[cfg(test)]
 mod comparison;
 mod native;
-#[cfg(any(target_os = "android", test))]
 mod reaccent;
 
 use std::path::Path;
@@ -75,16 +74,14 @@ struct Score {
     spectrum_high_hz: u32,
 }
 
-fn decode(path: &Path, band: Band, canceled: &AtomicBool) -> Option<Score> {
-    decode_with_enhancements(path, band, canceled, false)
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum AnalysisStyle {
+    Original,
+    Enhanced,
+    Crisp,
 }
 
-fn decode_with_enhancements(
-    path: &Path,
-    band: Band,
-    canceled: &AtomicBool,
-    enhanced: bool,
-) -> Option<Score> {
+fn decode(path: &Path, band: Band, canceled: &AtomicBool, style: AnalysisStyle) -> Option<Score> {
     let mut hint = Hint::new();
     if let Some(ext) = path.extension().and_then(|s| s.to_str()) {
         hint.with_extension(ext);
@@ -124,9 +121,7 @@ fn decode_with_enhancements(
         let audio = decoder.decode(&packet).ok()?;
         let spec = *audio.spec();
         if analyzer.is_none() {
-            analyzer = Some(analysis::Analyzer::with_enhancements(
-                spec.rate, band, enhanced,
-            )?);
+            analyzer = Some(analysis::Analyzer::with_style(spec.rate, band, style)?);
         }
         let active = analyzer.as_mut()?;
         if active.rate != spec.rate {
@@ -166,7 +161,7 @@ impl RenderProfile {
 }
 
 #[repr(C)]
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 struct RenderEvent {
     start: u32,
     duration: u32,
@@ -199,6 +194,10 @@ impl Score {
     }
 }
 
+fn scaled_pulse_duration(nominal: u16, length: u32) -> u32 {
+    (u32::from(nominal) * length.clamp(50, 175) / 100).clamp(16, 450)
+}
+
 fn render(
     pulses: &[Pulse],
     config: RenderProfile,
@@ -222,7 +221,7 @@ fn render(
         }
         let start = start_of(pulse);
         let duration = if pulse.points.is_empty() {
-            (u32::from(pulse.duration) * config.length.clamp(50, 175) / 100).clamp(16, 450)
+            scaled_pulse_duration(pulse.duration, config.length)
         } else {
             u32::from(pulse.duration)
         };

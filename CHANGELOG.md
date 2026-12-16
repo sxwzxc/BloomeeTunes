@@ -1,3 +1,11 @@
+## [3.3.0] - 2026-12-16
+
+### Added
+- **iPhone haptic engines**: Music Haptics > Frequency Analysis can use the shared Rust analysis, Rust: Reaccent, or Rust: Crisp Hits. Crisp Hits, in Smart Adaptive beat mode, makes sharp short taps on selected drum and cymbal attacks. Reaccent keeps a short pause between closely spaced strong beats.
+
+### Changed
+- **Languages**: The new engine name and explanation are translated.
+
 ## [3.2.3] - 2026-12-16
 
 ### Added

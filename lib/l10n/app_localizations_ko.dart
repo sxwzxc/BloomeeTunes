@@ -2554,6 +2554,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get hapticsBackendReaccent => 'Rust: 강박 쉼표';
 
   @override
+  String get hapticsBackendCrisp => 'Rust: 짧고 선명한 타격';
+
+  @override
+  String get hapticsBackendCrispHint =>
+      '스마트 자동의 비트 모드: 일부 드럼과 심벌 타격에 짧고 선명한 진동을 줍니다.';
+
+  @override
   String get hapticsBackendEnhanced => 'Rust: 향상 모드';
 
   @override

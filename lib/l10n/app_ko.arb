@@ -1236,6 +1236,8 @@
   "hapticsBackendRust": "Rust (실험적)",
   "hapticsBackendReaccent": "Rust: 강박 쉼표",
   "hapticsBackendEnhanced": "Rust: 향상 모드",
+  "hapticsBackendCrisp": "Rust: 짧고 선명한 타격",
+  "hapticsBackendCrispHint": "스마트 자동의 비트 모드: 일부 드럼과 심벌 타격에 짧고 선명한 진동을 줍니다.",
   "hapticsBackendEnhancedHint": "스마트 적응: 시작점을 세밀하게 보정하고 낮은 선율과 마디의 강세를 살립니다. 비트 모드에서는 강박 앞에 쉬어 갑니다.",
   "hapticsBackendReaccentHint": "비트 모드: 강한 박자가 연이어 나올 때 사이에 짧은 쉼을 넣습니다.",
   "hapticsBackendFallback": "Rust에서 이 곡을 분석하지 못해 Kotlin을 사용하고 있습니다.",

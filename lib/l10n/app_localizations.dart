@@ -4820,6 +4820,18 @@ abstract class AppLocalizations {
   /// **'Rust: Reaccent'**
   String get hapticsBackendReaccent;
 
+  /// No description provided for @hapticsBackendCrisp.
+  ///
+  /// In en, this message translates to:
+  /// **'Rust: Crisp Hits'**
+  String get hapticsBackendCrisp;
+
+  /// No description provided for @hapticsBackendCrispHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Smart Adaptive in Beat mode: sharp, short taps on select drum and cymbal hits.'**
+  String get hapticsBackendCrispHint;
+
   /// No description provided for @hapticsBackendEnhanced.
   ///
   /// In en, this message translates to:

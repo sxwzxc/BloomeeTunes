@@ -2745,6 +2745,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get hapticsBackendReaccent => 'Rust : Pause rythmée';
 
   @override
+  String get hapticsBackendCrisp => 'Rust : Frappes nettes';
+
+  @override
+  String get hapticsBackendCrispHint =>
+      'Adaptatif intelligent en mode rythme : brèves impulsions nettes sur certaines frappes de tambour et de cymbale.';
+
+  @override
   String get hapticsBackendEnhanced => 'Rust : Amélioré';
 
   @override

@@ -1330,6 +1330,8 @@
   "hapticsBackendDescription": "Original Android or shared iPhone analysis.",
   "hapticsBackendRust": "Rust (experimental)",
   "hapticsBackendReaccent": "Rust: Reaccent",
+  "hapticsBackendCrisp": "Rust: Crisp Hits",
+  "hapticsBackendCrispHint": "Smart Adaptive in Beat mode: sharp, short taps on select drum and cymbal hits.",
   "hapticsBackendEnhanced": "Rust: Enhanced",
   "hapticsBackendEnhancedHint": "Smart Adaptive: finer attacks, low melodies and bar accents. Includes Reaccent in Beat mode.",
   "hapticsBackendReaccentHint": "Beat mode: short pauses between closely spaced strong beats.",

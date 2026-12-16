@@ -196,6 +196,15 @@ class _MusicHapticsViewState extends State<MusicHapticsView> {
             prev.musicHapticsEnabled != curr.musicHapticsEnabled,
         builder: (context, state) {
           final config = state.musicHapticsConfig;
+          final isAndroid = MusicHaptics.isAndroid;
+          final backend = switch (config.analysisBackend) {
+            MusicHapticsAnalysisBackend.rustCrisp when isAndroid =>
+              MusicHapticsAnalysisBackend.kotlin,
+            MusicHapticsAnalysisBackend.kotlin ||
+            MusicHapticsAnalysisBackend.rustEnhanced when !isAndroid =>
+              MusicHapticsAnalysisBackend.rust,
+            final value => value,
+          };
           _syncCustomControllers(config.customLowHz, config.customHighHz);
 
           final supported = _status.capabilities.available;
@@ -346,48 +355,56 @@ class _MusicHapticsViewState extends State<MusicHapticsView> {
               SettingSectionHeader(label: l10n.hapticsSectionAnalysis),
               SettingCard(
                 children: [
-                  if (MusicHaptics.isAndroid) ...[
+                  if (MusicHaptics.isMobile) ...[
                     SettingDropdownTile<MusicHapticsAnalysisBackend>(
                       icon: Icons.tune_rounded,
                       title: l10n.hapticsAnalysisBackend,
-                      subtitle: config.analysisBackend !=
-                                  MusicHapticsAnalysisBackend.kotlin &&
+                      subtitle: isAndroid &&
+                              backend != MusicHapticsAnalysisBackend.kotlin &&
                               _status.rustFallback
                           ? l10n.hapticsBackendFallback
-                          : switch (config.analysisBackend) {
+                          : switch (backend) {
                               MusicHapticsAnalysisBackend.rustEnhanced =>
                                 l10n.hapticsBackendEnhancedHint,
                               MusicHapticsAnalysisBackend.rustReaccent =>
                                 l10n.hapticsBackendReaccentHint,
+                              MusicHapticsAnalysisBackend.rustCrisp =>
+                                l10n.hapticsBackendCrispHint,
                               _ => l10n.hapticsBackendDescription,
                             },
-                      value: config.analysisBackend,
+                      value: backend,
                       items: [
-                        const SettingDropdownItem(
-                          value: MusicHapticsAnalysisBackend.kotlin,
-                          label: 'Kotlin',
-                        ),
+                        if (isAndroid)
+                          const SettingDropdownItem(
+                            value: MusicHapticsAnalysisBackend.kotlin,
+                            label: 'Kotlin',
+                          ),
                         SettingDropdownItem(
                           value: MusicHapticsAnalysisBackend.rust,
-                          label: l10n.hapticsBackendRust,
+                          label: isAndroid ? l10n.hapticsBackendRust : 'Rust',
                         ),
                         SettingDropdownItem(
                           value: MusicHapticsAnalysisBackend.rustReaccent,
                           label: l10n.hapticsBackendReaccent,
                           description: l10n.hapticsBackendReaccentHint,
                         ),
-                        SettingDropdownItem(
-                          value: MusicHapticsAnalysisBackend.rustEnhanced,
-                          label: l10n.hapticsBackendEnhanced,
-                          description: l10n.hapticsBackendEnhancedHint,
-                        ),
+                        if (isAndroid)
+                          SettingDropdownItem(
+                            value: MusicHapticsAnalysisBackend.rustEnhanced,
+                            label: l10n.hapticsBackendEnhanced,
+                            description: l10n.hapticsBackendEnhancedHint,
+                          ),
+                        if (!isAndroid)
+                          SettingDropdownItem(
+                            value: MusicHapticsAnalysisBackend.rustCrisp,
+                            label: l10n.hapticsBackendCrisp,
+                            description: l10n.hapticsBackendCrispHint,
+                          ),
                       ],
-                      onChanged: (backend) {
-                        if (backend == null ||
-                            backend == config.analysisBackend) {
-                          return;
-                        }
-                        _applyConfig(config.copyWith(analysisBackend: backend));
+                      onChanged: (selected) {
+                        if (selected == null || selected == backend) return;
+                        _applyConfig(
+                            config.copyWith(analysisBackend: selected));
                       },
                     ),
                     const SettingDivider(),

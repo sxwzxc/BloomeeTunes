@@ -13,6 +13,7 @@ const SHARPNESS: [f32; 4] = [0.18, 0.40, 0.64, 0.88];
 pub(super) struct Bands {
     pub energy: [f32; 4],
     pub flux: [f32; 4],
+    pub brightest_bin_power: f32,
     pub note: Note,
 }
 
@@ -21,7 +22,7 @@ impl Bands {
         Self {
             energy: self.energy.map(f32::sqrt),
             flux: self.flux.map(f32::sqrt),
-            note: self.note,
+            ..self
         }
     }
 }
