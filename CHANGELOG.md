@@ -1,3 +1,11 @@
+## [3.2.0] - 2026-12-16
+
+### Added
+- **iPhone music folders**: In Local, Add Music Folder authorizes the folder you open. Bloomee scans that folder and its subfolders immediately without copying the files. Scan Now checks imported music and linked folders; it does not scan the rest of the iPhone. Download cloud files in Files before scanning them. With automatic scanning on, linked folders are checked at startup, when Bloomee returns to the foreground, and about once a minute while it stays open. Those automatic checks do not replace the library with a scanning screen.
+
+### Changed
+- **Rust music haptics**: On iPhone, and on Android when a Rust engine is selected, a new note is distinguished from sound still ringing in the same range. Saved Rust analyses are rebuilt.
+
 ## [3.1.15] - 2026-12-16
 
 ### Added

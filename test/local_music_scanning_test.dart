@@ -1,11 +1,21 @@
+import 'dart:async';
+
 import 'package:Bloomee/blocs/local_music/cubit/local_music_cubit.dart';
+import 'package:Bloomee/l10n/app_localizations.dart';
+import 'package:Bloomee/screens/screen/local_music_screen.dart';
+import 'package:Bloomee/services/ios_music_library.dart';
 import 'package:Bloomee/services/local_music_scan_scope.dart';
 import 'package:Bloomee/services/local_music_service.dart';
 import 'package:Bloomee/src/rust/api/plugin/models.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   test('an empty saved library does not trigger an unrequested startup scan',
       () async {
     final service = _LocalMusicIndex(autoScan: false);
@@ -29,6 +39,91 @@ void main() {
     expect(cubit.state, isA<LocalMusicLoaded>());
     expect(service.scans, 1);
   });
+
+  test('a folder picker request waits for a running background scan', () async {
+    final gate = Completer<List<Track>>();
+    final service = _LocalMusicIndex(autoScan: true)..nextScan = gate;
+    final cubit = LocalMusicCubit(service: service);
+    addTearDown(cubit.close);
+    final states = <LocalMusicState>[];
+    final subscription = cubit.stream.listen(states.add);
+    addTearDown(subscription.cancel);
+    final pickerCalls = <MethodCall>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(IosMusicLibrary.channel, (call) async {
+      pickerCalls.add(call);
+      return {'id': 'FOLDER-ID'};
+    });
+    addTearDown(() =>
+        messenger.setMockMethodCallHandler(IosMusicLibrary.channel, null));
+
+    final background = cubit.scan(quiet: true);
+    final relink = cubit.relinkIosFolder('bloomee-ios://folder-id/Music');
+    expect(pickerCalls, isEmpty);
+    gate.complete([]);
+    await Future.wait([background, relink]);
+
+    expect(pickerCalls.single.method, 'linkFolder');
+    expect(pickerCalls.single.arguments, {'id': 'FOLDER-ID'});
+    expect(service.scans, 2);
+    expect(states.whereType<LocalMusicScanning>(), hasLength(1));
+    expect(cubit.state, isA<LocalMusicLoaded>());
+  });
+
+  test('Scan Now shows and joins a running background scan', () async {
+    final gate = Completer<List<Track>>();
+    final service = _LocalMusicIndex(autoScan: true)..nextScan = gate;
+    final cubit = LocalMusicCubit(service: service);
+    addTearDown(cubit.close);
+    await cubit.load();
+
+    final background = cubit.scan(quiet: true);
+    final manual = cubit.scan();
+    expect(cubit.state, isA<LocalMusicScanning>());
+    gate.complete([]);
+    await Future.wait([background, manual]);
+
+    expect(service.scans, 1);
+    expect(cubit.state, isA<LocalMusicLoaded>());
+  });
+
+  testWidgets('iOS exposes folder and scan actions above the empty library',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 640);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final service = _LocalMusicIndex(autoScan: false);
+    final cubit = _FolderActionCubit(service);
+    addTearDown(cubit.close);
+    await cubit.load();
+
+    await tester.pumpWidget(BlocProvider<LocalMusicCubit>.value(
+      value: cubit,
+      child: const MaterialApp(
+        locale: Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: LocalMusicScreen(),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    final addFolder = find.text('Add Music Folder');
+    final scan = find.text('Scan Now');
+    final empty = find.text('No local music found');
+    expect(
+        tester.getTopLeft(addFolder).dy, lessThan(tester.getTopLeft(empty).dy));
+    expect(tester.getTopLeft(scan).dy, lessThan(tester.getTopLeft(empty).dy));
+
+    await tester.tap(addFolder);
+    expect(cubit.picks, 1);
+    await tester.tap(scan);
+    await tester.pumpAndSettle();
+    expect(service.scans, 1);
+    expect(tester.takeException(), isNull);
+  }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
 
   test('scan exclusions cover descendants without excluding siblings', () {
     final scope = LocalMusicScanScope(
@@ -54,11 +149,23 @@ void main() {
   });
 }
 
+class _FolderActionCubit extends LocalMusicCubit {
+  _FolderActionCubit(LocalMusicService service) : super(service: service);
+
+  int picks = 0;
+
+  @override
+  Future<void> addFolderViaPicker({bool excluded = false}) async {
+    picks++;
+  }
+}
+
 class _LocalMusicIndex implements LocalMusicService {
   _LocalMusicIndex({required this.autoScan});
 
   final bool autoScan;
   int scans = 0;
+  Completer<List<Track>>? nextScan;
 
   @override
   Future<bool> getAutoScan() async => autoScan;
@@ -78,6 +185,9 @@ class _LocalMusicIndex implements LocalMusicService {
   @override
   Future<List<Track>> scanAndPersist() async {
     scans++;
+    final pending = nextScan;
+    nextScan = null;
+    if (pending != null) return pending.future;
     return [];
   }
 

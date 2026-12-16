@@ -5,6 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 mod adaptive;
 #[cfg(test)]
 mod tests;
+mod tonal;
 
 #[derive(Clone, Copy, Default)]
 struct Frame {
@@ -12,6 +13,7 @@ struct Frame {
     energy: f32,
     sharpness: f32,
     tonal_share: f32,
+    lead_ratio: f32,
 }
 
 pub(super) struct Analyzer {
@@ -27,6 +29,7 @@ pub(super) struct Analyzer {
     twiddle: Vec<(f32, f32)>,
     fft: Vec<(f32, f32)>,
     past: [Vec<f32>; 2],
+    tones: tonal::Detector,
     frames: Vec<Frame>,
     adaptive: Vec<adaptive::Bands>,
     contour: Vec<Frame>,
@@ -77,6 +80,7 @@ impl Analyzer {
                 .collect(),
             fft: vec![(0., 0.); size],
             past: [vec![0.; size / 2 + 1], vec![0.; size / 2 + 1]],
+            tones: tonal::Detector::default(),
             frames: Vec::new(),
             adaptive: Vec::new(),
             contour: Vec::new(),
@@ -192,20 +196,8 @@ impl Analyzer {
             old[0][k] = magnitude;
         }
         self.past.swap(0, 1);
-        if auto {
-            self.adaptive.push(bands.amplitudes());
-        } else {
-            self.frames.push(Frame {
-                novelty,
-                energy: energy.sqrt(),
-                sharpness: spectral_sharpness(energy, centroid, self.rate, self.size),
-                tonal_share: 0.0,
-            });
-        }
-        // Keep a low-frequency contribution in Auto melody without letting a
-        // steady bass bed drive the contour as strongly as the lead.
         let melody_energy = energy - 0.75 * bass_energy;
-        let melody = Frame {
+        let mut melody = Frame {
             energy: melody_energy.sqrt(),
             sharpness: spectral_sharpness(
                 melody_energy,
@@ -214,8 +206,20 @@ impl Analyzer {
                 self.size,
             ),
             tonal_share: tonal_peak / melody_energy.max(1e-12),
-            novelty: 0.0,
+            ..Frame::default()
         };
+        if auto {
+            bands.note = self.tones.measure(
+                &self.past[1],
+                &self.past[0],
+                self.rate as f32 / self.size as f32,
+                energy.sqrt(),
+                &mut melody,
+            );
+            self.adaptive.push(bands.amplitudes());
+        } else {
+            self.frames.push(Frame { novelty, ..melody });
+        }
         let center = if auto { self.size as u64 / 2 } else { 0 };
         let index = ((self.start + center).min(self.total - 1) * 1000
             / u64::from(self.rate)
@@ -223,8 +227,20 @@ impl Analyzer {
         if index >= self.contour.len() {
             self.contour.resize(index + 1, Frame::default());
         }
-        if melody.energy >= self.contour[index].energy {
-            self.contour[index] = melody;
+        // The steepest attack often precedes the loudest frame in a 25 ms
+        // bucket. Peak-hold the two separately, including the new note's color.
+        let slot = &mut self.contour[index];
+        let attack = if melody.novelty >= slot.novelty {
+            melody
+        } else {
+            *slot
+        };
+        if melody.energy >= slot.energy {
+            *slot = melody;
+        }
+        slot.novelty = attack.novelty;
+        if attack.novelty > 0.12 * slot.energy {
+            slot.sharpness = attack.sharpness;
         }
         if index >= self.spectrum.len() {
             self.spectrum.resize(index + 1, [0; BANDS]);
@@ -247,8 +263,9 @@ impl Analyzer {
         }
         let duration = (self.total * 1000 / u64::from(self.rate)).max(1) as u32;
         let (beats, melody) = if self.band.mode == 0 {
-            let beats = adaptive::beats(&self.adaptive, self.hop, self.rate, duration);
-            adaptive::shape_contour(&mut self.contour);
+            let dynamics = adaptive::Dynamics::measure(&self.contour);
+            let beats = adaptive::beats(&self.adaptive, self.hop, self.rate, duration, &dynamics);
+            dynamics.shape_contour(&mut self.contour);
             let melody = self.phrases(duration, 0.04, |frame| frame.energy);
             (beats, melody)
         } else {
@@ -414,6 +431,11 @@ impl Analyzer {
 fn middle(values: &mut [f32]) -> f32 {
     let middle = values.len() / 2;
     *values.select_nth_unstable_by(middle, f32::total_cmp).1
+}
+
+fn smooth(x: f32) -> f32 {
+    let t = x.clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
 }
 
 fn spectral_sharpness(energy: f32, centroid: f32, rate: u32, size: usize) -> f32 {

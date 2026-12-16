@@ -55,9 +55,13 @@ signing materials. It does not publish to GitHub Releases or upload to Apple.
 - **Import Files** and **Import Folder Copy** make managed copies. Copies are
   matched by content hash; files with the same name but different content are
   kept separately. Deleting a managed copy from Local Music requires confirmation.
-- **Link Folder** stores a local security-scoped bookmark. Scans read the
-  directory without downloading cloud placeholders, and failed or partial scans
-  do not delete old references. Reauthorize the folder from its chip. With
+- In **Local**, tap **Add Music Folder**, open the music folder in the iOS Files
+  picker, then tap **Open** to authorize the folder itself. Bloomee scans it and
+  its subfolders immediately without copying the originals. **Scan Now** checks
+  the app's imports and the folders you have linked; it cannot scan other folders
+  on the iPhone. To read cloud placeholders, download them in Files first.
+- Linked folders use a local security-scoped bookmark. Failed or partial scans
+  do not delete old references. Reauthorize a folder from its chip. With
   automatic scanning enabled, the app checks at startup and in the foreground.
 - **Include iPhone Music Library** is opt-in. Protected, cloud-only and
   unreadable songs are reported separately. AVPlayer handles these local Music

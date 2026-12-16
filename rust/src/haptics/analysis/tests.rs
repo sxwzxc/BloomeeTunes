@@ -1,6 +1,7 @@
-use super::adaptive::{self, Bands};
+use super::adaptive::{self, Bands, Dynamics};
 use super::{Analyzer, Band, Frame, Score};
 use crate::haptics::RenderProfile;
+use std::f32::consts::TAU;
 use std::sync::atomic::AtomicBool;
 
 fn profile(sensitivity: u32) -> RenderProfile {
@@ -67,7 +68,13 @@ fn rhythm(amplitudes: &[f32]) -> Vec<f32> {
         block[16].energy[0] = amplitude;
         block[16].flux[0] = amplitude;
     }
-    let beats = adaptive::beats(&frames, 256, 16_000, frames.len() as u32 * 16);
+    let beats = adaptive::beats(
+        &frames,
+        256,
+        16_000,
+        frames.len() as u32 * 16,
+        &Dynamics::default(),
+    );
     assert!(beats
         .windows(2)
         .all(|w| w[0].ms + u32::from(w[0].duration) + 18 <= w[1].ms));
@@ -124,7 +131,13 @@ fn a_fast_hat_roll_retains_its_timing_without_turning_into_heavy_punches() {
             block[spacing / 2].energy[3] = 0.2;
             block[spacing / 2].flux[3] = 0.2;
         }
-        adaptive::beats(&frames, 256, 16_000, frames.len() as u32 * 16)
+        adaptive::beats(
+            &frames,
+            256,
+            16_000,
+            frames.len() as u32 * 16,
+            &Dynamics::default(),
+        )
     };
     let sparse = hats(32);
     let roll = hats(8);
@@ -157,10 +170,111 @@ fn melody_prefers_a_sustained_note_over_a_stationary_broadband_bed() {
     for f in &mut contour[40..80] {
         f.tonal_share = 0.55;
     }
-    adaptive::shape_contour(&mut contour);
+    Dynamics::measure(&contour).shape_contour(&mut contour);
     assert!(contour[30].energy < profile(85).threshold());
     assert!(contour[60].energy > 0.65);
     assert!(contour[100].energy < profile(85).threshold());
+}
+
+#[test]
+fn a_new_partial_under_a_held_chord_is_not_confused_with_pitch_drift() {
+    let mut detector = super::tonal::Detector::default();
+    let mut previous = [0.0; 160];
+    previous[15] = 0.8;
+    previous[24] = 0.4;
+    let mut current = previous;
+    current[24] = 0.0;
+    current[25] = 0.4;
+    let mut frame = Frame::default();
+    let drift = detector.measure(&current, &previous, 20.0, 1.0, &mut frame);
+    assert_eq!(drift.rise, 0.0);
+
+    // Same total energy, same loudest partial, but the second voice changes.
+    current[25] = 0.0;
+    current[50] = 0.4;
+    let key = detector.measure(&current, &previous, 20.0, 1.0, &mut frame);
+    assert!((key.level - drift.level).abs() < 1e-5);
+    assert!(key.rise > 0.35);
+    assert!(key.sharpness > drift.sharpness + 0.20);
+}
+
+#[test]
+fn holding_a_chord_does_not_generate_repeated_strikes_or_duck_the_body() {
+    // Repeat an exact period so that any movement after the first strike
+    // would be from the analysis, not beating between the two voices.
+    let pcm: Vec<_> = (0..3 * 16_000)
+        .map(|i| {
+            let phase = TAU * (i % 64) as f32 / 64.0;
+            0.2 * (2.0 * phase).sin() + 0.15 * (3.0 * phase).sin()
+        })
+        .collect();
+    let score = analyze(&pcm);
+    assert_eq!(score.beats.len(), 1);
+    let mut config = profile(85);
+    config.melody = 1;
+    config.linear = 1;
+    let mut held = Vec::new();
+    score.render(config, 500, 2500, |e| held.push(e.intensity));
+    assert_eq!(held.len(), 80);
+    assert!(held.iter().all(|&x| x > 0.7 && (x - held[0]).abs() < 0.03));
+}
+
+#[test]
+fn quiet_overlapping_keys_keep_their_attack_and_release_before_a_loud_chorus() {
+    // A constant two-note accompaniment, keys with overlapping decays, then
+    // a chorus well above the intro. No silence to help segment the notes.
+    let keys = [500.0, 750.0, 562.5, 875.0, 625.0, 1000.0, 500.0, 750.0];
+    let mut pcm: Vec<f32> = (0..6 * 16_000)
+        .map(|sample| {
+            let t = sample as f32 / 16_000.0;
+            if t >= 4.0 {
+                return 0.5 * (TAU * 500.0 * t).sin();
+            }
+            let mut x = 0.075 * (TAU * 250.0 * t).sin() + 0.03 * (TAU * 375.0 * t).sin();
+            for (i, &hz) in keys.iter().enumerate() {
+                let age = (t - 0.5 - 0.4 * i as f32).max(0.0);
+                let phase = TAU * hz * age;
+                let level = 0.075 * (age / 0.006).min(1.0) * (-age / 0.32).exp();
+                x += level * (phase.sin() + 0.25 * (2.0 * phase).sin());
+            }
+            x
+        })
+        .collect();
+    let score = analyze(&pcm);
+    pcm.iter_mut().for_each(|x| *x *= 0.25);
+    let quiet = analyze(&pcm);
+    let peak = |score: &Score, from, to| {
+        let mut config = profile(85);
+        config.melody = 1;
+        config.linear = 1;
+        let mut value = 0.0f32;
+        score.render(config, from, to, |e| {
+            value = value.max(e.intensity).max(e.end_intensity);
+        });
+        value
+    };
+    let chorus = peak(&score, 4500, 5500);
+    for i in 0..keys.len() as u32 {
+        let ms = 500 + i * 400;
+        let strike = peak(&score, ms - 25, ms + 75);
+        let tail = peak(&score, ms + 225, ms + 300);
+        assert!(strike > tail + 0.14, "{ms} ms: {strike} vs {tail}");
+        assert!(chorus > strike + 0.15);
+        assert!((peak(&quiet, ms - 25, ms + 75) - strike).abs() < 0.04);
+    }
+    // Both pitches are in the very same beat band. Neither should collapse
+    // to a hat click, and the octave should change the tactile color.
+    let key = |ms| {
+        score
+            .beats
+            .iter()
+            .find(|p| p.ms.abs_diff(ms) < 40 && p.intensity >= profile(85).threshold())
+            .unwrap_or_else(|| panic!("missing key at {ms} ms"))
+    };
+    let low = key(500);
+    let high = key(2500);
+    assert!(low.duration > 50 && high.duration > 50);
+    assert!(high.sharpness > low.sharpness + 0.10);
 }
 
 #[test]

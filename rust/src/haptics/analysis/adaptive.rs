@@ -1,7 +1,7 @@
 //! Auto works in relative acoustic units. The score stores tactile salience,
 //! not a decision made at one user's sensitivity. Both native renderers can
 //! therefore apply the same sensitivity scale without another analysis pass.
-use super::{level, middle, percentile, Frame, Pulse, STEP};
+use super::{level, middle, percentile, smooth, tonal::Note, Frame, Pulse, STEP};
 
 // Absolute guard only for near-silence (about -76 dBFS). All musical gates
 // below are relative to the recording and the surrounding passage.
@@ -13,6 +13,7 @@ const SHARPNESS: [f32; 4] = [0.18, 0.40, 0.64, 0.88];
 pub(super) struct Bands {
     pub energy: [f32; 4],
     pub flux: [f32; 4],
+    pub note: Note,
 }
 
 impl Bands {
@@ -20,13 +21,9 @@ impl Bands {
         Self {
             energy: self.energy.map(f32::sqrt),
             flux: self.flux.map(f32::sqrt),
+            note: self.note,
         }
     }
-}
-
-fn smooth(x: f32) -> f32 {
-    let t = x.clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
 }
 
 fn db(ratio: f32) -> f32 {
@@ -75,9 +72,10 @@ struct Attack {
     novelty: f32,
     mass: f32,
     sharpness: f32,
+    lead: f32,
 }
 
-fn attacks(frames: &[Bands], reference: [f32; 4], fps: f32) -> Vec<Attack> {
+fn attacks(frames: &[Bands], reference: [f32; 4], fps: f32, dynamics: &Dynamics) -> Vec<Attack> {
     let radius = (fps * 1.2).round() as usize;
     let near = (fps * 0.025).round() as usize;
     let far = (fps * 0.070).round() as usize;
@@ -103,10 +101,14 @@ fn attacks(frames: &[Bands], reference: [f32; 4], fps: f32) -> Vec<Attack> {
         let mut total = 0.0;
         let mut mass = 0.0;
         let mut color = 0.0;
+        let mut mid_power = 0.0;
         for b in 0..4 {
             let now = frame.energy[b];
             let local = (sum[b] / (right - left) as f64) as f32;
             let base = 0.12 * reference[b] + 0.88 * local;
+            if b == 1 || b == 2 {
+                mid_power += base * base;
+            }
             let prior = if before.is_empty() {
                 frames[0].energy[b]
             } else {
@@ -124,10 +126,25 @@ fn attacks(frames: &[Bands], reference: [f32; 4], fps: f32) -> Vec<Attack> {
             mass += (edge * WEIGHT[b]).powi(2);
         }
         // Soft coincidence bonus, not a sum over bins (which favors cymbals).
+        let rhythm = strongest + 0.28 * (total - strongest);
+        let mass = mass.sqrt();
+        let color = color / total.max(1e-9);
+        // A new key can replace a fading one without any net band rise.
+        // Compete with the drum estimate, never count both as two attacks.
+        let note = frame.note;
+        let mid = mid_power.sqrt();
+        let passage = dynamics.at((i + 2) as f32 * 1000.0 / fps);
+        let change = 3.8 * note.rise / (mid + 0.20 * note.level);
+        // Be conservative in mixed passages. A simultaneous kick should
+        // retain its texture if the pitched attack is much weaker.
+        let lead = passage.lead.powi(2)
+            * articulation(note.rise, note.level + 0.06 * mid)
+            * (change / rhythm.max(1e-9)).min(1.0);
         result.push(Attack {
-            novelty: (strongest + 0.28 * (total - strongest)).ln_1p(),
-            mass: mass.sqrt(),
-            sharpness: color / total.max(1e-9),
+            novelty: (rhythm + lead * (change - rhythm).max(0.0)).ln_1p(),
+            mass: mass + lead * (2.2 * note.rise - mass).max(0.0),
+            sharpness: color + lead * (note.sharpness - color),
+            lead,
         });
     }
     result
@@ -135,6 +152,7 @@ fn attacks(frames: &[Bands], reference: [f32; 4], fps: f32) -> Vec<Attack> {
 
 #[derive(Clone, Copy)]
 struct Hit {
+    frame: usize,
     ms: u32,
     attack: Attack,
     confidence: f32,
@@ -181,6 +199,7 @@ fn pick(attacks: &[Attack], hop: usize, rate: u32, duration: u32) -> Vec<Hit> {
             break;
         }
         let hit = Hit {
+            frame: i,
             ms,
             attack,
             confidence: smooth(excess / (0.20 + median + 3.0 * mad)),
@@ -223,12 +242,39 @@ fn recurrence(hit: Hit, neighbors: &[Hit]) -> f32 {
     support
 }
 
-pub(super) fn beats(frames: &[Bands], hop: usize, rate: u32, duration: u32) -> Vec<Pulse> {
+// Distinguish a staccato key from one left ringing under the pedal. Compare
+// the early tail with the peak, not the absolute volume of the recording.
+fn sustain(frames: &[Bands], fps: f32) -> f32 {
+    let split = ((0.050 * fps).round() as usize).min(frames.len());
+    let end = ((0.120 * fps).round() as usize).min(frames.len());
+    if split == end {
+        return 0.0;
+    }
+    let peak = frames[..split]
+        .iter()
+        .map(|f| f.note.level)
+        .fold(SILENCE, f32::max);
+    let tail = frames[split..end].iter().map(|f| f.note.level).sum::<f32>() / (end - split) as f32;
+    (tail / peak).min(1.0)
+}
+
+pub(super) fn beats(
+    frames: &[Bands],
+    hop: usize,
+    rate: u32,
+    duration: u32,
+    dynamics: &Dynamics,
+) -> Vec<Pulse> {
     let fps = rate as f32 / hop as f32;
     let Some(reference) = references(frames, (fps / 4.0).round() as usize) else {
         return Vec::new();
     };
-    let hits = pick(&attacks(frames, reference, fps), hop, rate, duration);
+    let hits = pick(
+        &attacks(frames, reference, fps, dynamics),
+        hop,
+        rate,
+        duration,
+    );
     if hits.is_empty() {
         return Vec::new();
     }
@@ -276,8 +322,12 @@ pub(super) fn beats(frames: &[Bands], hop: usize, rate: u32, duration: u32) -> V
         let crest = smooth(relative_db / 6.0);
         let articulation = smooth(hit.attack.novelty / 0.9);
         let support = recurrence(hit, neighbors);
-        let salience =
-            0.10 + 0.54 * loudness + 0.18 * articulation + 0.055 * support + 0.125 * crest;
+        let salience = 0.10
+            + 0.54 * loudness
+            + 0.18 * articulation
+            + 0.055 * support
+            + 0.125 * crest
+            + 0.08 * hit.attack.lead * (1.0 - loudness);
         let confidence = (hit.confidence + 0.26 * support).min(1.0);
         let mut intensity = salience * (0.12 + 0.88 * confidence);
         let sharpness = hit.attack.sharpness.clamp(0.0, 1.0);
@@ -306,8 +356,17 @@ pub(super) fn beats(frames: &[Bands], hop: usize, rate: u32, duration: u32) -> V
             continue;
         }
         let intensity = intensity.min(1.0);
-        let punch = sharpness < 0.48 || intensity > 0.69;
-        let length = if punch {
+        let tonal = hit.attack.lead >= 0.5;
+        let punch = tonal || sharpness < 0.48 || intensity > 0.69;
+        let tail = if tonal {
+            let end = hits.get(i + 1).map_or(frames.len(), |next| next.frame);
+            sustain(&frames[hit.frame..end], fps)
+        } else {
+            0.0
+        };
+        let length = if tonal {
+            42.0 + 54.0 * intensity + 60.0 * tail
+        } else if punch {
             36.0 + (110.0 - 52.0 * sharpness) * intensity
         } else {
             18.0 + 15.0 * intensity
@@ -318,7 +377,11 @@ pub(super) fn beats(frames: &[Bands], hop: usize, rate: u32, duration: u32) -> V
             intensity,
             sharpness,
             attack: (sharpness + 0.12 + 0.22 * articulation).min(1.0),
-            decay: 0.78 - 0.36 * sharpness,
+            decay: if tonal {
+                0.40 + 0.42 * tail
+            } else {
+                0.78 - 0.36 * sharpness
+            },
             texture: u8::from(punch),
             level: level(intensity),
             points: Vec::new(),
@@ -333,57 +396,162 @@ pub(super) fn beats(frames: &[Bands], hop: usize, rate: u32, duration: u32) -> V
     pulses
 }
 
-pub(super) fn shape_contour(contour: &mut [Frame]) {
-    let mut active: Vec<_> = contour
-        .iter()
-        .map(|f| f.energy)
-        .filter(|&x| x >= SILENCE)
-        .collect();
-    if active.is_empty() {
-        contour.iter_mut().for_each(|f| f.energy = 0.0);
-        return;
+fn articulation(rise: f32, level: f32) -> f32 {
+    smooth((rise / level.max(SILENCE) - 0.055) / 0.20)
+}
+
+const GRID_MS: u32 = 250;
+
+#[derive(Clone, Copy, Default)]
+struct Passage {
+    level: f32,
+    lead: f32,
+    motion: f32,
+}
+
+#[derive(Default)]
+pub(super) struct Dynamics {
+    anchor: f32,
+    floor: f32,
+    span: f32,
+    headroom: f32,
+    passages: Vec<Passage>,
+    attacks: Vec<f32>,
+}
+
+impl Dynamics {
+    pub fn measure(contour: &[Frame]) -> Self {
+        let mut active: Vec<_> = contour
+            .iter()
+            .map(|f| f.energy)
+            .filter(|&x| x >= SILENCE)
+            .collect();
+        if active.is_empty() {
+            return Self::default();
+        }
+        active.sort_unstable_by(f32::total_cmp);
+        let anchor = active[(active.len() - 1) * 9 / 10];
+        let spread = db(anchor / percentile(&active, 0.15));
+        let span = (spread + 3.5).clamp(6.0, 28.0);
+        let floor = (anchor * 0.023).max(SILENCE);
+        // Leave room for real accents above an ordinary sustained level.
+        let compressed = 0.22 * smooth((7.0 - spread) / 6.0);
+        let crest = 0.14 * smooth(db(percentile(&active, 0.99) / anchor) / 8.0);
+        let headroom = 1.0 - compressed.max(crest);
+
+        // A hammer strike may span several frames. Keep its first maximum
+        // within +/-50 ms and grade it relative to the notes still ringing.
+        let mut attacks = vec![0.0; contour.len()];
+        for (i, f) in contour.iter().enumerate() {
+            if f.energy < floor || f.novelty == 0.0 {
+                continue;
+            }
+            let before = &contour[i.saturating_sub(2)..i];
+            let after = &contour[i + 1..(i + 3).min(contour.len())];
+            if !before.iter().any(|v| v.novelty >= f.novelty)
+                && !after.iter().any(|v| v.novelty > f.novelty)
+            {
+                attacks[i] = articulation(f.novelty, f.energy + 0.04 * anchor);
+            }
+        }
+
+        // Share the same passage decision between the two tracks. Sample a
+        // robust 2.4 s context on a coarse grid, then interpolate; following
+        // each frame directly would turn a quiet note's decay into a plateau.
+        let radius = (1200 / STEP) as usize;
+        let stride = (GRID_MS / STEP) as usize;
+        let mut passages = Vec::new();
+        for center in (0..contour.len() + stride).step_by(stride) {
+            let lo = center.saturating_sub(radius);
+            let hi = (center + radius + 1).min(contour.len());
+            let mut lead = 0.0;
+            active.clear();
+            for f in &contour[lo..hi] {
+                if f.energy >= SILENCE {
+                    active.push(f.energy);
+                    lead += f.lead_ratio;
+                }
+            }
+            if active.is_empty() {
+                passages.push(Passage::default());
+                continue;
+            }
+            let lead = smooth((lead / active.len() as f32 - 0.48) / 0.20);
+            let keys = attacks[lo..hi].iter().sum::<f32>();
+            passages.push(Passage {
+                level: upper(&mut active),
+                lead,
+                // One long tone must not be ducked just because it started.
+                motion: lead * smooth((keys - 1.0) / 2.0),
+            });
+        }
+        Self {
+            anchor,
+            floor,
+            span,
+            headroom,
+            passages,
+            attacks,
+        }
     }
-    active.sort_unstable_by(f32::total_cmp);
-    let anchor = active[(active.len() - 1) * 9 / 10];
-    let spread = db(anchor / percentile(&active, 0.15));
-    let span = (spread + 3.5).clamp(6.0, 28.0);
-    let floor = (anchor * 0.023).max(SILENCE);
-    // On heavily compressed tracks leave room above the ordinary sustained
-    // level. A true crescendo should not spend most of its time at full drive.
-    let compressed = 0.22 * smooth((7.0 - spread) / 6.0);
-    let crest = 0.14 * smooth(db(percentile(&active, 0.99) / anchor) / 8.0);
-    let headroom = 1.0 - compressed.max(crest);
-    let mut envelope = 0.0f32;
-    let mut color = 0.5;
-    let mut bed = contour[0].energy.min(anchor);
-    let follow = 1.0 - (-(STEP as f32) / 520.0).exp();
-    let release = (-(STEP as f32) / 950.0).exp();
-    let mut passage = anchor;
-    for frame in contour {
-        let energy = frame.energy;
-        // Only recover a persistently quiet passage, not a short rest
-        // between notes. Limit recovery to 12 dB and keep the original gate.
-        passage = (passage * release).max(energy.min(anchor));
-        let gain = (0.25 * anchor / passage.max(floor)).clamp(1.0, 4.0);
-        let relative = energy / anchor * gain;
-        let target = if energy < floor {
-            0.0
-        } else {
-            // Tonal concentration or a rising phrase opens the gate. A
-            // stationary broadband bed should not feel like a held note.
-            let focus = smooth((frame.tonal_share - 0.015) / 0.16);
-            let lift = smooth((energy - bed) / (0.65 * bed + 0.1 * anchor));
-            let presence = 0.10 + 0.90 * focus.max(lift);
-            let drive = (1.0 + db(relative) / span).max(0.72 * relative.powf(0.74));
-            (headroom * drive).min(1.0) * presence
+
+    fn at(&self, ms: f32) -> Passage {
+        let position = ms / GRID_MS as f32;
+        let i = position as usize;
+        let Some(&a) = self.passages.get(i) else {
+            return Passage::default();
         };
-        bed += follow * (energy.min(1.5 * anchor) - bed);
-        // Smooth sharpness and decay. A fresh phrase acquires its own color.
-        let color_rate = if envelope < 0.04 { 1.0 } else { 0.45 };
-        let rate = if target > envelope { 0.82 } else { 0.49 };
-        color += color_rate * (frame.sharpness - color);
-        envelope += rate * (target - envelope);
-        frame.energy = envelope.clamp(0.0, 1.0);
-        frame.sharpness = color.clamp(0.0, 1.0);
+        let b = self.passages.get(i + 1).copied().unwrap_or(a);
+        let mix = |x: f32, y: f32| x + position.fract() * (y - x);
+        Passage {
+            level: mix(a.level, b.level),
+            lead: mix(a.lead, b.lead),
+            motion: mix(a.motion, b.motion),
+        }
+    }
+
+    pub fn shape_contour(&self, contour: &mut [Frame]) {
+        let anchor = self.anchor;
+        if anchor == 0.0 {
+            contour.iter_mut().for_each(|f| f.energy = 0.0);
+            return;
+        }
+        let floor = self.floor;
+        let mut envelope = 0.0f32;
+        let mut accent = 0.0f32;
+        let mut color = 0.5;
+        let mut bed = contour[0].energy.min(anchor);
+        let follow = 1.0 - (-(STEP as f32) / 520.0).exp();
+        let release = (-(STEP as f32) / 85.0).exp();
+        for (i, frame) in contour.iter_mut().enumerate() {
+            let energy = frame.energy;
+            let passage = self.at(i as f32 * STEP as f32);
+            let ratio = anchor / passage.level.max(floor);
+            let relative = energy / anchor * (0.25 * ratio).clamp(1.0, 4.0);
+            let target = if energy < floor {
+                accent = 0.0;
+                0.0
+            } else {
+                let focus = smooth((frame.tonal_share - 0.015) / 0.16);
+                let lift = smooth((energy - bed) / (0.65 * bed + 0.1 * anchor));
+                let presence = 0.10 + 0.90 * focus.max(lift);
+                let drive = (1.0 + db(relative) / self.span).max(0.72 * relative.powf(0.74));
+                let body = (self.headroom * drive).min(1.0) * presence;
+                // Give successive keys room to speak. The strike uses the
+                // newly arrived partials, not the volume of the entire chord.
+                let body = body * (1.0 - passage.motion * (0.50 - 0.30 * body));
+                let gain = ratio.powf(0.42).clamp(1.0, 3.0);
+                let strike = self.attacks[i] * (1.55 * frame.novelty / anchor * gain).sqrt();
+                accent = (accent * release).max(strike.min(0.90));
+                body + (1.0 - body) * accent
+            };
+            bed += follow * (energy.min(1.5 * anchor) - bed);
+            let color_rate = if envelope < 0.04 { 1.0 } else { 0.45 };
+            let rate = if target > envelope { 0.82 } else { 0.49 };
+            color += color_rate * (frame.sharpness - color);
+            envelope += rate * (target - envelope);
+            frame.energy = envelope.clamp(0.0, 1.0);
+            frame.sharpness = color.clamp(0.0, 1.0);
+        }
     }
 }

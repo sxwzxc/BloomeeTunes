@@ -16,8 +16,8 @@ use symphonia::core::io::MediaSourceStream;
 use symphonia::core::meta::MetadataOptions;
 use symphonia::core::probe::Hint;
 
-// Invalidate peak-normalized scores without changing the BHAP wire format.
-const ALGORITHM: u16 = 3;
+// Regenerate scores with note-aware Auto tracks; the BHAP format is unchanged.
+const ALGORITHM: u16 = 4;
 const BANDS: usize = 24;
 const STEP: u32 = 25;
 const MAX_DURATION: u32 = 60 * 60 * 1000;

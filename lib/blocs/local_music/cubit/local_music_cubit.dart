@@ -14,7 +14,7 @@ part 'local_music_state.dart';
 
 class LocalMusicCubit extends Cubit<LocalMusicState> {
   final LocalMusicService _service;
-  bool _scanInProgress = false;
+  Completer<void>? _activeScan;
   bool _editingFolders = false;
   AppLifecycleListener? _lifecycle;
   Timer? _refreshTimer;
@@ -65,7 +65,7 @@ class LocalMusicCubit extends Cubit<LocalMusicState> {
   /// Opening the library only reads the saved index unless the user opted
   /// into a startup scan. An empty index is not a reason to scan on its own.
   Future<void> load({bool atStartup = false}) async {
-    if (_scanInProgress) return;
+    if (_activeScan != null || _editingFolders) return;
     emit(const LocalMusicLoading());
     try {
       if (Platform.isIOS) await _service.restoreIosStatus();
@@ -80,16 +80,28 @@ class LocalMusicCubit extends Cubit<LocalMusicState> {
   }
 
   Future<void> scan({bool requestPermission = true, bool quiet = false}) async {
-    if (isClosed || _scanInProgress || _editingFolders) return;
-    _scanInProgress = true;
+    if (isClosed || _editingFolders) return;
+    final previous = state;
+    final active = _activeScan;
+    if (active != null) {
+      if (!quiet && previous is LocalMusicLoaded) {
+        emit(LocalMusicScanning(folders: previous.folders));
+      }
+      return active.future;
+    }
+    final completion = _activeScan = Completer<void>();
     try {
       if (LocalMusicService.isMobile) {
         final granted = requestPermission
             ? await _service.ensureScanPermission()
             : await _service.hasScanPermission();
         if (!granted) {
-          if (requestPermission && !isClosed) {
-            emit(const LocalMusicNoPermission());
+          if (!isClosed) {
+            if (requestPermission) {
+              emit(const LocalMusicNoPermission());
+            } else if (state is LocalMusicScanning) {
+              emit(previous);
+            }
           }
           return;
         }
@@ -104,9 +116,12 @@ class LocalMusicCubit extends Cubit<LocalMusicState> {
       }
     } catch (e, stack) {
       log('scan failed: $e\n$stack', name: 'LocalMusicCubit');
-      if (!isClosed && !quiet) emit(LocalMusicError(e.toString()));
+      if (!isClosed && (!quiet || state is LocalMusicScanning)) {
+        emit(LocalMusicError(e.toString()));
+      }
     } finally {
-      _scanInProgress = false;
+      _activeScan = null;
+      completion.complete();
     }
   }
 
@@ -159,8 +174,14 @@ class LocalMusicCubit extends Cubit<LocalMusicState> {
   }
 
   Future<void> _rescanIos() async {
-    await _service.scanAndPersist();
-    await _refreshLoadedTracks();
+    final folders = await _service.getFolders();
+    if (isClosed) return;
+    emit(LocalMusicScanning(folders: folders));
+    final tracks = await _service.scanAndPersist();
+    if (!isClosed) {
+      emit(LocalMusicLoaded(
+          tracks: tracks, folders: folders, iosReport: _iosReport));
+    }
   }
 
   Future<void> removeFolder(String path, {bool excluded = false}) =>
@@ -170,9 +191,14 @@ class LocalMusicCubit extends Cubit<LocalMusicState> {
       });
 
   Future<void> _editFolders(Future<void> Function() action) async {
-    if (_scanInProgress || _editingFolders || isClosed) return;
+    if (_editingFolders || isClosed) return;
     _editingFolders = true;
     try {
+      // A quiet refresh leaves the picker controls visible. Queue the first
+      // user action instead of dropping its tap or overlapping index writes.
+      final scan = _activeScan;
+      if (scan != null) await scan.future;
+      if (isClosed) return;
       await action();
     } catch (error, stack) {
       log('Cannot update scan folders',
