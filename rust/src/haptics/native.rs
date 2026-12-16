@@ -323,9 +323,39 @@ unsafe extern "C" fn bh_telemetry(
 #[cfg(target_os = "android")]
 mod android {
     use super::*;
-    use jni::objects::{JClass, JFloatArray, JString};
+    use crate::haptics::reaccent::Reaccent;
+    use jni::objects::{JByteArray, JClass, JFloatArray, JString};
     use jni::sys::{jboolean, jbyteArray, jint, jlong};
     use jni::JNIEnv;
+
+    #[no_mangle]
+    extern "system" fn Java_ls_bloomee_musicplayer_haptics_RustHapticAnalyzer_nativeReaccent(
+        env: JNIEnv,
+        _: JClass,
+        score: JByteArray,
+        length: jint,
+        sensitivity: jint,
+        strength: jint,
+        timing: jint,
+        continuous: jboolean,
+    ) -> jbyteArray {
+        let result = (|| -> Option<jbyteArray> {
+            if env.get_array_length(&score).ok()? as u64 > cache::MAX_BYTES {
+                return None;
+            }
+            let config = Reaccent {
+                length: length.clamp(50, 175) as u32,
+                sensitivity: sensitivity.clamp(0, 100) as u32,
+                strength: strength.clamp(10, 200) as u32,
+                timing,
+                continuous: continuous != 0,
+            };
+            let bytes = env.convert_byte_array(score).ok()?;
+            let result = config.apply(&bytes)?;
+            Some(env.byte_array_from_slice(&result).ok()?.into_raw())
+        })();
+        result.unwrap_or(null_mut())
+    }
 
     #[no_mangle]
     extern "system" fn Java_ls_bloomee_musicplayer_haptics_RustHapticAnalyzer_nativeTask(

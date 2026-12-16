@@ -4808,6 +4808,18 @@ abstract class AppLocalizations {
   /// **'Rust (experimental)'**
   String get hapticsBackendRust;
 
+  /// No description provided for @hapticsBackendReaccent.
+  ///
+  /// In en, this message translates to:
+  /// **'Rust: Reaccent'**
+  String get hapticsBackendReaccent;
+
+  /// No description provided for @hapticsBackendReaccentHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Beat mode: brief pause before the next overlapping strong beat.'**
+  String get hapticsBackendReaccentHint;
+
   /// No description provided for @hapticsBackendFallback.
   ///
   /// In en, this message translates to:

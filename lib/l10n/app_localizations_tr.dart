@@ -2652,6 +2652,13 @@ class AppLocalizationsTr extends AppLocalizations {
   String get hapticsBackendRust => 'Rust (deneysel)';
 
   @override
+  String get hapticsBackendReaccent => 'Rust: Vuruş arası';
+
+  @override
+  String get hapticsBackendReaccentHint =>
+      'Ritim modu: çakışan bir sonraki güçlü vuruştan önce kısa bir duraklama.';
+
+  @override
   String get hapticsBackendFallback =>
       'Rust bu parçayı analiz edemedi. Bunun yerine Kotlin kullanılıyor.';
 

@@ -1233,6 +1233,8 @@
   "hapticsAnalysisBackend": "分析算法",
   "hapticsBackendDescription": "Android 原版算法或与 iPhone 共用的算法。",
   "hapticsBackendRust": "Rust（实验）",
+  "hapticsBackendReaccent": "Rust：断点重拍",
+  "hapticsBackendReaccentHint": "仅节拍模式：强拍重叠时，下一拍前短暂停震。",
   "hapticsBackendFallback": "Rust 无法分析当前曲目，已改用 Kotlin。",
   "hapticsModeAuto": "智能自适应",
   "hapticsModeAutoDesc": "自适应安静与嘈杂背景，自动抓取主旋律与核心节奏。",

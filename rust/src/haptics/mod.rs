@@ -3,6 +3,8 @@ mod cache;
 #[cfg(test)]
 mod comparison;
 mod native;
+#[cfg(any(target_os = "android", test))]
+mod reaccent;
 
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};

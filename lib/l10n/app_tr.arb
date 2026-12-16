@@ -1233,6 +1233,8 @@
   "hapticsAnalysisBackend": "Analiz motoru",
   "hapticsBackendDescription": "Orijinal Android analizi veya iPhone ile ortak analiz.",
   "hapticsBackendRust": "Rust (deneysel)",
+  "hapticsBackendReaccent": "Rust: Vuruş arası",
+  "hapticsBackendReaccentHint": "Ritim modu: çakışan bir sonraki güçlü vuruştan önce kısa bir duraklama.",
   "hapticsBackendFallback": "Rust bu parçayı analiz edemedi. Bunun yerine Kotlin kullanılıyor.",
   "hapticsModeAuto": "Akıllı Uyarlamalı",
   "hapticsModeAutoDesc": "Sessiz ve yoğun mikslere uyum sağlayarak ana ritmi ve melodiyi izler.",

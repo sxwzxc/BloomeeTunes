@@ -1233,6 +1233,8 @@
   "hapticsAnalysisBackend": "解析エンジン",
   "hapticsBackendDescription": "従来のAndroid解析、またはiPhoneと共通の解析。",
   "hapticsBackendRust": "Rust（試験版）",
+  "hapticsBackendReaccent": "Rust：強拍前の間",
+  "hapticsBackendReaccentHint": "ビートモード：強い振動が重なるとき、次の強拍の直前に短い間を入れます。",
   "hapticsBackendFallback": "Rustでこの曲を解析できなかったため、Kotlinを使用しています。",
   "hapticsModeAuto": "スマート自動",
   "hapticsModeAutoDesc": "静かな曲から密なミックスまで自動適応し、主要ビートと旋律を追従。",

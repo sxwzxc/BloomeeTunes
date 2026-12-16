@@ -2724,6 +2724,13 @@ class AppLocalizationsPt extends AppLocalizations {
   String get hapticsBackendRust => 'Rust (experimental)';
 
   @override
+  String get hapticsBackendReaccent => 'Rust: Pausa rítmica';
+
+  @override
+  String get hapticsBackendReaccentHint =>
+      'Modo batida: pausa breve antes da próxima batida forte sobreposta.';
+
+  @override
   String get hapticsBackendFallback =>
       'O Rust não conseguiu analisar esta faixa. Usando Kotlin no lugar.';
 

@@ -49,6 +49,19 @@ void main() {
           old);
     });
 
+    test('keeps the Rust reaccent variant separate through serialization', () {
+      const reaccent = MusicHapticsConfig(
+        analysisBackend: MusicHapticsAnalysisBackend.rustReaccent,
+        analysisMode: MusicHapticsAnalysisMode.bass,
+      );
+      expect(reaccent.toMap()['analysisBackend'], 'RUST_REACCENT');
+      expect(MusicHapticsConfig.fromJson(reaccent.toJson()), reaccent);
+      expect(
+        reaccent.copyWith(analysisBackend: MusicHapticsAnalysisBackend.rust),
+        isNot(reaccent),
+      );
+    });
+
     test(
         'old and unknown backend settings keep Kotlin and preserve the profile',
         () {

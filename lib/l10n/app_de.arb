@@ -1233,6 +1233,8 @@
   "hapticsAnalysisBackend": "Analyseverfahren",
   "hapticsBackendDescription": "Originale Android-Analyse oder die gemeinsame Analyse mit iPhone.",
   "hapticsBackendRust": "Rust (experimentell)",
+  "hapticsBackendReaccent": "Rust: Taktpause",
+  "hapticsBackendReaccentHint": "Beat-Modus: kurze Pause vor dem nächsten überlappenden starken Schlag.",
   "hapticsBackendFallback": "Rust konnte diesen Titel nicht analysieren. Stattdessen wird Kotlin verwendet.",
   "hapticsModeAuto": "Smart Adaptiv",
   "hapticsModeAutoDesc": "Passt sich leisen und lauten Mixes an und verfolgt Beats & Melodie.",

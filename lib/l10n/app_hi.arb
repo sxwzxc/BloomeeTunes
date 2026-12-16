@@ -1233,6 +1233,8 @@
   "hapticsAnalysisBackend": "विश्लेषण इंजन",
   "hapticsBackendDescription": "Android का मूल विश्लेषण या iPhone के साथ साझा विश्लेषण।",
   "hapticsBackendRust": "Rust (प्रायोगिक)",
+  "hapticsBackendReaccent": "Rust: बीट का विराम",
+  "hapticsBackendReaccentHint": "बीट मोड: पिछली तेज़ बीट के ऊपर आने वाली अगली तेज़ बीट से पहले छोटा विराम।",
   "hapticsBackendFallback": "Rust इस गाने का विश्लेषण नहीं कर सका। इसकी जगह Kotlin का इस्तेमाल हो रहा है।",
   "hapticsModeAuto": "स्मार्ट अडैप्टिव",
   "hapticsModeAutoDesc": "शांत व शोर वाले मिक्स के अनुकूल होकर मुख्य बीट और धुन पकड़ता है।",

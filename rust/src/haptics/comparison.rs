@@ -1,4 +1,4 @@
-use super::{cache, decode, Band};
+use super::{cache, decode, reaccent::Reaccent, Band, Pulse, Score};
 use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
@@ -7,7 +7,7 @@ use std::sync::atomic::AtomicBool;
 #[ignore = "set HAPTIC_CLIPS_DIR to a directory of comparison WAV clips"]
 fn haptics_export_comparison_scores() {
     let dir = PathBuf::from(std::env::var_os("HAPTIC_CLIPS_DIR").expect("HAPTIC_CLIPS_DIR"));
-    let mut clips: Vec<_> = fs::read_dir(dir)
+    let mut clips: Vec<_> = fs::read_dir(&dir)
         .unwrap()
         .map(|entry| entry.unwrap().path())
         .filter(|path| path.extension().is_some_and(|ext| ext == "wav"))
@@ -20,4 +20,36 @@ fn haptics_export_comparison_scores() {
             .unwrap_or_else(|| panic!("Could not analyze {clip:?}"));
         fs::write(clip.with_extension("bh2"), cache::encode(&score)).unwrap();
     }
+    let pulse = |ms| Pulse {
+        ms,
+        duration: 142,
+        intensity: 1.0,
+        sharpness: 0.4,
+        attack: 0.65,
+        decay: 0.65,
+        texture: 1,
+        level: 32,
+        points: Vec::new(),
+    };
+    let base = cache::encode(&Score {
+        band: Band::new(0, 0, 0),
+        duration: 500,
+        beats: vec![pulse(100), pulse(220)],
+        melody: Vec::new(),
+        spectrum: Vec::new(),
+        spectrum_high_hz: 8000,
+    });
+    let reaccent = Reaccent {
+        length: 100,
+        sensitivity: 85,
+        strength: 100,
+        timing: 0,
+        continuous: true,
+    };
+    fs::write(dir.join("overlapping-beats.bh2"), &base).unwrap();
+    fs::write(
+        dir.join("overlapping-beats-reaccent.bh2"),
+        reaccent.apply(&base).unwrap(),
+    )
+    .unwrap();
 }

@@ -1328,6 +1328,8 @@
   "hapticsAnalysisBackend": "Analysis Engine",
   "hapticsBackendDescription": "Original Android or shared iPhone analysis.",
   "hapticsBackendRust": "Rust (experimental)",
+  "hapticsBackendReaccent": "Rust: Reaccent",
+  "hapticsBackendReaccentHint": "Beat mode: brief pause before the next overlapping strong beat.",
   "hapticsBackendFallback": "Rust could not analyze this track. Using Kotlin instead.",
   "hapticsModeAuto": "Smart Adaptive",
   "hapticsModeAutoDesc": "Adapts to quiet & noisy mixes, tracking main beats and melody.",

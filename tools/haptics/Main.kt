@@ -8,7 +8,13 @@ import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioSystem
 
 fun main(args: Array<String>) {
-    if (args.isEmpty()) checkRustMelodyDrive() else compare(File(args.single()))
+    if (args.isEmpty()) {
+        checkRustMelodyDrive()
+    } else {
+        val directory = File(args.single())
+        checkRustReaccentWaveform(directory)
+        compare(directory)
+    }
 }
 
 private fun compare(directory: File) {

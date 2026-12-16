@@ -1233,6 +1233,8 @@
   "hapticsAnalysisBackend": "Mecanismo de análise",
   "hapticsBackendDescription": "Análise original do Android ou compartilhada com o iPhone.",
   "hapticsBackendRust": "Rust (experimental)",
+  "hapticsBackendReaccent": "Rust: Pausa rítmica",
+  "hapticsBackendReaccentHint": "Modo batida: pausa breve antes da próxima batida forte sobreposta.",
   "hapticsBackendFallback": "O Rust não conseguiu analisar esta faixa. Usando Kotlin no lugar.",
   "hapticsModeAuto": "Adaptativo inteligente",
   "hapticsModeAutoDesc": "Adapta-se a mixes calmos ou densos acompanhando batidas e melodia.",

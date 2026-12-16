@@ -1,3 +1,11 @@
+## [3.1.15] - 2026-12-16
+
+### Added
+- **Rust reaccent**: On Android, Music Haptics > Frequency Analysis adds Rust: Reaccent. In beat mode, when a strong beat overlaps the tail of the previous strong beat, vibration pauses briefly before the next hit. The attack and strength settings stay the same.
+
+### Changed
+- **Languages**: The new engine name and explanation are translated.
+
 ## [3.1.14] - 2026-12-16
 
 ### Changed

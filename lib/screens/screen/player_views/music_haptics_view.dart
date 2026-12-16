@@ -350,11 +350,14 @@ class _MusicHapticsViewState extends State<MusicHapticsView> {
                     SettingDropdownTile<MusicHapticsAnalysisBackend>(
                       icon: Icons.tune_rounded,
                       title: l10n.hapticsAnalysisBackend,
-                      subtitle: config.analysisBackend ==
-                                  MusicHapticsAnalysisBackend.rust &&
+                      subtitle: config.analysisBackend !=
+                                  MusicHapticsAnalysisBackend.kotlin &&
                               _status.rustFallback
                           ? l10n.hapticsBackendFallback
-                          : l10n.hapticsBackendDescription,
+                          : config.analysisBackend ==
+                                  MusicHapticsAnalysisBackend.rustReaccent
+                              ? l10n.hapticsBackendReaccentHint
+                              : l10n.hapticsBackendDescription,
                       value: config.analysisBackend,
                       items: [
                         const SettingDropdownItem(
@@ -364,6 +367,11 @@ class _MusicHapticsViewState extends State<MusicHapticsView> {
                         SettingDropdownItem(
                           value: MusicHapticsAnalysisBackend.rust,
                           label: l10n.hapticsBackendRust,
+                        ),
+                        SettingDropdownItem(
+                          value: MusicHapticsAnalysisBackend.rustReaccent,
+                          label: l10n.hapticsBackendReaccent,
+                          description: l10n.hapticsBackendReaccentHint,
                         ),
                       ],
                       onChanged: (backend) {

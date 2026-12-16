@@ -2548,6 +2548,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get hapticsBackendRust => 'Rust (실험적)';
 
   @override
+  String get hapticsBackendReaccent => 'Rust: 강박 쉼표';
+
+  @override
+  String get hapticsBackendReaccentHint =>
+      '비트 모드: 강한 박자가 겹치면 다음 강박 직전에 잠깐 멈춥니다.';
+
+  @override
   String get hapticsBackendFallback => 'Rust에서 이 곡을 분석하지 못해 Kotlin을 사용하고 있습니다.';
 
   @override

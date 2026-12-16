@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 const MAGIC: &[u8; 4] = b"BHAP";
 const FORMAT: u16 = 2;
-const MAX_BYTES: u64 = 20 * 1024 * 1024;
+pub(super) const MAX_BYTES: u64 = 20 * 1024 * 1024;
 const BUDGET: u64 = 128 * 1024 * 1024;
 static WRITES: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
@@ -189,7 +189,7 @@ impl Reader<'_> {
     }
 }
 
-fn decode(bytes: &[u8]) -> Option<Score> {
+pub(super) fn decode(bytes: &[u8]) -> Option<Score> {
     if bytes.len() as u64 > MAX_BYTES {
         return None;
     }

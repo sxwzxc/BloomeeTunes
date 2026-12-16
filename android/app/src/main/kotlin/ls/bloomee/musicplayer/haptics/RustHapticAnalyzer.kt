@@ -13,13 +13,25 @@ internal class RustHapticAnalyzer(
     private val versions: HapticAnalysisCache,
 ) {
     private val cache = File(context.cacheDir, "music-haptics-v2").path
-    private var last: Pair<String, RustHapticScore>? = null
+    private class CachedScore(val bytes: ByteArray) {
+        val base by lazy { RustHapticScore.read(bytes) }
+    }
+    private var last: Pair<String, CachedScore>? = null
 
-    fun analyze(uri: String, profile: HapticAnalysisProfile, feel: HapticFeelMode,
-                cancelled: () -> Boolean): TrackHapticsAnalysis? {
+    fun analyze(uri: String, profile: HapticAnalysisProfile, vibration: VibrationProfile,
+                reaccent: Boolean, cancelled: () -> Boolean): TrackHapticsAnalysis? {
         if (!loaded || cancelled()) return null
         return try {
-            analyzeWithRust(uri, profile, feel, cancelled)
+            val score = analyzeWithRust(uri, profile, vibration.feelMode, cancelled) ?: return null
+            if (cancelled()) return null
+            if (reaccent && vibration.feelMode == HapticFeelMode.BEAT) {
+                val bytes = nativeReaccent(score.bytes, vibration.lengthPercent, vibration.sensitivityPercent,
+                    vibration.strengthPercent, vibration.timingMs,
+                    vibration.outputMode == HapticOutputMode.CONTINUOUS_ENVELOPE) ?: return null
+                RustHapticScore.read(bytes).select(vibration.feelMode)
+            } else {
+                score.base.select(vibration.feelMode)
+            }
         } catch (_: Exception) {
             null
         } catch (_: LinkageError) {
@@ -28,10 +40,10 @@ internal class RustHapticAnalyzer(
     }
 
     private fun analyzeWithRust(uri: String, profile: HapticAnalysisProfile, feel: HapticFeelMode,
-                                cancelled: () -> Boolean): TrackHapticsAnalysis? {
+                                cancelled: () -> Boolean): CachedScore? {
         val stamp = versions.sourceVersion(uri).orEmpty()
         val key = "$uri\u0000$stamp\u0000${profile.mode}:${profile.band}"
-        if (stamp.isNotEmpty()) last?.takeIf { it.first == key }?.let { return it.second.select(feel) }
+        if (stamp.isNotEmpty()) last?.takeIf { it.first == key }?.let { return it.second }
         val gate = Any()
         var task = nativeTask()
         val active = task
@@ -67,9 +79,9 @@ internal class RustHapticAnalyzer(
                 }
             }
             if (cancelled() || bytes == null) return null
-            val score = RustHapticScore.read(bytes)
+            val score = CachedScore(bytes)
             if (stamp.isNotEmpty()) last = key to score
-            return score.select(feel)
+            return score
         } finally {
             watcher.cancel(false)
             synchronized(gate) {
@@ -94,5 +106,7 @@ internal class RustHapticAnalyzer(
         @JvmStatic external fun nativePush(pcm: Long, samples: FloatArray, task: Long): Boolean
         @JvmStatic external fun nativeFinish(pcm: Long, cache: String, key: String, version: String): ByteArray?
         @JvmStatic external fun nativeFreePcm(pcm: Long)
+        @JvmStatic external fun nativeReaccent(score: ByteArray, length: Int, sensitivity: Int,
+                                                strength: Int, timing: Int, continuous: Boolean): ByteArray?
     }
 }

@@ -2546,6 +2546,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get hapticsBackendRust => 'Rust（試験版）';
 
   @override
+  String get hapticsBackendReaccent => 'Rust：強拍前の間';
+
+  @override
+  String get hapticsBackendReaccentHint =>
+      'ビートモード：強い振動が重なるとき、次の強拍の直前に短い間を入れます。';
+
+  @override
   String get hapticsBackendFallback => 'Rustでこの曲を解析できなかったため、Kotlinを使用しています。';
 
   @override

@@ -20,7 +20,7 @@ import java.util.concurrent.atomic.AtomicReference
  * active rhythm-synchronized vibration.
  */
 class MusicHapticsController private constructor(context: Context) {
-    private enum class AnalysisBackend { KOTLIN, RUST }
+    private enum class AnalysisBackend { KOTLIN, RUST, RUST_REACCENT }
 
     private data class PlaybackClock(
         val anchorTrackMs: Long,
@@ -124,7 +124,11 @@ class MusicHapticsController private constructor(context: Context) {
             low = (map["customLowHz"] as? Number)?.toInt() ?: 80,
             high = (map["customHighHz"] as? Number)?.toInt() ?: 1_000,
         )
-        val nextBackend = if (map["analysisBackend"] == "RUST") AnalysisBackend.RUST else AnalysisBackend.KOTLIN
+        val nextBackend = when (map["analysisBackend"]) {
+            "RUST" -> AnalysisBackend.RUST
+            "RUST_REACCENT" -> AnalysisBackend.RUST_REACCENT
+            else -> AnalysisBackend.KOTLIN
+        }
 
         var shouldAnalyzeUri: String? = null
         synchronized(stateLock) {
@@ -132,7 +136,15 @@ class MusicHapticsController private constructor(context: Context) {
             val prevAnalysis = analysisProfile
             val backendChanged = analysisBackend != nextBackend
             if (prevVibration == nextVibration && prevAnalysis == nextAnalysis && !backendChanged) return
-            val analysisChanged = backendChanged || prevVibration.feelMode != nextVibration.feelMode ||
+            val reaccentChanged = nextBackend == AnalysisBackend.RUST_REACCENT &&
+                nextVibration.feelMode == HapticFeelMode.BEAT && (
+                    prevVibration.lengthPercent != nextVibration.lengthPercent ||
+                    prevVibration.sensitivityPercent != nextVibration.sensitivityPercent ||
+                    prevVibration.strengthPercent != nextVibration.strengthPercent ||
+                    prevVibration.timingMs != nextVibration.timingMs ||
+                    prevVibration.outputMode != nextVibration.outputMode
+                )
+            val analysisChanged = backendChanged || reaccentChanged || prevVibration.feelMode != nextVibration.feelMode ||
                 prevAnalysis.mode != nextAnalysis.mode || prevAnalysis.band != nextAnalysis.band
 
             vibrationProfile = nextVibration
@@ -271,7 +283,7 @@ class MusicHapticsController private constructor(context: Context) {
             val cancelled = { analysisGeneration.get() != gen }
             if (cancelled()) return@execute
             try {
-                analyzeWithCache(uri, analysisSnapshot, profileSnapshot.feelMode, backendSnapshot, cancelled) { analysis, usedBackend ->
+                analyzeWithCache(uri, analysisSnapshot, profileSnapshot, backendSnapshot, cancelled) { analysis, usedBackend ->
                     synchronized(stateLock) {
                         if (cancelled() || currentUri != uri) return@synchronized
                         currentAnalysis = analysis
@@ -318,7 +330,7 @@ class MusicHapticsController private constructor(context: Context) {
         preloadQueued = true
         val gen = preloadGeneration.get()
         val profile = analysisProfile
-        val feelMode = vibrationProfile.feelMode
+        val vibration = vibrationProfile
         val backend = analysisBackend
         analysisExecutor.execute {
             val cancelled = { preloadGeneration.get() != gen }
@@ -331,7 +343,7 @@ class MusicHapticsController private constructor(context: Context) {
             }
             try {
                 runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND) }
-                analyzeWithCache(uri, profile, feelMode, backend, cancelled)
+                analyzeWithCache(uri, profile, vibration, backend, cancelled)
             } catch (error: Exception) {
                 if (!cancelled()) Log.w(TAG, "Haptic preload failed: ${error.javaClass.simpleName}")
             } finally {
@@ -343,20 +355,21 @@ class MusicHapticsController private constructor(context: Context) {
     private fun analyzeWithCache(
         uri: String,
         profile: HapticAnalysisProfile,
-        feelMode: HapticFeelMode,
+        vibration: VibrationProfile,
         backend: AnalysisBackend,
         cancelled: () -> Boolean,
         publish: (TrackHapticsAnalysis, AnalysisBackend) -> Unit = { _, _ -> },
     ) {
         if (cancelled()) return
-        if (backend == AnalysisBackend.RUST) {
-            val shared = sharedAnalyzer.analyze(uri, profile, feelMode, cancelled)
+        if (backend != AnalysisBackend.KOTLIN) {
+            val shared = sharedAnalyzer.analyze(uri, profile, vibration, backend == AnalysisBackend.RUST_REACCENT, cancelled)
             if (cancelled()) return
             if (shared != null) {
-                publish(shared, AnalysisBackend.RUST)
+                publish(shared, backend)
                 return
             }
         }
+        val feelMode = vibration.feelMode
         val key = analysisCache.keyFor(uri, profile, feelMode)
         val cached = key?.let { runCatching { analysisCache.read(it) }.getOrNull() }
         if (cancelled()) return
@@ -426,7 +439,7 @@ class MusicHapticsController private constructor(context: Context) {
             profileSnapshot = vibrationProfile
             stateSnapshot = analysisState
             rustFallback = profileSnapshot.enabled && stateSnapshot == STATE_READY &&
-                analysisBackend == AnalysisBackend.RUST && resultBackend == AnalysisBackend.KOTLIN
+                analysisBackend != AnalysisBackend.KOTLIN && resultBackend == AnalysisBackend.KOTLIN
         }
         val threshold = profileSnapshot.sensitivityThreshold()
         val active = pulsesSnapshot.filter { it.intensity >= threshold }

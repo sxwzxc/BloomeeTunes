@@ -2701,6 +2701,13 @@ class AppLocalizationsHi extends AppLocalizations {
   String get hapticsBackendRust => 'Rust (प्रायोगिक)';
 
   @override
+  String get hapticsBackendReaccent => 'Rust: बीट का विराम';
+
+  @override
+  String get hapticsBackendReaccentHint =>
+      'बीट मोड: पिछली तेज़ बीट के ऊपर आने वाली अगली तेज़ बीट से पहले छोटा विराम।';
+
+  @override
   String get hapticsBackendFallback =>
       'Rust इस गाने का विश्लेषण नहीं कर सका। इसकी जगह Kotlin का इस्तेमाल हो रहा है।';
 

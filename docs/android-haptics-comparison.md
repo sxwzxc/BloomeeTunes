@@ -55,3 +55,18 @@ bash tools/haptics/run.sh build/private-haptics
 ```
 
 Open `user-clip-drive.csv` to compare the two envelopes at the same timestamps.
+
+## Optional Rust reaccent mode
+
+On Android, select **Music Haptics > Frequency Analysis > Analysis Engine >
+Rust: Reaccent**. Use **Beat** style, preferably at 1x speed for a first A/B
+test. Keep the same track, band and output mode when switching back to the
+standard **Rust (experimental)** option.
+
+Both options reuse the same Rust analysis cache. Reaccent shortens the tail
+before a second overlapping strong beat; the new beat retains its original
+timestamp and amplitude. The target pause is 26 ms for discrete output and
+up to 60 ms for continuous output, depending on available spacing. A short
+body is retained for the outgoing hit. Isolated and weak hits are not triggers.
+This changes the intended envelope only; actual motor spin-down and the
+perceived pause depend on the device. Kotlin and the Melody style are unchanged.

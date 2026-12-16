@@ -2688,6 +2688,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hapticsBackendRust => 'Rust (experimental)';
 
   @override
+  String get hapticsBackendReaccent => 'Rust: Reaccent';
+
+  @override
+  String get hapticsBackendReaccentHint =>
+      'Beat mode: brief pause before the next overlapping strong beat.';
+
+  @override
   String get hapticsBackendFallback =>
       'Rust could not analyze this track. Using Kotlin instead.';
 

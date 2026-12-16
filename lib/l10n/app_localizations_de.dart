@@ -2713,6 +2713,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get hapticsBackendRust => 'Rust (experimentell)';
 
   @override
+  String get hapticsBackendReaccent => 'Rust: Taktpause';
+
+  @override
+  String get hapticsBackendReaccentHint =>
+      'Beat-Modus: kurze Pause vor dem nächsten überlappenden starken Schlag.';
+
+  @override
   String get hapticsBackendFallback =>
       'Rust konnte diesen Titel nicht analysieren. Stattdessen wird Kotlin verwendet.';
 
