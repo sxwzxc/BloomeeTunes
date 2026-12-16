@@ -1,3 +1,11 @@
+## [3.1.12] - 2026-12-16
+
+### Changed
+- **Melody haptics**: With Rust (experimental) selected, vibration follows note loudness more closely. A quiet note after a loud accent stays audible, and steady bass is less likely to fill the gaps between lead notes. Saved Rust melody analyses are rebuilt automatically. Kotlin remains the default analyzer.
+
+### Developer Notes
+- The Compare Android Haptics workflow measures both analyzers on the same clips without building an APK. See `docs/android-haptics-comparison.md`.
+
 ## [3.1.11] - 2026-12-16
 
 ### Added

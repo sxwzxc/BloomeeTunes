@@ -1,0 +1,47 @@
+name: Compare Android Haptics
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/compare-haptics.yml'
+      - 'tools/haptics/**'
+      - 'rust/src/haptics/**'
+      - 'android/app/src/main/kotlin/ls/bloomee/musicplayer/haptics/**'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/compare-haptics.yml'
+      - 'tools/haptics/**'
+      - 'rust/src/haptics/**'
+      - 'android/app/src/main/kotlin/ls/bloomee/musicplayer/haptics/**'
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust -> target
+      - name: Generate fixed PCM clips
+        run: python3 tools/haptics/clips.py "$RUNNER_TEMP/haptic-clips"
+      - name: Compare real analyzer output and verify melody dynamics
+        run: bash tools/haptics/run.sh "$RUNNER_TEMP/haptic-clips"
+      - name: Upload comparison traces
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-haptic-comparison
+          path: |
+            ${{ runner.temp }}/haptic-clips/*.wav
+            ${{ runner.temp }}/haptic-clips/*-drive.csv
+            ${{ runner.temp }}/haptic-clips/summary.txt
+          if-no-files-found: ignore

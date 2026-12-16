@@ -133,9 +133,14 @@ impl Analyzer {
         };
         let lo = bin(self.band.low);
         let hi = bin(self.band.high.min(self.rate * 48 / 100)).max(lo);
+        let auto = self.band.mode == 0;
+        let beat_bass_edge = bin(220);
+        let melody_bass_edge = if auto { bin(145) } else { 0 };
         let mut novelty = 0.0;
         let mut energy = 0.0;
         let mut centroid = 0.0;
+        let mut bass_energy = 0.0;
+        let mut bass_centroid = 0.0;
         let (old, recent) = self.past.split_at_mut(1);
         for k in 0..=max_bin {
             let (r, i) = self.fft[k];
@@ -147,37 +152,49 @@ impl Analyzer {
                     .max(recent[0][k - 1])
                     .max(recent[0][(k + 1).min(max_bin)])
                     .max(old[0][k]);
-                let weight = if self.band.mode == 0 && k <= bin(220) {
+                let weight = if auto && k <= beat_bass_edge {
                     3.0
                 } else {
                     1.0
                 };
                 novelty += (log - reference).max(0.0) * weight;
-                energy += m * m;
-                centroid += m * m * k as f32;
+                let power = m * m;
+                energy += power;
+                centroid += power * k as f32;
+                if k <= melody_bass_edge {
+                    bass_energy += power;
+                    bass_centroid += power * k as f32;
+                }
             }
             // The older row is only referenced at k, so it can be overwritten in place.
             old[0][k] = log;
         }
         self.past.swap(0, 1);
-        let sharpness = if energy > 1e-8 {
-            let hz = centroid / energy * self.rate as f32 / self.size as f32;
-            ((hz.max(30.0) / 30.0).ln() / (8000.0f32 / 30.0).ln()).clamp(0., 1.)
-        } else {
-            0.5
-        };
         let frame = Frame {
             novelty,
             energy: energy.sqrt(),
-            sharpness,
+            sharpness: spectral_sharpness(energy, centroid, self.rate, self.size),
         };
         self.frames.push(frame);
+        // Keep a low-frequency contribution in Auto melody without letting a
+        // steady bass bed drive the contour as strongly as the lead.
+        let melody_energy = energy - 0.75 * bass_energy;
+        let melody = Frame {
+            energy: melody_energy.sqrt(),
+            sharpness: spectral_sharpness(
+                melody_energy,
+                centroid - 0.75 * bass_centroid,
+                self.rate,
+                self.size,
+            ),
+            ..frame
+        };
         let index = (self.start * 1000 / u64::from(self.rate) / u64::from(STEP)) as usize;
         if index >= self.contour.len() {
             self.contour.resize(index + 1, Frame::default());
         }
-        if frame.energy >= self.contour[index].energy {
-            self.contour[index] = frame;
+        if melody.energy >= self.contour[index].energy {
+            self.contour[index] = melody;
         }
         if index >= self.spectrum.len() {
             self.spectrum.resize(index + 1, [0; BANDS]);
@@ -275,8 +292,26 @@ impl Analyzer {
     }
 
     fn melody_track(&self, duration: u32) -> Vec<Pulse> {
-        let peak = self.contour.iter().map(|f| f.energy).fold(0.0018, f32::max);
-        let floor = (peak * 0.035).max(0.0018);
+        let mut active: Vec<f32> = self
+            .contour
+            .iter()
+            .map(|frame| frame.energy)
+            .filter(|energy| *energy >= 0.0018)
+            .collect();
+        if active.is_empty() {
+            return Vec::new();
+        }
+        active.sort_unstable_by(f32::total_cmp);
+        let ceiling = percentile(&active, 0.98).max(0.0036);
+        let low = (percentile(&active, 0.12) * 0.65).clamp(0.0009, ceiling * 0.65);
+        let range_db = (20.0 * (ceiling / low).max(1.3).log10()).clamp(14.0, 26.0);
+        let amplitude = |frame: Frame| {
+            let relative = (frame.energy / ceiling).clamp(0.0, 1.0);
+            let db = 20.0 * relative.max(0.0001).log10();
+            // Keep soft notes perceptible when a louder phrase stretches the dB range.
+            (1.0 + db / range_db).max(0.80 * relative.powf(0.65))
+        };
+        let floor = (ceiling * 0.035).max(0.0018);
         let mut pulses = Vec::new();
         let mut start = 0;
         while start < self.contour.len() {
@@ -294,7 +329,6 @@ impl Analyzer {
             let start_ms = start as u32 * STEP;
             let duration_ms = (end as u32 * STEP).min(duration).saturating_sub(start_ms);
             if duration_ms >= 40 {
-                let amplitude = |f: Frame| (f.energy / peak).powf(0.65).clamp(0., 1.);
                 let mut points: Vec<_> = self.contour[start..end]
                     .iter()
                     .enumerate()
@@ -340,6 +374,21 @@ impl Analyzer {
 fn middle(values: &mut [f32]) -> f32 {
     let middle = values.len() / 2;
     *values.select_nth_unstable_by(middle, f32::total_cmp).1
+}
+
+fn spectral_sharpness(energy: f32, centroid: f32, rate: u32, size: usize) -> f32 {
+    if energy <= 1e-8 {
+        return 0.5;
+    }
+    let hz = centroid / energy * rate as f32 / size as f32;
+    ((hz.max(30.0) / 30.0).ln() / (8000.0f32 / 30.0).ln()).clamp(0.0, 1.0)
+}
+
+fn percentile(sorted: &[f32], fraction: f32) -> f32 {
+    let position = (sorted.len() - 1) as f32 * fraction;
+    let lower = position as usize;
+    let upper = (lower + 1).min(sorted.len() - 1);
+    sorted[lower] + (sorted[upper] - sorted[lower]) * position.fract()
 }
 
 fn level(intensity: f32) -> u8 {

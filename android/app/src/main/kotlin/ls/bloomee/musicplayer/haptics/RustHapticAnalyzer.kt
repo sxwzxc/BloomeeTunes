@@ -3,8 +3,6 @@ package ls.bloomee.musicplayer.haptics
 import android.content.Context
 import android.net.Uri
 import java.io.File
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
@@ -15,7 +13,7 @@ internal class RustHapticAnalyzer(
     private val versions: HapticAnalysisCache,
 ) {
     private val cache = File(context.cacheDir, "music-haptics-v2").path
-    private var last: Pair<String, SharedScore>? = null
+    private var last: Pair<String, RustHapticScore>? = null
 
     fun analyze(uri: String, profile: HapticAnalysisProfile, feel: HapticFeelMode,
                 cancelled: () -> Boolean): TrackHapticsAnalysis? {
@@ -69,7 +67,7 @@ internal class RustHapticAnalyzer(
                 }
             }
             if (cancelled() || bytes == null) return null
-            val score = readScore(bytes)
+            val score = RustHapticScore.read(bytes)
             if (stamp.isNotEmpty()) last = key to score
             return score.select(feel)
         } finally {
@@ -80,43 +78,6 @@ internal class RustHapticAnalyzer(
             }
             if (pcm != 0L) nativeFreePcm(pcm)
         }
-    }
-
-    private data class SharedScore(val beats: List<VibrationPulse>, val melody: List<VibrationPulse>,
-                                   val spectrum: TrackSpectrum) {
-        fun select(feel: HapticFeelMode) = TrackHapticsAnalysis(
-            if (feel == HapticFeelMode.MELODY) melody else beats, spectrum,
-        )
-    }
-
-    private fun readScore(bytes: ByteArray): SharedScore {
-        val data = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-        require(data.int == 0x50414842 && data.short.toInt() == 2 && data.short.toInt() == 1)
-        // Rust validates the timeline before crossing JNI. Skip its band and duration header.
-        data.position(24)
-        val maxHz = data.int
-        val beats = data.int
-        val melody = data.int
-        val frames = data.int
-        fun track(count: Int): List<VibrationPulse> = List(count) {
-            val time = data.int.toLong()
-            val duration = data.short.toLong()
-            val texture = HapticTexture.entries[data.get().toInt()]
-            val level = data.get().toInt()
-            val intensity = data.float
-            val sharpness = data.float
-            val attack = data.float
-            val decay = data.float
-            val points = List(data.short.toInt()) {
-                HapticCurvePoint(data.short.toLong(), data.float, data.float)
-            }
-            VibrationPulse(time, intensity, duration, sharpness, attack, decay, texture, level, points)
-        }
-        val beatTrack = track(beats)
-        val melodyTrack = track(melody)
-        require(data.remaining() - 32 == frames * TrackSpectrum.BANDS)
-        val spectrum = ByteArray(frames * TrackSpectrum.BANDS).also { data.get(it) }
-        return SharedScore(beatTrack, melodyTrack, TrackSpectrum(maxHz, spectrum))
     }
 
     private companion object {

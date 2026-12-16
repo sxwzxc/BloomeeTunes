@@ -1,0 +1,57 @@
+# Android melody haptics comparison
+
+Both analyzers receive the same short mono WAV. Kotlin uses the application's
+FFT, contour accumulator and phrase shaper; Rust uses its file decoder, analyzer
+and binary score encoder. Both scores are then passed through the same Android
+continuous-waveform sampler. The report measures intended drive from 0 to 1,
+sampled every 10 ms at default sensitivity, strength and response curve. It
+does not model motor hardware, Xiaomi's driver, or playback latency.
+
+## What changed
+
+Rust score points carry absolute normalized amplitudes. The Android sampler
+expects points relative to a phrase peak and multiplies by that peak. The adapter
+now converts the points once. The regression case checks that a `0.50` peak
+renders as `0.50`, not `0.25`, and that a `0.35` weak phrase is not gated out.
+
+Rust melody normalization now uses a percentile-based reference and bounded
+dB range, with a soft-note floor derived from relative energy. Auto melody also
+reduces the contribution of bass below about 145 Hz without silencing bass-only
+material. This does not change beat-track selection. The shared Rust analysis
+cache version changed, so old melody analyses are regenerated on demand.
+
+## Baseline and result
+
+These are host-side measurements on generated signals, not recordings or
+device readings. Quiet and loud values are averages over the steady sections.
+
+| Generated clip / metric | Kotlin | Rust before | Rust after |
+| --- | ---: | ---: | ---: |
+| Clean notes: quiet / loud | 0.144 / 0.999 | 0.098 / 1.000 | 0.163 / 1.000 |
+| With a brief very loud accent: quiet / loud | 0.100 / 0.371 | 0.000 / 0.124 | 0.071 / 0.344 |
+| With steady bass backing: gap between lead notes | 0.100 | 0.183 | 0.135 |
+
+The final run also kept bass-only notes active and produced no melody events
+for silence. These targeted checks do not establish parity across songs.
+
+## Reproduce
+
+The **Compare Android Haptics** GitHub Actions workflow runs the tests without
+building an APK. Its `android-haptic-comparison` artifact has the WAV inputs,
+timestamped `*-drive.csv` traces, and a summary. To run it locally on a shell
+with `python3`, JDK, Kotlin CLI and Rust:
+
+```bash
+python3 tools/haptics/clips.py build/haptics-comparison
+bash tools/haptics/run.sh build/haptics-comparison
+```
+
+To compare a local song without uploading it, use a separate directory and
+cut a clip of up to 10 seconds. This option requires FFmpeg:
+
+```bash
+python3 tools/haptics/clips.py build/private-haptics --source "song.flac" --start 00:01:04 --seconds 8
+bash tools/haptics/run.sh build/private-haptics
+```
+
+Open `user-clip-drive.csv` to compare the two envelopes at the same timestamps.
