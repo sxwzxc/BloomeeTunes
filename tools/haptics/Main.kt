@@ -41,22 +41,26 @@ private fun compare(directory: File) {
         val kotlin = BeatPulseShaper.shapeMelody(contour.build())
         val rust = RustHapticScore.read(clip.resolveSibling("${clip.nameWithoutExtension}.bh2").readBytes())
             .select(HapticFeelMode.MELODY).pulses
+        val enhanced = RustHapticScore.read(clip.resolveSibling("${clip.nameWithoutExtension}.enhanced.bh2").readBytes())
+            .select(HapticFeelMode.MELODY).pulses
         val kotlinDrive = HapticEcgSampler(kotlin, profile)
         val rustDrive = HapticEcgSampler(rust, profile)
+        val enhancedDrive = HapticEcgSampler(enhanced, profile)
         val duration = pcm.size.toLong() * 1000 / rate
         val samples = (0L until duration step 10).map { ms ->
-            Sample(ms, kotlinDrive.sampleAt(ms).amplitude, rustDrive.sampleAt(ms).amplitude)
+            Sample(ms, kotlinDrive.sampleAt(ms).amplitude, rustDrive.sampleAt(ms).amplitude, enhancedDrive.sampleAt(ms).amplitude)
         }
         clip.resolveSibling("${clip.nameWithoutExtension}-drive.csv").bufferedWriter().use { csv ->
-            csv.appendLine("ms,kotlin,rust")
-            samples.forEach { csv.appendLine("${it.ms},${it.kotlin},${it.rust}") }
+            csv.appendLine("ms,kotlin,rust,rust_enhanced")
+            samples.forEach { csv.appendLine("${it.ms},${it.kotlin},${it.rust},${it.enhanced}") }
         }
         if (clip.nameWithoutExtension == "silence") {
-            check(kotlin.isEmpty() && rust.isEmpty()) { "Silence must not generate a melody phrase" }
+            check(kotlin.isEmpty() && rust.isEmpty() && enhanced.isEmpty()) { "Silence must not generate a melody phrase" }
         }
         if (clip.nameWithoutExtension != "user-clip") {
             printSummary(clip, "Kotlin", kotlin.size, samples, Sample::kotlin)
             printSummary(clip, "Rust", rust.size, samples, Sample::rust)
+            printSummary(clip, "Rust Enhanced", enhanced.size, samples, Sample::enhanced)
         }
         if (clip.nameWithoutExtension in setOf("dynamics", "outlier")) {
             val quiet = samples.filter { it.ms in 550L until 1400L }.map(Sample::rust).average()
@@ -67,17 +71,22 @@ private fun compare(directory: File) {
             }
         }
         if (clip.nameWithoutExtension == "backing") {
-            val gap = samples.filter { it.ms in 1750L until 2050L }.map(Sample::rust).average()
+            val gapSamples = samples.filter { it.ms in 1750L until 2050L }
+            val gap = gapSamples.map(Sample::rust).average()
+            val enhancedGap = gapSamples.map(Sample::enhanced).average()
             check(gap <= 0.16) { "Steady low-frequency backing should not dominate a melody gap: $gap" }
+            check(enhancedGap <= gap + 0.03) { "Enhanced must not promote a stationary bass bed: $enhancedGap vs $gap" }
         }
         if (clip.nameWithoutExtension == "bass") {
-            val loud = samples.filter { it.ms in 2450L until 3300L }.map(Sample::rust).average()
+            val loudSamples = samples.filter { it.ms in 2450L until 3300L }
+            val loud = loudSamples.map(Sample::rust).average()
             check(loud >= 0.90) { "Low notes without lead accompaniment must still drive melody haptics: $loud" }
+            check(loudSamples.map(Sample::enhanced).average() >= 0.90) { "Enhanced must keep bass-only notes" }
         }
     }
 }
 
-private data class Sample(val ms: Long, val kotlin: Float, val rust: Float)
+private data class Sample(val ms: Long, val kotlin: Float, val rust: Float, val enhanced: Float)
 
 private fun printSummary(clip: File, name: String, count: Int, samples: List<Sample>, value: (Sample) -> Float) {
     fun window(start: Long, end: Long) = samples.filter { it.ms in start until end }.map(value)

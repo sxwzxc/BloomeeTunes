@@ -2704,8 +2704,15 @@ class AppLocalizationsHi extends AppLocalizations {
   String get hapticsBackendReaccent => 'Rust: बीट का विराम';
 
   @override
+  String get hapticsBackendEnhanced => 'Rust: बेहतर';
+
+  @override
+  String get hapticsBackendEnhancedHint =>
+      'स्मार्ट अनुकूलन: सटीक शुरुआत, कम सुरों की धुन और ताल के ज़ोर। बीट मोड में विराम भी शामिल है।';
+
+  @override
   String get hapticsBackendReaccentHint =>
-      'बीट मोड: पिछली तेज़ बीट के ऊपर आने वाली अगली तेज़ बीट से पहले छोटा विराम।';
+      'बीट मोड: पास-पास आने वाली तेज़ बीट के बीच छोटे विराम।';
 
   @override
   String get hapticsBackendFallback =>

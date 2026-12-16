@@ -64,9 +64,28 @@ test. Keep the same track, band and output mode when switching back to the
 standard **Rust (experimental)** option.
 
 Both options reuse the same Rust analysis cache. Reaccent shortens the tail
-before a second overlapping strong beat; the new beat retains its original
+before a second strong beat if they overlap or the existing gap is too short.
+The new beat retains its original
 timestamp and amplitude. The target pause is 36 ms for discrete output and
 70 ms for continuous output; closely spaced beats can shorten it. A short
 body is retained for the outgoing hit. Isolated and weak hits are not triggers.
 This changes the intended envelope only; actual motor spin-down and the
 perceived pause depend on the device. Kotlin and the Melody style are unchanged.
+
+## Rust Enhanced
+
+Select **Rust: Enhanced** in the same Android menu and use **Smart Adaptive**
+to try the additional analysis. It has its own cache; the original Rust option
+is unchanged. Enhanced Beat style also includes Reaccent.
+
+- A 2 ms time-domain envelope can refine an already selected transient near
+  its FFT timestamp. Uncertain or strongly tonal attacks keep their base time.
+- A stable low spectral peak (about 35-180 Hz) can shape Melody color.
+  Additional drive requires confirmed low-note movement, so a stationary bass
+  bed does not fill melody gaps. This is not a full pitch tracker.
+- Existing hits are emphasized only in regular runs with a repeating accent
+  over at least three groups of four. Backbeats require separate timbre
+  evidence. Ambiguous runs are not snapped to a grid or filled with extra hits.
+
+The comparison trace includes a separate `rust_enhanced` column. These checks
+measure analysis and intended drive, not Android playback latency or the motor.

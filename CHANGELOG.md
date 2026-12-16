@@ -1,3 +1,11 @@
+## [3.2.2] - 2026-12-16
+
+### Added
+- **Rust enhanced**: On Android, Music Haptics > Frequency Analysis adds Rust: Enhanced. In Smart Adaptive it refines the start of each hit, follows low melodies, and gives a little extra emphasis to an accent that repeats for several bars. Beat mode also keeps the short pause between closely spaced strong beats.
+
+### Changed
+- **Languages**: The new engine name and explanation are translated.
+
 ## [3.2.1] - 2026-12-16
 
 ### Added

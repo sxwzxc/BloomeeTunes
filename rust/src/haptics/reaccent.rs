@@ -41,15 +41,16 @@ impl Reaccent {
                 continue;
             }
             let at = start(incoming);
-            let relevant = earlier.partition_point(|pulse| start(pulse) + MAX_TAIL_MS < at);
+            let gap_start = at.saturating_sub(pause);
+            let relevant = earlier.partition_point(|pulse| start(pulse) + MAX_TAIL_MS < gap_start);
             let earlier = &mut earlier[relevant..];
-            // No repeated accents for isolated hits, quiet tails or attacks
-            // that collapsed to the same instant after a negative offset.
+            // Auto can already leave a short release gap. Treat a strong
+            // tail entering the desired pause just like an overlapping hit.
             if !earlier.iter().any(|pulse| {
                 let began = start(pulse);
                 pulse.intensity >= strong
                     && began < at
-                    && began + self.duration(pulse.duration) > at
+                    && began + self.duration(pulse.duration) > gap_start
             }) {
                 continue;
             }
@@ -172,6 +173,17 @@ mod tests {
         assert_eq!(
             changed.beats,
             vec![beat(100, 50, 1.0), original.beats[1].clone()]
+        );
+    }
+
+    #[test]
+    fn expands_the_existing_auto_release_gap_before_a_strong_beat() {
+        // Auto already leaves 18 ms: 100 + 102 = 202, second onset 220.
+        let base = score(vec![beat(100, 102, 0.90), beat(220, 100, 0.84)]);
+        let changed = cache::decode(&profile().apply(&cache::encode(&base)).unwrap()).unwrap();
+        assert_eq!(
+            changed.beats,
+            vec![beat(100, 84, 0.90), base.beats[1].clone()]
         );
     }
 

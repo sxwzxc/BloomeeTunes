@@ -76,6 +76,15 @@ struct Score {
 }
 
 fn decode(path: &Path, band: Band, canceled: &AtomicBool) -> Option<Score> {
+    decode_with_enhancements(path, band, canceled, false)
+}
+
+fn decode_with_enhancements(
+    path: &Path,
+    band: Band,
+    canceled: &AtomicBool,
+    enhanced: bool,
+) -> Option<Score> {
     let mut hint = Hint::new();
     if let Some(ext) = path.extension().and_then(|s| s.to_str()) {
         hint.with_extension(ext);
@@ -115,7 +124,9 @@ fn decode(path: &Path, band: Band, canceled: &AtomicBool) -> Option<Score> {
         let audio = decoder.decode(&packet).ok()?;
         let spec = *audio.spec();
         if analyzer.is_none() {
-            analyzer = Some(analysis::Analyzer::new(spec.rate, band)?);
+            analyzer = Some(analysis::Analyzer::with_enhancements(
+                spec.rate, band, enhanced,
+            )?);
         }
         let active = analyzer.as_mut()?;
         if active.rate != spec.rate {

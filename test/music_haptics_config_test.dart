@@ -62,6 +62,19 @@ void main() {
       );
     });
 
+    test('saves Rust Enhanced separately from the other Rust options', () {
+      const enhanced = MusicHapticsConfig(
+        analysisBackend: MusicHapticsAnalysisBackend.rustEnhanced,
+      );
+      expect(enhanced.toMap()['analysisBackend'], 'RUST_ENHANCED');
+      expect(MusicHapticsConfig.fromJson(enhanced.toJson()), enhanced);
+      expect(
+          enhanced,
+          isNot(enhanced.copyWith(
+            analysisBackend: MusicHapticsAnalysisBackend.rustReaccent,
+          )));
+    });
+
     test(
         'old and unknown backend settings keep Kotlin and preserve the profile',
         () {

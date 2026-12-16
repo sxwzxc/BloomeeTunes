@@ -323,6 +323,7 @@ unsafe extern "C" fn bh_telemetry(
 #[cfg(target_os = "android")]
 mod android {
     use super::*;
+    use crate::haptics::decode_with_enhancements;
     use crate::haptics::reaccent::Reaccent;
     use jni::objects::{JByteArray, JClass, JFloatArray, JString};
     use jni::sys::{jboolean, jbyteArray, jint, jlong};
@@ -395,6 +396,7 @@ mod android {
         low: jint,
         high: jint,
         task: jlong,
+        enhanced: jboolean,
     ) -> jbyteArray {
         let value = (|| -> Option<jbyteArray> {
             let task = (task as *const AtomicBool).as_ref()?;
@@ -404,16 +406,17 @@ mod android {
             let version: String = env.get_string(&version).ok()?.into();
             let band = Band::new(mode as u32, low as u32, high as u32);
             let dir = (!dir.is_empty()).then(|| Path::new(&dir));
-            let score =
-                if let Some(cached) = dir.and_then(|dir| cache::load(dir, &key, &version, band)) {
-                    cached
-                } else {
-                    let score = decode(Path::new(&path), band, task)?;
-                    if let Some(dir) = dir.filter(|_| !task.load(Ordering::Relaxed)) {
-                        cache::store(dir, &key, &version, &score);
-                    }
-                    score
-                };
+            let score = if let Some(cached) =
+                dir.and_then(|dir| cache::load(dir, &key, &version, band))
+            {
+                cached
+            } else {
+                let score = decode_with_enhancements(Path::new(&path), band, task, enhanced != 0)?;
+                if let Some(dir) = dir.filter(|_| !task.load(Ordering::Relaxed)) {
+                    cache::store(dir, &key, &version, &score);
+                }
+                score
+            };
             if task.load(Ordering::Relaxed) {
                 return None;
             }
@@ -434,8 +437,13 @@ mod android {
         mode: jint,
         low: jint,
         high: jint,
+        enhanced: jboolean,
     ) -> jlong {
-        bh_pcm_new(rate as u32, mode as u32, low as u32, high as u32) as jlong
+        into_handle(Analyzer::with_enhancements(
+            rate as u32,
+            Band::new(mode as u32, low as u32, high as u32),
+            enhanced != 0,
+        )) as jlong
     }
 
     #[no_mangle]

@@ -2716,8 +2716,15 @@ class AppLocalizationsDe extends AppLocalizations {
   String get hapticsBackendReaccent => 'Rust: Taktpause';
 
   @override
+  String get hapticsBackendEnhanced => 'Rust: Erweitert';
+
+  @override
+  String get hapticsBackendEnhancedHint =>
+      'Intelligente Anpassung: präzisere Einsätze, tiefe Melodien und Taktakzente. Im Beat-Modus mit Taktpause.';
+
+  @override
   String get hapticsBackendReaccentHint =>
-      'Beat-Modus: kurze Pause vor dem nächsten überlappenden starken Schlag.';
+      'Beat-Modus: kurze Pausen zwischen dicht aufeinanderfolgenden starken Schlägen.';
 
   @override
   String get hapticsBackendFallback =>

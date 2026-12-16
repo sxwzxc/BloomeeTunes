@@ -2655,8 +2655,15 @@ class AppLocalizationsTr extends AppLocalizations {
   String get hapticsBackendReaccent => 'Rust: Vuruş arası';
 
   @override
+  String get hapticsBackendEnhanced => 'Rust: Gelişmiş';
+
+  @override
+  String get hapticsBackendEnhancedHint =>
+      'Akıllı uyarlama: daha ince başlangıçlar, pes melodiler ve ölçü vurguları. Ritim modunda vuruş arası da bulunur.';
+
+  @override
   String get hapticsBackendReaccentHint =>
-      'Ritim modu: çakışan bir sonraki güçlü vuruştan önce kısa bir duraklama.';
+      'Ritim modu: yakın aralıklarla gelen güçlü vuruşlar arasında kısa duraklamalar.';
 
   @override
   String get hapticsBackendFallback =>

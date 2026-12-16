@@ -354,10 +354,13 @@ class _MusicHapticsViewState extends State<MusicHapticsView> {
                                   MusicHapticsAnalysisBackend.kotlin &&
                               _status.rustFallback
                           ? l10n.hapticsBackendFallback
-                          : config.analysisBackend ==
-                                  MusicHapticsAnalysisBackend.rustReaccent
-                              ? l10n.hapticsBackendReaccentHint
-                              : l10n.hapticsBackendDescription,
+                          : switch (config.analysisBackend) {
+                              MusicHapticsAnalysisBackend.rustEnhanced =>
+                                l10n.hapticsBackendEnhancedHint,
+                              MusicHapticsAnalysisBackend.rustReaccent =>
+                                l10n.hapticsBackendReaccentHint,
+                              _ => l10n.hapticsBackendDescription,
+                            },
                       value: config.analysisBackend,
                       items: [
                         const SettingDropdownItem(
@@ -372,6 +375,11 @@ class _MusicHapticsViewState extends State<MusicHapticsView> {
                           value: MusicHapticsAnalysisBackend.rustReaccent,
                           label: l10n.hapticsBackendReaccent,
                           description: l10n.hapticsBackendReaccentHint,
+                        ),
+                        SettingDropdownItem(
+                          value: MusicHapticsAnalysisBackend.rustEnhanced,
+                          label: l10n.hapticsBackendEnhanced,
+                          description: l10n.hapticsBackendEnhancedHint,
                         ),
                       ],
                       onChanged: (backend) {

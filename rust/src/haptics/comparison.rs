@@ -1,4 +1,4 @@
-use super::{cache, decode, reaccent::Reaccent, Band, Pulse, Score};
+use super::{cache, decode, decode_with_enhancements, reaccent::Reaccent, Band, Pulse, Score};
 use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
@@ -19,6 +19,13 @@ fn haptics_export_comparison_scores() {
         let score = decode(&clip, Band::new(0, 0, 0), &canceled)
             .unwrap_or_else(|| panic!("Could not analyze {clip:?}"));
         fs::write(clip.with_extension("bh2"), cache::encode(&score)).unwrap();
+        let enhanced = decode_with_enhancements(&clip, Band::new(0, 0, 0), &canceled, true)
+            .unwrap_or_else(|| panic!("Could not analyze {clip:?} with Rust Enhanced"));
+        fs::write(
+            clip.with_extension("enhanced.bh2"),
+            cache::encode(&enhanced),
+        )
+        .unwrap();
     }
     let pulse = |ms| Pulse {
         ms,
@@ -34,7 +41,14 @@ fn haptics_export_comparison_scores() {
     let base = cache::encode(&Score {
         band: Band::new(0, 0, 0),
         duration: 500,
-        beats: vec![pulse(100), pulse(220)],
+        // Match Auto's pre-existing 18 ms release, rather than only an overlap.
+        beats: vec![
+            Pulse {
+                duration: 102,
+                ..pulse(100)
+            },
+            pulse(220),
+        ],
         melody: Vec::new(),
         spectrum: Vec::new(),
         spectrum_high_hz: 8000,

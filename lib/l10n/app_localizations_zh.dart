@@ -2528,7 +2528,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get hapticsBackendReaccent => 'Rust：断点重拍';
 
   @override
-  String get hapticsBackendReaccentHint => '仅节拍模式：强拍重叠时，下一拍前短暂停震。';
+  String get hapticsBackendEnhanced => 'Rust：增强版';
+
+  @override
+  String get hapticsBackendEnhancedHint => '智能自适应：精修起音、增强低音旋律和小节重音。节拍模式包含断点重拍。';
+
+  @override
+  String get hapticsBackendReaccentHint => '仅节拍模式：相邻强拍间隙太短时，提前收掉上一拍的震尾。';
 
   @override
   String get hapticsBackendFallback => 'Rust 无法分析当前曲目，已改用 Kotlin。';

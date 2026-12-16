@@ -4814,10 +4814,22 @@ abstract class AppLocalizations {
   /// **'Rust: Reaccent'**
   String get hapticsBackendReaccent;
 
+  /// No description provided for @hapticsBackendEnhanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Rust: Enhanced'**
+  String get hapticsBackendEnhanced;
+
+  /// No description provided for @hapticsBackendEnhancedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Smart Adaptive: finer attacks, low melodies and bar accents. Includes Reaccent in Beat mode.'**
+  String get hapticsBackendEnhancedHint;
+
   /// No description provided for @hapticsBackendReaccentHint.
   ///
   /// In en, this message translates to:
-  /// **'Beat mode: brief pause before the next overlapping strong beat.'**
+  /// **'Beat mode: short pauses between closely spaced strong beats.'**
   String get hapticsBackendReaccentHint;
 
   /// No description provided for @hapticsBackendFallback.

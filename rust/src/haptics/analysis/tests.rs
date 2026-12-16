@@ -24,6 +24,111 @@ fn analyze(pcm: &[f32]) -> Score {
     analyzer.finish().unwrap()
 }
 
+fn at_48_khz(pcm: &[f32], enhanced: bool) -> Score {
+    let mut analyzer = Analyzer::with_enhancements(48_000, Band::new(0, 0, 0), enhanced).unwrap();
+    let canceled = AtomicBool::new(false);
+    for chunk in pcm.chunks(773) {
+        assert!(analyzer.push(chunk, 1, &canceled));
+    }
+    analyzer.finish().unwrap()
+}
+
+#[test]
+fn enhanced_beats_refine_off_grid_impulses_without_losing_hits() {
+    let starts: Vec<usize> = (0..16).map(|i| 10_240 + i * (20_480 + 31)).collect();
+    let mut pcm = vec![0.0; starts.last().unwrap() + 9000];
+    for &start in &starts {
+        pcm[start] = 0.8;
+    }
+    let original = at_48_khz(&pcm, false);
+    let improved = at_48_khz(&pcm, true);
+    assert_eq!(original.beats.len(), starts.len());
+    assert_eq!(improved.beats.len(), starts.len());
+    for (hit, start) in improved.beats.iter().zip(starts) {
+        let ground_truth = start as f32 * 1000.0 / 48_000.0;
+        assert!(
+            (hit.ms as f32 - ground_truth).abs() <= 3.0,
+            "{} vs {ground_truth}",
+            hit.ms
+        );
+    }
+}
+
+#[test]
+fn enhanced_melody_distinguishes_low_notes_under_the_same_held_high_note() {
+    let pcm: Vec<f32> = (0..96_000)
+        .map(|i| {
+            let t = i as f32 / 48_000.0;
+            let hz = if t < 1.0 { 55.0 } else { 138.0 };
+            0.28 * (TAU * hz * t).sin() + 0.10 * (TAU * 700.0 * t).sin()
+        })
+        .collect();
+    let score = at_48_khz(&pcm, true);
+    let mut config = profile(85);
+    config.melody = 1;
+    config.linear = 1;
+    let sample = |at| {
+        let mut result = None;
+        score.render(config, at, at + 1, |event| result = Some(event));
+        result.unwrap_or_else(|| panic!("missing sustained low melody at {at} ms"))
+    };
+    let low = sample(500);
+    let high = sample(1500);
+    assert!(low.intensity > 0.35 && high.intensity > 0.35);
+    assert!(
+        high.sharpness - low.sharpness > 0.10,
+        "{} vs {}",
+        low.sharpness,
+        high.sharpness
+    );
+}
+
+fn meter_example(pattern: &[(usize, f32)], beats: usize, enhanced: bool) -> Vec<super::Pulse> {
+    let mut frames = vec![Bands::default(); beats * 32];
+    for (i, block) in frames.chunks_mut(32).enumerate() {
+        let (band, amplitude) = pattern[i % pattern.len()];
+        block[10].energy[band] = amplitude;
+        block[10].flux[band] = amplitude;
+    }
+    let clock = super::onset::Onsets::new(16_000);
+    adaptive::beats(
+        &frames,
+        256,
+        16_000,
+        frames.len() as u32 * 16,
+        &Dynamics::default(),
+        enhanced.then_some(&clock),
+    )
+}
+
+#[test]
+fn enhanced_meter_reinforces_confirmed_downbeats_and_backbeats_without_moving_hits() {
+    let pattern = [(0, 0.38), (2, 0.22), (0, 0.16), (2, 0.22)];
+    let original = meter_example(&pattern, 20, false);
+    let enhanced = meter_example(&pattern, 20, true);
+    assert_eq!(enhanced.len(), 20);
+    assert!(enhanced
+        .iter()
+        .zip(&original)
+        .all(|(b, a)| a.ms == b.ms && a.duration == b.duration));
+    for i in [8, 12] {
+        assert!(enhanced[i].intensity > original[i].intensity + 0.02);
+        assert!(enhanced[i + 1].intensity > original[i + 1].intensity + 0.01);
+        assert_eq!(enhanced[i + 2], original[i + 2]);
+        assert!(enhanced[i + 3].intensity > original[i + 3].intensity + 0.01);
+    }
+}
+
+#[test]
+fn enhanced_meter_leaves_even_beats_and_three_beat_patterns_alone() {
+    for pattern in [vec![(0, 0.25)], vec![(0, 0.39), (2, 0.22), (2, 0.22)]] {
+        assert_eq!(
+            meter_example(&pattern, 24, true),
+            meter_example(&pattern, 24, false)
+        );
+    }
+}
+
 #[test]
 fn a_quieter_master_keeps_the_same_rhythm_at_default_sensitivity() {
     // Impulses have exactly known onset times and no trailing note to detect.
@@ -74,6 +179,7 @@ fn rhythm(amplitudes: &[f32]) -> Vec<f32> {
         16_000,
         frames.len() as u32 * 16,
         &Dynamics::default(),
+        None,
     );
     assert!(beats
         .windows(2)
@@ -137,6 +243,7 @@ fn a_fast_hat_roll_retains_its_timing_without_turning_into_heavy_punches() {
             16_000,
             frames.len() as u32 * 16,
             &Dynamics::default(),
+            None,
         )
     };
     let sparse = hats(32);

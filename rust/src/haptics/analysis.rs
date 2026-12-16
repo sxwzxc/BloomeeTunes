@@ -3,6 +3,9 @@ use std::f32::consts::TAU;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 mod adaptive;
+mod bass;
+mod meter;
+mod onset;
 #[cfg(test)]
 mod tests;
 mod tonal;
@@ -30,6 +33,8 @@ pub(super) struct Analyzer {
     fft: Vec<(f32, f32)>,
     past: [Vec<f32>; 2],
     tones: tonal::Detector,
+    onsets: Option<onset::Onsets>,
+    low_lead: Option<bass::LowLead>,
     frames: Vec<Frame>,
     adaptive: Vec<adaptive::Bands>,
     contour: Vec<Frame>,
@@ -40,6 +45,10 @@ pub(super) struct Analyzer {
 
 impl Analyzer {
     pub fn new(rate: u32, band: Band) -> Option<Self> {
+        Self::with_enhancements(rate, band, false)
+    }
+
+    pub fn with_enhancements(rate: u32, band: Band, enhanced: bool) -> Option<Self> {
         if !(8000..=384_000).contains(&rate) || band.low as f32 >= rate as f32 * 0.48 {
             return None;
         }
@@ -58,6 +67,7 @@ impl Analyzer {
         let spectrum_high_hz = (rate * 48 / 100).min(8000);
         let edge =
             |i: usize| bin(30.0 * (spectrum_high_hz as f32 / 30.0).powf(i as f32 / BANDS as f32));
+        let enhanced = enhanced && band.mode == 0;
         Some(Self {
             rate,
             band,
@@ -81,6 +91,8 @@ impl Analyzer {
             fft: vec![(0., 0.); size],
             past: [vec![0.; size / 2 + 1], vec![0.; size / 2 + 1]],
             tones: tonal::Detector::default(),
+            onsets: enhanced.then(|| onset::Onsets::new(rate)),
+            low_lead: enhanced.then(|| bass::LowLead::new(rate, size / 4)),
             frames: Vec::new(),
             adaptive: Vec::new(),
             contour: Vec::new(),
@@ -99,15 +111,17 @@ impl Analyzer {
             return false;
         }
         for sample in samples.chunks_exact(channels) {
-            self.pcm.push(
-                (sample
-                    .iter()
-                    .copied()
-                    .filter(|v| v.is_finite())
-                    .sum::<f32>()
-                    / channels as f32)
-                    .clamp(-1., 1.),
-            );
+            let mono = (sample
+                .iter()
+                .copied()
+                .filter(|v| v.is_finite())
+                .sum::<f32>()
+                / channels as f32)
+                .clamp(-1., 1.);
+            if let Some(onsets) = &mut self.onsets {
+                onsets.push(mono);
+            }
+            self.pcm.push(mono);
             if self.pcm.len() == self.size {
                 if canceled.load(Ordering::Relaxed) {
                     return false;
@@ -209,13 +223,23 @@ impl Analyzer {
             ..Frame::default()
         };
         if auto {
+            let bin_hz = self.rate as f32 / self.size as f32;
             bands.note = self.tones.measure(
                 &self.past[1],
                 &self.past[0],
-                self.rate as f32 / self.size as f32,
+                bin_hz,
                 energy.sqrt(),
                 &mut melody,
             );
+            if let Some(low) = &mut self.low_lead {
+                low.follow(
+                    &self.past[1],
+                    bin_hz,
+                    energy.sqrt(),
+                    bands.note.level,
+                    &mut melody,
+                );
+            }
             self.adaptive.push(bands.amplitudes());
         } else {
             self.frames.push(Frame { novelty, ..melody });
@@ -262,9 +286,19 @@ impl Analyzer {
             self.frame();
         }
         let duration = (self.total * 1000 / u64::from(self.rate)).max(1) as u32;
+        if let Some(onsets) = &mut self.onsets {
+            onsets.finish();
+        }
         let (beats, melody) = if self.band.mode == 0 {
             let dynamics = adaptive::Dynamics::measure(&self.contour);
-            let beats = adaptive::beats(&self.adaptive, self.hop, self.rate, duration, &dynamics);
+            let beats = adaptive::beats(
+                &self.adaptive,
+                self.hop,
+                self.rate,
+                duration,
+                &dynamics,
+                self.onsets.as_ref(),
+            );
             dynamics.shape_contour(&mut self.contour);
             let melody = self.phrases(duration, 0.04, |frame| frame.energy);
             (beats, melody)

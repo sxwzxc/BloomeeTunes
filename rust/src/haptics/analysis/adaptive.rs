@@ -1,7 +1,7 @@
 //! Auto works in relative acoustic units. The score stores tactile salience,
 //! not a decision made at one user's sensitivity. Both native renderers can
 //! therefore apply the same sensitivity scale without another analysis pass.
-use super::{level, middle, percentile, smooth, tonal::Note, Frame, Pulse, STEP};
+use super::{level, middle, onset::Onsets, percentile, smooth, tonal::Note, Frame, Pulse, STEP};
 
 // Absolute guard only for near-silence (about -76 dBFS). All musical gates
 // below are relative to the recording and the surrounding passage.
@@ -264,17 +264,27 @@ pub(super) fn beats(
     rate: u32,
     duration: u32,
     dynamics: &Dynamics,
+    onsets: Option<&Onsets>,
 ) -> Vec<Pulse> {
     let fps = rate as f32 / hop as f32;
     let Some(reference) = references(frames, (fps / 4.0).round() as usize) else {
         return Vec::new();
     };
-    let hits = pick(
+    let mut hits = pick(
         &attacks(frames, reference, fps, dynamics),
         hop,
         rate,
         duration,
     );
+    if let Some(onsets) = onsets {
+        // Adjacent selected peaks start at least 80 ms apart; bounded 18 ms
+        // corrections preserve their order and leave room for the release.
+        for hit in &mut hits {
+            if hit.attack.lead < 0.65 {
+                hit.ms = onsets.refine(hit.ms).min(duration - 1);
+            }
+        }
+    }
     if hits.is_empty() {
         return Vec::new();
     }
@@ -392,6 +402,9 @@ pub(super) fn beats(
     for i in 1..pulses.len() {
         let room = pulses[i].ms - pulses[i - 1].ms - 18;
         pulses[i - 1].duration = room.min(u32::from(pulses[i - 1].duration)) as u16;
+    }
+    if onsets.is_some() {
+        super::meter::emphasize(&mut pulses);
     }
     pulses
 }
