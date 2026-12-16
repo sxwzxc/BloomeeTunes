@@ -13,6 +13,7 @@ void main() {
       expect(config.outputMode, MusicHapticsOutputMode.mihapticWaveform);
       expect(config.feelMode, MusicHapticsFeelMode.beat);
       expect(config.responseCurve, MusicHapticsResponseCurve.logarithmic);
+      expect(config.analysisBackend, MusicHapticsAnalysisBackend.kotlin);
       expect(config.analysisMode, MusicHapticsAnalysisMode.auto);
       expect(config.customLowHz, 80);
       expect(config.customHighHz, 1000);
@@ -28,6 +29,7 @@ void main() {
         outputMode: MusicHapticsOutputMode.continuousEnvelope,
         feelMode: MusicHapticsFeelMode.melody,
         responseCurve: MusicHapticsResponseCurve.linear,
+        analysisBackend: MusicHapticsAnalysisBackend.rust,
         analysisMode: MusicHapticsAnalysisMode.custom,
         customLowHz: 120,
         customHighHz: 2400,
@@ -35,6 +37,31 @@ void main() {
 
       final restored = MusicHapticsConfig.fromJson(original.toJson());
       expect(restored, original);
+    });
+
+    test('switches analysis independently of other haptic settings', () {
+      const old = MusicHapticsConfig(enabled: true, strengthPercent: 140);
+      final rust =
+          old.copyWith(analysisBackend: MusicHapticsAnalysisBackend.rust);
+      expect(rust, isNot(old));
+      expect(rust.toMap()['analysisBackend'], 'RUST');
+      expect(rust.copyWith(analysisBackend: MusicHapticsAnalysisBackend.kotlin),
+          old);
+    });
+
+    test(
+        'old and unknown backend settings keep Kotlin and preserve the profile',
+        () {
+      for (final json in [
+        '{"enabled":true,"strengthPercent":145}',
+        '{"enabled":true,"strengthPercent":145,"analysisBackend":"unknown"}',
+        '{"enabled":true,"strengthPercent":145,"analysisBackend":123}',
+      ]) {
+        final config = MusicHapticsConfig.fromJson(json);
+        expect(config.analysisBackend, MusicHapticsAnalysisBackend.kotlin);
+        expect(config.enabled, isTrue);
+        expect(config.strengthPercent, 145);
+      }
     });
 
     test('clamps out-of-range values and enforces minimum custom band width',
@@ -99,5 +126,16 @@ void main() {
       );
       expect(restored, MusicHapticsConfig.defaults.copyWith(enabled: true));
     });
+  });
+
+  test('native status distinguishes Kotlin fallback from a Rust result', () {
+    final rust = MusicHapticsStatus.fromMap(const {'state': 'ready'});
+    final fallback = MusicHapticsStatus.fromMap(const {
+      'state': 'ready',
+      'rustFallback': true,
+    });
+    expect(rust.rustFallback, isFalse);
+    expect(fallback.rustFallback, isTrue);
+    expect(fallback, isNot(rust));
   });
 }

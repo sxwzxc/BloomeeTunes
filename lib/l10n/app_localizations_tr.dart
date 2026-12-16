@@ -2642,6 +2642,20 @@ class AppLocalizationsTr extends AppLocalizations {
   String get hapticsAnalysisMode => 'Analiz Bandı';
 
   @override
+  String get hapticsAnalysisBackend => 'Analiz motoru';
+
+  @override
+  String get hapticsBackendDescription =>
+      'Orijinal Android analizi veya iPhone ile ortak analiz.';
+
+  @override
+  String get hapticsBackendRust => 'Rust (deneysel)';
+
+  @override
+  String get hapticsBackendFallback =>
+      'Rust bu parçayı analiz edemedi. Bunun yerine Kotlin kullanılıyor.';
+
+  @override
   String get hapticsModeAuto => 'Akıllı Uyarlamalı';
 
   @override

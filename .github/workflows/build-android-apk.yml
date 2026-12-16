@@ -16,10 +16,6 @@ on:
         description: Publish signed Release APK to GitHub Releases
         type: boolean
         default: true
-      shared_haptics:
-        description: Test the Rust haptic analyzer (artifact only, never published)
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -41,7 +37,6 @@ jobs:
       apk-name: BloomeeTunes-arm64-release.apk
     env:
       GRADLE_OPTS: -Dorg.gradle.caching=true
-      ORG_GRADLE_PROJECT_bloomeeSharedHaptics: ${{ inputs.shared_haptics == true && 'true' || 'false' }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -170,7 +165,7 @@ jobs:
       - name: Upload signed Release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ inputs.shared_haptics == true && 'BloomeeTunes-arm64-shared-haptics' || 'BloomeeTunes-arm64-release' }}
+          name: BloomeeTunes-arm64-release
           path: dist/BloomeeTunes-arm64-release.apk
           if-no-files-found: error
           compression-level: 0
@@ -181,7 +176,7 @@ jobs:
         run: rm -f android/key.properties android/bloomee.jks
 
   release:
-    if: github.event.deleted != true && inputs.shared_haptics != true && (github.event_name == 'push' || inputs.publish_release)
+    if: github.event.deleted != true && (github.event_name == 'push' || inputs.publish_release)
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 10

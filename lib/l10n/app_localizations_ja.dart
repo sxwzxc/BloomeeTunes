@@ -2537,6 +2537,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get hapticsAnalysisMode => '解析帯域';
 
   @override
+  String get hapticsAnalysisBackend => '解析エンジン';
+
+  @override
+  String get hapticsBackendDescription => '従来のAndroid解析、またはiPhoneと共通の解析。';
+
+  @override
+  String get hapticsBackendRust => 'Rust（試験版）';
+
+  @override
+  String get hapticsBackendFallback => 'Rustでこの曲を解析できなかったため、Kotlinを使用しています。';
+
+  @override
   String get hapticsModeAuto => 'スマート自動';
 
   @override

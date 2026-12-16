@@ -346,6 +346,36 @@ class _MusicHapticsViewState extends State<MusicHapticsView> {
               SettingSectionHeader(label: l10n.hapticsSectionAnalysis),
               SettingCard(
                 children: [
+                  if (MusicHaptics.isAndroid) ...[
+                    SettingDropdownTile<MusicHapticsAnalysisBackend>(
+                      icon: Icons.tune_rounded,
+                      title: l10n.hapticsAnalysisBackend,
+                      subtitle: config.analysisBackend ==
+                                  MusicHapticsAnalysisBackend.rust &&
+                              _status.rustFallback
+                          ? l10n.hapticsBackendFallback
+                          : l10n.hapticsBackendDescription,
+                      value: config.analysisBackend,
+                      items: [
+                        const SettingDropdownItem(
+                          value: MusicHapticsAnalysisBackend.kotlin,
+                          label: 'Kotlin',
+                        ),
+                        SettingDropdownItem(
+                          value: MusicHapticsAnalysisBackend.rust,
+                          label: l10n.hapticsBackendRust,
+                        ),
+                      ],
+                      onChanged: (backend) {
+                        if (backend == null ||
+                            backend == config.analysisBackend) {
+                          return;
+                        }
+                        _applyConfig(config.copyWith(analysisBackend: backend));
+                      },
+                    ),
+                    const SettingDivider(),
+                  ],
                   IgnorePointer(
                     ignoring: !controlsEnabled,
                     child: Opacity(

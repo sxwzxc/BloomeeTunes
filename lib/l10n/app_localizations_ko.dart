@@ -2538,6 +2538,19 @@ class AppLocalizationsKo extends AppLocalizations {
   String get hapticsAnalysisMode => '분석 대역';
 
   @override
+  String get hapticsAnalysisBackend => '분석 엔진';
+
+  @override
+  String get hapticsBackendDescription =>
+      '기존 Android 분석 또는 iPhone과 공통으로 쓰는 분석.';
+
+  @override
+  String get hapticsBackendRust => 'Rust (실험적)';
+
+  @override
+  String get hapticsBackendFallback => 'Rust에서 이 곡을 분석하지 못해 Kotlin을 사용하고 있습니다.';
+
+  @override
   String get hapticsModeAuto => '스마트 자동';
 
   @override

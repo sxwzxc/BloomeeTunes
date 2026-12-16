@@ -73,12 +73,18 @@ Haptics, plus AVAssetReader when Symphonia cannot decode a source. Both the
 output and speculative analysis stop outside the foreground. The monitor
 shows the intended drive signal, not a physical motor measurement.
 
-Android keeps Kotlin as the default. Enable `shared_haptics` when running
-**Build Android APK** manually to try an artifact-only Rust build, or set
-`ORG_GRADLE_PROJECT_bloomeeSharedHaptics=true` in another cloud build. The path uses Rust decoding/analysis
-through JNI, with MediaCodec PCM fallback and the existing Android renderer
-and MiHaptic device strategy. The internal cache is versioned separately from
-the legacy cache. The Rust analyzer is a first shared implementation inspired
+Android keeps Kotlin as the default. Open **Music Haptics > Frequency Analysis
+> Analysis Engine** to select **Rust (experimental)** in the same APK. Switch
+back to Kotlin on the same local track to compare; keep the band, feel mode,
+and output settings unchanged. Switching restarts haptic analysis without
+stopping playback. The setting is saved locally. If Rust cannot analyze a
+track, the sheet shows that Kotlin was used instead; do not count that result
+as a Rust comparison. To build an artifact without publishing a release, run
+**Build Android APK** manually with `publish_release` off.
+
+Rust runs through JNI, with MediaCodec PCM fallback and the same Android
+renderer and MiHaptic strategy as Kotlin. The two analyzers use separate
+caches. The Rust analyzer is a first shared implementation inspired
 by the Kotlin FFT/SuperFlux pipeline, not a line-for-line port. Full Kotlin
 fixture parity, migration of Android rendering, real-device availability,
 timing, and lock-screen behavior have not been validated.

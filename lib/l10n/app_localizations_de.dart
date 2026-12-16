@@ -2703,6 +2703,20 @@ class AppLocalizationsDe extends AppLocalizations {
   String get hapticsAnalysisMode => 'Analyseband';
 
   @override
+  String get hapticsAnalysisBackend => 'Analyseverfahren';
+
+  @override
+  String get hapticsBackendDescription =>
+      'Originale Android-Analyse oder die gemeinsame Analyse mit iPhone.';
+
+  @override
+  String get hapticsBackendRust => 'Rust (experimentell)';
+
+  @override
+  String get hapticsBackendFallback =>
+      'Rust konnte diesen Titel nicht analysieren. Stattdessen wird Kotlin verwendet.';
+
+  @override
   String get hapticsModeAuto => 'Smart Adaptiv';
 
   @override

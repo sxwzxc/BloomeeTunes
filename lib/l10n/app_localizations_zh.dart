@@ -2516,6 +2516,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get hapticsAnalysisMode => '分析模式';
 
   @override
+  String get hapticsAnalysisBackend => '分析算法';
+
+  @override
+  String get hapticsBackendDescription => 'Android 原版算法或与 iPhone 共用的算法。';
+
+  @override
+  String get hapticsBackendRust => 'Rust（实验）';
+
+  @override
+  String get hapticsBackendFallback => 'Rust 无法分析当前曲目，已改用 Kotlin。';
+
+  @override
   String get hapticsModeAuto => '智能自适应';
 
   @override

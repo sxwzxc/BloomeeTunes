@@ -7,7 +7,6 @@ import android.os.SystemClock
 import android.util.Log
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
-import ls.bloomee.musicplayer.BuildConfig
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
@@ -21,6 +20,8 @@ import java.util.concurrent.atomic.AtomicReference
  * active rhythm-synchronized vibration.
  */
 class MusicHapticsController private constructor(context: Context) {
+    private enum class AnalysisBackend { KOTLIN, RUST }
+
     private data class PlaybackClock(
         val anchorTrackMs: Long,
         val anchorRealtimeMs: Long,
@@ -55,6 +56,8 @@ class MusicHapticsController private constructor(context: Context) {
 
     @Volatile private var vibrationProfile = VibrationProfile.DEFAULT
     @Volatile private var analysisProfile = HapticAnalysisProfile()
+    private var analysisBackend = AnalysisBackend.KOTLIN
+    private var resultBackend = AnalysisBackend.KOTLIN
     @Volatile private var currentUri: String? = null
     @Volatile private var currentAnalysis = TrackHapticsAnalysis()
     @Volatile private var analysisState: String = STATE_IDLE
@@ -121,17 +124,20 @@ class MusicHapticsController private constructor(context: Context) {
             low = (map["customLowHz"] as? Number)?.toInt() ?: 80,
             high = (map["customHighHz"] as? Number)?.toInt() ?: 1_000,
         )
+        val nextBackend = if (map["analysisBackend"] == "RUST") AnalysisBackend.RUST else AnalysisBackend.KOTLIN
 
         var shouldAnalyzeUri: String? = null
         synchronized(stateLock) {
             val prevVibration = vibrationProfile
             val prevAnalysis = analysisProfile
-            if (prevVibration == nextVibration && prevAnalysis == nextAnalysis) return
-            val analysisChanged = prevVibration.feelMode != nextVibration.feelMode ||
+            val backendChanged = analysisBackend != nextBackend
+            if (prevVibration == nextVibration && prevAnalysis == nextAnalysis && !backendChanged) return
+            val analysisChanged = backendChanged || prevVibration.feelMode != nextVibration.feelMode ||
                 prevAnalysis.mode != nextAnalysis.mode || prevAnalysis.band != nextAnalysis.band
 
             vibrationProfile = nextVibration
             analysisProfile = nextAnalysis
+            analysisBackend = nextBackend
             if (analysisChanged || !nextVibration.enabled) cancelPreloadLocked()
 
             if (!nextVibration.enabled || !vibrator.available) {
@@ -153,6 +159,7 @@ class MusicHapticsController private constructor(context: Context) {
             if (needsReanalysis) {
                 stopSchedulerLocked()
                 currentAnalysis = TrackHapticsAnalysis()
+                analysisState = STATE_IDLE
                 analysisGeneration.incrementAndGet()
                 shouldAnalyzeUri = uri
             } else {
@@ -247,11 +254,13 @@ class MusicHapticsController private constructor(context: Context) {
 
         val profileSnapshot: VibrationProfile
         val analysisSnapshot: HapticAnalysisProfile
+        val backendSnapshot: AnalysisBackend
         val gen: Long
 
         synchronized(stateLock) {
             profileSnapshot = vibrationProfile
             analysisSnapshot = analysisProfile
+            backendSnapshot = analysisBackend
             if (!profileSnapshot.enabled || !vibrator.available || currentUri != uri) return
             gen = analysisGeneration.incrementAndGet()
             cancelPreloadLocked()
@@ -262,10 +271,11 @@ class MusicHapticsController private constructor(context: Context) {
             val cancelled = { analysisGeneration.get() != gen }
             if (cancelled()) return@execute
             try {
-                analyzeWithCache(uri, analysisSnapshot, profileSnapshot.feelMode, cancelled) { analysis ->
+                analyzeWithCache(uri, analysisSnapshot, profileSnapshot.feelMode, backendSnapshot, cancelled) { analysis, usedBackend ->
                     synchronized(stateLock) {
                         if (cancelled() || currentUri != uri) return@synchronized
                         currentAnalysis = analysis
+                        resultBackend = usedBackend
                         analysisState = STATE_READY
                         restartSchedulerIfActiveLocked()
                         queuePreloadIfReadyLocked()
@@ -309,6 +319,7 @@ class MusicHapticsController private constructor(context: Context) {
         val gen = preloadGeneration.get()
         val profile = analysisProfile
         val feelMode = vibrationProfile.feelMode
+        val backend = analysisBackend
         analysisExecutor.execute {
             val cancelled = { preloadGeneration.get() != gen }
             synchronized(stateLock) {
@@ -320,7 +331,7 @@ class MusicHapticsController private constructor(context: Context) {
             }
             try {
                 runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND) }
-                analyzeWithCache(uri, profile, feelMode, cancelled)
+                analyzeWithCache(uri, profile, feelMode, backend, cancelled)
             } catch (error: Exception) {
                 if (!cancelled()) Log.w(TAG, "Haptic preload failed: ${error.javaClass.simpleName}")
             } finally {
@@ -333,15 +344,16 @@ class MusicHapticsController private constructor(context: Context) {
         uri: String,
         profile: HapticAnalysisProfile,
         feelMode: HapticFeelMode,
+        backend: AnalysisBackend,
         cancelled: () -> Boolean,
-        publish: (TrackHapticsAnalysis) -> Unit = {},
+        publish: (TrackHapticsAnalysis, AnalysisBackend) -> Unit = { _, _ -> },
     ) {
         if (cancelled()) return
-        if (BuildConfig.USE_SHARED_HAPTICS) {
+        if (backend == AnalysisBackend.RUST) {
             val shared = sharedAnalyzer.analyze(uri, profile, feelMode, cancelled)
             if (cancelled()) return
             if (shared != null) {
-                publish(shared)
+                publish(shared, AnalysisBackend.RUST)
                 return
             }
         }
@@ -349,14 +361,14 @@ class MusicHapticsController private constructor(context: Context) {
         val cached = key?.let { runCatching { analysisCache.read(it) }.getOrNull() }
         if (cancelled()) return
         if (cached != null) {
-            publish(cached)
+            publish(cached, AnalysisBackend.KOTLIN)
             return
         }
         val analysis = analyzer.analyzeLocalTrack(uri, profile, feelMode, cancelled)
         if (cancelled()) return
         // Start the current track's motor as soon as the result is ready; disk
         // writing must not extend the time it waits for vibration.
-        publish(analysis)
+        publish(analysis, AnalysisBackend.KOTLIN)
         if (key != null && (analysis.pulses.isNotEmpty() || analysis.spectrum.frames.isNotEmpty()) &&
             analysisCache.keyFor(uri, profile, feelMode) == key
         ) {
@@ -408,10 +420,13 @@ class MusicHapticsController private constructor(context: Context) {
         val pulsesSnapshot: List<VibrationPulse>
         val profileSnapshot: VibrationProfile
         val stateSnapshot: String
+        val rustFallback: Boolean
         synchronized(stateLock) {
             pulsesSnapshot = currentAnalysis.pulses
             profileSnapshot = vibrationProfile
             stateSnapshot = analysisState
+            rustFallback = profileSnapshot.enabled && stateSnapshot == STATE_READY &&
+                analysisBackend == AnalysisBackend.RUST && resultBackend == AnalysisBackend.KOTLIN
         }
         val threshold = profileSnapshot.sensitivityThreshold()
         val active = pulsesSnapshot.filter { it.intensity >= threshold }
@@ -422,6 +437,7 @@ class MusicHapticsController private constructor(context: Context) {
             "pulseCount" to active.size,
             "levelCount" to levelCount,
             "isMelody" to (profileSnapshot.feelMode == HapticFeelMode.MELODY),
+            "rustFallback" to rustFallback,
             "available" to caps.hasMotor,
             "adjustableStrength" to caps.adjustableStrength,
             "miHapticAvailable" to caps.miHapticAvailable,

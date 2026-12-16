@@ -24,21 +24,25 @@ A new Flutter FFI plugin project.
 
   s.swift_version = '5.0'
 
+  rust_archive = '${PODS_CONFIGURATION_BUILD_DIR}/rust_lib_Bloomee/librust_lib_Bloomee.a'
   s.script_phase = {
     :name => 'Build Rust library',
     # First argument is relative path to the `rust` folder, second is name of rust library
     :script => 'sh "$PODS_TARGET_SRCROOT/../cargokit/build_pod.sh" ../../rust rust_lib_Bloomee',
     :execution_position => :before_compile,
     :input_files => ['${BUILT_PRODUCTS_DIR}/cargokit_phony'],
-    # Let XCode know that the static library referenced in -force_load below is
-    # created by this build step.
-    :output_files => ["${BUILT_PRODUCTS_DIR}/librust_lib_Bloomee.a"],
+    # Match build_pod.sh's output directory, including during an IPA archive.
+    :output_files => [rust_archive],
   }
   s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES',
     'ENABLE_USER_SCRIPT_SANDBOXING' => 'NO',
     # Flutter.framework does not contain a i386 slice.
     'EXCLUDED_ARCHS[sdk=iphonesimulator*]' => 'i386',
-    'OTHER_LDFLAGS' => '-force_load ${BUILT_PRODUCTS_DIR}/librust_lib_Bloomee.a',
+  }
+  # A static Pod does not link the Cargo archive. Load it in Runner and keep
+  # the Flutter Rust Bridge entry points that Dart resolves via dlsym.
+  s.user_target_xcconfig = {
+    'OTHER_LDFLAGS' => "-force_load \"#{rust_archive}\" -Wl,-export_dynamic",
   }
 end

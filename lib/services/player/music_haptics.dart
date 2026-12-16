@@ -51,6 +51,17 @@ enum MusicHapticsResponseCurve {
   }
 }
 
+enum MusicHapticsAnalysisBackend {
+  kotlin('KOTLIN'),
+  rust('RUST');
+
+  final String wireName;
+  const MusicHapticsAnalysisBackend(this.wireName);
+
+  static MusicHapticsAnalysisBackend fromWire(Object? raw) =>
+      raw == rust.wireName ? rust : kotlin;
+}
+
 enum MusicHapticsAnalysisMode {
   auto('AUTO'),
   bass('BASS'),
@@ -110,6 +121,7 @@ class MusicHapticsConfig extends Equatable {
   final MusicHapticsOutputMode outputMode;
   final MusicHapticsFeelMode feelMode;
   final MusicHapticsResponseCurve responseCurve;
+  final MusicHapticsAnalysisBackend analysisBackend;
   final MusicHapticsAnalysisMode analysisMode;
   final int customLowHz;
   final int customHighHz;
@@ -123,6 +135,7 @@ class MusicHapticsConfig extends Equatable {
     this.outputMode = MusicHapticsOutputMode.mihapticWaveform,
     this.feelMode = MusicHapticsFeelMode.beat,
     this.responseCurve = MusicHapticsResponseCurve.logarithmic,
+    this.analysisBackend = MusicHapticsAnalysisBackend.kotlin,
     this.analysisMode = MusicHapticsAnalysisMode.auto,
     this.customLowHz = 80,
     this.customHighHz = 1000,
@@ -159,6 +172,7 @@ class MusicHapticsConfig extends Equatable {
       outputMode: outputMode,
       feelMode: feelMode,
       responseCurve: responseCurve,
+      analysisBackend: analysisBackend,
       analysisMode: analysisMode,
       customLowHz: safeLow,
       customHighHz: safeHigh,
@@ -174,6 +188,7 @@ class MusicHapticsConfig extends Equatable {
     MusicHapticsOutputMode? outputMode,
     MusicHapticsFeelMode? feelMode,
     MusicHapticsResponseCurve? responseCurve,
+    MusicHapticsAnalysisBackend? analysisBackend,
     MusicHapticsAnalysisMode? analysisMode,
     int? customLowHz,
     int? customHighHz,
@@ -187,6 +202,7 @@ class MusicHapticsConfig extends Equatable {
       outputMode: outputMode ?? this.outputMode,
       feelMode: feelMode ?? this.feelMode,
       responseCurve: responseCurve ?? this.responseCurve,
+      analysisBackend: analysisBackend ?? this.analysisBackend,
       analysisMode: analysisMode ?? this.analysisMode,
       customLowHz: customLowHz ?? this.customLowHz,
       customHighHz: customHighHz ?? this.customHighHz,
@@ -202,6 +218,7 @@ class MusicHapticsConfig extends Equatable {
         'outputMode': outputMode.wireName,
         'feelMode': feelMode.wireName,
         'responseCurve': responseCurve.wireName,
+        'analysisBackend': analysisBackend.wireName,
         'analysisMode': analysisMode.wireName,
         'customLowHz': customLowHz,
         'customHighHz': customHighHz,
@@ -232,6 +249,8 @@ class MusicHapticsConfig extends Equatable {
       feelMode: MusicHapticsFeelMode.fromWire(map['feelMode'] as String?),
       responseCurve:
           MusicHapticsResponseCurve.fromWire(map['responseCurve'] as String?),
+      analysisBackend:
+          MusicHapticsAnalysisBackend.fromWire(map['analysisBackend']),
       analysisMode:
           MusicHapticsAnalysisMode.fromWire(map['analysisMode'] as String?),
       customLowHz: readInt('customLowHz', defaults.customLowHz),
@@ -274,6 +293,7 @@ class MusicHapticsConfig extends Equatable {
         outputMode,
         feelMode,
         responseCurve,
+        analysisBackend,
         analysisMode,
         customLowHz,
         customHighHz,
@@ -309,6 +329,7 @@ class MusicHapticsStatus extends Equatable {
   final int pulseCount;
   final int levelCount;
   final bool isMelody;
+  final bool rustFallback;
   final MusicHapticsCapabilities capabilities;
 
   const MusicHapticsStatus({
@@ -316,6 +337,7 @@ class MusicHapticsStatus extends Equatable {
     this.pulseCount = 0,
     this.levelCount = 0,
     this.isMelody = false,
+    this.rustFallback = false,
     this.capabilities = const MusicHapticsCapabilities(),
   });
 
@@ -326,13 +348,14 @@ class MusicHapticsStatus extends Equatable {
       pulseCount: (map['pulseCount'] as num?)?.toInt() ?? 0,
       levelCount: (map['levelCount'] as num?)?.toInt() ?? 0,
       isMelody: map['isMelody'] == true,
+      rustFallback: map['rustFallback'] == true,
       capabilities: MusicHapticsCapabilities.fromMap(map),
     );
   }
 
   @override
   List<Object?> get props =>
-      [state, pulseCount, levelCount, isMelody, capabilities];
+      [state, pulseCount, levelCount, isMelody, rustFallback, capabilities];
 }
 
 enum HapticMonitorState {

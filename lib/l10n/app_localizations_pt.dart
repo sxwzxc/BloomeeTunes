@@ -2714,6 +2714,20 @@ class AppLocalizationsPt extends AppLocalizations {
   String get hapticsAnalysisMode => 'Faixa de análise';
 
   @override
+  String get hapticsAnalysisBackend => 'Mecanismo de análise';
+
+  @override
+  String get hapticsBackendDescription =>
+      'Análise original do Android ou compartilhada com o iPhone.';
+
+  @override
+  String get hapticsBackendRust => 'Rust (experimental)';
+
+  @override
+  String get hapticsBackendFallback =>
+      'O Rust não conseguiu analisar esta faixa. Usando Kotlin no lugar.';
+
+  @override
   String get hapticsModeAuto => 'Adaptativo inteligente';
 
   @override

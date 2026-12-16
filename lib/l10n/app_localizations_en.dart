@@ -2678,6 +2678,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hapticsAnalysisMode => 'Analysis Band';
 
   @override
+  String get hapticsAnalysisBackend => 'Analysis Engine';
+
+  @override
+  String get hapticsBackendDescription =>
+      'Original Android or shared iPhone analysis.';
+
+  @override
+  String get hapticsBackendRust => 'Rust (experimental)';
+
+  @override
+  String get hapticsBackendFallback =>
+      'Rust could not analyze this track. Using Kotlin instead.';
+
+  @override
   String get hapticsModeAuto => 'Smart Adaptive';
 
   @override

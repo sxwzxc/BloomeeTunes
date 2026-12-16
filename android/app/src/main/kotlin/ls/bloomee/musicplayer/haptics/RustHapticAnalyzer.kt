@@ -20,6 +20,17 @@ internal class RustHapticAnalyzer(
     fun analyze(uri: String, profile: HapticAnalysisProfile, feel: HapticFeelMode,
                 cancelled: () -> Boolean): TrackHapticsAnalysis? {
         if (!loaded || cancelled()) return null
+        return try {
+            analyzeWithRust(uri, profile, feel, cancelled)
+        } catch (_: Exception) {
+            null
+        } catch (_: LinkageError) {
+            null
+        }
+    }
+
+    private fun analyzeWithRust(uri: String, profile: HapticAnalysisProfile, feel: HapticFeelMode,
+                                cancelled: () -> Boolean): TrackHapticsAnalysis? {
         val stamp = versions.sourceVersion(uri).orEmpty()
         val key = "$uri\u0000$stamp\u0000${profile.mode}:${profile.band}"
         if (stamp.isNotEmpty()) last?.takeIf { it.first == key }?.let { return it.second.select(feel) }
@@ -61,10 +72,6 @@ internal class RustHapticAnalyzer(
             val score = readScore(bytes)
             if (stamp.isNotEmpty()) last = key to score
             return score.select(feel)
-        } catch (_: Exception) {
-            return null
-        } catch (_: LinkageError) {
-            return null
         } finally {
             watcher.cancel(false)
             synchronized(gate) {

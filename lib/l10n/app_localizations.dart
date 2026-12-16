@@ -4790,6 +4790,30 @@ abstract class AppLocalizations {
   /// **'Analysis Band'**
   String get hapticsAnalysisMode;
 
+  /// No description provided for @hapticsAnalysisBackend.
+  ///
+  /// In en, this message translates to:
+  /// **'Analysis Engine'**
+  String get hapticsAnalysisBackend;
+
+  /// No description provided for @hapticsBackendDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Original Android or shared iPhone analysis.'**
+  String get hapticsBackendDescription;
+
+  /// No description provided for @hapticsBackendRust.
+  ///
+  /// In en, this message translates to:
+  /// **'Rust (experimental)'**
+  String get hapticsBackendRust;
+
+  /// No description provided for @hapticsBackendFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Rust could not analyze this track. Using Kotlin instead.'**
+  String get hapticsBackendFallback;
+
   /// No description provided for @hapticsModeAuto.
   ///
   /// In en, this message translates to:

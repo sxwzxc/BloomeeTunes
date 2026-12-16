@@ -2691,6 +2691,20 @@ class AppLocalizationsHi extends AppLocalizations {
   String get hapticsAnalysisMode => 'विश्लेषण बैंड';
 
   @override
+  String get hapticsAnalysisBackend => 'विश्लेषण इंजन';
+
+  @override
+  String get hapticsBackendDescription =>
+      'Android का मूल विश्लेषण या iPhone के साथ साझा विश्लेषण।';
+
+  @override
+  String get hapticsBackendRust => 'Rust (प्रायोगिक)';
+
+  @override
+  String get hapticsBackendFallback =>
+      'Rust इस गाने का विश्लेषण नहीं कर सका। इसकी जगह Kotlin का इस्तेमाल हो रहा है।';
+
+  @override
   String get hapticsModeAuto => 'स्मार्ट अडैप्टिव';
 
   @override

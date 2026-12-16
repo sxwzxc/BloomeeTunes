@@ -1,3 +1,14 @@
+## [3.1.11] - 2026-12-16
+
+### Added
+- **Haptic analysis engine**: On Android, Music Haptics > Frequency Analysis can switch between the original Kotlin analyzer and Rust (experimental) in the same app. Switching restarts analysis without stopping playback, and the choice is saved. If Rust cannot analyze the current track, Bloomee uses Kotlin for that track and says so.
+
+### Changed
+- **Languages**: The analysis engine name, description, and fallback message are translated.
+
+### Developer Notes
+- Android no longer needs a separate build flag to include Rust haptics. A manual Android APK build can still skip publishing a GitHub Release. The Rust JNI entry points have a keep rule for release shrinking.
+
 ## [3.1.10] - 2026-12-16
 
 ### Changed
