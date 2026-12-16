@@ -3,37 +3,24 @@ import 'package:Bloomee/screens/widgets/startup_failure_app.dart';
 import 'dart:async';
 import 'dart:io' as io;
 import 'package:Bloomee/blocs/downloader/cubit/downloader_cubit.dart';
-import 'package:Bloomee/blocs/global_events/global_events_cubit.dart';
-import 'package:Bloomee/blocs/internet_connectivity/cubit/connectivity_cubit.dart';
-import 'package:Bloomee/blocs/lastdotfm/lastdotfm_cubit.dart';
 import 'package:Bloomee/blocs/local_music/cubit/local_music_cubit.dart';
 import 'package:Bloomee/blocs/lyrics/lyrics_cubit.dart';
 import 'package:Bloomee/blocs/mini_player/mini_player_cubit.dart';
-import 'package:Bloomee/blocs/notification/notification_cubit.dart';
 import 'package:Bloomee/blocs/history/cubit/history_cubit.dart';
-import 'package:Bloomee/blocs/explore/cubit/recently_cubit.dart';
 import 'package:Bloomee/blocs/player_overlay/player_overlay_cubit.dart';
-import 'package:Bloomee/blocs/search_suggestions/search_suggestion_bloc.dart';
 import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
-import 'package:Bloomee/core/constants/app_features.dart';
-import 'package:Bloomee/plugins/blocs/plugin/plugin_bloc.dart';
-import 'package:Bloomee/plugins/blocs/plugin/plugin_event.dart';
-import 'package:Bloomee/repository/bloomee/download_repository.dart';
 import 'package:Bloomee/repository/bloomee/settings_repository.dart';
-import 'package:Bloomee/services/db/dao/cache_dao.dart';
 import 'package:Bloomee/services/db/dao/download_dao.dart';
 import 'package:Bloomee/services/db/dao/history_dao.dart';
 import 'package:Bloomee/services/db/dao/lyrics_dao.dart';
 import 'package:Bloomee/services/db/dao/library_dao.dart';
 import 'package:Bloomee/services/db/dao/playlist_dao.dart';
-import 'package:Bloomee/services/db/dao/search_history_dao.dart';
 import 'package:Bloomee/core/di/service_locator.dart';
 import 'package:Bloomee/services/db/dao/track_dao.dart';
 import 'package:Bloomee/services/local_lyrics_service.dart';
 import 'package:Bloomee/services/db/dao/settings_dao.dart';
 import 'package:Bloomee/services/db/db_provider.dart';
 import 'package:Bloomee/blocs/timer/timer_bloc.dart';
-import 'package:Bloomee/screens/widgets/global_event_listener.dart';
 import 'package:Bloomee/screens/widgets/shortcut_indicator_overlay.dart';
 import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:Bloomee/services/bootstrap.dart';
@@ -44,7 +31,6 @@ import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/screens/widgets/backup_import_flow.dart';
 import 'package:Bloomee/blocs/backup/backup_cubit.dart';
 import 'package:Bloomee/utils/ticker.dart';
-import 'package:Bloomee/utils/url_checker.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -52,7 +38,6 @@ import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/l10n/language_options.dart';
 import 'package:Bloomee/blocs/add_to_playlist/cubit/add_to_playlist_cubit.dart';
 import 'package:Bloomee/blocs/library/cubit/library_items_cubit.dart';
-import 'package:Bloomee/plugins/blocs/import/content_import_cubit.dart';
 import 'package:Bloomee/routes/app_router.dart';
 import 'package:Bloomee/blocs/current_playlist/cubit/current_playlist_cubit.dart';
 import 'package:media_kit/media_kit.dart';
@@ -60,65 +45,7 @@ import 'package:responsive_framework/responsive_framework.dart';
 import 'blocs/media_player/bloomee_player_cubit.dart';
 import 'package:flutter_displaymode/flutter_displaymode.dart';
 import 'package:Bloomee/services/desktop_window.dart';
-import 'package:Bloomee/services/discord_service.dart';
 import 'package:Bloomee/screens/widgets/window_frame.dart';
-import 'package:Bloomee/screens/widgets/onboarding_overlay.dart';
-import 'package:Bloomee/screens/widgets/plugin_bootstrap_overlay.dart';
-import 'package:Bloomee/services/onboarding_service.dart';
-import 'package:Bloomee/services/plugin_bootstrap_service.dart';
-import 'package:Bloomee/plugins/services/plugin_repository_service.dart';
-import 'package:Bloomee/services/shared_url_resolver_service.dart';
-
-Future<void> processIncomingText(String text) async {
-  if (isUrl(text)) {
-    final urlType = getUrlType(text);
-    switch (urlType) {
-      case UrlType.youtubeVideo:
-        await _handleYoutubeVideoIntent(text);
-        break;
-      case UrlType.youtubePlaylist:
-      case UrlType.spotifyTrack:
-      case UrlType.spotifyPlaylist:
-      case UrlType.spotifyAlbum:
-      case UrlType.other:
-        SnackbarService.showMessage(
-            'Open the Import screen in Library to import from this URL.');
-        break;
-    }
-  }
-}
-
-Future<void> _handleYoutubeVideoIntent(String url) async {
-  if (extractVideoId(url) == null) {
-    SnackbarService.showMessage('Invalid YouTube URL');
-    return;
-  }
-  SnackbarService.showMessage('Getting YouTube Audio...');
-
-  final result = await SharedUrlResolverService.resolveYoutubeVideo(url);
-  if (result.status == SharedUrlResolveStatus.invalidUrl) {
-    SnackbarService.showMessage('Invalid YouTube URL');
-    return;
-  }
-
-  if (result.status == SharedUrlResolveStatus.noResolver) {
-    SnackbarService.showMessage(
-        'No loaded content resolver can handle this URL.');
-    return;
-  }
-
-  final track = result.track;
-  if (result.status == SharedUrlResolveStatus.success && track != null) {
-    final player = await PlayerInitializer().getBloomeeMusicPlayer();
-    await player.updateQueueTracks([track], doPlay: true);
-    SnackbarService.showMessage('Playing: ${track.title}');
-    return;
-  }
-
-  if (result.status == SharedUrlResolveStatus.failed) {
-    SnackbarService.showMessage('Failed to get YouTube audio.');
-  }
-}
 
 Future<void> setHighRefreshRate() async {
   if (io.Platform.isAndroid) {
@@ -146,7 +73,6 @@ Future<void> main(List<String> arguments) async {
     await bootstrapApp();
     unawaited(setHighRefreshRate());
     await setupPlayerCubit();
-    unawaited(DiscordService.initialize());
     unawaited(DesktopWindow.attach());
     runApp(WindowFrame(child: MyApp(initialFiles: arguments)));
   } catch (error, stack) {
@@ -170,8 +96,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   final _importReady = Completer<void>();
   final _disposed = Completer<void>();
 
-  bool _onboardingPending = false;
-  bool _pluginBootstrapPending = false;
   // ------------------
 
   @override
@@ -179,9 +103,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
 
-    _onboardingPending = onlineMusicEnabled && !OnboardingService.onboardingDone;
-    _pluginBootstrapPending =
-        onlineMusicEnabled && !PluginBootstrapService.bootstrapDone;
     //--------------------------------------------------------------------
 
     if (io.Platform.isAndroid) {
@@ -196,7 +117,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       unawaited(_ensurePlayerHealthyOnResume());
-      if (onlineMusicEnabled) unawaited(_checkPluginUpdatesOnResume());
     }
   }
 
@@ -209,21 +129,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       player.syncPublicState();
     } catch (error, stackTrace) {
       debugPrint('Player health check on resume failed: $error\n$stackTrace');
-    }
-  }
-
-  Future<void> _checkPluginUpdatesOnResume() async {
-    try {
-      final settingsDao = SettingsDAO(DBProvider.db);
-      final repositoryService =
-          PluginRepositoryService(settingsDao: settingsDao);
-      await PluginBootstrapService.syncOnAppOpenIfDue(
-        pluginService: ServiceLocator.pluginService,
-        repositoryService: repositoryService,
-        settingsDao: settingsDao,
-      );
-    } catch (error, stackTrace) {
-      debugPrint('Plugin update check on resume failed: $error\n$stackTrace');
     }
   }
 
@@ -254,10 +159,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   Future<void> initPlatformState() async {
     _incomingFiles = IncomingBackupService(
       onFile: _openIncomingFile,
-      onText: (text) async {
-        await Future.any([_importReady.future, _disposed.future]);
-        if (mounted && onlineMusicEnabled) await processIncomingText(text);
-      },
       onError: (message) => unawaited(_showIncomingError(message)),
     );
     await _incomingFiles!.start();
@@ -274,39 +175,11 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     _incomingFiles?.dispose();
     if (!_disposed.isCompleted) _disposed.complete();
     bloomeePlayerCubit.close();
-    if (io.Platform.isWindows || io.Platform.isLinux || io.Platform.isMacOS) {
-      DiscordService.clearPresence();
-    }
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_onboardingPending) {
-      return OnboardingOverlay(
-        onComplete: () {
-          if (!mounted) return;
-          setState(() {
-            _onboardingPending = false;
-            _pluginBootstrapPending = !PluginBootstrapService.bootstrapDone;
-          });
-        },
-      );
-    }
-
-    if (_pluginBootstrapPending) {
-      return Directionality(
-        textDirection: TextDirection.ltr,
-        child: PluginBootstrapOverlay(
-          onComplete: () {
-            if (!mounted) return;
-            setState(() => _pluginBootstrapPending = false);
-          },
-        ),
-      );
-    }
-    // ─────────────────────────────────────────────────────────────────────
-
     final trackDao = TrackDAO(DBProvider.db);
     final playlistDao = PlaylistDAO(DBProvider.db, trackDao);
     final downloadDao = DownloadDAO(DBProvider.db, trackDao, playlistDao);
@@ -319,19 +192,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                 ServiceLocator.backupRepository, ServiceLocator.backupFiles,
                 refreshPreferences:
                     bloomeePlayerCubit.bloomeePlayer.reloadPreferences)),
-        BlocProvider(
-          create: (context) {
-            final bloc = PluginBloc(
-              pluginService: ServiceLocator.pluginService,
-              eventBus: ServiceLocator.pluginEventBus,
-              repositoryService: ServiceLocator.pluginRepositoryService,
-              settingsDao: SettingsDAO(DBProvider.db),
-            );
-            if (onlineMusicEnabled) bloc.add(const InitializePluginSystem());
-            return bloc;
-          },
-          lazy: !onlineMusicEnabled,
-        ),
         BlocProvider(
           create: (context) => bloomeePlayerCubit,
           lazy: false,
@@ -348,24 +208,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           lazy: false,
         ),
         BlocProvider(
-          create: (context) => NotificationCubit(
-            settingsDao: SettingsDAO(DBProvider.db),
-          ),
-          lazy: false,
-        ),
-        BlocProvider(
             create: (context) => TimerBloc(
                 ticker: const Ticker(), bloomeePlayer: bloomeePlayerCubit)),
         BlocProvider(
-          create: (context) => ConnectivityCubit(),
-          lazy: false,
-        ),
-        BlocProvider(
           create: (context) => CurrentPlaylistCubit(playlistDao: playlistDao),
-          lazy: false,
-        ),
-        BlocProvider(
-          create: (context) => RecentlyCubit(historyDao),
           lazy: false,
         ),
         BlocProvider(
@@ -381,54 +227,18 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           lazy: false,
         ),
         BlocProvider(
-          create: (context) => ContentImportCubit(),
-          lazy: true,
-        ),
-        BlocProvider(
           create: (context) => AddToPlaylistCubit(),
           lazy: false,
-        ),
-        BlocProvider(
-          create: (context) => SearchSuggestionBloc(
-            searchHistoryDao: SearchHistoryDAO(DBProvider.db),
-            pluginService: ServiceLocator.pluginService,
-            settingsDao: SettingsDAO(DBProvider.db),
-          ),
         ),
         BlocProvider(
           create: (context) => LyricsCubit(
             bloomeePlayerCubit,
             lyricsDao: LyricsDAO(DBProvider.db),
-            settingsDao: SettingsDAO(DBProvider.db),
-            pluginService: ServiceLocator.pluginService,
             loadLocalLyrics: LocalLyricsService(downloadDao).load,
-            allowOnlineLookup: onlineMusicEnabled,
           ),
         ),
         BlocProvider(
-          create: (context) => LastdotfmCubit(
-            playerCubit: bloomeePlayerCubit,
-            cacheDao: CacheDAO(DBProvider.db),
-            settingsDao: SettingsDAO(DBProvider.db),
-            pluginService: ServiceLocator.pluginService,
-          ),
-          lazy: false,
-        ),
-        BlocProvider(
-          create: (context) => DownloaderCubit(
-            connectivityCubit: context.read<ConnectivityCubit>(),
-            libraryItemsCubit: context.read<LibraryItemsCubit>(),
-            downloadRepo: DownloadRepository(downloadDao),
-            settingsDao: SettingsDAO(DBProvider.db),
-            pluginService: ServiceLocator.pluginService,
-          ),
-          lazy: false,
-        ),
-        BlocProvider(
-          create: (context) => GlobalEventsCubit(
-            settingsDao: SettingsDAO(DBProvider.db),
-          ),
-          lazy: false,
+          create: (context) => DownloaderCubit(downloadDao: downloadDao),
         ),
         BlocProvider(
           create: (context) => PlayerOverlayCubit(),
@@ -490,10 +300,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                               start: 1921, end: double.infinity, name: '4K'),
                         ],
                         child: ShortcutIndicatorOverlay(
-                          child: GlobalEventListener(
-                            navigatorKey: GlobalRoutes.globalRouterKey,
-                            child: child!,
-                          ),
+                          child: child!,
                         ),
                       );
                     },

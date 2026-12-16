@@ -8,9 +8,7 @@ import 'package:icons_plus/icons_plus.dart';
 import 'package:rxdart/rxdart.dart';
 
 import 'package:Bloomee/blocs/current_playlist/cubit/current_playlist_cubit.dart';
-import 'package:Bloomee/blocs/downloader/cubit/downloader_cubit.dart';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
-import 'package:Bloomee/core/constants/app_features.dart';
 import 'package:Bloomee/core/models/exported.dart';
 import 'package:Bloomee/core/models/media_playlist_model.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
@@ -303,8 +301,8 @@ class _PlaylistViewState extends State<PlaylistView> {
     final coverSize = math.min(constraints.maxWidth * 0.62, 300.0);
     return CustomScrollView(
       controller: _scrollController,
-      physics: const BouncingScrollPhysics(
-          parent: AlwaysScrollableScrollPhysics()),
+      physics:
+          const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
       slivers: [
         SliverToBoxAdapter(
           child: Padding(
@@ -419,12 +417,6 @@ class _PlaylistViewState extends State<PlaylistView> {
               tooltip: l10n.playlistShuffle,
               onTap: isEmpty ? null : _shuffle,
             ),
-            const SizedBox(width: 12),
-            if (onlineMusicEnabled)
-              _DownloadAction(
-                onDownload:
-                    isEmpty ? null : () => _handleDownload(context, l10n),
-              ),
             const SizedBox(width: 16),
             _PlaylistPlayButton(
               playlistTitle: title,
@@ -466,119 +458,6 @@ class _PlaylistViewState extends State<PlaylistView> {
     cubit.removeTrack(track);
     SnackbarService.showMessage(
         l10n.playlistRemovedTrack(track.title, cubit.state.playlist.title));
-  }
-
-  Future<void> _handleDownload(
-      BuildContext context, AppLocalizations l10n) async {
-    final playlist =
-        await context.read<CurrentPlaylistCubit>().ensureAllTracksLoaded();
-    final items = playlist.tracks;
-    if (items.isEmpty || !context.mounted) return;
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: Default_Theme.themeColor,
-        title: Text(l10n.dialogDownloadPlaylist,
-            style: const TextStyle(color: Colors.white)),
-        content: Text(
-            l10n.dialogDownloadPlaylistMessage(items.length, playlist.title),
-            style: TextStyle(color: Colors.white.withValues(alpha: 0.7))),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(l10n.buttonCancel,
-                  style:
-                      TextStyle(color: Colors.white.withValues(alpha: 0.7)))),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Default_Theme.accentColor2,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12)),
-            ),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.dialogDownloadAll,
-                style: const TextStyle(fontWeight: FontWeight.bold)),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed == true && context.mounted) {
-      await _showAddToDownloadProgress(context, items, l10n);
-      SnackbarService.showMessage(l10n.snackbarSongsAddedToQueue(items.length));
-    }
-  }
-
-  Future<void> _showAddToDownloadProgress(
-      BuildContext context, List<Track> items, AppLocalizations l10n) {
-    final downloader = context.read<DownloaderCubit>();
-    final progress = ValueNotifier<(int, String)>((0, ''));
-    return showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogCtx) {
-        WidgetsBinding.instance.addPostFrameCallback((_) async {
-          for (var i = 0; i < items.length; i++) {
-            progress.value = (i, items[i].title);
-            try {
-              downloader.downloadSong(items[i], showSnackbar: false);
-            } catch (_) {}
-            // Spread the work so the dialog keeps animating.
-            await Future<void>.delayed(const Duration(milliseconds: 100));
-          }
-          progress.value = (items.length, '');
-          if (dialogCtx.mounted) Navigator.of(dialogCtx).pop();
-        });
-        return AlertDialog(
-          backgroundColor: Default_Theme.themeColor,
-          contentPadding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
-          content: SizedBox(
-            width: 320,
-            child: ValueListenableBuilder<(int, String)>(
-              valueListenable: progress,
-              builder: (context, value, _) {
-                final (done, title) = value;
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(l10n.dialogAddingToDownloadQueue,
-                        style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 8),
-                    Text('$done/${items.length} items',
-                        style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.7))),
-                    const SizedBox(height: 16),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: LinearProgressIndicator(
-                        value: (done / items.length).clamp(0.0, 1.0),
-                        minHeight: 6,
-                        backgroundColor: Colors.white.withValues(alpha: 0.1),
-                        valueColor: const AlwaysStoppedAnimation<Color>(
-                            Default_Theme.accentColor2),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.5),
-                            fontSize: 12)),
-                  ],
-                );
-              },
-            ),
-          ),
-        );
-      },
-    ).whenComplete(progress.dispose);
   }
 }
 
@@ -778,49 +657,6 @@ class _PlaylistPlayButtonState extends State<_PlaylistPlayButton> {
             onPlay: widget.enabled ? () => widget.onPlay() : () {},
             onPause: () =>
                 context.read<BloomeePlayerCubit>().bloomeePlayer.pause(),
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// Download button, or an "available offline" badge once every song of the
-/// playlist is downloaded. Rebuilds only when that answer changes.
-class _DownloadAction extends StatelessWidget {
-  final VoidCallback? onDownload;
-  const _DownloadAction({required this.onDownload});
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final tracks = context.select<CurrentPlaylistCubit, List<Track>>(
-        (c) => c.state.playlist.tracks);
-    return BlocSelector<DownloaderCubit, DownloaderState, bool>(
-      selector: (state) {
-        if (tracks.isEmpty) return false;
-        final downloaded = {for (final d in state.downloaded) d.id};
-        return tracks.every((t) => downloaded.contains(t.id));
-      },
-      builder: (context, allDownloaded) {
-        if (!allDownloaded) {
-          return _CircleIconButton(
-            icon: MingCute.download_2_fill,
-            tooltip: l10n.buttonDownload,
-            onTap: onDownload,
-          );
-        }
-        return Tooltip(
-          message: l10n.playlistAvailableOffline,
-          child: Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: Default_Theme.accentColor2.withValues(alpha: 0.15),
-            ),
-            child: const Icon(Icons.offline_pin_rounded,
-                color: Default_Theme.accentColor2, size: 20),
           ),
         );
       },

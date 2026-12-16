@@ -1,3 +1,9 @@
+## [3.3.2] - 2026-12-16
+
+### Changed
+- **Local playback only**: Bloomee opens on Local Music and plays audio files on this device, including downloads that are still stored here. Home, Search, online streaming, plugin sources, new downloads, smart replace, and online lyric search are no longer in the app. Playlist files that point to a network stream are not played. Existing music files and playlists are left in place.
+- **Navigation**: The bar shows Local, Library, and Settings. App updates can still be checked from Settings.
+
 ## [3.3.1] - 2026-12-16
 
 ### Changed

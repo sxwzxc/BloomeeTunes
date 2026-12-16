@@ -4,8 +4,6 @@ import 'package:Bloomee/blocs/lyrics/lyrics_cubit.dart';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/core/models/lyrics_models.dart';
 import 'package:Bloomee/services/db/dao/lyrics_dao.dart';
-import 'package:Bloomee/services/db/dao/settings_dao.dart';
-import 'package:Bloomee/services/plugin/plugin_service.dart';
 import 'package:Bloomee/src/rust/api/plugin/models.dart'
     show Track, Artwork, ImageLayout;
 import 'package:flutter_test/flutter_test.dart';
@@ -25,16 +23,6 @@ class _Store extends LyricsDAO {
   Future<void> putLyrics(Lyrics lyrics, {int? offset}) => write.future;
   @override
   Future<void> removeLyricsById(String mediaID) => deletion.future;
-}
-
-class _Settings implements SettingsDAO {
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _Plugins implements PluginService {
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 Lyrics document(String mediaID, String id) => Lyrics(
@@ -58,8 +46,7 @@ void main() {
     final player = TestMusicPlayer();
     final playerCubit = BloomeePlayerCubit(player);
     final store = _Store();
-    final lyrics = LyricsCubit(playerCubit,
-        lyricsDao: store, settingsDao: _Settings(), pluginService: _Plugins());
+    final lyrics = LyricsCubit(playerCubit, lyricsDao: store);
     addTearDown(() async {
       await lyrics.close();
       await playerCubit.close();

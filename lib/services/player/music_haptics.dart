@@ -526,7 +526,7 @@ class MusicHaptics {
     setConfig(_config.copyWith(enabled: enabled));
   }
 
-  void setSource(Uri? source, {Map<String, String>? headers}) {
+  void setSource(Uri? source) {
     if (!isMobile) return;
     if (_source == source) return;
     _source = source;

@@ -132,10 +132,7 @@ void main() {
         () async {
       final player = _Player();
       final cache = _DelayedLyrics();
-      final cubit = LyricsCubit(_PlayerCubit(player),
-          lyricsDao: cache,
-          settingsDao: _Settings(),
-          pluginService: _Plugins());
+      final cubit = LyricsCubit(_PlayerCubit(player), lyricsDao: cache);
       final request = cubit.getLyrics(const Track(
           id: 'test.provider::song',
           title: 'Song',
@@ -146,7 +143,7 @@ void main() {
       cache.pending.completeError(StateError('Cache unavailable'));
       await request;
       if (!closeBeforeResult) {
-        expect(cubit.state, isA<LyricsNoPlugin>());
+        expect(cubit.state, isA<LyricsError>());
         await cubit.close();
       }
       await player.mediaItem.close();

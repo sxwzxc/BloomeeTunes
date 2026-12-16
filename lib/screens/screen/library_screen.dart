@@ -1,18 +1,11 @@
 import 'dart:ui';
 
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
-import 'package:Bloomee/core/constants/app_features.dart';
-import 'package:Bloomee/plugins/blocs/import/content_import_cubit.dart';
-import 'package:Bloomee/plugins/blocs/import/content_import_state.dart';
 import 'package:Bloomee/core/models/media_playlist_model.dart';
 import 'package:Bloomee/screens/screen/library_views/more_opts_sheet.dart';
-import 'package:Bloomee/screens/screen/common_views/album_view.dart';
-import 'package:Bloomee/screens/screen/common_views/artist_view.dart';
-import 'package:Bloomee/screens/screen/common_views/playlist_view.dart';
 import 'package:Bloomee/screens/widgets/more_bottom_sheet.dart';
 import 'package:Bloomee/screens/widgets/sign_board_widget.dart';
 import 'package:Bloomee/screens/widgets/song_tile.dart';
-import 'package:Bloomee/plugins/utils/media_id.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -158,7 +151,10 @@ class _LibraryScreenViewState extends State<_LibraryScreenView> {
               );
             }
 
-            if (itemsState.playlists.isEmpty) {
+            final playlists = itemsState.playlists
+                .where((item) => item.type == PlaylistType.userPlaylist)
+                .toList();
+            if (playlists.isEmpty && !_isSearching) {
               return CustomScrollView(
                 physics: const BouncingScrollPhysics(),
                 slivers: [
@@ -183,7 +179,9 @@ class _LibraryScreenViewState extends State<_LibraryScreenView> {
 
                 final filteredPlaylists = isSearching
                     ? searchState.filteredPlaylists
-                    : itemsState.playlists;
+                        .where((item) => item.type == PlaylistType.userPlaylist)
+                        .toList()
+                    : playlists;
                 final filteredSongs = isSearching
                     ? searchState.songResults
                     : <SongSearchResult>[];
@@ -424,24 +422,6 @@ class _LibraryScreenViewState extends State<_LibraryScreenView> {
           icon: const Icon(MingCute.add_fill,
               size: 25, color: Default_Theme.primaryColor1),
         ),
-        if (onlineMusicEnabled)
-          IconButton(
-            padding: const EdgeInsets.all(8),
-            onPressed: () {
-              final state = context.read<ContentImportCubit>().state;
-              final isOngoing = state.phase != ImportPhase.idle &&
-                  state.phase != ImportPhase.done &&
-                  state.phase != ImportPhase.error;
-              if (isOngoing) {
-                context.pushNamed(RoutePaths.importProcess,
-                    queryParameters: {'pluginId': state.pluginId ?? ''});
-              } else {
-                context.pushNamed(RoutePaths.importMediaFromPlatforms);
-              }
-            },
-            icon: const Icon(FontAwesome.file_import_solid,
-                size: 22, color: Default_Theme.primaryColor1),
-          ),
       ],
     );
   }
@@ -531,78 +511,6 @@ class _ListOfPlaylists extends StatelessWidget {
     this.onEnterReorder,
   });
 
-  static LibItemTypes _toCardType(PlaylistType type) {
-    switch (type) {
-      case PlaylistType.artist:
-        return LibItemTypes.artist;
-      case PlaylistType.album:
-        return LibItemTypes.album;
-      case PlaylistType.remotePlaylist:
-        return LibItemTypes.onlPlaylist;
-      case PlaylistType.userPlaylist:
-        return LibItemTypes.userPlaylist;
-    }
-  }
-
-  static Future<void> _openLibraryItem(
-      BuildContext context, PlaylistItemProperties item) async {
-    if (item.type == PlaylistType.userPlaylist) {
-      context.pushNamed(
-        RoutePaths.playlistView,
-        extra: item.storageKey,
-      );
-      return;
-    }
-
-    // For remote collections, resolve via the cubit (domain-level, no DB types).
-    final playlist = await context
-        .read<LibraryItemsCubit>()
-        .resolveLibraryItem(item.storageKey);
-    if (!context.mounted || playlist == null) return;
-
-    switch (playlist.type) {
-      case PlaylistType.artist:
-        if (playlist.artists == null || playlist.artists!.isEmpty) return;
-        final artist = playlist.artists!.first;
-        final pluginId = pluginIdOf(artist.id);
-        if (pluginId == null || pluginId.isEmpty) return;
-        await Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => ArtistView(artist: artist, pluginId: pluginId),
-          ),
-        );
-        return;
-      case PlaylistType.album:
-        if (playlist.album == null) return;
-        final album = playlist.album!;
-        final pluginId = pluginIdOf(album.id);
-        if (pluginId == null || pluginId.isEmpty) return;
-        await Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => AlbumView(album: album, pluginId: pluginId),
-          ),
-        );
-        return;
-      case PlaylistType.remotePlaylist:
-        if (playlist.remotePlaylist == null) return;
-        final remote = playlist.remotePlaylist!;
-        final pluginId = pluginIdOf(remote.id);
-        if (pluginId == null || pluginId.isEmpty) return;
-        await Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) =>
-                OnlPlaylistView(playlist: remote, pluginId: pluginId),
-          ),
-        );
-        return;
-      case PlaylistType.userPlaylist:
-        return;
-    }
-  }
-
   Widget _buildTile(BuildContext context, PlaylistItemProperties playlist) {
     void openMenu() {
       showPlaylistOptsExtSheet(
@@ -614,7 +522,10 @@ class _ListOfPlaylists extends StatelessWidget {
     }
 
     return LibItemCard(
-      onTap: isReorderable ? null : () => _openLibraryItem(context, playlist),
+      onTap: isReorderable
+          ? null
+          : () => context.pushNamed(RoutePaths.playlistView,
+              extra: playlist.storageKey),
       onSecondaryTap: isReorderable ? null : openMenu,
       onLongPress: isReorderable ? null : (onEnterReorder ?? openMenu),
       onMenuTap: isReorderable ? null : openMenu,
@@ -622,7 +533,7 @@ class _ListOfPlaylists extends StatelessWidget {
       title: playlist.playlistName,
       coverArt: playlist.coverImgUrl ?? '',
       subtitle: playlist.subTitle ?? '',
-      type: _toCardType(playlist.type),
+      type: LibItemTypes.userPlaylist,
       isPinned: playlist.isPinned,
     );
   }

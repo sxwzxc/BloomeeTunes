@@ -299,7 +299,8 @@ class AppLocalizationsDe extends AppLocalizations {
   String get settingsPlayer => 'Player-Einstellungen';
 
   @override
-  String get settingsPlayerSubtitle => 'Streaming-Qualität, Auto-Play etc.';
+  String get settingsPlayerSubtitle =>
+      'Überblenden, Equalizer und Musikhaptik.';
 
   @override
   String get settingsPluginDefaults => 'Plugin-Standards';
@@ -2560,8 +2561,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Analysiert lokale Audiodateien auf dem Gerät für synchrone Vibration.';
 
   @override
-  String get hapticsLocalOnlyNotice =>
-      'Funktioniert mit lokalen Audiodateien; Online-Streams werden übersprungen.';
+  String get hapticsLocalOnlyNotice => 'Funktioniert mit lokalen Audiodateien.';
 
   @override
   String get hapticsStatusAnalyzing => 'Aktueller Titel wird analysiert...';
@@ -2572,7 +2572,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get hapticsStatusUnsupported =>
-      'Online-Stream aktiv; Haptik gilt für lokale Dateien.';
+      'Diese Audiodatei kann nicht für Haptik analysiert werden.';
 
   @override
   String get hapticsStatusError =>

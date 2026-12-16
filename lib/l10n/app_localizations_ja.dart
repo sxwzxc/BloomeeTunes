@@ -286,7 +286,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsPlayer => 'プレイヤー設定';
 
   @override
-  String get settingsPlayerSubtitle => '再生品質、自動再生など';
+  String get settingsPlayerSubtitle => 'クロスフェード、イコライザー、音楽の触覚フィードバック。';
 
   @override
   String get settingsPluginDefaults => 'プラグインのデフォルト';
@@ -2405,7 +2405,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get hapticsEnabledSubtitle => 'ローカル音声を端末内で解析し、モーターを同期駆動します。';
 
   @override
-  String get hapticsLocalOnlyNotice => 'ローカル音声ファイルのみ対応し、オンライン再生時はスキップされます。';
+  String get hapticsLocalOnlyNotice => 'ローカル音声ファイルに対応します。';
 
   @override
   String get hapticsStatusAnalyzing => '現在の曲を解析中...';
@@ -2414,7 +2414,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get hapticsStatusIdle => 'ローカル曲を再生すると触覚フィードバックが同期されます。';
 
   @override
-  String get hapticsStatusUnsupported => 'オンライン再生中です。ローカル音声ファイルで有効になります。';
+  String get hapticsStatusUnsupported => 'この音声ファイルは触覚フィードバック用に解析できません。';
 
   @override
   String get hapticsStatusError => 'この音声ファイルはハプティクス用にデコードできませんでした。';

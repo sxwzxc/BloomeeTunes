@@ -299,7 +299,8 @@ class AppLocalizationsHi extends AppLocalizations {
   String get settingsPlayer => 'प्लेयर सेटिंग्स';
 
   @override
-  String get settingsPlayerSubtitle => 'स्ट्रीमिंग क्वालिटी, ऑटो प्ले आदि।';
+  String get settingsPlayerSubtitle =>
+      'क्रॉसफ़ेड, इक्वलाइज़र और संगीत हैप्टिक्स।';
 
   @override
   String get settingsPluginDefaults => 'प्लगइन डिफ़ॉल्ट्स';
@@ -2549,8 +2550,7 @@ class AppLocalizationsHi extends AppLocalizations {
       'डिवाइस पर लोकल ऑडियो का विश्लेषण करके मोटर को सिंक में चलाएँ।';
 
   @override
-  String get hapticsLocalOnlyNotice =>
-      'लोकल ऑडियो फ़ाइलों के लिए काम करता है; ऑनलाइन स्ट्रीम छोड़ी जाती हैं।';
+  String get hapticsLocalOnlyNotice => 'लोकल ऑडियो फ़ाइलों के साथ काम करता है।';
 
   @override
   String get hapticsStatusAnalyzing => 'वर्तमान ट्रैक का विश्लेषण हो रहा है...';
@@ -2561,7 +2561,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get hapticsStatusUnsupported =>
-      'ऑनलाइन स्ट्रीम चल रही है; हैप्टिक्स लोकल फ़ाइलों पर चलता है।';
+      'इस ऑडियो फ़ाइल का हैप्टिक्स के लिए विश्लेषण नहीं हो सका।';
 
   @override
   String get hapticsStatusError =>

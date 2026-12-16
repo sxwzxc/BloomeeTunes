@@ -1,44 +1,22 @@
 // ignore_for_file: public_member_api_docs, sort_constructors_first
 import 'dart:ui';
 
-import 'package:Bloomee/core/constants/route_paths.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:flutter/material.dart';
 import 'package:Bloomee/core/models/exported.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/screens/widgets/media_metadata_links.dart';
-import 'package:Bloomee/services/song_metadata_refresh_service.dart';
 import 'package:Bloomee/utils/load_image.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/services.dart';
-import 'package:go_router/go_router.dart';
 import 'package:icons_plus/icons_plus.dart';
-import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
-import 'package:url_launcher/url_launcher.dart';
 
-class SongInfoScreen extends StatefulWidget {
+class SongInfoScreen extends StatelessWidget {
   final Track song;
   const SongInfoScreen({
     Key? key,
     required this.song,
   }) : super(key: key);
-
-  @override
-  State<SongInfoScreen> createState() => _SongInfoScreenState();
-}
-
-class _SongInfoScreenState extends State<SongInfoScreen> {
-  late Track _song;
-  bool _isRefreshingMetadata = false;
-
-  Track get song => _song;
-
-  @override
-  void initState() {
-    super.initState();
-    _song = widget.song;
-  }
 
   String _formatDuration(BigInt? durationMs) {
     if (durationMs == null) return "0:00";
@@ -56,44 +34,6 @@ class _SongInfoScreenState extends State<SongInfoScreen> {
 
   IconData _getSourceIcon() {
     return MingCute.plugin_2_fill;
-  }
-
-  Future<void> _refreshMetadata(BuildContext context) async {
-    if (_isRefreshingMetadata) return;
-
-    final l10n = AppLocalizations.of(context)!;
-
-    setState(() => _isRefreshingMetadata = true);
-    try {
-      final result = await SongMetadataRefreshService.refreshTrack(
-        song,
-        player: context.read<BloomeePlayerCubit>().bloomeePlayer,
-      );
-
-      if (!result.isSuccess || result.track == null) {
-        final unavailable =
-            result.status == SongMetadataRefreshStatus.invalidMediaId ||
-                result.status == SongMetadataRefreshStatus.pluginUnavailable;
-        SnackbarService.showMessage(
-          unavailable
-              ? l10n.songInfoMetadataUnavailable
-              : l10n.songInfoMetadataUpdateFailed,
-        );
-        return;
-      }
-
-      if (!mounted) return;
-      setState(() {
-        _song = result.track!;
-      });
-      SnackbarService.showMessage(l10n.songInfoMetadataUpdated);
-    } catch (_) {
-      SnackbarService.showMessage(l10n.songInfoMetadataUpdateFailed);
-    } finally {
-      if (mounted) {
-        setState(() => _isRefreshingMetadata = false);
-      }
-    }
   }
 
   @override
@@ -348,11 +288,6 @@ class _SongInfoScreenState extends State<SongInfoScreen> {
               icon: MingCute.music_2_fill,
               label: l10n.songInfoLabelTitle,
               value: song.title,
-              onSearchTap: () => context.pushNamed(
-                RoutePaths.searchScreen,
-                queryParameters: {'query': song.title},
-              ),
-              searchTooltip: l10n.songInfoSearchTitle,
             ),
             const _DetailDivider(),
             _DetailRow(
@@ -372,16 +307,6 @@ class _SongInfoScreenState extends State<SongInfoScreen> {
                   ),
                 ),
               ),
-              onSearchTap: song.artists.isNotEmpty
-                  ? () => context.pushNamed(
-                        RoutePaths.searchScreen,
-                        queryParameters: {
-                          'query': song.artists.first.name,
-                        },
-                      )
-                  : null,
-              searchTooltip:
-                  song.artists.isNotEmpty ? l10n.songInfoSearchArtist : null,
             ),
             if (song.album?.title != null) ...[
               const _DetailDivider(),
@@ -402,11 +327,6 @@ class _SongInfoScreenState extends State<SongInfoScreen> {
                     ),
                   ),
                 ),
-                onSearchTap: () => context.pushNamed(
-                  RoutePaths.searchScreen,
-                  queryParameters: {'query': song.album!.title},
-                ),
-                searchTooltip: l10n.songInfoSearchAlbum,
               ),
             ],
             const _DetailDivider(),
@@ -454,68 +374,14 @@ class _SongInfoScreenState extends State<SongInfoScreen> {
         // Actions Section
         _SectionHeader(title: l10n.songInfoSectionActions),
         const SizedBox(height: 16),
-        _ActionButton(
-          icon: MingCute.refresh_3_fill,
-          label: l10n.songInfoUpdateMetadata,
-          isWide: true,
-          isPrimary: false,
-          isLoading: _isRefreshingMetadata,
-          onTap: () => _refreshMetadata(context),
+        OutlinedButton.icon(
+          icon: const Icon(MingCute.copy_2_fill),
+          label: Text(l10n.songInfoCopyId),
+          onPressed: () {
+            Clipboard.setData(ClipboardData(text: song.id));
+            SnackbarService.showMessage(l10n.songInfoIdCopied);
+          },
         ),
-
-        const SizedBox(height: 16),
-
-        Row(
-          children: [
-            Expanded(
-              child: _ActionButton(
-                icon: MingCute.copy_2_fill,
-                label: l10n.songInfoCopyId,
-                onTap: () {
-                  Clipboard.setData(ClipboardData(text: song.id));
-                  SnackbarService.showMessage(l10n.songInfoIdCopied);
-                },
-              ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: _ActionButton(
-                icon: MingCute.link_3_fill,
-                label: l10n.songInfoCopyLink,
-                onTap: () {
-                  final url = song.url;
-                  if (url != null && url.isNotEmpty) {
-                    Clipboard.setData(ClipboardData(text: url));
-                    SnackbarService.showMessage(l10n.songInfoLinkCopied);
-                  } else {
-                    SnackbarService.showMessage(l10n.songInfoNoLink);
-                  }
-                },
-              ),
-            ),
-          ],
-        ),
-
-        const SizedBox(height: 16),
-
-        if (song.url != null && song.url!.isNotEmpty)
-          _ActionButton(
-            icon: MingCute.external_link_fill,
-            label: l10n.songInfoOpenBrowser,
-            isWide: true,
-            isPrimary: true,
-            onTap: () async {
-              final url = song.url;
-              if (url != null) {
-                try {
-                  await launchUrl(Uri.parse(url),
-                      mode: LaunchMode.externalApplication);
-                } catch (e) {
-                  SnackbarService.showMessage(l10n.songInfoOpenFailed);
-                }
-              }
-            },
-          ),
       ],
     );
   }
@@ -594,8 +460,6 @@ class _DetailRow extends StatelessWidget {
   final Widget? valueWidget;
   final bool isMonospace;
   final int maxLines;
-  final VoidCallback? onSearchTap;
-  final String? searchTooltip;
 
   const _DetailRow({
     required this.icon,
@@ -604,8 +468,6 @@ class _DetailRow extends StatelessWidget {
     this.valueWidget,
     this.isMonospace = false,
     this.maxLines = 2,
-    this.onSearchTap,
-    this.searchTooltip,
   });
 
   @override
@@ -665,122 +527,7 @@ class _DetailRow extends StatelessWidget {
               ],
             ),
           ),
-          if (onSearchTap != null)
-            Tooltip(
-              message: searchTooltip ?? '',
-              child: InkWell(
-                onTap: onSearchTap,
-                borderRadius: BorderRadius.circular(8),
-                child: Padding(
-                  padding: const EdgeInsets.all(8.0),
-                  child: Icon(
-                    MingCute.search_2_line,
-                    size: 16,
-                    color: Default_Theme.accentColor2.withValues(alpha: 0.4),
-                  ),
-                ),
-              ),
-            ),
         ],
-      ),
-    );
-  }
-}
-
-class _ActionButton extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final bool isWide;
-  final bool isPrimary;
-  final bool isLoading;
-
-  const _ActionButton({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.isWide = false,
-    this.isPrimary = true,
-    this.isLoading = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isEnabled = !isLoading;
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: isEnabled ? onTap : null,
-        borderRadius: BorderRadius.circular(18),
-        splashColor: (isPrimary
-                ? Default_Theme.accentColor2
-                : Default_Theme.accentColor1)
-            .withValues(alpha: 0.2),
-        highlightColor: Colors.transparent,
-        child: Ink(
-          decoration: BoxDecoration(
-            color: isPrimary
-                ? Default_Theme.accentColor2.withValues(alpha: 0.15)
-                : Default_Theme.primaryColor2.withValues(alpha: 0.05),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: isPrimary
-                  ? Default_Theme.accentColor2.withValues(alpha: 0.3)
-                  : Default_Theme.primaryColor2.withValues(alpha: 0.1),
-              width: 1,
-            ),
-          ),
-          child: Container(
-            padding: EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: isWide ? 18 : 16,
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: isWide ? MainAxisSize.max : MainAxisSize.min,
-              children: [
-                if (isLoading)
-                  SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: isPrimary
-                          ? Default_Theme.accentColor2
-                          : Default_Theme.primaryColor2.withValues(alpha: 0.9),
-                    ),
-                  )
-                else
-                  Icon(
-                    icon,
-                    size: 20,
-                    color: isPrimary
-                        ? Default_Theme.accentColor2
-                        : Default_Theme.primaryColor2.withValues(alpha: 0.9),
-                  ),
-                const SizedBox(width: 12),
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Default_Theme.secondoryTextStyleMedium.merge(
-                      TextStyle(
-                        color: isPrimary
-                            ? Default_Theme.accentColor2
-                            : Default_Theme.primaryColor2,
-                        fontSize: 15,
-                        fontWeight:
-                            isPrimary ? FontWeight.w700 : FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }

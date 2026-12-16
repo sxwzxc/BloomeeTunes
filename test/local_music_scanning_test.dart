@@ -1,8 +1,13 @@
 import 'dart:async';
 
 import 'package:Bloomee/blocs/local_music/cubit/local_music_cubit.dart';
+import 'package:Bloomee/blocs/mini_player/mini_player_cubit.dart';
+import 'package:Bloomee/blocs/player_overlay/player_overlay_cubit.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
+import 'package:Bloomee/routes/app_router.dart';
+import 'package:Bloomee/screens/screen/home_views/setting_view.dart';
 import 'package:Bloomee/screens/screen/local_music_screen.dart';
+import 'package:Bloomee/screens/widgets/global_footer.dart';
 import 'package:Bloomee/services/ios_music_library.dart';
 import 'package:Bloomee/services/local_music_scan_scope.dart';
 import 'package:Bloomee/services/local_music_service.dart';
@@ -12,6 +17,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+
+class _HiddenMiniPlayer extends Cubit<MiniPlayerState>
+    implements MiniPlayerCubit {
+  _HiddenMiniPlayer() : super(const MiniPlayerState.hidden());
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -175,6 +188,52 @@ void main() {
     expect(service.scans, 3);
     expect(tester.takeException(), isNull);
   }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
+
+  testWidgets('the last bottom tab opens the full settings page',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final local = LocalMusicCubit(service: _LocalMusicIndex(autoScan: false));
+    final mini = _HiddenMiniPlayer();
+    final overlay = PlayerOverlayCubit();
+    addTearDown(local.close);
+    addTearDown(mini.close);
+    addTearDown(overlay.close);
+    await local.load();
+
+    await tester.pumpWidget(MultiBlocProvider(
+      providers: [
+        BlocProvider.value(value: local),
+        BlocProvider<MiniPlayerCubit>.value(value: mini),
+        BlocProvider.value(value: overlay),
+      ],
+      child: MaterialApp.router(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        routerConfig: AppRouter.globalRouter,
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final nav = find.byType(HorizontalNavBar);
+    expect(find.byType(LocalMusicScreen), findsOneWidget);
+    expect(find.byTooltip('Settings'), findsOneWidget,
+        reason: 'only the tab should offer settings');
+    expect(find.byTooltip('Offline'), findsNothing);
+
+    await tester
+        .tap(find.descendant(of: nav, matching: find.byTooltip('Settings')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SettingsView), findsOneWidget);
+    expect(nav, findsOneWidget,
+        reason: 'settings is a tab, not a pushed route');
+    expect(find.byType(BackButton), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
 
   test('scan exclusions cover descendants without excluding siblings', () {
     final scope = LocalMusicScanScope(

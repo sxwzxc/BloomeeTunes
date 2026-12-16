@@ -1,10 +1,10 @@
 import 'package:Bloomee/blocs/player_overlay/player_overlay_cubit.dart';
 import 'package:Bloomee/screens/widgets/player_overlay_wrapper.dart';
 import 'package:Bloomee/screens/widgets/mini_player_widget.dart';
-import 'package:Bloomee/core/constants/app_features.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -12,22 +12,16 @@ import 'package:go_router/go_router.dart';
 import 'package:google_nav_bar/google_nav_bar.dart';
 import 'package:icons_plus/icons_plus.dart';
 
-// The local library is the home destination when online sources are disabled.
-const _visibleBranches = onlineMusicEnabled ? [0, 1, 2, 3, 4] : [3, 1, 4];
 const _branchIcons = [
-  MingCute.home_4_fill,
-  MingCute.book_5_fill,
-  MingCute.search_2_fill,
   MingCute.music_2_fill,
-  MingCute.folder_download_fill,
+  MingCute.book_5_fill,
+  MingCute.settings_3_line,
 ];
 
 List<String> _branchLabels(AppLocalizations l10n) => [
-      l10n.navHome,
-      l10n.navLibrary,
-      l10n.navSearch,
       l10n.navLocal,
-      l10n.navOffline,
+      l10n.navLibrary,
+      l10n.settingsTitle,
     ];
 
 /// Whether to show the bottom navigation bar (true) or the side rail (false).
@@ -170,8 +164,8 @@ class GlobalFooter extends StatelessWidget {
     }
 
     // ④ Navigate to home tab
-    if (navigationShell.currentIndex != _visibleBranches.first) {
-      navigationShell.goBranch(_visibleBranches.first);
+    if (navigationShell.currentIndex != 0) {
+      navigationShell.goBranch(0);
       return;
     }
 
@@ -193,16 +187,15 @@ class VerticalNavBar extends StatelessWidget {
     return NavigationRail(
       backgroundColor: Default_Theme.themeColor.withValues(alpha: 0.3),
       destinations: [
-        for (final branch in _visibleBranches)
+        for (var branch = 0; branch < labels.length; branch++)
           NavigationRailDestination(
             icon: Icon(_branchIcons[branch]),
             label: Text(labels[branch]),
           ),
       ],
-      selectedIndex: _visibleBranches.indexOf(navigationShell.currentIndex),
+      selectedIndex: navigationShell.currentIndex,
       minWidth: 70,
-      onDestinationSelected: (index) =>
-          navigationShell.goBranch(_visibleBranches[index]),
+      onDestinationSelected: (index) => navigationShell.goBranch(index),
       groupAlignment: 0.0,
       unselectedIconTheme:
           const IconThemeData(color: Default_Theme.primaryColor2),
@@ -220,14 +213,10 @@ class HorizontalNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final branchLabels = _branchLabels(AppLocalizations.of(context)!);
+    final labels = _branchLabels(AppLocalizations.of(context)!);
 
     return LayoutBuilder(builder: (context, constraints) {
-      final labels = [
-        for (final branch in _visibleBranches) branchLabels[branch],
-      ];
-      final selectedIndex =
-          _visibleBranches.indexOf(navigationShell.currentIndex);
+      final selectedIndex = navigationShell.currentIndex;
       final textStyle = Default_Theme.secondoryTextStyleMedium.merge(
           const TextStyle(color: Default_Theme.accentColor2, fontSize: 18));
       final compact = constraints.maxWidth < 420 ||
@@ -262,7 +251,7 @@ class HorizontalNavBar extends StatelessWidget {
         backgroundColor: Default_Theme.themeColor.withValues(alpha: 0.3),
         tabs: List.generate(labels.length, (index) {
           final selected = index == selectedIndex;
-          final icon = _branchIcons[_visibleBranches[index]];
+          final icon = _branchIcons[index];
           return GButton(
             icon: icon,
             text: compact ? '' : labels[index],
@@ -294,8 +283,7 @@ class HorizontalNavBar extends StatelessWidget {
           );
         }),
         selectedIndex: selectedIndex,
-        onTabChange: (index) =>
-            navigationShell.goBranch(_visibleBranches[index]),
+        onTabChange: (index) => navigationShell.goBranch(index),
       );
     });
   }

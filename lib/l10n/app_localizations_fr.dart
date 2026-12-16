@@ -305,7 +305,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get settingsPlayerSubtitle =>
-      'Qualité audio, lecture automatique et autres options';
+      'Fondu enchaîné, égaliseur et haptique musicale.';
 
   @override
   String get settingsPluginDefaults => 'Extensions par défaut';
@@ -2587,7 +2587,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get hapticsLocalOnlyNotice =>
-      'Fonctionne avec les fichiers locaux ; les flux en ligne sont ignorés.';
+      'Fonctionne avec les fichiers audio locaux.';
 
   @override
   String get hapticsStatusAnalyzing => 'Analyse du morceau en cours...';
@@ -2598,7 +2598,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get hapticsStatusUnsupported =>
-      'Flux en ligne actif ; l\'haptique fonctionne sur les fichiers locaux.';
+      'Ce fichier audio ne peut pas être analysé pour le retour haptique.';
 
   @override
   String get hapticsStatusError =>

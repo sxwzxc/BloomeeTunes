@@ -294,7 +294,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get settingsPlayerSubtitle =>
-      'Ses kalitesi, otomatik oynatma ve diğer seçenekler';
+      'Çapraz geçiş, ekolayzır ve müzik titreşimi.';
 
   @override
   String get settingsPluginDefaults => 'Varsayılan eklentiler';
@@ -2500,8 +2500,7 @@ class AppLocalizationsTr extends AppLocalizations {
       'Yerel ses dosyalarını cihazda analiz edip motoru eşzamanlı sürer.';
 
   @override
-  String get hapticsLocalOnlyNotice =>
-      'Yerel ses dosyalarıyla çalışır; çevrimiçi akışlar atlanır.';
+  String get hapticsLocalOnlyNotice => 'Yerel ses dosyalarıyla çalışır.';
 
   @override
   String get hapticsStatusAnalyzing => 'Geçerli parça analiz ediliyor...';
@@ -2512,7 +2511,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get hapticsStatusUnsupported =>
-      'Çevrimiçi akış etkin; dokunsal özellik yerel dosyalarda çalışır.';
+      'Bu ses dosyası titreşim için analiz edilemiyor.';
 
   @override
   String get hapticsStatusError =>

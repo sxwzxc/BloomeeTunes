@@ -302,7 +302,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get settingsPlayerSubtitle =>
-      'Qualidade de áudio, reprodução automática e outras opções';
+      'Transição suave, equalizador e háptica musical.';
 
   @override
   String get settingsPluginDefaults => 'Plugins padrão';
@@ -2571,8 +2571,7 @@ class AppLocalizationsPt extends AppLocalizations {
       'Analisa arquivos locais no dispositivo para vibrar em sincronia.';
 
   @override
-  String get hapticsLocalOnlyNotice =>
-      'Funciona com arquivos locais; streams online são ignorados.';
+  String get hapticsLocalOnlyNotice => 'Funciona com arquivos de áudio locais.';
 
   @override
   String get hapticsStatusAnalyzing => 'Analisando faixa atual...';
@@ -2583,7 +2582,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get hapticsStatusUnsupported =>
-      'Stream online ativo; a háptica funciona em arquivos locais.';
+      'Não é possível analisar este arquivo de áudio para a háptica.';
 
   @override
   String get hapticsStatusError =>

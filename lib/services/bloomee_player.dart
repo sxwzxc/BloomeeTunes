@@ -7,8 +7,6 @@ import 'package:Bloomee/core/models/exported.dart' hide MediaItem;
 import 'package:Bloomee/core/models/media_playlist_model.dart';
 import 'package:Bloomee/core/constants/sentinel_values.dart';
 import 'package:Bloomee/core/constants/setting_keys.dart';
-import 'package:Bloomee/core/di/service_locator.dart';
-import 'package:Bloomee/plugins/utils/media_id.dart';
 import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:Bloomee/services/db/db_provider.dart';
 import 'package:Bloomee/services/db/dao/settings_dao.dart';
@@ -17,16 +15,11 @@ import 'package:Bloomee/services/player/music_haptics.dart';
 import 'package:Bloomee/services/player/player_engine.dart';
 import 'package:Bloomee/services/player/player_error_handler.dart';
 import 'package:Bloomee/services/player/queue_manager.dart';
-import 'package:Bloomee/services/player/related_songs_manager.dart';
 import 'package:Bloomee/services/player/recently_played_tracker.dart';
-import 'package:Bloomee/services/plugin/plugin_service.dart';
-import 'package:Bloomee/services/meta_resolver/smart_track_replacement_service.dart';
-import 'package:Bloomee/services/discord_service.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
 import 'package:async/async.dart';
 import 'package:easy_debounce/easy_debounce.dart';
-import 'package:easy_debounce/easy_throttle.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:rxdart/rxdart.dart';
 
@@ -62,15 +55,12 @@ class BloomeeMusicPlayer extends BaseAudioHandler
 
   late PlayerErrorHandler _errorHandler;
   late QueueManager _queueManager;
-  late RelatedSongsManager _relatedSongsManager;
   late RecentlyPlayedTracker _recentlyPlayedTracker;
   late MediaResolverService _resolver;
-  late SmartTrackReplacementService _replacements;
 
   // Long-lived stream subjects — kept open to prevent downstream StreamBuilder
   // widgets from entering error state when the player is revived.
   BehaviorSubject<bool> fromPlaylist = BehaviorSubject<bool>.seeded(false);
-  BehaviorSubject<bool> isOffline = BehaviorSubject<bool>.seeded(false);
   BehaviorSubject<LoopMode> loopMode =
       BehaviorSubject<LoopMode>.seeded(LoopMode.off);
   BehaviorSubject<bool> isResolving = BehaviorSubject<bool>.seeded(false);
@@ -84,13 +74,12 @@ class BloomeeMusicPlayer extends BaseAudioHandler
   CancelableCompleter<void>? _playCompleter;
   bool _playRequested = false;
   Duration _retryPosition = Duration.zero;
-  CancelableOperation<(Track, ResolvedMediaSource)>? _preResolveOp;
-  CancelableOperation<(Track, ResolvedMediaSource)>? _currentResolveOp;
+  CancelableOperation<ResolvedMediaSource>? _preResolveOp;
+  CancelableOperation<ResolvedMediaSource>? _currentResolveOp;
   bool _isAdvancing = false;
 
   // ── Preload identity ───────────────────────────────────────────────────────
   String? _preloadedTrackId;
-  bool _preloadedTrackOffline = false;
   // The track a preload was last started for (in flight or done).
   String? _preloadTargetId;
 
@@ -102,7 +91,6 @@ class BloomeeMusicPlayer extends BaseAudioHandler
   StreamSubscription? _positionSuccessSub;
   StreamSubscription<AudioInterruptionEvent>? _audioInterruptionSub;
   StreamSubscription<void>? _audioNoisySub;
-  Timer? _relatedSongTimer;
 
   // ── Audio session state ────────────────────────────────────────────────────
   AudioSession? _audioSession;
@@ -118,8 +106,6 @@ class BloomeeMusicPlayer extends BaseAudioHandler
   // ── Modular component accessors ───────────────────────────────────────────
   BehaviorSubject<bool> get shuffleMode => _queueManager.shuffleMode;
   BehaviorSubject<PlayerError?> get lastError => _errorHandler.lastError;
-  BehaviorSubject<List<Track>> get relatedSongs =>
-      _relatedSongsManager.relatedSongs;
 
   @override
   BehaviorSubject<String> get queueTitle => _queueManager.queueTitle;
@@ -130,8 +116,6 @@ class BloomeeMusicPlayer extends BaseAudioHandler
   /// Unmodifiable.
   List<Track> get queueTracks => _queueManager.tracks;
   int get currentQueueIndex => _queueManager.currentIndex;
-  PluginService get pluginService => ServiceLocator.pluginService;
-  SmartTrackReplacementService get smartReplacement => _replacements;
 
   // ─── Constructor ───────────────────────────────────────────────────────────
 
@@ -341,10 +325,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
   void _initModules() {
     _errorHandler = PlayerErrorHandler();
     _queueManager = QueueManager();
-    _relatedSongsManager = RelatedSongsManager(ServiceLocator.pluginService);
-    _resolver = MediaResolverService.create(ServiceLocator.pluginService);
-    _replacements =
-        SmartTrackReplacementService.create(ServiceLocator.pluginService);
+    _resolver = MediaResolverService.create();
 
     _errorHandler.onSkipToNext = _internalSkipToNext;
     _errorHandler.onRetryCurrentTrack = _retryCurrentTrack;
@@ -358,10 +339,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
         playing: false,
       ));
       await engine.stop();
-      DiscordService.clearPresence();
     };
-
-    _relatedSongsManager.onAddQueueItems = _queueManager.addTracks;
 
     _recentlyPlayedTracker = RecentlyPlayedTracker(
       engine,
@@ -415,13 +393,6 @@ class BloomeeMusicPlayer extends BaseAudioHandler
       queue.add(tracks.map(trackToMediaItem).toList());
       _refreshPreloadIfStale();
       _schedulePersist();
-    });
-
-    // M-11: Related songs check fires every 15s, but only if actively playing.
-    // A 15-second Timer.periodic is negligible battery impact — no need for
-    // a reactive subscription approach that adds implementation complexity.
-    _relatedSongTimer = Timer.periodic(const Duration(seconds: 15), (_) {
-      if (!_isDisposed && engine.playing) _checkRelatedSongs();
     });
   }
 
@@ -478,15 +449,6 @@ class BloomeeMusicPlayer extends BaseAudioHandler
       bufferedPosition: buffered,
       speed: speed,
     ));
-
-    EasyThrottle.throttle('discord_rpc', const Duration(seconds: 1), () {
-      DiscordService.updatePresence(
-        track: currentTrackInfo,
-        isPlaying: playing,
-        position: position,
-        duration: engine.duration,
-      );
-    });
   }
 
   // ─── Track Identity ───────────────────────────────────────────────────────
@@ -568,7 +530,6 @@ class BloomeeMusicPlayer extends BaseAudioHandler
         .copyWith(processingState: AudioProcessingState.idle));
     await engine.stop();
     await _deactivateAudioSession();
-    DiscordService.clearPresence();
     await super.stop();
   }
 
@@ -622,7 +583,6 @@ class BloomeeMusicPlayer extends BaseAudioHandler
 
   void _clearPreloadedMarker() {
     _preloadedTrackId = null;
-    _preloadedTrackOffline = false;
     _preloadTargetId = null;
   }
 
@@ -664,7 +624,6 @@ class BloomeeMusicPlayer extends BaseAudioHandler
 
     if (!alive()) return;
 
-    var resolvedTrack = track;
     final canUsePreloaded = engine.isPreloaded &&
         _preloadedTrackId != null &&
         _preloadedTrackId == track.id;
@@ -689,7 +648,6 @@ class BloomeeMusicPlayer extends BaseAudioHandler
       EngineResult result;
 
       if (canUsePreloaded) {
-        isOffline.add(_preloadedTrackOffline);
         result = engine.crossfadeDuration > Duration.zero && _playRequested
             ? await engine.crossfadeToPreloaded(engine.crossfadeDuration)
             : await engine.activatePreloaded(
@@ -699,27 +657,14 @@ class BloomeeMusicPlayer extends BaseAudioHandler
         await engine.stop(keepLoadingState: true);
         if (!alive()) return;
 
-        _currentResolveOp = CancelableOperation.fromFuture(
-          // Plugin HTTP requests can take up to 30 seconds. Do not expire
-          // playback at 15 seconds while extraction is still running.
-          _resolveWithFallback(track).timeout(const Duration(seconds: 45)),
-        );
+        _currentResolveOp =
+            CancelableOperation.fromFuture(_resolver.resolve(track));
         final resolved = await _currentResolveOp!.valueOrCancellation();
         if (resolved == null || !alive()) return;
 
-        resolvedTrack = resolved.$1;
-        if (resolvedTrack.id != track.id) {
-          // Smart Replace swapped in another track: track its success and
-          // retries under the id now in the queue.
-          _errorHandler.registerAttempt(resolvedTrack.id);
-          _updateCurrentTrack(resolvedTrack);
-        }
-        isOffline.add(resolved.$2.isOffline);
-
         result = await engine.openDirect(
-          resolved.$2.uri,
-          httpHeaders: resolved.$2.headers,
-          analysisUri: resolved.$2.analysisUri,
+          resolved.uri,
+          analysisUri: resolved.analysisUri,
           // Complete loading and establish the resume point before deciding
           // to play. Pause may arrive while the native open is awaiting I/O.
           autoPlay: false,
@@ -734,7 +679,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
         _errorHandler.handleError(
           _errorHandler.categorizeError(result.error),
           result.error.toString(),
-          resolvedTrack,
+          track,
           result.error,
         );
         return complete();
@@ -756,13 +701,6 @@ class BloomeeMusicPlayer extends BaseAudioHandler
       isResolving.add(false);
       _errorHandler.clearError();
       _preResolveNextTrack();
-      _checkRelatedSongs();
-      complete();
-    } on TimeoutException catch (e) {
-      isResolving.add(false);
-      if (!alive()) return;
-      _errorHandler.handleError(
-          PlayerErrorType.networkDropped, 'Network timeout', track, e);
       complete();
     } catch (e, stack) {
       isResolving.add(false);
@@ -770,72 +708,9 @@ class BloomeeMusicPlayer extends BaseAudioHandler
       log('Play failed: ${track.title}: $e',
           name: 'BloomeeMusicPlayer', stackTrace: stack);
       _errorHandler.handleError(
-          _errorHandler.categorizeError(e), e.toString(), resolvedTrack, e);
+          _errorHandler.categorizeError(e), e.toString(), track, e);
       complete();
     }
-  }
-
-  /// Resolves [track]; if its source is gone, plays a matching track from
-  /// another resolver instead (Smart Replace) and swaps it into the queue,
-  /// and into the playlists when the match is near-certain, so the search
-  /// happens once per dead track. Used for playback and preload alike.
-  Future<(Track, ResolvedMediaSource)> _resolveWithFallback(Track track) async {
-    try {
-      return (track, await _resolver.resolve(track));
-    } catch (error, stack) {
-      if (!await _shouldAutoReplace(track, error)) rethrow;
-      for (final candidate in await _replacements.findAutoReplacements(track)) {
-        try {
-          final source = await _resolver.resolve(candidate.track);
-          _adoptReplacement(track, candidate);
-          return (candidate.track, source);
-        } catch (e) {
-          log('Replacement ${candidate.track.id} unplayable: $e',
-              name: 'BloomeeMusicPlayer');
-        }
-      }
-      _replacements.forget(track.id);
-      Error.throwWithStackTrace(error, stack);
-    }
-  }
-
-  /// Network failures are left to the retry logic: a search would fail the
-  /// same way, and the track itself is fine.
-  Future<bool> _shouldAutoReplace(Track track, Object error) async {
-    if (_isDisposed || isLocalMediaId(track.id)) return false;
-    if (_errorHandler.categorizeError(error) ==
-        PlayerErrorType.networkDropped) {
-      return false;
-    }
-    final enabled = await SettingsDAO(DBProvider.db)
-        .getSettingBool(SettingKeys.autoResolveUnavailableTracks);
-    return enabled != false;
-  }
-
-  void _adoptReplacement(
-      Track original, SmartTrackReplacementCandidate candidate) {
-    if (_isDisposed) return;
-    final replacement = candidate.track;
-    // A preload of [original] carries on as the preload of [replacement];
-    // without this the queue change would restart it.
-    if (_preloadTargetId == original.id) _preloadTargetId = replacement.id;
-    _queueManager.replaceTrack(original.id, replacement);
-    final persist = candidate.confidence >=
-        SmartTrackReplacementService.persistMinConfidence;
-    if (persist) {
-      unawaited(_replacements
-          .applyReplacement(original: original, replacement: replacement)
-          .then<void>((_) {}, onError: (Object e) {
-        log('Saving replacement failed: $e', name: 'BloomeeMusicPlayer');
-      }));
-    }
-    SnackbarService.showMessage(
-      persist
-          ? 'Replaced unavailable "${original.title}" with a copy from '
-              '${candidate.pluginName}.'
-          : 'Playing "${original.title}" from ${candidate.pluginName}.',
-      duration: const Duration(seconds: 3),
-    );
   }
 
   // ─── Preload ───────────────────────────────────────────────────────────────
@@ -843,7 +718,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
   bool get _isLoadingTrack => !(_playCompleter?.isCompleted ?? true);
 
   /// Re-preloads when a queue edit or loop change altered the next track.
-  /// Never while a track is loading: it would compete for the same plugin.
+  /// Never while a track is loading.
   void _refreshPreloadIfStale() {
     if (_isDisposed || _isLoadingTrack || engine.state == EngineState.idle) {
       return;
@@ -864,30 +739,25 @@ class BloomeeMusicPlayer extends BaseAudioHandler
       return;
     }
 
-    final op = CancelableOperation.fromFuture(_resolveWithFallback(next));
+    final op = CancelableOperation.fromFuture(_resolver.resolve(next));
     _preResolveOp = op;
     bool isCurrent() =>
         !_isDisposed &&
         !op.isCanceled &&
         identical(_preResolveOp, op) &&
         identical(_playCompleter, play);
-    op.value.then((resolved) async {
-      // [track] is a replacement if [next] was unavailable; the queue
-      // already holds it in [next]'s place.
-      final (track, source) = resolved;
+    op.value.then((source) async {
       if (!isCurrent()) return;
-      if (_queueManager.peekNext(loopMode: loopMode.value)?.id != track.id) {
+      if (_queueManager.peekNext(loopMode: loopMode.value)?.id != next.id) {
         _clearPreloadedMarker();
         engine.clearPreload(); // ignore: discarded_futures
         return;
       }
-      engine.setNextMusicHapticsSource(
-          source.isOffline ? (source.analysisUri ?? source.uri) : null);
-      final ok = await engine.preloadNext(source.uri,
-          httpHeaders: source.headers, analysisUri: source.analysisUri);
+      engine.setNextMusicHapticsSource(source.analysisUri ?? source.uri);
+      final ok =
+          await engine.preloadNext(source.uri, analysisUri: source.analysisUri);
       if (ok && isCurrent()) {
-        _preloadedTrackId = track.id;
-        _preloadedTrackOffline = source.isOffline;
+        _preloadedTrackId = next.id;
       }
     }).catchError((Object _) {
       if (!isCurrent()) return;
@@ -925,39 +795,12 @@ class BloomeeMusicPlayer extends BaseAudioHandler
         doPlay: true, initialPosition: _retryPosition);
   }
 
-  // ─── Related Songs ────────────────────────────────────────────────────────
-
-  // bool guard is correct in Dart's single-threaded cooperative model:
-  // no two microtasks can read this field simultaneously. The try/finally
-  // guarantees it resets even on exception.
-  bool _checkingRelated = false;
-
-  Future<void> _checkRelatedSongs() async {
-    if (_checkingRelated) return;
-    _checkingRelated = true;
-    try {
-      final track = _queueManager.currentTrack;
-      if (track == null) return;
-      await _relatedSongsManager.checkForRelatedSongs(
-        currentMedia: track,
-        remaining: () => _queueManager.remaining,
-        loopMode: loopMode.value,
-      );
-    } finally {
-      _checkingRelated = false;
-    }
-  }
-
-  Future<void> check4RelatedSongs() => _checkRelatedSongs();
-
   // ─── Player Health ─────────────────────────────────────────────────────────
 
   bool get isPlayerHealthy {
     if (_isDisposed) return false;
-    if (fromPlaylist.isClosed ||
-        isOffline.isClosed ||
-        loopMode.isClosed ||
-        isResolving.isClosed) return false;
+    if (fromPlaylist.isClosed || loopMode.isClosed || isResolving.isClosed)
+      return false;
     try {
       final _ = engine.state;
       return true;
@@ -979,7 +822,6 @@ class BloomeeMusicPlayer extends BaseAudioHandler
 
     if (fromPlaylist.isClosed)
       fromPlaylist = BehaviorSubject<bool>.seeded(false);
-    if (isOffline.isClosed) isOffline = BehaviorSubject<bool>.seeded(false);
     if (loopMode.isClosed)
       loopMode = BehaviorSubject<LoopMode>.seeded(LoopMode.off);
     if (isResolving.isClosed) isResolving = BehaviorSubject<bool>.seeded(false);
@@ -1140,7 +982,6 @@ class BloomeeMusicPlayer extends BaseAudioHandler
     _isAdvancing = true;
     try {
       fromPlaylist.add(true);
-      _relatedSongsManager.clearRelatedSongs();
       _clearPreloadedMarker();
 
       final trackToPlay = (idx >= 0 && idx < playlist.tracks.length)
@@ -1328,9 +1169,6 @@ class BloomeeMusicPlayer extends BaseAudioHandler
     _preResolveOp?.cancel();
     _currentResolveOp?.cancel();
 
-    _relatedSongTimer?.cancel();
-    _relatedSongTimer = null;
-
     await Future.wait([
       _engineStateSub?.cancel() ?? Future.value(),
       _completionSub?.cancel() ?? Future.value(),
@@ -1343,17 +1181,14 @@ class BloomeeMusicPlayer extends BaseAudioHandler
 
     _errorHandler.dispose();
     _queueManager.dispose();
-    _relatedSongsManager.dispose();
     await _recentlyPlayedTracker.dispose();
 
-    DiscordService.clearPresence();
     try {
       await engine.dispose();
     } catch (_) {}
     await _deactivateAudioSession();
 
     fromPlaylist.add(false);
-    isOffline.add(false);
     loopMode.add(LoopMode.off);
 
     await super.stop();

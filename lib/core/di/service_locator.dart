@@ -33,6 +33,7 @@ class ServiceLocator {
   ServiceLocator._();
 
   static bool _initialized = false;
+  static bool _pluginsWired = false;
   static late final BackupRepository backupRepository;
   static final BackupFiles backupFiles = BackupFiles();
 
@@ -57,7 +58,11 @@ class ServiceLocator {
         database: DBProvider.db,
         supportPath: DBProvider.appSuppDir,
         documentsPath: DBProvider.appDocDir);
+  }
 
+  static void _wirePluginDependencies() {
+    if (_pluginsWired) return;
+    _pluginsWired = true;
     // ── Plugin system ──────────────────────────────────────────────────────
 
     // 1. DAO for plugin storage persistence.
@@ -95,6 +100,7 @@ class ServiceLocator {
   /// This creates the Rust PluginManager, connects the event bus,
   /// preloads storage from Isar, and starts listening for storage events.
   static Future<void> initializePluginSystem() async {
+    _wirePluginDependencies();
     // 1. Initialize PluginService (creates Rust PluginManager).
     await pluginService.initialize();
 
@@ -110,6 +116,7 @@ class ServiceLocator {
 
   /// Shutdown plugin system gracefully.
   static Future<void> disposePluginSystem() async {
+    if (!_pluginsWired) return;
     pluginStorageService.dispose();
     pluginEventBus.dispose();
     await pluginService.dispose();

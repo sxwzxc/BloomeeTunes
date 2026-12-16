@@ -10,7 +10,7 @@ class RoutePaths {
   static const String exploreScreen = "Explore";
   static const String libraryScreen = "Library";
   static const String searchScreen = "Search";
-  static const String offlineScreen = "Offline";
+  static const String settingsScreen = "Settings";
 
   // ── Named screens ───────────────────────────────────────────────────────────
   static const String mainScreen = "MainPage";

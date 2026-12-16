@@ -4,10 +4,8 @@ import 'package:Bloomee/blocs/lyrics/lyrics_cubit.dart';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/blocs/mini_player/mini_player_cubit.dart';
 import 'package:Bloomee/core/adapters/track_adapter.dart';
-import 'package:Bloomee/core/constants/app_features.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
-import 'package:Bloomee/screens/screen/player_views/lyrics_search.dart';
 import 'package:Bloomee/screens/widgets/artwork_ambient_background.dart';
 import 'package:Bloomee/screens/widgets/player_progress_bar.dart';
 import 'package:Bloomee/screens/widgets/media_metadata_links.dart';
@@ -136,20 +134,6 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
     );
     if (!mounted || action == null) return;
     switch (action) {
-      case _LyricsAction.search:
-        final l10n = AppLocalizations.of(context)!;
-        await showSearch(
-          context: context,
-          delegate: LyricsSearchDelegate(
-            mediaID: track.id,
-            searchFieldLabelText: l10n.lyricsSearchFieldLabel,
-          ),
-          query: buildLyricsSearchSeedQuery(
-            title: track.title,
-            artists: track.artists.map((artist) => artist.name).toList(),
-            album: track.album?.title,
-          ),
-        );
       case _LyricsAction.timing:
         if (loaded && player.currentTrackInfo.id == track.id) {
           setState(() {
@@ -400,20 +384,10 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
                 const Icon(MingCute.music_2_line,
                     size: 32, color: Colors.white54),
                 const SizedBox(height: 16),
-                Text(
-                    onlineMusicEnabled && state is LyricsNoPlugin
-                        ? l10n.playerLyricsNoPlugin
-                        : l10n.playerNoLyricsFound,
+                Text(l10n.playerNoLyricsFound,
                     textAlign: TextAlign.center,
                     style: Default_Theme.secondoryTextStyle
                         .copyWith(fontSize: 18, color: Colors.white70)),
-                const SizedBox(height: 16),
-                if (onlineMusicEnabled && !_lyricsOnly)
-                  TextButton.icon(
-                    onPressed: _openSettings,
-                    icon: const Icon(Icons.search_rounded, size: 20),
-                    label: Text(l10n.lyricsSettingsSearchTitle),
-                  ),
               ],
             ),
           ),
@@ -805,7 +779,7 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics> {
   }
 }
 
-enum _LyricsAction { search, timing, save, delete }
+enum _LyricsAction { timing, save, delete }
 
 class _LyricsSettingsMenu extends StatelessWidget {
   final bool loaded;
@@ -833,12 +807,6 @@ class _LyricsSettingsMenu extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (onlineMusicEnabled)
-              item(
-                  _LyricsAction.search,
-                  MingCute.search_2_line,
-                  l10n.lyricsSettingsSearchTitle,
-                  l10n.lyricsSettingsSearchSubtitle),
             item(_LyricsAction.timing, MingCute.time_line,
                 l10n.lyricsSettingsSyncTitle, l10n.lyricsSettingsSyncSubtitle,
                 enabled: synced),

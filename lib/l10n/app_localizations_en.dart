@@ -297,7 +297,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsPlayer => 'Player Settings';
 
   @override
-  String get settingsPlayerSubtitle => 'Stream quality, Auto Play, etc.';
+  String get settingsPlayerSubtitle =>
+      'Crossfade, equalizer, and music haptics.';
 
   @override
   String get settingsPluginDefaults => 'Plugin Defaults';
@@ -2537,8 +2538,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Analyze local audio on-device and drive the motor in sync.';
 
   @override
-  String get hapticsLocalOnlyNotice =>
-      'Works with local audio files; online streams are skipped.';
+  String get hapticsLocalOnlyNotice => 'Works with local audio files.';
 
   @override
   String get hapticsStatusAnalyzing => 'Analyzing current track...';
@@ -2548,7 +2548,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get hapticsStatusUnsupported =>
-      'Online stream active; haptics runs on local audio files.';
+      'This audio file cannot be analyzed for haptics.';
 
   @override
   String get hapticsStatusError =>

@@ -6,10 +6,8 @@ import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/core/models/lyrics_models.dart';
 import 'package:Bloomee/services/db/dao/download_dao.dart';
 import 'package:Bloomee/services/db/dao/lyrics_dao.dart';
-import 'package:Bloomee/services/db/dao/settings_dao.dart';
 import 'package:Bloomee/services/db/global_db.dart';
 import 'package:Bloomee/services/local_lyrics_service.dart';
-import 'package:Bloomee/services/plugin/plugin_service.dart';
 import 'package:Bloomee/src/rust/api/plugin/models.dart'
     show Track, Artwork, ImageLayout;
 import 'package:flutter_test/flutter_test.dart';
@@ -22,13 +20,6 @@ class _Cache extends LyricsDAO {
   _Cache() : super(Completer<Isar>().future);
   @override
   Future<Lyrics?> getLyrics(String mediaID) async => null;
-}
-
-class _Settings extends SettingsDAO {
-  _Settings() : super(Completer<Isar>().future);
-  @override
-  Future<String?> getSettingStr(String key, {String? defaultValue}) async =>
-      defaultValue;
 }
 
 class _Downloads implements DownloadDAO {
@@ -52,14 +43,11 @@ void main() {
       thumbnail: Artwork(url: '', layout: ImageLayout.square),
       isExplicit: false);
 
-  LyricsCubit setup({bool online = false, DownloadDB? file}) {
+  LyricsCubit setup({DownloadDB? file}) {
     final player = TestMusicPlayer();
     final playerCubit = BloomeePlayerCubit(player);
     final cubit = LyricsCubit(playerCubit,
         lyricsDao: _Cache(),
-        settingsDao: _Settings(),
-        pluginService: PluginService(),
-        allowOnlineLookup: online,
         loadLocalLyrics: LocalLyricsService(_Downloads(file)).load);
     addTearDown(() async {
       await cubit.close();
@@ -75,12 +63,6 @@ void main() {
     expect(cubit.state,
         isA<LyricsError>().having((s) => s.track.id, 'id', track.id));
     expect(cubit.state, isNot(isA<LyricsNoPlugin>()));
-  });
-
-  test('an unavailable online plugin also finishes the lookup', () async {
-    final cubit = setup(online: true);
-    await cubit.getLyrics(track);
-    expect(cubit.state, isA<LyricsNoPlugin>());
   });
 
   for (final (extension, text, start) in [

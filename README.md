@@ -4,7 +4,7 @@
 
 # 🌸 Bloomee 
 
-**A unified local and plugin-first streaming music player built with Flutter & Rust.**
+**A local music player built with Flutter & Rust.**
 
 <p align="center"><img src=https://img.shields.io/sourceforge/dt/bloomee?style=for-the-badge&logoSize=auto&label=DOWNLOADS(SF)
  /> <a href="https://github.com/HemantKArya/BloomeeTunes/releases/latest"><img alt="GitHub Downloads (all assets, all releases)" src="https://img.shields.io/github/downloads/HemantKArya/BloomeeTunes/total?style=for-the-badge&label=DOWNLOADS(GH)" >
@@ -15,7 +15,7 @@
 
 <a href="https://trendshift.io/repositories/11533" target="_blank"><img src="https://trendshift.io/api/badge/repositories/11533" alt="Bloomee on Trendshift" width="250" height="55"/></a>
 
- **Bloomee** is an experimental, open-source music player designed to give you absolute freedom over your audio. Seamlessly mix your **local device music** with an infinite universe of streams powered by a secure, **Rust-backed plugin system**. No ads, no interruptions—just your tunes, your way. 🌼🎵
+ **Bloomee** is an open-source player for the music on your device. Browse your files, organize playlists, and play without an account or internet connection.
 
 **[🌐 Website](https://tunes.bloomeex.org)** · **[📥 Download](https://github.com/HemantKArya/BloomeeTunes/releases/latest)** · **[🌸 More from Bloomeex](https://bloomeex.org)**
 
@@ -45,14 +45,14 @@
 
 ## Local playback build
 
-This checkout opens Local Music by default. It does not fetch plugin
-repositories, install or update online plugins, or load existing plugins.
-Existing music and plugin files are left untouched.
+Bloomee opens Local Music. Playback requires an audio file on this device,
+including previously downloaded tracks that are still available. Online
+discovery, streaming, and new music downloads are not available. Existing
+files and playlists are not deleted during an upgrade.
 
-Grant audio access on Android, or select a music folder on desktop. Use the
-scan button in Local Music to refresh the library manually. To build with the
-original online music features, pass `--dart-define=BLOOMEE_ONLINE_MUSIC=true`
-to `flutter run` or `flutter build`.
+Grant audio access on Android, select a music folder on desktop, or import
+files and link folders on iPhone. Use the scan button in Local Music to
+refresh the library manually. App updates can still be checked from Settings.
 
 Local lyrics also work without plugins. Put a UTF-8 `Song.lrc` next to
 `Song.mp3` in a readable music folder, or store lyrics in the audio file's
@@ -63,17 +63,11 @@ an individual audio file copies the audio only, including any lyrics in its tag.
 ## 🚀 Features & Roadmap
 
 - [x] 🚫 **Ad-Free Experience:** Zero interruptions, just pure music.
-- [x] 🦀 **Plugins system:** Secure, auto-updating `.bex` plugin system for endless music sources.
-- [x] 📂 **Local Music:** Play your local offline music seamlessly alongside online streams.
+- [x] 📂 **Local Music:** Play imported music and audio already saved on your device.
 - [x] 🎤 **Karaoke-Style Lyrics:** Time-synced lyrics with manual offset adjustment.
 - [x] 🎛️ **Audio Equalizer:** Built-in Equalizer and customizable Crossfade transitions.
-- [x] 🔄 **Smart Replace:** Auto-recovery finds working streams if a playlist track goes dead.
-- [x] 📊 **Last.fm Scrobbling:** Automatically log your listening history (includes offline caching).
-- [x] 🎮 **Discord Rich Presence:** Show off your current tunes on your Discord profile.
-- [x] 🌍 **Global Charts:** Daily updated charts from installed plugins.
 - [x] 🖥️ **Cross-Platform:** Native media controls and shortcuts for Windows, Linux, and Android.
 - [x] 💾 **Backup & Restore:** Easily export/import your library and settings via JSON or M3U.
-- [x] 🤖 **AI-Based Recommendations:** Get smarter song suggestions (Last.fm/Plugin Based).
 - [x] 🆎 **Multi-Language Support:** Localized app interface for global users *(Implementing more languages..)*
 
 ---

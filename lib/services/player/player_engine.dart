@@ -9,6 +9,7 @@ import 'package:rxdart/rxdart.dart';
 
 import 'music_haptics.dart';
 import 'ios_playback.dart';
+import 'local_playback_uri.dart';
 
 enum EngineState { idle, loading, buffering, ready, completed, error }
 
@@ -100,10 +101,8 @@ class PlayerEngine {
   bool _suppressIdleUntilMediaLoads = false;
 
   Uri? _pendingPreloadUri;
-  Map<String, String>? _pendingPreloadHeaders;
   Uri? _pendingPreloadAnalysis;
   Uri? _preloadedNextUri;
-  Map<String, String>? _preloadedNextHeaders;
   Uri? _preloadedNextAnalysis;
   bool _standbyPreloaded = false;
 
@@ -125,9 +124,7 @@ class PlayerEngine {
   int _hapticsSeekEpoch = 0;
   bool _hapticsSeeking = false;
 
-  /// Last native error message per player. media_kit also reports errors mpv
-  /// recovers from (e.g. a reconnected `tcp:` read), so a diagnostic only
-  /// means "failed" if the player then unloads (idle) on its own.
+  /// Last diagnostic per player. It is terminal only if playback unloads.
   final Map<Player, String> _nativeDiagnostics = {};
   Duration _lastPlaybackPosition = Duration.zero;
 
@@ -225,18 +222,15 @@ class PlayerEngine {
         }
       }
       try {
-        // media_kit enables disk caching by default. In that mode mpv's byte
-        // limit caps packet metadata, not downloaded audio. Bound both time
-        // and in-memory bytes, including the paused standby player.
+        // Keep read-ahead in memory for local playback and the standby player.
         await native.setProperty('cache-on-disk', 'no');
         await native.setProperty('cache', 'auto');
         await native.setProperty('cache-secs', '20');
         await native.setProperty('demuxer-readahead-secs', '20');
         await native.setProperty('demuxer-max-bytes', '${4 * 1024 * 1024}');
         await native.setProperty('demuxer-max-back-bytes', '${1024 * 1024}');
-        await native.setProperty('network-timeout', '15');
-        await native.setProperty('stream-lavf-o',
-            'reconnect=1,reconnect_streamed=1,reconnect_delay_max=5');
+        await native.setProperty('ytdl', 'no');
+        await native.setProperty('load-unsafe-playlists', 'no');
       } catch (error, stack) {
         log('Could not configure native playback buffering',
             name: 'PlayerEngine', error: error, stackTrace: stack);
@@ -496,11 +490,11 @@ class PlayerEngine {
     _musicHaptics.setNextSource(_loopMode == LoopMode.one ? null : source);
   }
 
-  void _setHapticSource(Uri uri, Map<String, String>? headers) {
+  void _setHapticSource(Uri uri) {
     _hapticsPauseRequested = false;
     _hapticsSeeking = false;
     _hapticsSeekEpoch++;
-    _musicHaptics.setSource(uri, headers: headers);
+    _musicHaptics.setSource(uri);
     _syncMusicHaptics();
   }
 
@@ -551,11 +545,13 @@ class PlayerEngine {
   }
 
   Future<EngineResult> openDirect(Uri uri,
-      {Map<String, String>? httpHeaders,
-      Uri? analysisUri,
+      {Uri? analysisUri,
       bool autoPlay = true,
       Duration? initialPosition}) async {
     if (_disposed) return EngineFailure('Engine disposed');
+    if (!isLocalPlaybackUri(uri)) {
+      return EngineFailure('Only local audio files can be played');
+    }
     _switchingTrack = false;
     _lastPlaybackPosition = initialPosition ?? Duration.zero;
     final gen = ++_generation;
@@ -597,7 +593,7 @@ class PlayerEngine {
         _iosOpening = false;
         _hasMedia = true;
         _handleIosPlayback(snapshot);
-        _setHapticSource(analysisUri ?? uri, null);
+        _setHapticSource(analysisUri ?? uri);
         return EngineSuccess();
       }
       await _nativeConfiguration;
@@ -617,9 +613,7 @@ class PlayerEngine {
       if (_disposed || _generation != gen) return EngineCanceled();
       if (Platform.isIOS) await player.setRate(speed);
       if (_disposed || _generation != gen) return EngineCanceled();
-      await player.open(
-          Media(playbackUri.toString(),
-              httpHeaders: httpHeaders, start: initialPosition),
+      await player.open(Media(playbackUri.toString(), start: initialPosition),
           play: autoPlay);
       if (_disposed || _generation != gen) return EngineCanceled();
 
@@ -628,7 +622,7 @@ class PlayerEngine {
       // when it becomes active (after _swapActivePlayer in crossfade paths).
       if (_eqEnabled) await _applyEqualizerToPlayer(_active);
       _deriveState();
-      _setHapticSource(analysisUri ?? uri, httpHeaders);
+      _setHapticSource(analysisUri ?? uri);
       return EngineSuccess();
     } catch (e) {
       if (_generation != gen) return EngineCanceled();
@@ -645,13 +639,10 @@ class PlayerEngine {
     if (_disposed || !_standbyPreloaded || _preloadedNextUri == null) {
       if (_pendingPreloadUri != null) {
         final uri = _pendingPreloadUri!;
-        final headers = _pendingPreloadHeaders;
         final analysis = _pendingPreloadAnalysis;
         _pendingPreloadUri = null;
-        _pendingPreloadHeaders = null;
         _pendingPreloadAnalysis = null;
-        return openDirect(uri,
-            httpHeaders: headers, analysisUri: analysis, autoPlay: autoPlay);
+        return openDirect(uri, analysisUri: analysis, autoPlay: autoPlay);
       }
       return EngineFailure('Not preloaded');
     }
@@ -669,7 +660,6 @@ class PlayerEngine {
     final oldPlayer = _active;
     final newPlayer = _standby;
     final nextUri = _preloadedNextUri!;
-    final nextHeaders = _preloadedNextHeaders;
     final nextAnalysis = _preloadedNextAnalysis;
 
     try {
@@ -685,11 +675,9 @@ class PlayerEngine {
         try {
           await newPlayer.play();
         } catch (e) {
-          log('Socket dropped while idle on standby. Executing fallback re-open.',
-              name: 'PlayerEngine');
+          log('Standby file closed. Reopening it.', name: 'PlayerEngine');
           await newPlayer.open(
-              Media((_iosAccess[newPlayer]?.uri ?? nextUri).toString(),
-                  httpHeaders: nextHeaders),
+              Media((_iosAccess[newPlayer]?.uri ?? nextUri).toString()),
               play: true);
         }
       }
@@ -701,7 +689,7 @@ class PlayerEngine {
       _hasMedia = true;
 
       _swapActivePlayer();
-      _setHapticSource(nextAnalysis ?? nextUri, nextHeaders);
+      _setHapticSource(nextAnalysis ?? nextUri);
       // FIX M-09: Apply EQ to the newly active player after swap.
       if (_eqEnabled) await _applyEqualizerToPlayer(_active);
 
@@ -722,13 +710,10 @@ class PlayerEngine {
     if (!_standbyPreloaded) {
       if (_pendingPreloadUri != null) {
         final uri = _pendingPreloadUri!;
-        final headers = _pendingPreloadHeaders;
         final analysis = _pendingPreloadAnalysis;
         _pendingPreloadUri = null;
-        _pendingPreloadHeaders = null;
         _pendingPreloadAnalysis = null;
-        return openDirect(uri,
-            httpHeaders: headers, analysisUri: analysis, autoPlay: true);
+        return openDirect(uri, analysisUri: analysis);
       }
       return EngineFailure('Not preloaded');
     }
@@ -749,7 +734,6 @@ class PlayerEngine {
     final newPlayer = _standby;
     final oldStartVol = _aIsActive ? _playerAVolume : _playerBVolume;
     final nextUri = _preloadedNextUri!;
-    final nextHeaders = _preloadedNextHeaders;
     final nextAnalysis = _preloadedNextAnalysis;
 
     try {
@@ -757,11 +741,9 @@ class PlayerEngine {
       try {
         await newPlayer.play();
       } catch (e) {
-        log('Socket dropped while idle on standby. Executing fallback re-open.',
-            name: 'PlayerEngine');
+        log('Standby file closed. Reopening it.', name: 'PlayerEngine');
         await newPlayer.open(
-            Media((_iosAccess[newPlayer]?.uri ?? nextUri).toString(),
-                httpHeaders: nextHeaders),
+            Media((_iosAccess[newPlayer]?.uri ?? nextUri).toString()),
             play: true);
       }
 
@@ -775,7 +757,7 @@ class PlayerEngine {
       _hasMedia = true;
 
       _swapActivePlayer();
-      _setHapticSource(nextAnalysis ?? nextUri, nextHeaders);
+      _setHapticSource(nextAnalysis ?? nextUri);
       // FIX M-09: Apply EQ to the new active player immediately after swap.
       if (_eqEnabled) await _applyEqualizerToPlayer(_active);
 
@@ -793,10 +775,10 @@ class PlayerEngine {
 
           if (_pendingPreloadUri != null) {
             final uri = _pendingPreloadUri!;
-            final headers = _pendingPreloadHeaders;
+            final analysis = _pendingPreloadAnalysis;
             _pendingPreloadUri = null;
-            _pendingPreloadHeaders = null;
-            preloadNext(uri, httpHeaders: headers);
+            _pendingPreloadAnalysis = null;
+            preloadNext(uri, analysisUri: analysis);
           }
         }
       });
@@ -863,10 +845,8 @@ class PlayerEngine {
     _hasMedia = false;
     _standbyPreloaded = false;
     _preloadedNextUri = null;
-    _preloadedNextHeaders = null;
     _preloadedNextAnalysis = null;
     _pendingPreloadUri = null;
-    _pendingPreloadHeaders = null;
     _pendingPreloadAnalysis = null;
 
     if (!keepLoadingState) _suppressIdleUntilMediaLoads = false;
@@ -971,9 +951,8 @@ class PlayerEngine {
         [_playerA.setPlaylistMode(mpvMode), _playerB.setPlaylistMode(mpvMode)]);
   }
 
-  Future<bool> preloadNext(Uri uri,
-      {Map<String, String>? httpHeaders, Uri? analysisUri}) async {
-    if (_disposed) return false;
+  Future<bool> preloadNext(Uri uri, {Uri? analysisUri}) async {
+    if (_disposed || !isLocalPlaybackUri(uri)) return false;
     if (Platform.isIOS && (_iosPlayback != null || IosPlayback.handles(uri))) {
       await clearPreload();
       return false;
@@ -981,17 +960,14 @@ class PlayerEngine {
     final preload = ++_preloadGeneration;
     if (_standbyPreloaded &&
         _preloadedNextUri == uri &&
-        _preloadedNextAnalysis == analysisUri &&
-        _preloadedNextHeaders == httpHeaders) {
+        _preloadedNextAnalysis == analysisUri) {
       return true;
     }
 
     if (_isTransitioning) {
       _pendingPreloadUri = uri;
-      _pendingPreloadHeaders = httpHeaders;
       _pendingPreloadAnalysis = analysisUri;
       _preloadedNextUri = uri;
-      _preloadedNextHeaders = httpHeaders;
       _preloadedNextAnalysis = analysisUri;
       return true;
     }
@@ -1021,15 +997,12 @@ class PlayerEngine {
       if (_disposed || preload != _preloadGeneration) return false;
       if (Platform.isIOS) await player.setRate(speed);
       if (_disposed || preload != _preloadGeneration) return false;
-      await player.open(Media(playbackUri.toString(), httpHeaders: httpHeaders),
-          play: false);
+      await player.open(Media(playbackUri.toString()), play: false);
       if (_disposed || preload != _preloadGeneration) return false;
       _preloadedNextUri = uri;
-      _preloadedNextHeaders = httpHeaders;
       _preloadedNextAnalysis = analysisUri;
       _standbyPreloaded = true;
       _pendingPreloadUri = null;
-      _pendingPreloadHeaders = null;
       _pendingPreloadAnalysis = null;
       log('Preloaded next track: $uri', name: 'PlayerEngine');
       return true;
@@ -1037,7 +1010,6 @@ class PlayerEngine {
       if (_disposed || preload != _preloadGeneration) return false;
       log('Preload failed: $e', name: 'PlayerEngine');
       _preloadedNextUri = null;
-      _preloadedNextHeaders = null;
       _preloadedNextAnalysis = null;
       _standbyPreloaded = false;
       if (_iosAccess.containsKey(player)) await _stopPlayer(player);
@@ -1050,11 +1022,9 @@ class PlayerEngine {
   Future<void> clearPreload() async {
     ++_preloadGeneration;
     _preloadedNextUri = null;
-    _preloadedNextHeaders = null;
     _preloadedNextAnalysis = null;
     _standbyPreloaded = false;
     _pendingPreloadUri = null;
-    _pendingPreloadHeaders = null;
     _pendingPreloadAnalysis = null;
     if (!_isTransitioning) await _stopPlayer(_standby);
   }

@@ -281,7 +281,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsPlayer => '播放器设置';
 
   @override
-  String get settingsPlayerSubtitle => '串流音质、自动播放等。';
+  String get settingsPlayerSubtitle => '交叉淡入淡出、均衡器和音乐触感。';
 
   @override
   String get settingsPluginDefaults => '插件默认项';
@@ -2388,7 +2388,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get hapticsEnabledSubtitle => '在设备本地分析音频文件，驱动马达随音乐实时震动。';
 
   @override
-  String get hapticsLocalOnlyNotice => '当前仅支持本地音频文件，在线播放时自动跳过。';
+  String get hapticsLocalOnlyNotice => '适用于本地音频文件。';
 
   @override
   String get hapticsStatusAnalyzing => '正在分析当前曲目...';
@@ -2397,7 +2397,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get hapticsStatusIdle => '播放本地曲目后将自动同步触感反馈。';
 
   @override
-  String get hapticsStatusUnsupported => '当前为在线曲目，播放本地音频时自动启用触感。';
+  String get hapticsStatusUnsupported => '当前音频文件无法进行触感分析。';
 
   @override
   String get hapticsStatusError => '无法解析当前音频文件的触感信息。';

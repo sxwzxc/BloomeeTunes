@@ -303,7 +303,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get settingsPlayerSubtitle =>
-      'Calidad de audio, reproducción automática y otras opciones';
+      'Fundido, ecualizador y háptica musical.';
 
   @override
   String get settingsPluginDefaults => 'Complementos predeterminados';
@@ -2567,7 +2567,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get hapticsLocalOnlyNotice =>
-      'Funciona con archivos locales; las transmisiones en línea se omiten.';
+      'Funciona con archivos de audio locales.';
 
   @override
   String get hapticsStatusAnalyzing => 'Analizando pista actual...';
@@ -2578,7 +2578,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get hapticsStatusUnsupported =>
-      'Transmisión en línea activa; la háptica funciona con archivos locales.';
+      'No se puede analizar este archivo de audio para la háptica.';
 
   @override
   String get hapticsStatusError =>

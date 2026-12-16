@@ -4,7 +4,6 @@ import 'dart:async';
 import 'package:Bloomee/core/models/exported.dart';
 import 'package:Bloomee/core/models/media_playlist_model.dart';
 import 'package:Bloomee/services/db/dao/playlist_dao.dart';
-import 'package:Bloomee/services/meta_resolver/smart_track_replacement_service.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:palette_generator/palette_generator.dart';
@@ -33,12 +32,7 @@ class CurrentPlaylistCubit extends Cubit<CurrentPlaylistState> {
     required PlaylistDAO playlistDao,
   })  : _playlist = playlist,
         _playlistDao = playlistDao,
-        super(const CurrentPlaylistInitial()) {
-    _replacementSub =
-        SmartTrackReplacementService.applied.listen(_applyReplacement);
-  }
-
-  late final StreamSubscription<TrackReplacement> _replacementSub;
+        super(const CurrentPlaylistInitial());
 
   /// Load a playlist by [playlistName] and emit the loaded state.
   ///
@@ -279,35 +273,6 @@ class CurrentPlaylistCubit extends Cubit<CurrentPlaylistState> {
     if (_playlist == null || _playlistId == null) return;
     await _playlistDao.reorderTrack(_playlistId!, oldIndex, newIndex);
     await openPlaylist(_playlist!.title);
-  }
-
-  /// Mirrors a Smart Replace already written to the DB: [original] becomes
-  /// [replacement] in place, or is dropped if [replacement] is already in
-  /// the playlist (as the DB did).
-  void _applyReplacement(TrackReplacement r) {
-    final key = _openedStorageKey;
-    if (_playlist == null || key == null || !r.playlists.contains(key)) return;
-    final tracks = state.playlist.tracks;
-    final at = tracks.indexWhere((t) => t.id == r.original.id);
-    if (at == -1) return;
-
-    final updated = [...tracks];
-    var total = state.totalTracks;
-    if (tracks.any((t) => t.id == r.replacement.id)) {
-      updated.removeAt(at);
-      _loadedCount = updated.length;
-      total = (total - 1).clamp(0, 1 << 30);
-    } else {
-      updated[at] = r.replacement;
-    }
-    _playlist = _playlist!.copyWith(tracks: updated);
-    emit(state.copyWith(playlist: _playlist, totalTracks: total));
-  }
-
-  @override
-  Future<void> close() async {
-    await _replacementSub.cancel();
-    return super.close();
   }
 
   /// Returns the name of the currently loaded playlist, or null if none.

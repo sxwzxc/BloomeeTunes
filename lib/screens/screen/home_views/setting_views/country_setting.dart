@@ -35,7 +35,7 @@ class CountrySettings extends StatelessWidget {
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: Text(
-          l10n.countrySettingTitle,
+          l10n.countrySettingLanguageLabel,
           style: const TextStyle(
             color: Default_Theme.primaryColor1,
             fontSize: 20,
@@ -44,10 +44,7 @@ class CountrySettings extends StatelessWidget {
         ),
       ),
       body: BlocBuilder<SettingsCubit, SettingsState>(
-        buildWhen: (prev, curr) =>
-            prev.countryCode != curr.countryCode ||
-            prev.autoGetCountry != curr.autoGetCountry ||
-            prev.languageCode != curr.languageCode,
+        buildWhen: (prev, curr) => prev.languageCode != curr.languageCode,
         builder: (context, state) {
           final currentLanguageCode =
               localeForLanguageCode(state.languageCode)?.toString() ?? '';
@@ -58,19 +55,10 @@ class CountrySettings extends StatelessWidget {
               )
               .label;
 
-          // Build country name from current code
-          final currentCountryName = countries.entries
-              .firstWhere(
-                (e) => e.value == state.countryCode,
-                orElse: () => const MapEntry('Unknown', ''),
-              )
-              .key;
-
           return ListView(
             padding:
                 settingsPagePadding(context, minHorizontal: 16, vertical: 8),
             children: [
-              SettingSectionHeader(label: l10n.settingsLanguageCountry),
               SettingCard(
                 children: [
                   SettingDropdownTile<String>(
@@ -82,33 +70,6 @@ class CountrySettings extends StatelessWidget {
                     onChanged: (newValue) {
                       if (newValue != null) {
                         context.read<SettingsCubit>().setLanguageCode(newValue);
-                      }
-                    },
-                  ),
-                  const SettingDivider(),
-                  SettingToggleTile(
-                    icon: MingCute.location_line,
-                    title: l10n.countrySettingAutoDetect,
-                    subtitle: l10n.countrySettingAutoDetectSubtitle,
-                    value: state.autoGetCountry,
-                    onChanged: (value) =>
-                        context.read<SettingsCubit>().setAutoGetCountry(value),
-                  ),
-                  const SettingDivider(),
-                  SettingDropdownTile<String>(
-                    icon: MingCute.globe_line,
-                    title: l10n.countrySettingCountryLabel,
-                    subtitle: currentCountryName,
-                    value: state.countryCode,
-                    items: countries.entries
-                        .map((e) => SettingDropdownItem<String>(
-                              value: e.value,
-                              label: e.key,
-                            ))
-                        .toList(),
-                    onChanged: (newValue) {
-                      if (newValue != null) {
-                        context.read<SettingsCubit>().setCountryCode(newValue);
                       }
                     },
                   ),

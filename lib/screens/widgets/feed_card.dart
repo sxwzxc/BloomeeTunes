@@ -221,11 +221,8 @@ class HomeFeedCard extends StatelessWidget {
           child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 220),
             switchInCurve: Curves.easeOut,
-            switchOutCurve: Curves.easeIn,
-            layoutBuilder: (current, previous) => Stack(
-              alignment: Alignment.topCenter,
-              children: [...previous, if (current != null) current],
-            ),
+            // Only the current announcement may be visible or dismissible.
+            layoutBuilder: (current, _) => current ?? const SizedBox.shrink(),
             child: item == null
                 ? const SizedBox(key: ValueKey(null), width: double.infinity)
                 : Padding(

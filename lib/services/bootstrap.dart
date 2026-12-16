@@ -1,11 +1,7 @@
 import 'dart:developer';
 import 'dart:io' show Platform;
 
-import 'package:Bloomee/core/constants/app_features.dart';
 import 'package:Bloomee/core/di/service_locator.dart';
-import 'package:Bloomee/services/db/dao/settings_dao.dart';
-import 'package:Bloomee/services/plugin_bootstrap_service.dart';
-import 'package:Bloomee/services/onboarding_service.dart';
 import 'package:Bloomee/services/rust_library.dart';
 import 'package:Bloomee/src/rust/frb_generated.dart';
 import 'package:Bloomee/services/db/db_provider.dart';
@@ -17,7 +13,7 @@ import 'package:path_provider/path_provider.dart';
 /// - Initialize platform path constants.
 /// - Open the Isar database via [DBProvider].
 /// - Schedule periodic DB maintenance tasks.
-/// - Wire the [ServiceLocator] and initialize plugins when enabled.
+/// - Wire the [ServiceLocator] for the local library and backups.
 Future<void> bootstrapApp() async {
   // Initialize flutter_rust_bridge before any Rust API call.
   await RustLib.init(
@@ -39,41 +35,5 @@ Future<void> bootstrapApp() async {
     await ServiceLocator.backupRepository.cleanInterruptedWork();
   } catch (error) {
     log('Backup staging cleanup skipped', error: error, name: 'Bootstrap');
-  }
-
-  // Local mode still needs the Rust library for audio metadata and scanning.
-  if (!onlineMusicEnabled) return;
-
-  try {
-    await PluginBootstrapService.ensureHostedRepositoriesPresent(
-      repositoryService: ServiceLocator.pluginRepositoryService,
-    );
-  } catch (e) {
-    log('Hosted repository reconciliation skipped',
-        error: e, name: 'Bootstrap');
-  }
-
-  // Initialize plugin system:
-  //   Creates Rust PluginManager → connects event bus →
-  //   preloads storage from Isar → starts storage event handler.
-  try {
-    await ServiceLocator.initializePluginSystem();
-    log('Plugin system initialized successfully', name: 'Bootstrap');
-  } catch (e, stack) {
-    // Plugin system failure is non-fatal — the app can still run
-    // with degraded functionality (no plugin content).
-    log('Plugin system initialization failed (non-fatal)',
-        error: e, stackTrace: stack, name: 'Bootstrap');
-  }
-
-  // Pre-load the plugin-bootstrap done-flag so that _MyAppState can check
-  // it synchronously in initState() without an async call.
-  try {
-    final settingsDao = SettingsDAO(DBProvider.db);
-    await OnboardingService.checkAndCacheDone(settingsDao);
-    await PluginBootstrapService.checkAndCacheDone(settingsDao);
-  } catch (e) {
-    log('Could not load bootstrap flag (will re-run bootstrap)',
-        error: e, name: 'Bootstrap');
   }
 }

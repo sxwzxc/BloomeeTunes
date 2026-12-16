@@ -2,22 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icons_plus/icons_plus.dart';
-import 'package:share_plus/share_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import 'package:Bloomee/blocs/add_to_playlist/cubit/add_to_playlist_cubit.dart';
-import 'package:Bloomee/blocs/downloader/cubit/downloader_cubit.dart';
 import 'package:Bloomee/blocs/library/cubit/library_items_cubit.dart';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
-import 'package:Bloomee/core/constants/app_features.dart';
 import 'package:Bloomee/core/constants/route_paths.dart';
 import 'package:Bloomee/core/models/exported.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/screens/widgets/snackbar.dart';
-import 'package:Bloomee/screens/widgets/smart_replace_dialog.dart';
 import 'package:Bloomee/screens/widgets/song_tile.dart';
-import 'package:Bloomee/services/song_metadata_refresh_service.dart';
 
 void showMoreBottomSheet(
   BuildContext context,
@@ -32,7 +26,6 @@ void showMoreBottomSheet(
   final playerCubit = context.read<BloomeePlayerCubit>();
   final libraryCubit = context.read<LibraryItemsCubit>();
   final playlistCubit = context.read<AddToPlaylistCubit>();
-  final downloaderCubit = context.read<DownloaderCubit>();
 
   showModalBottomSheet(
     context: context,
@@ -52,7 +45,6 @@ void showMoreBottomSheet(
           BlocProvider.value(value: playerCubit),
           BlocProvider.value(value: libraryCubit),
           BlocProvider.value(value: playlistCubit),
-          BlocProvider.value(value: downloaderCubit),
         ],
         child: _TrackOptionsBottomSheet(
           song: song,
@@ -62,7 +54,6 @@ void showMoreBottomSheet(
           showPlayNext: showPlayNext,
           onDelete: onDelete,
           deleteLabel: deleteLabel,
-          parentContext: context,
         ),
       );
     },
@@ -77,7 +68,6 @@ class _TrackOptionsBottomSheet extends StatelessWidget {
   final bool showPlayNext;
   final VoidCallback? onDelete;
   final String? deleteLabel;
-  final BuildContext parentContext;
 
   const _TrackOptionsBottomSheet({
     required this.song,
@@ -85,7 +75,6 @@ class _TrackOptionsBottomSheet extends StatelessWidget {
     required this.showSinglePlay,
     required this.showAddToQueue,
     required this.showPlayNext,
-    required this.parentContext,
     this.onDelete,
     this.deleteLabel,
   });
@@ -211,105 +200,6 @@ class _TrackOptionsBottomSheet extends StatelessWidget {
                           ctx.read<AddToPlaylistCubit>().setTrack(song);
                           Navigator.pop(ctx);
                           router.pushNamed(RoutePaths.addToPlaylistScreen);
-                        },
-                      ),
-                      if (onlineMusicEnabled) ...[
-                        _CompactTile(
-                          icon: MingCute.search_2_line,
-                          title: l10n.menuSmartReplace,
-                          onTap: (ctx) {
-                            Navigator.pop(ctx);
-                            showSmartReplaceDialog(parentContext, song);
-                          },
-                        ),
-
-                        // FIX: Moved Metadata Refresh here to blend flawlessly into the UI
-                        _CompactTile(
-                          icon: MingCute.refresh_3_line,
-                          title: l10n.songInfoUpdateMetadata,
-                          onTap: (ctx) async {
-                            final player =
-                                ctx.read<BloomeePlayerCubit>().bloomeePlayer;
-                            Navigator.pop(ctx);
-
-                            final result =
-                                await SongMetadataRefreshService.refreshTrack(
-                              song,
-                              player: player,
-                            );
-
-                            if (result.isSuccess) {
-                              SnackbarService.showMessage(
-                                  l10n.songInfoMetadataUpdated);
-                            } else if (result.status ==
-                                    SongMetadataRefreshStatus
-                                        .pluginUnavailable ||
-                                result.status ==
-                                    SongMetadataRefreshStatus.invalidMediaId) {
-                              SnackbarService.showMessage(
-                                  l10n.songInfoMetadataUnavailable);
-                            } else {
-                              SnackbarService.showMessage(
-                                  l10n.songInfoMetadataUpdateFailed);
-                            }
-                          },
-                        ),
-
-                        const SizedBox(height: 8),
-                        BlocBuilder<DownloaderCubit, DownloaderState>(
-                          builder: (ctx, state) {
-                            final isDownloaded = ctx
-                                .read<DownloaderCubit>()
-                                .isDownloaded(song.id);
-                            return _CompactTile(
-                              icon: isDownloaded
-                                  ? Icons.offline_pin_rounded
-                                  : MingCute.download_2_line,
-                              title: isDownloaded
-                                  ? l10n.menuAvailableOffline
-                                  : l10n.menuDownload,
-                              iconColor: isDownloaded ? Colors.green : null,
-                              onTap: (sheetCtx) {
-                                if (!isDownloaded) {
-                                  sheetCtx
-                                      .read<DownloaderCubit>()
-                                      .downloadSong(song);
-                                }
-                                Navigator.pop(sheetCtx);
-                              },
-                            );
-                          },
-                        ),
-                      ],
-                      _CompactTile(
-                        icon: MingCute.share_forward_line,
-                        title: l10n.menuShare,
-                        onTap: (ctx) {
-                          Navigator.pop(ctx);
-                          SnackbarService.showMessage(
-                              l10n.menuSharePreparing(song.title));
-                          if (song.url?.isNotEmpty ?? false) {
-                            SharePlus.instance.share(
-                              ShareParams(text: song.url!, subject: song.title),
-                            );
-                          }
-                        },
-                      ),
-                      _CompactTile(
-                        icon: MingCute.external_link_line,
-                        title: l10n.menuOpenOriginalLink,
-                        onTap: (ctx) async {
-                          Navigator.pop(ctx);
-                          if (song.url?.isEmpty ?? true) return;
-                          try {
-                            await launchUrl(
-                              Uri.parse(song.url!),
-                              mode: LaunchMode.externalApplication,
-                            );
-                          } catch (_) {
-                            SnackbarService.showMessage(
-                                l10n.menuOpenLinkFailed);
-                          }
                         },
                       ),
                       if (showDelete) ...[

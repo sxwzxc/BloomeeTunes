@@ -1,17 +1,8 @@
 // ignore_for_file: public_member_api_docs, sort_constructors_first
 import 'dart:io';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 
 // Helpers
-bool _isValidNetworkUrl(String? url) {
-  if (url == null || url.trim().isEmpty) return false;
-  final parsed = Uri.tryParse(url.trim());
-  return parsed != null &&
-      (parsed.scheme == 'http' || parsed.scheme == 'https') &&
-      parsed.host.isNotEmpty;
-}
 
 File? _resolveLocalImageFile(String? url) {
   if (url == null || url.trim().isEmpty) return null;
@@ -21,6 +12,7 @@ File? _resolveLocalImageFile(String? url) {
 
   String? path;
   if (parsed != null && parsed.scheme == 'file') {
+    if (parsed.host.isNotEmpty) return null;
     try {
       path = parsed.toFilePath(windows: Platform.isWindows);
     } catch (_) {
@@ -41,7 +33,10 @@ File? _resolveLocalImageFile(String? url) {
     path = trimmed;
   }
 
-  if (path == null || path.isEmpty) return null;
+  if (path == null ||
+      path.isEmpty ||
+      path.startsWith(r'\\') ||
+      path.startsWith('//')) return null;
 
   // This runs during build, so avoid hitting the disk on every rebuild.
   // Only hits are cached: a missing file may appear later (e.g. a finished
@@ -59,13 +54,6 @@ final Set<String> _existingLocalPaths = <String>{};
 Widget _placeholderImage(String placeholderPath, BoxFit fit) {
   return Image(
     image: AssetImage(placeholderPath),
-    fit: fit,
-  );
-}
-
-Widget _lazyLoadingPlaceholder(BoxFit fit) {
-  return Image(
-    image: const AssetImage("assets/icons/lazy_loading.png"),
     fit: fit,
   );
 }
@@ -95,20 +83,9 @@ ImageProvider<Object> getImageProviderSync(
   String? fallbackUrl,
   String placeholderUrl = "assets/icons/bloomee_new_logo_c.png",
 }) {
-  final primaryFile = _resolveLocalImageFile(imageUrl);
-  if (primaryFile != null) return FileImage(primaryFile);
-
-  final fallbackFile = _resolveLocalImageFile(fallbackUrl);
-  if (fallbackFile != null && !_isValidNetworkUrl(imageUrl)) {
-    return FileImage(fallbackFile);
-  }
-
-  if (_isValidNetworkUrl(imageUrl)) {
-    return CachedNetworkImageProvider(imageUrl!.trim());
-  }
-  if (_isValidNetworkUrl(fallbackUrl)) {
-    return CachedNetworkImageProvider(fallbackUrl!.trim());
-  }
+  final file =
+      _resolveLocalImageFile(imageUrl) ?? _resolveLocalImageFile(fallbackUrl);
+  if (file != null) return FileImage(file);
 
   return AssetImage(placeholderUrl);
 }
@@ -169,8 +146,6 @@ class LoadImageCached extends StatefulWidget {
 }
 
 class _LoadImageCachedState extends State<LoadImageCached> {
-  static final Set<String> _failedImageUrls = <String>{};
-
   /// Compute memCacheWidth based on explicit width + device pixel ratio
   /// for efficient memory usage while maintaining sharpness.
   int? get _memCacheWidth {
@@ -200,92 +175,17 @@ class _LoadImageCachedState extends State<LoadImageCached> {
   }
 
   Widget _buildImageContent() {
-    // ── 1. Try local file (primary) ──
-    final primaryFile = _resolveLocalImageFile(widget.imageUrl);
-    if (primaryFile != null) {
-      return _buildLocalFileImage(
-        file: primaryFile,
-        placeholderPath: widget.placeholderUrl,
-        cacheWidth: _memCacheWidth,
-        fit: widget.fit,
-        width: widget.width,
-        height: widget.height,
-      );
-    }
-
-    // ── 2. Try local file (fallback) when primary is not a valid network URL ──
-    final fallbackFile = _resolveLocalImageFile(widget.fallbackUrl);
-    if (!_isValidNetworkUrl(widget.imageUrl) && fallbackFile != null) {
-      return _buildLocalFileImage(
-        file: fallbackFile,
-        placeholderPath: widget.placeholderUrl,
-        cacheWidth: _memCacheWidth,
-        fit: widget.fit,
-        width: widget.width,
-        height: widget.height,
-      );
-    }
-
-    // ── 3. Resolve network URLs ──
-    final hasPrimary = _isValidNetworkUrl(widget.imageUrl);
-    final hasFallback = _isValidNetworkUrl(widget.fallbackUrl);
-
-    if (!hasPrimary && !hasFallback) {
+    final file = _resolveLocalImageFile(widget.imageUrl) ??
+        _resolveLocalImageFile(widget.fallbackUrl);
+    if (file == null)
       return _placeholderImage(widget.placeholderUrl, widget.fit);
-    }
-
-    final primaryUrl = hasPrimary ? widget.imageUrl : widget.fallbackUrl!;
-    final fallbackUrl = hasPrimary && hasFallback ? widget.fallbackUrl : null;
-
-    // Both already known to fail — skip network entirely
-    if (_failedImageUrls.contains(primaryUrl) &&
-        (fallbackUrl == null || _failedImageUrls.contains(fallbackUrl))) {
-      return _placeholderImage(widget.placeholderUrl, widget.fit);
-    }
-
-    // ── 4. Primary network image ──
-    return CachedNetworkImage(
-      imageUrl: primaryUrl,
+    return _buildLocalFileImage(
+      file: file,
+      placeholderPath: widget.placeholderUrl,
+      cacheWidth: _memCacheWidth,
+      fit: widget.fit,
       width: widget.width,
       height: widget.height,
-      memCacheWidth: _memCacheWidth,
-      placeholder: (context, url) => _lazyLoadingPlaceholder(widget.fit),
-      errorWidget: (context, url, error) {
-        _failedImageUrls.add(url);
-
-        // Try local fallback file
-        if (fallbackFile != null) {
-          return _buildLocalFileImage(
-            file: fallbackFile,
-            placeholderPath: widget.placeholderUrl,
-            cacheWidth: _memCacheWidth,
-            fit: widget.fit,
-            width: widget.width,
-            height: widget.height,
-          );
-        }
-
-        // Try network fallback
-        if (fallbackUrl == null || _failedImageUrls.contains(fallbackUrl)) {
-          return _placeholderImage(widget.placeholderUrl, widget.fit);
-        }
-
-        return CachedNetworkImage(
-          imageUrl: fallbackUrl,
-          width: widget.width,
-          height: widget.height,
-          memCacheWidth: _memCacheWidth,
-          placeholder: (context, url) => _lazyLoadingPlaceholder(widget.fit),
-          errorWidget: (context, url, error) {
-            _failedImageUrls.add(url);
-            return _placeholderImage(widget.placeholderUrl, widget.fit);
-          },
-          fadeInDuration: const Duration(milliseconds: 300),
-          fit: widget.fit,
-        );
-      },
-      fadeInDuration: const Duration(milliseconds: 300),
-      fit: widget.fit,
     );
   }
 }
@@ -295,19 +195,5 @@ Future<ImageProvider> getImageProvider(
   String imageUrl, {
   String placeholderUrl = "assets/icons/bloomee_new_logo_c.png",
 }) async {
-  final localFile = _resolveLocalImageFile(imageUrl);
-  if (localFile != null) return FileImage(localFile);
-
-  final parsed = Uri.tryParse(imageUrl);
-  if (parsed != null &&
-      (parsed.scheme == 'http' || parsed.scheme == 'https') &&
-      parsed.host.isNotEmpty) {
-    final response = await http.head(parsed);
-    if (response.statusCode == 200) {
-      return CachedNetworkImageProvider(imageUrl);
-    } else {
-      return AssetImage(placeholderUrl);
-    }
-  }
-  return AssetImage(placeholderUrl);
+  return getImageProviderSync(imageUrl, placeholderUrl: placeholderUrl);
 }

@@ -21,7 +21,6 @@ class MainActivity : AudioServiceActivity() {
     private val main = Handler(Looper.getMainLooper())
     private var channel: MethodChannel? = null
     private val errors = ConcurrentLinkedQueue<String>()
-    private val sharedTexts = ConcurrentLinkedQueue<String>()
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -49,11 +48,6 @@ class MainActivity : AudioServiceActivity() {
         channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ls.bloomee/imports")
         channel!!.setMethodCallHandler { call, result ->
             when (call.method) {
-                "texts" -> {
-                    val messages = mutableListOf<String>()
-                    while (true) { messages.add(sharedTexts.poll() ?: break) }
-                    result.success(messages)
-                }
                 "errors" -> {
                     val messages = mutableListOf<String>()
                     while (true) { messages.add(errors.poll() ?: break) }
@@ -89,11 +83,6 @@ class MainActivity : AudioServiceActivity() {
         receive(intent)
     }
 
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        if (!downloadStorage.onActivityResult(requestCode, resultCode, data)) {
-            super.onActivityResult(requestCode, resultCode, data)
-        }
-    }
 
     @Suppress("DEPRECATION")
     private fun receive(intent: Intent?) {
@@ -105,12 +94,6 @@ class MainActivity : AudioServiceActivity() {
             Intent.ACTION_SEND -> listOfNotNull(intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM))
             Intent.ACTION_SEND_MULTIPLE -> intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM) ?: emptyList()
             else -> emptyList()
-        }
-        if (uris.isEmpty() && intent.action == Intent.ACTION_SEND) {
-            intent.getStringExtra(Intent.EXTRA_TEXT)?.let {
-                sharedTexts.add(it)
-                channel?.invokeMethod("available", null)
-            }
         }
         for (uri in uris) {
             if (uri.scheme != "content" && uri.scheme != "file") continue

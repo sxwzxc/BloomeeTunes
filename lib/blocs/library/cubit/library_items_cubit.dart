@@ -305,10 +305,22 @@ class LibraryItemsCubit extends Cubit<LibraryItemsState> {
   /// Called after a drag-and-drop reorder. [oldIndex] and [newIndex] are
   /// positions within the displayed (filtered) list.
   Future<void> reorderLibrary(int oldIndex, int newIndex) async {
-    final current = List<PlaylistItemProperties>.from(state.playlists);
+    final local = state.playlists
+        .where((item) => item.type == PlaylistType.userPlaylist)
+        .toList();
+    if (oldIndex < 0 ||
+        oldIndex >= local.length ||
+        newIndex < 0 ||
+        newIndex > local.length) return;
     if (oldIndex < newIndex) newIndex -= 1;
-    final item = current.removeAt(oldIndex);
-    current.insert(newIndex, item);
+    final item = local.removeAt(oldIndex);
+    local.insert(newIndex, item);
+    // Legacy online collections are hidden, but their stored order is kept.
+    var index = 0;
+    final current = [
+      for (final playlist in state.playlists)
+        playlist.type == PlaylistType.userPlaylist ? local[index++] : playlist,
+    ];
     // Optimistic UI update.
     emit(state.copyWith(playlists: current));
     // Persist new order.

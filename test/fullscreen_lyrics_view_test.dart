@@ -1,7 +1,6 @@
 import 'package:Bloomee/blocs/lyrics/lyrics_cubit.dart';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/blocs/mini_player/mini_player_cubit.dart';
-import 'package:Bloomee/core/constants/app_features.dart';
 import 'package:Bloomee/core/models/lyrics_models.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
@@ -277,7 +276,7 @@ void main() {
     expect(find.text('Search Custom Lyrics'), findsNothing);
     expect(find.byType(CircularProgressIndicator), findsNothing);
     await tester.pumpWidget(const SizedBox());
-  }, skip: onlineMusicEnabled);
+  });
 
   testWidgets(
       'empty timed data falls back to selectable plain lyrics on narrow windows',

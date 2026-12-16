@@ -285,7 +285,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingsPlayer => '플레이어 설정';
 
   @override
-  String get settingsPlayerSubtitle => '스트리밍 품질, 자동 재생 등';
+  String get settingsPlayerSubtitle => '크로스페이드, 이퀄라이저 및 음악 햅틱.';
 
   @override
   String get settingsPluginDefaults => '기본 플러그인';
@@ -2406,7 +2406,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get hapticsEnabledSubtitle => '기기에서 로컬 오디오를 분석해 리니어 모터를 실시간 동기화합니다.';
 
   @override
-  String get hapticsLocalOnlyNotice => '로컬 오디오 파일에서 작동하며 온라인 스트림은 건너뜁니다.';
+  String get hapticsLocalOnlyNotice => '로컬 오디오 파일에서 작동합니다.';
 
   @override
   String get hapticsStatusAnalyzing => '현재 트랙 분석 중...';
@@ -2415,7 +2415,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get hapticsStatusIdle => '로컬 트랙을 재생하면 햅틱 피드백이 동기화됩니다.';
 
   @override
-  String get hapticsStatusUnsupported => '온라인 스트림 재생 중입니다. 로컬 파일에서 활성화됩니다.';
+  String get hapticsStatusUnsupported => '이 오디오 파일은 햅틱 분석을 할 수 없습니다.';
 
   @override
   String get hapticsStatusError => '햅틱용으로 이 오디오 파일을 디코딩할 수 없습니다.';

@@ -8,14 +8,13 @@ class IncomingBackupService {
   static const _channel = MethodChannel('ls.bloomee/imports');
   final Future<void> Function(String) onFile;
   final void Function(String) onError;
-  final Future<void> Function(String)? onText;
   final bool enabled;
   bool _draining = false;
   bool _again = false;
   bool _disposed = false;
 
   IncomingBackupService(
-      {required this.onFile, required this.onError, this.onText, bool? enabled})
+      {required this.onFile, required this.onError, bool? enabled})
       : enabled = enabled ?? Platform.isAndroid;
 
   Future<void> start() async {
@@ -38,10 +37,6 @@ class IncomingBackupService {
         final errors = await _channel.invokeListMethod<String>('errors') ?? [];
         for (final error in errors) {
           onError(error);
-        }
-        final texts = await _channel.invokeListMethod<String>('texts') ?? [];
-        for (final text in texts) {
-          if (!_disposed && onText != null) await onText!(text);
         }
         final paths = await _channel.invokeListMethod<String>('pending') ?? [];
         for (final path in paths) {

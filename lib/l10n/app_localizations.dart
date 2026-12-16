@@ -633,7 +633,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsPlayerSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Stream quality, Auto Play, etc.'**
+  /// **'Crossfade, equalizer, and music haptics.'**
   String get settingsPlayerSubtitle;
 
   /// No description provided for @settingsPluginDefaults.
@@ -4553,7 +4553,7 @@ abstract class AppLocalizations {
   /// No description provided for @hapticsLocalOnlyNotice.
   ///
   /// In en, this message translates to:
-  /// **'Works with local audio files; online streams are skipped.'**
+  /// **'Works with local audio files.'**
   String get hapticsLocalOnlyNotice;
 
   /// No description provided for @hapticsStatusAnalyzing.
@@ -4571,7 +4571,7 @@ abstract class AppLocalizations {
   /// No description provided for @hapticsStatusUnsupported.
   ///
   /// In en, this message translates to:
-  /// **'Online stream active; haptics runs on local audio files.'**
+  /// **'This audio file cannot be analyzed for haptics.'**
   String get hapticsStatusUnsupported;
 
   /// No description provided for @hapticsStatusError.

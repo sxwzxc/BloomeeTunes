@@ -1,20 +1,13 @@
 // ignore_for_file: public_member_api_docs, sort_constructors_first
-import 'package:Bloomee/core/constants/app_features.dart';
+import 'package:Bloomee/core/utils/app_distribution.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/about.dart';
-import 'package:Bloomee/screens/screen/home_views/setting_views/appui_setting.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/local_music_setting.dart';
-import 'package:Bloomee/screens/screen/home_views/setting_views/plugin_defaults_setting.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/storage_setting.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/country_setting.dart';
-import 'package:Bloomee/screens/screen/home_views/setting_views/download_setting.dart';
-import 'package:Bloomee/screens/screen/home_views/setting_views/lastfm_setting.dart';
-import 'package:Bloomee/screens/screen/home_views/setting_views/discord_setting.dart';
 import 'package:Bloomee/services/desktop_window.dart';
-import 'package:Bloomee/services/discord_service.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/window_setting.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/player_setting.dart';
-import 'package:Bloomee/screens/screen/home_views/setting_views/updates_setting.dart';
-import 'package:Bloomee/screens/screen/plugin_manager_screen.dart';
+import 'package:Bloomee/screens/screen/home_views/setting_views/check_update_view.dart';
 import 'package:flutter/material.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
@@ -28,6 +21,7 @@ class SettingsView extends StatelessWidget {
     return Scaffold(
       backgroundColor: Default_Theme.themeColor,
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         backgroundColor: Colors.transparent,
         elevation: 0,
         surfaceTintColor: Colors.transparent,
@@ -50,41 +44,6 @@ class SettingsView extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
             children: [
-              // ── Group 1: Core App & Plugins ──
-              _SettingsSection(
-                children: [
-                  if (onlineMusicEnabled) ...[
-                    _SettingsTile(
-                      title: AppLocalizations.of(context)!.settingsPlugins,
-                      subtitle:
-                          AppLocalizations.of(context)!.settingsPluginsSubtitle,
-                      icon: MingCute.plugin_2_fill,
-                      iconColor: Default_Theme.accentColor2,
-                      isHighlightIcon: true,
-                      onTap: () =>
-                          _navigate(context, const PluginManagerScreen()),
-                    ),
-                    _SettingsTile(
-                      title: AppLocalizations.of(context)!.settingsPluginDefaults,
-                      subtitle: AppLocalizations.of(context)!
-                          .settingsPluginDefaultsSubtitle,
-                      icon: MingCute.settings_6_fill,
-                      iconColor: Default_Theme.accentColor2,
-                      onTap: () =>
-                          _navigate(context, const PluginDefaultsSettings()),
-                    ),
-                  ],
-                  _SettingsTile(
-                    title: AppLocalizations.of(context)!.settingsNotifications,
-                    subtitle: AppLocalizations.of(context)!
-                        .settingsNotificationsSubtitle,
-                    icon: MingCute.notification_fill,
-                    iconColor: Default_Theme.accentColor2,
-                    onTap: () => _navigate(context, const UpdatesSettings()),
-                  ),
-                ],
-              ),
-
               // ── Group 2: Playback & Media ──
               _SettingsSection(
                 children: [
@@ -95,14 +54,6 @@ class SettingsView extends StatelessWidget {
                     icon: MingCute.airpods_fill,
                     iconColor: Default_Theme.accentColor2,
                     onTap: () => _navigate(context, const PlayerSettings()),
-                  ),
-                  _SettingsTile(
-                    title: AppLocalizations.of(context)!.settingsDownloads,
-                    subtitle:
-                        AppLocalizations.of(context)!.settingsDownloadsSubtitle,
-                    icon: MingCute.folder_download_fill,
-                    iconColor: Default_Theme.accentColor2,
-                    onTap: () => _navigate(context, const DownloadSettings()),
                   ),
                   _SettingsTile(
                     title: AppLocalizations.of(context)!.settingsLocalTracks,
@@ -119,18 +70,9 @@ class SettingsView extends StatelessWidget {
               _SettingsSection(
                 children: [
                   _SettingsTile(
-                    title: AppLocalizations.of(context)!.settingsUIElements,
-                    subtitle: AppLocalizations.of(context)!
-                        .settingsUIElementsSubtitle,
-                    icon: MingCute.display_fill,
-                    iconColor: Default_Theme.accentColor2,
-                    onTap: () => _navigate(context, const AppUISettings()),
-                  ),
-                  _SettingsTile(
-                    title:
-                        AppLocalizations.of(context)!.settingsLanguageCountry,
-                    subtitle: AppLocalizations.of(context)!
-                        .settingsLanguageCountrySubtitle,
+                    title: AppLocalizations.of(context)!
+                        .countrySettingLanguageLabel,
+                    subtitle: '',
                     icon: MingCute.globe_fill,
                     iconColor: Default_Theme.accentColor2,
                     onTap: () => _navigate(context, const CountrySettings()),
@@ -143,14 +85,6 @@ class SettingsView extends StatelessWidget {
                     iconColor: Default_Theme.accentColor2,
                     onTap: () => _navigate(context, const BackupSettings()),
                   ),
-                  _SettingsTile(
-                    title: AppLocalizations.of(context)!.settingsLastFM,
-                    subtitle:
-                        AppLocalizations.of(context)!.settingsLastFMSubtitle,
-                    icon: FontAwesome.lastfm_brand,
-                    iconColor: Default_Theme.accentColor2,
-                    onTap: () => _navigate(context, const LastDotFM()),
-                  ),
                   if (DesktopWindow.isCustomFrame)
                     _SettingsTile(
                       title: AppLocalizations.of(context)!.settingsWindow,
@@ -160,21 +94,22 @@ class SettingsView extends StatelessWidget {
                       iconColor: Default_Theme.accentColor2,
                       onTap: () => _navigate(context, const WindowSettings()),
                     ),
-                  if (DiscordService.isSupported)
-                    _SettingsTile(
-                      title: AppLocalizations.of(context)!.settingsDiscord,
-                      subtitle:
-                          AppLocalizations.of(context)!.settingsDiscordSubtitle,
-                      icon: MingCute.discord_fill,
-                      iconColor: Default_Theme.accentColor2,
-                      onTap: () => _navigate(context, const DiscordSettings()),
-                    ),
                 ],
               ),
 
               // ── Group 4: Info ──
               _SettingsSection(
                 children: [
+                  if (!AppDistribution.updatesManagedExternally)
+                    _SettingsTile(
+                      title:
+                          AppLocalizations.of(context)!.updateCheckForUpdates,
+                      subtitle:
+                          AppLocalizations.of(context)!.updateCheckSubtitle,
+                      icon: MingCute.download_3_fill,
+                      iconColor: Default_Theme.accentColor2,
+                      onTap: () => _navigate(context, const CheckUpdateView()),
+                    ),
                   _SettingsTile(
                     title: AppLocalizations.of(context)!.settingsAbout,
                     subtitle:
@@ -259,7 +194,6 @@ class _SettingsTile extends StatelessWidget {
   final String subtitle;
   final IconData icon;
   final Color iconColor;
-  final bool isHighlightIcon;
   final VoidCallback onTap;
 
   const _SettingsTile({
@@ -267,7 +201,6 @@ class _SettingsTile extends StatelessWidget {
     required this.subtitle,
     required this.icon,
     required this.iconColor,
-    this.isHighlightIcon = false,
     required this.onTap,
   });
 
@@ -287,19 +220,13 @@ class _SettingsTile extends StatelessWidget {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: isHighlightIcon
-                    ? iconColor.withValues(alpha: 0.12)
-                    : Default_Theme.primaryColor1.withValues(
-                        alpha:
-                            0.06), // Muted background for non-highlight icons
+                color: Default_Theme.primaryColor1.withValues(alpha: 0.06),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Icon(
                 icon,
                 size: 20,
-                color: isHighlightIcon
-                    ? iconColor
-                    : iconColor.withValues(alpha: 0.85),
+                color: iconColor.withValues(alpha: 0.85),
               ),
             ),
             const SizedBox(width: 14),
@@ -321,18 +248,19 @@ class _SettingsTile extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: 3),
-                  Text(
-                    subtitle,
-                    style: TextStyle(
-                      color: Default_Theme.primaryColor2.withValues(
-                          alpha: 0.65), // Softer, highly readable description
-                      fontSize: 12,
-                      fontWeight: FontWeight.w400,
+                  if (subtitle.isNotEmpty) const SizedBox(height: 3),
+                  if (subtitle.isNotEmpty)
+                    Text(
+                      subtitle,
+                      style: TextStyle(
+                        color: Default_Theme.primaryColor2.withValues(
+                            alpha: 0.65), // Softer, highly readable description
+                        fontSize: 12,
+                        fontWeight: FontWeight.w400,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
                 ],
               ),
             ),

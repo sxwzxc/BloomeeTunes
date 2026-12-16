@@ -50,10 +50,6 @@ class PlayerSettings extends StatelessWidget {
       ),
       body: BlocBuilder<SettingsCubit, SettingsState>(
         buildWhen: (prev, curr) =>
-            prev.strmQuality != curr.strmQuality ||
-            prev.autoPlay != curr.autoPlay ||
-            prev.autoResolveUnavailableTracks !=
-                curr.autoResolveUnavailableTracks ||
             prev.crossfadeDuration != curr.crossfadeDuration ||
             prev.musicHapticsEnabled != curr.musicHapticsEnabled ||
             prev.musicHapticsConfig != curr.musicHapticsConfig ||
@@ -64,51 +60,10 @@ class PlayerSettings extends StatelessWidget {
             physics: const BouncingScrollPhysics(),
             padding: settingsPagePadding(context),
             children: [
-              // ─── Streaming Quality ─────────────────────────────────────
-              SettingSectionHeader(label: l10n.playerSettingStreamingHeader),
-              SettingCard(
-                children: [
-                  SettingQualityChipRow(
-                    icon: MingCute.cellphone_vibration_line,
-                    title: l10n.playerSettingStreamQuality,
-                    subtitle: l10n.playerSettingStreamQualitySubtitle,
-                    options: [
-                      l10n.playerSettingQualityLow,
-                      l10n.playerSettingQualityMedium,
-                      l10n.playerSettingQualityHigh,
-                    ],
-                    selected: state.strmQuality,
-                    onSelected: (v) =>
-                        context.read<SettingsCubit>().setStrmQuality(v),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 28),
-
               // ─── Playback ──────────────────────────────────────────────
               SettingSectionHeader(label: l10n.playerSettingPlaybackHeader),
               SettingCard(
                 children: [
-                  SettingToggleTile(
-                    icon: MingCute.music_2_line,
-                    title: l10n.playerSettingAutoPlay,
-                    subtitle: l10n.playerSettingAutoPlaySubtitle,
-                    value: state.autoPlay,
-                    onChanged: (v) =>
-                        context.read<SettingsCubit>().setAutoPlay(v),
-                  ),
-                  const SettingDivider(),
-                  SettingToggleTile(
-                    icon: MingCute.search_2_line,
-                    title: l10n.playerSettingAutoFallback,
-                    subtitle: l10n.playerSettingAutoFallbackSubtitle,
-                    value: state.autoResolveUnavailableTracks,
-                    onChanged: (v) => context
-                        .read<SettingsCubit>()
-                        .setAutoResolveUnavailableTracks(v),
-                  ),
-                  const SettingDivider(),
                   _CrossfadeSlider(
                     value: state.crossfadeDuration,
                     onChanged: (v) {

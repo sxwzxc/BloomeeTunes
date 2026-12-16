@@ -104,26 +104,4 @@ void main() {
     recovered.dispose();
     expect(acknowledged, ['one']);
   });
-
-  test('shared URL text is delivered without pretending it is a file',
-      () async {
-    var delivered = false;
-    binding.defaultBinaryMessenger.setMockMethodCallHandler(channel,
-        (call) async {
-      if (call.method == 'texts' && !delivered) {
-        delivered = true;
-        return ['https://example.com/music'];
-      }
-      return <String>[];
-    });
-    final seen = <String>[];
-    final service = IncomingBackupService(
-        enabled: true,
-        onFile: (_) async => fail('URL must not become a backup file'),
-        onText: (text) async => seen.add(text),
-        onError: (e) => fail(e));
-    await service.start();
-    service.dispose();
-    expect(seen, ['https://example.com/music']);
-  });
 }

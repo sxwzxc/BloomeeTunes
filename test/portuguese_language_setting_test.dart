@@ -38,6 +38,9 @@ void main() {
       ));
       await tester.pumpAndSettle();
       final picker = find.byType(SettingDropdownTile<String>).first;
+      final appBar = find.byType(AppBar);
+      expect(find.byType(SettingDropdownTile<String>), findsOneWidget);
+      expect(find.byType(SettingToggleTile), findsNothing);
       expect(find.descendant(of: picker, matching: find.text('Português')),
           findsNWidgets(2));
       expect(find.text('Padrão do sistema'), findsNothing);
@@ -49,14 +52,16 @@ void main() {
       await tester.tap(find.text('English').last);
       await tester.pumpAndSettle();
       expect(settings.state.languageCode, 'en');
-      expect(find.text('Country & Language'), findsOneWidget);
+      expect(find.descendant(of: appBar, matching: find.text('Language')),
+          findsOneWidget);
 
       await tester.tap(find.byType(SettingDropdownTile<String>).first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Português').last);
       await tester.pumpAndSettle();
       expect(settings.state.languageCode, 'pt');
-      expect(find.text('País e idioma'), findsOneWidget);
+      expect(find.descendant(of: appBar, matching: find.text('Idioma')),
+          findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     });

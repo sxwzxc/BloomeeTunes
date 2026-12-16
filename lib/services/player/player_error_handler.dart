@@ -7,8 +7,6 @@ import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:rxdart/rxdart.dart';
 
 enum PlayerErrorType {
-  networkDropped,
-  sourceExpired,
   sourceError,
   playbackError,
   bufferingError,
@@ -55,7 +53,7 @@ class PlayerErrorHandler {
       BehaviorSubject<PlayerError?>.seeded(null);
   final RetryConfig _retryConfig = const RetryConfig();
 
-  Timer? _reconnectionTimer;
+  Timer? _retryTimer;
 
   // --- Deterministic State Machine Tracking ---
   int _currentAttemptSequence = 0;
@@ -69,15 +67,14 @@ class PlayerErrorHandler {
   Function()? onSkipToNext;
   Function()? onRetryCurrentTrack;
   Function()? onStopPlayback;
-  Function(String?)? onClearCachedSource;
 
-  /// Called before each playback load, including stream resolution and retries.
+  /// Called before each playback load, including retries.
   /// Generates a new sequence ID to deterministically isolate error bursts.
   void registerAttempt(String trackId) {
     // A pending retry belongs to the previous load. Switching tracks or
     // retrying explicitly must not let its timer restart the new selection.
-    _reconnectionTimer?.cancel();
-    _reconnectionTimer = null;
+    _retryTimer?.cancel();
+    _retryTimer = null;
     _currentAttemptSequence++;
 
     if (_currentTrackId != trackId) {
@@ -90,31 +87,15 @@ class PlayerErrorHandler {
   PlayerErrorType categorizeError(dynamic error) {
     final msg = error.toString().toLowerCase();
 
-    if (msg.contains('403') ||
-        msg.contains('forbidden') ||
-        msg.contains('expired') ||
-        msg.contains('410')) {
-      return PlayerErrorType.sourceExpired;
-    } else if (msg.contains('eof') ||
-        msg.contains('broken pipe') ||
-        msg.contains('reset') ||
-        msg.contains('timeout') ||
-        msg.contains('unreachable') ||
-        msg.contains('socket') ||
-        msg.contains('tcp:') ||
-        msg.contains('abnormal eof') ||
-        error is SocketException ||
-        error is TimeoutException) {
-      return PlayerErrorType.networkDropped;
-    } else if (msg.contains('404') ||
+    if (msg.contains('permission') || msg.contains('access denied')) {
+      return PlayerErrorType.permissionError;
+    } else if (error is FileSystemException ||
         msg.contains('not found') ||
         msg.contains('format') ||
         msg.contains('unrecognized') ||
         msg.contains('decode') ||
         msg.contains('demuxer')) {
       return PlayerErrorType.sourceError;
-    } else if (msg.contains('permission') || msg.contains('access denied')) {
-      return PlayerErrorType.permissionError;
     } else if (msg.contains('buffer')) {
       return PlayerErrorType.bufferingError;
     }
@@ -146,14 +127,10 @@ class PlayerErrorHandler {
     lastError.add(error);
     dev.log('Player error processed: $error', name: 'PlayerErrorHandler');
 
-    if (type == PlayerErrorType.permissionError) {
+    if (type == PlayerErrorType.permissionError ||
+        type == PlayerErrorType.sourceError) {
       _handleTrackTotalFailure(track);
       return;
-    }
-
-    if (type == PlayerErrorType.sourceError ||
-        type == PlayerErrorType.sourceExpired) {
-      onClearCachedSource?.call(track.id);
     }
 
     if (_currentTrackRetries < _retryConfig.maxRetriesPerTrack) {
@@ -164,8 +141,8 @@ class PlayerErrorHandler {
           '${_getUserFriendlyErrorMessage(type, message)} (Retry $_currentTrackRetries/${_retryConfig.maxRetriesPerTrack})',
           duration: const Duration(seconds: 3));
 
-      _reconnectionTimer?.cancel();
-      _reconnectionTimer = Timer(delay, () {
+      _retryTimer?.cancel();
+      _retryTimer = Timer(delay, () {
         dev.log(
             'Retrying playback for ${track.title} (attempt $_currentTrackRetries)',
             name: 'PlayerErrorHandler');
@@ -187,7 +164,7 @@ class PlayerErrorHandler {
         _consecutiveTrackFailures >= _retryConfig.maxConsecutiveTrackFailures) {
       dev.log('Circuit breaker tripped.', name: 'PlayerErrorHandler');
       SnackbarService.showMessage(
-          'Playback stopped due to continuous errors. Please check your connection.',
+          'Playback stopped after several files could not be opened.',
           duration: const Duration(seconds: 5));
       onStopPlayback?.call();
     } else {
@@ -202,10 +179,6 @@ class PlayerErrorHandler {
 
   String _getUserFriendlyErrorMessage(PlayerErrorType type, String message) {
     switch (type) {
-      case PlayerErrorType.sourceExpired:
-        return 'Link expired, refreshing source...';
-      case PlayerErrorType.networkDropped:
-        return 'Connection dropped, reconnecting...';
       case PlayerErrorType.sourceError:
         return 'Song format unsupported or corrupted.';
       case PlayerErrorType.playbackError:
@@ -215,7 +188,7 @@ class PlayerErrorHandler {
       case PlayerErrorType.permissionError:
         return 'Permission denied.';
       default:
-        return 'Unexpected network or playback error.';
+        return 'Unexpected playback error.';
     }
   }
 
@@ -235,13 +208,13 @@ class PlayerErrorHandler {
   }
 
   void cancelPendingRetry() {
-    _reconnectionTimer?.cancel();
-    _reconnectionTimer = null;
+    _retryTimer?.cancel();
+    _retryTimer = null;
   }
 
   void resetCircuitBreaker() {
-    _reconnectionTimer?.cancel();
-    _reconnectionTimer = null;
+    _retryTimer?.cancel();
+    _retryTimer = null;
     _currentTrackId = null;
     _currentTrackRetries = 0;
     _consecutiveTrackFailures = 0;
@@ -252,7 +225,7 @@ class PlayerErrorHandler {
   void clearError() => lastError.add(null);
 
   void dispose() {
-    _reconnectionTimer?.cancel();
+    _retryTimer?.cancel();
     lastError.close();
   }
 }

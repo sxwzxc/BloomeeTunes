@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:Bloomee/blocs/notification/notification_cubit.dart';
 import 'package:Bloomee/core/constants/setting_keys.dart';
@@ -47,47 +46,42 @@ const _feed = {
     },
     {'id': 'form', 'kind': 'form', 'home': true, 'title': 'Join the beta'},
     {'id': 'draft', 'draft': true, 'title': 'Not live yet'},
-    {'id': 'android', 'platforms': ['android'], 'title': 'Android only'},
+    {
+      'id': 'android',
+      'platforms': ['android'],
+      'title': 'Android only'
+    },
   ]
 };
 
+class _InMemoryFeed implements FeedService {
+  @override
+  bool get isPreviewSource => false;
+
+  @override
+  Future<List<FeedItem>> cached() async => FeedItem.parseFeed(_feed);
+
+  @override
+  Future<List<FeedItem>?> refresh({bool force = false}) async => null;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 void main() {
-  late Directory dir;
   late _Settings settings;
   final now = DateTime.utc(2026, 12, 10);
 
-  setUp(() async {
-    dir = await Directory.systemTemp.createTemp('inbox_test');
-    File('${dir.path}/feed.json').writeAsStringSync(jsonEncode(_feed));
+  setUp(() {
     settings = _Settings()
       // Installed a while ago, so Home may show a card.
       ..strings[SettingKeys.feedMemory] = jsonEncode(
-          FeedMemory(firstRun: now.subtract(const Duration(days: 5)))
-              .toJson());
-  });
-  tearDown(() async {
-    try {
-      await dir.delete(recursive: true);
-    } catch (_) {}
+          FeedMemory(firstRun: now.subtract(const Duration(days: 5))).toJson());
   });
 
   NotificationCubit cubit({String? update}) => NotificationCubit(
         settingsDao: settings,
-        // The published URL, served from a temp cache: not a preview.
-        feed: FeedService(
-          source: FeedService.defaultUrl,
-          cacheDir: () async {
-            final cache = File('${dir.path}/feed_cache.json');
-            if (!cache.existsSync()) {
-              cache.writeAsStringSync(jsonEncode({
-                'body': jsonEncode(_feed),
-                'fetchedAt': now.toIso8601String(),
-              }));
-            }
-            return dir;
-          },
-          now: () => now,
-        ),
+        feed: _InMemoryFeed(),
         now: () => now,
         audience: () async => const FeedAudience(
             platform: 'windows', storeBuild: false, appVersion: '3.1.1'),
@@ -95,20 +89,13 @@ void main() {
         startDelay: Duration.zero,
       );
 
-  /// Builds the cubit with real async (file reads) and waits until the
-  /// feed and the update are in.
   Future<NotificationCubit> ready(WidgetTester tester, {String? update}) async {
-    late NotificationCubit c;
-    await tester.runAsync(() async {
-      c = cubit(update: update);
-      for (var i = 0; i < 200; i++) {
-        if (c.state.items.isNotEmpty &&
-            (update == null || c.state.update != null)) {
-          break;
-        }
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-      }
-    });
+    final c = cubit(update: update);
+    addTearDown(c.close);
+    await tester.pump(); // Finish loading the in-memory feed and settings.
+    await tester.pump(Duration.zero); // Fire the deferred update/refresh timer.
+    expect(c.state.items.map((item) => item.id), ['store', 'form']);
+    expect(c.state.update, update);
     return c;
   }
 
@@ -141,8 +128,8 @@ void main() {
     // Dismiss "Join the beta".
     final card = find.ancestor(
         of: find.text('Join the beta'), matching: find.byType(FeedCard));
-    await tester.tap(
-        find.descendant(of: card, matching: find.byTooltip('Dismiss')));
+    await tester
+        .tap(find.descendant(of: card, matching: find.byTooltip('Dismiss')));
     await tester.pumpAndSettle();
     expect(find.text('Join the beta'), findsNothing);
     expect(
@@ -157,8 +144,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Not live yet'), findsOneWidget);
     expect(find.text('Draft'), findsOneWidget);
-
-    await c.close();
   });
 
   testWidgets('Home cards come one at a time, the next right after closing',
@@ -171,20 +156,24 @@ void main() {
     expect(find.text('Join the beta'), findsNothing, reason: 'one at a time');
 
     await tester.tap(find.byTooltip('Dismiss'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    expect(c.state.homeCard?.id, 'form', reason: 'the queue has advanced');
     expect(find.text('Bloomee is on the Store'), findsNothing);
     expect(find.text('Join the beta'), findsOneWidget, reason: 'next in line');
+    expect(find.byTooltip('Dismiss'), findsOneWidget);
     expect(c.state.items.map((i) => i.id), contains('store'),
         reason: 'still in the inbox');
 
-    await tester.tap(find.byTooltip('Dismiss'));
     await tester.pumpAndSettle();
-    expect(find.byType(FeedCard), findsNothing);
+    await tester.tap(find.byTooltip('Dismiss'));
+    await tester.pump();
+    expect(find.text('Join the beta'), findsNothing);
+    expect(find.byTooltip('Dismiss'), findsNothing);
     expect(c.state.homeCard, isNull, reason: 'queue empty');
+    await tester.pumpAndSettle();
 
     await c.setShowOnHome(false);
     expect(settings.bools[SettingKeys.feedOnHome], isFalse);
-    await c.close();
   });
 
   testWidgets('entries follow the app language', (tester) async {
@@ -201,6 +190,5 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Bloomee im Store'), findsOneWidget);
     expect(find.text('Join the beta'), findsOneWidget, reason: 'English');
-    await c.close();
   });
 }
