@@ -71,51 +71,51 @@ class AppLocalizationsDe extends AppLocalizations {
   String get localMusicAddFolder => 'Musikordner hinzufügen';
 
   @override
-  String get iosMusicImportFiles => 'Import Files';
+  String get iosMusicImportFiles => 'Dateien importieren';
 
   @override
-  String get iosMusicImportFolder => 'Import Folder Copy';
+  String get iosMusicImportFolder => 'Ordner als Kopie importieren';
 
   @override
-  String get iosMusicLinkFolder => 'Link Folder';
+  String get iosMusicLinkFolder => 'Ordner verknüpfen';
 
   @override
-  String get iosMusicRelinkFolder => 'Reauthorize Folder';
+  String get iosMusicRelinkFolder => 'Ordnerzugriff erneut erlauben';
 
   @override
   String get iosMusicFolderUnavailable =>
-      'Folder unavailable. Reauthorize access or try again when it is online.';
+      'Ordner nicht verfügbar. Erlaube den Zugriff erneut oder versuche es noch einmal, sobald der Ordner online ist.';
 
   @override
-  String get iosMusicEnableSystem => 'Include iPhone Music Library';
+  String get iosMusicEnableSystem => 'iPhone-Musikmediathek einbeziehen';
 
   @override
-  String get iosMusicDisableSystem => 'Hide iPhone Music Library';
+  String get iosMusicDisableSystem => 'iPhone-Musikmediathek ausblenden';
 
   @override
   String get iosMusicPermissionDenied =>
-      'Music access is off. Allow it in Settings to include your iPhone music library.';
+      'Der Musikzugriff ist deaktiviert. Erlaube ihn in den Einstellungen, um deine iPhone-Musikmediathek einzubeziehen.';
 
   @override
   String iosMusicImportSummary(int imported, int duplicate, int failed) {
-    return 'Imported: $imported · Already imported: $duplicate · Failed: $failed';
+    return 'Importiert: $imported · Bereits importiert: $duplicate · Fehlgeschlagen: $failed';
   }
 
   @override
   String iosMusicSkipped(int cloud, int protectedCount, int unreadable) {
-    return 'Skipped — cloud: $cloud, protected: $protectedCount, unreadable: $unreadable';
+    return 'Übersprungen: $cloud nur in der Cloud, $protectedCount geschützt, $unreadable nicht lesbar';
   }
 
   @override
-  String get iosMusicRemoveReference => 'Remove from Local Music';
+  String get iosMusicRemoveReference => 'Aus lokaler Musik entfernen';
 
   @override
   String get iosMusicReferenceRemoved =>
-      'Removed from Local Music. The original file was not changed.';
+      'Aus lokaler Musik entfernt. Die Originaldatei wurde nicht verändert.';
 
   @override
   String get iosMusicHapticsForeground =>
-      'Music haptics work while Bloomee is onscreen. Audio continues when the screen is locked.';
+      'Musikhaptik ist nur aktiv, solange Bloomee im Vordergrund ist. Bei gesperrtem Bildschirm läuft die Musik weiter.';
 
   @override
   String get localMusicScanNow => 'Jetzt scannen';

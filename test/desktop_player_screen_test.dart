@@ -41,6 +41,7 @@ void main() {
       ],
       child: MaterialApp(
         theme: AppTheme().defaultThemeData,
+        locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) => ResponsiveBreakpoints.builder(
@@ -67,7 +68,8 @@ void main() {
     await tester.tap(find.byTooltip('Haptic Monitor'));
     await tester.pumpAndSettle();
     expect(find.text('Haptic Monitor'), findsOneWidget);
-    expect(find.textContaining('requires an Android device'), findsOneWidget);
+    final labels = await AppLocalizations.delegate.load(const Locale('en'));
+    expect(find.text(labels.hapticsStatusUnavailable), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.byType(AudioPlayerView), findsOneWidget);

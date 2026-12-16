@@ -70,51 +70,50 @@ class AppLocalizationsKo extends AppLocalizations {
   String get localMusicAddFolder => '음악 폴더 추가';
 
   @override
-  String get iosMusicImportFiles => 'Import Files';
+  String get iosMusicImportFiles => '파일 가져오기';
 
   @override
-  String get iosMusicImportFolder => 'Import Folder Copy';
+  String get iosMusicImportFolder => '폴더 복사본 가져오기';
 
   @override
-  String get iosMusicLinkFolder => 'Link Folder';
+  String get iosMusicLinkFolder => '폴더 연결';
 
   @override
-  String get iosMusicRelinkFolder => 'Reauthorize Folder';
+  String get iosMusicRelinkFolder => '폴더 접근 다시 허용';
 
   @override
   String get iosMusicFolderUnavailable =>
-      'Folder unavailable. Reauthorize access or try again when it is online.';
+      '폴더를 사용할 수 없습니다. 접근을 다시 허용하거나 폴더가 온라인 상태일 때 다시 시도하세요.';
 
   @override
-  String get iosMusicEnableSystem => 'Include iPhone Music Library';
+  String get iosMusicEnableSystem => 'iPhone 음악 보관함 포함';
 
   @override
-  String get iosMusicDisableSystem => 'Hide iPhone Music Library';
+  String get iosMusicDisableSystem => 'iPhone 음악 보관함 숨기기';
 
   @override
   String get iosMusicPermissionDenied =>
-      'Music access is off. Allow it in Settings to include your iPhone music library.';
+      '음악 접근이 꺼져 있습니다. iPhone 음악 보관함을 포함하려면 설정에서 접근을 허용하세요.';
 
   @override
   String iosMusicImportSummary(int imported, int duplicate, int failed) {
-    return 'Imported: $imported · Already imported: $duplicate · Failed: $failed';
+    return '가져옴: $imported개 · 이미 가져옴: $duplicate개 · 실패: $failed개';
   }
 
   @override
   String iosMusicSkipped(int cloud, int protectedCount, int unreadable) {
-    return 'Skipped — cloud: $cloud, protected: $protectedCount, unreadable: $unreadable';
+    return '건너뜀: 클라우드에만 있음 $cloud곡, 보호됨 $protectedCount곡, 읽을 수 없음 $unreadable곡';
   }
 
   @override
-  String get iosMusicRemoveReference => 'Remove from Local Music';
+  String get iosMusicRemoveReference => '로컬 음악에서 제거';
 
   @override
-  String get iosMusicReferenceRemoved =>
-      'Removed from Local Music. The original file was not changed.';
+  String get iosMusicReferenceRemoved => '로컬 음악에서 제거했습니다. 원본 파일은 변경되지 않았습니다.';
 
   @override
   String get iosMusicHapticsForeground =>
-      'Music haptics work while Bloomee is onscreen. Audio continues when the screen is locked.';
+      '음악에 맞춘 진동은 Bloomee가 화면에 표시될 때만 작동합니다. 화면을 잠가도 재생은 계속됩니다.';
 
   @override
   String get localMusicScanNow => '지금 스캔';

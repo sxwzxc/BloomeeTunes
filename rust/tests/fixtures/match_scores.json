@@ -1,0 +1,31 @@
+{
+  "normalized": [
+    ["  Rock & ROLL!\t(Live)  ", "rock and roll live"],
+    ["A_B/C.D: E", "a b c d e"],
+    ["\u00a0CAF\u00c9\u3000\u591c\u66f2\u00a0", "caf\u00e9 \u591c\u66f2"],
+    [" \t\n ", ""]
+  ],
+  "simplified": [
+    ["Echo (Live at Home) - 2020 Remastered", "echo 2020"],
+    ["Blue Moon feat. Vega", "blue moon"],
+    ["Silver Line [Deluxe Edition]", "silver line"],
+    ["Single (Bonus Mix)", ""],
+    ["Mixed Signals", "mixed signals"]
+  ],
+  "text": [
+    ["Rock & Roll!", "ROCK AND ROLL", 1.0],
+    [" ", "Blue Moon", 0.0],
+    ["abc", "xyz", 0.0],
+    ["abc", "abx", 0.536],
+    ["Blue", "Blue Moon", 0.7053333333333334]
+  ],
+  "tracks": [
+    [["Echo!", ["Nova"], null, 180000], ["echo", ["NOVA"], null, 183000], 0.994, true, 0.95, 0.925, 0.0],
+    [["Echo", ["Nova"], null, null], ["Echo", ["Nova"], null, 180000], 0.948, true, 0.95, 0.35, 0.0],
+    [["Echo", [], null, null], ["Echo", ["Nova"], null, 180000], 0.6455, true, 0.0, 0.35, 0.0],
+    [["Echo", ["Ada"], null, 180000], ["Echo", ["Ivy"], null, 180000], 0.73, false, 0.0, 1.0, 0.0],
+    [["Echo", ["Nova"], "Night", 180000], ["Echo (Live)", ["Nova"], "Night", 180000], 0.8917066666666667, true, 0.95, 1.0, 0.04],
+    [["Echo (Live)", ["Nova"], "Night", 180000], ["Echo", ["Nova"], "Night", 180000], 0.8517066666666667, true, 0.95, 1.0, 0.08],
+    [["abc", ["Ada"], null, 180000], ["xyz", ["Ivy"], null, 300000], 0.0, false, 0.0, 0.0, 0.0]
+  ]
+}

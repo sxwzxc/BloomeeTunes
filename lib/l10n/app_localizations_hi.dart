@@ -71,51 +71,51 @@ class AppLocalizationsHi extends AppLocalizations {
   String get localMusicAddFolder => 'म्यूज़िक फ़ोल्डर जोड़ें';
 
   @override
-  String get iosMusicImportFiles => 'Import Files';
+  String get iosMusicImportFiles => 'फ़ाइलें इंपोर्ट करें';
 
   @override
-  String get iosMusicImportFolder => 'Import Folder Copy';
+  String get iosMusicImportFolder => 'फ़ोल्डर की कॉपी इंपोर्ट करें';
 
   @override
-  String get iosMusicLinkFolder => 'Link Folder';
+  String get iosMusicLinkFolder => 'फ़ोल्डर लिंक करें';
 
   @override
-  String get iosMusicRelinkFolder => 'Reauthorize Folder';
+  String get iosMusicRelinkFolder => 'फ़ोल्डर का ऐक्सेस फिर से दें';
 
   @override
   String get iosMusicFolderUnavailable =>
-      'Folder unavailable. Reauthorize access or try again when it is online.';
+      'फ़ोल्डर उपलब्ध नहीं है। फिर से ऐक्सेस दें या फ़ोल्डर ऑनलाइन होने पर दोबारा कोशिश करें।';
 
   @override
-  String get iosMusicEnableSystem => 'Include iPhone Music Library';
+  String get iosMusicEnableSystem => 'iPhone की म्यूज़िक लाइब्रेरी शामिल करें';
 
   @override
-  String get iosMusicDisableSystem => 'Hide iPhone Music Library';
+  String get iosMusicDisableSystem => 'iPhone की म्यूज़िक लाइब्रेरी छिपाएँ';
 
   @override
   String get iosMusicPermissionDenied =>
-      'Music access is off. Allow it in Settings to include your iPhone music library.';
+      'म्यूज़िक का ऐक्सेस बंद है। iPhone की म्यूज़िक लाइब्रेरी शामिल करने के लिए सेटिंग्स में ऐक्सेस दें।';
 
   @override
   String iosMusicImportSummary(int imported, int duplicate, int failed) {
-    return 'Imported: $imported · Already imported: $duplicate · Failed: $failed';
+    return 'इंपोर्ट की गईं: $imported · पहले से इंपोर्ट की गईं: $duplicate · असफल: $failed';
   }
 
   @override
   String iosMusicSkipped(int cloud, int protectedCount, int unreadable) {
-    return 'Skipped — cloud: $cloud, protected: $protectedCount, unreadable: $unreadable';
+    return 'छोड़ी गईं: सिर्फ़ क्लाउड में $cloud, सुरक्षित $protectedCount, पढ़ी नहीं जा सकीं $unreadable';
   }
 
   @override
-  String get iosMusicRemoveReference => 'Remove from Local Music';
+  String get iosMusicRemoveReference => 'लोकल म्यूज़िक से हटाएँ';
 
   @override
   String get iosMusicReferenceRemoved =>
-      'Removed from Local Music. The original file was not changed.';
+      'लोकल म्यूज़िक से हटा दिया गया। मूल फ़ाइल में कोई बदलाव नहीं हुआ।';
 
   @override
   String get iosMusicHapticsForeground =>
-      'Music haptics work while Bloomee is onscreen. Audio continues when the screen is locked.';
+      'म्यूज़िक के साथ वाइब्रेशन तभी चलता है जब Bloomee स्क्रीन पर हो। स्क्रीन लॉक होने पर भी ऑडियो चलता रहता है।';
 
   @override
   String get localMusicScanNow => 'अभी स्कैन करें';

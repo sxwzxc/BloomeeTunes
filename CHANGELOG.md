@@ -1,3 +1,11 @@
+## [3.1.10] - 2026-12-16
+
+### Changed
+- **iPhone music languages**: The iPhone import, folder link, Music library, and haptics messages are now translated in German, Spanish, French, Hindi, Japanese, Korean, Portuguese, and Turkish.
+
+### Developer Notes
+- Added the track-matching score fixture used when the native library is built.
+
 ## [3.1.9] - 2026-12-16
 
 ### Added
