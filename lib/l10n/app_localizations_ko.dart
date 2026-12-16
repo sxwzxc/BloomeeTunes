@@ -1043,15 +1043,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get pluginManagerDeleteStorageRemove => '데이터 삭제';
 
   @override
-  String get segmentsSheetTitle => '구간 정보';
-
-  @override
-  String get segmentsSheetEmpty => '사용 가능한 구간이 없습니다';
-
-  @override
-  String get segmentsSheetUntitled => '제목 없는 구간';
-
-  @override
   String get smartReplaceTitle => '스마트 교체';
 
   @override

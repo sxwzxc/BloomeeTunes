@@ -55,13 +55,13 @@ enum MusicHapticsAnalysisBackend {
   kotlin('KOTLIN'),
   rust('RUST'),
   rustReaccent('RUST_REACCENT'),
-  rustEnhanced('RUST_ENHANCED'),
-  rustCrisp('RUST_CRISP');
+  rustEnhanced('RUST_ENHANCED');
 
   final String wireName;
   const MusicHapticsAnalysisBackend(this.wireName);
 
   static MusicHapticsAnalysisBackend fromWire(Object? raw) {
+    if (raw == 'RUST_CRISP') return rust;
     for (final value in values) {
       if (raw == value.wireName) return value;
     }

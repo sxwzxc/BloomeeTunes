@@ -1,9 +1,17 @@
+import 'dart:io';
 import 'dart:math';
 
+import 'package:Bloomee/core/constants/setting_keys.dart';
+import 'package:Bloomee/services/db/dao/settings_dao.dart';
+import 'package:Bloomee/services/db/dao/track_dao.dart';
+import 'package:Bloomee/services/db/db_provider.dart';
 import 'package:Bloomee/services/player/player_engine.dart';
 import 'package:Bloomee/services/player/queue_manager.dart';
 import 'package:Bloomee/src/rust/api/plugin/models.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:isar_community/isar.dart';
+
+import 'support/isar_test_support.dart';
 
 Track _t(String id) => Track(
     id: id,
@@ -20,6 +28,85 @@ QueueManager _queue(String ids, {int index = 0}) =>
 String _ids(QueueManager q) => q.tracks.map((t) => t.id).join();
 
 void main() {
+  group('restored session', () {
+    late Directory directory;
+    late Isar isar;
+
+    Future<void> openDatabase() async {
+      isar = await Isar.open(DBProvider.schemas,
+          directory: directory.path, name: 'queue_session', inspector: false);
+      DBProvider.db = Future.value(isar);
+    }
+
+    setUpAll(initializeTestIsar);
+    setUp(() async {
+      directory = await Directory.systemTemp.createTemp('bloomee_queue_test_');
+      await openDatabase();
+    });
+    tearDown(() async {
+      if (isar.isOpen) await isar.close();
+      await directory.delete(recursive: true);
+    });
+
+    test('keeps shuffle order, original order, current track and loop all',
+        () async {
+      final before = _queue('abcde', index: 2)..setShuffle(true);
+      before.addPlayNext(_t('x'));
+      before.jumpTo(2);
+      final shuffled = _ids(before);
+      final current = before.currentTrack!.id;
+      await before.persistQueueState(loopMode: LoopMode.all);
+      before.dispose();
+      await isar.close();
+      await openDatabase();
+
+      final restored = QueueManager(random: Random(129));
+      addTearDown(restored.dispose);
+      expect(await restored.restoreQueueState(), LoopMode.all);
+      expect(restored.shuffleMode.value, isTrue);
+      expect(_ids(restored), shuffled);
+      expect(restored.currentTrack!.id, current);
+
+      restored.setShuffle(false);
+      expect(_ids(restored), 'abcxde');
+      expect(restored.currentTrack!.id, current);
+      await restored.persistQueueState(loopMode: LoopMode.off);
+      final reopened = QueueManager();
+      addTearDown(reopened.dispose);
+      expect(await reopened.restoreQueueState(), LoopMode.off);
+      expect(reopened.shuffleMode.value, isFalse);
+      expect(_ids(reopened), 'abcxde');
+    });
+
+    test('remembers playback modes even with no tracks', () async {
+      final before = QueueManager()..setShuffle(true);
+      addTearDown(before.dispose);
+      await before.persistQueueState(loopMode: LoopMode.one);
+
+      final restored = QueueManager();
+      addTearDown(restored.dispose);
+      expect(await restored.restoreQueueState(), LoopMode.one);
+      expect(restored.isEmpty, isTrue);
+      expect(restored.shuffleMode.value, isTrue);
+    });
+
+    test('restores an older queue with sequential playback defaults', () async {
+      await TrackDAO(DBProvider.db).upsertTracks(_tracks('abc'));
+      await SettingsDAO(DBProvider.db).putSettingStr(
+        SettingKeys.lastQueueState,
+        '{"v":2,"trackIds":["a","missing","b","c"],"currentIndex":2,'
+        '"queueTitle":"Mix"}',
+      );
+      final restored = QueueManager();
+      addTearDown(restored.dispose);
+      expect(await restored.restoreQueueState(), LoopMode.off);
+      expect(restored.shuffleMode.value, isFalse);
+      expect(_ids(restored), 'abc');
+      expect(restored.currentTrack?.id, 'b');
+      expect(restored.queueTitle.value, 'Mix');
+    });
+  });
+
   group('navigation', () {
     test('next/previous stop at the ends unless looping all', () {
       final q = _queue('abc', index: 2);

@@ -95,7 +95,7 @@ impl Analyzer {
             past: [vec![0.; size / 2 + 1], vec![0.; size / 2 + 1]],
             tones: tonal::Detector::default(),
             onsets: enhanced.then(|| onset::Onsets::new(rate)),
-            crisp: (style == AnalysisStyle::Crisp && band.mode == 0)
+            crisp: (style != AnalysisStyle::Original && band.mode == 0)
                 .then(|| crisp::Crisp::new(rate)),
             low_lead: enhanced.then(|| bass::LowLead::new(rate, size / 4)),
             frames: Vec::new(),
@@ -300,19 +300,20 @@ impl Analyzer {
         if let Some(onsets) = &mut self.onsets {
             onsets.finish();
         }
+        if let Some(crisp) = &mut self.crisp {
+            crisp.finish();
+        }
         let (beats, melody) = if self.band.mode == 0 {
             let dynamics = adaptive::Dynamics::measure(&self.contour);
-            let mut beats = adaptive::beats(
+            let beats = adaptive::beats(
                 &self.adaptive,
                 self.hop,
                 self.rate,
                 duration,
                 &dynamics,
                 self.onsets.as_ref(),
+                self.crisp.as_ref(),
             );
-            if let Some(crisp) = self.crisp.take() {
-                crisp.apply(&mut beats, &self.adaptive, self.hop, duration);
-            }
             dynamics.shape_contour(&mut self.contour);
             let melody = self.phrases(duration, 0.04, |frame| frame.energy);
             (beats, melody)

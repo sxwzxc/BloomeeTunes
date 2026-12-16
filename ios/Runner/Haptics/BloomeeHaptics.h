@@ -19,8 +19,8 @@ void *bh_task_new(void);
 void bh_task_cancel(const void *task);
 bool bh_task_is_cancelled(const void *task);
 void bh_task_free(void *task);
-void *bh_decode(const char *path, uint32_t mode, uint32_t low, uint32_t high, bool crisp, const void *task);
-void *bh_pcm_new(uint32_t rate, uint32_t mode, uint32_t low, uint32_t high, bool crisp);
+void *bh_decode(const char *path, uint32_t mode, uint32_t low, uint32_t high, bool enhanced, const void *task);
+void *bh_pcm_new(uint32_t rate, uint32_t mode, uint32_t low, uint32_t high, bool enhanced);
 bool bh_pcm_push(void *pcm, const float *samples, size_t len, uint32_t channels, const void *task);
 void *bh_pcm_finish(void *pcm); // consumes pcm
 void bh_pcm_free(void *pcm);

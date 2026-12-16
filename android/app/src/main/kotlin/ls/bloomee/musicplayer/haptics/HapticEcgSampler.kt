@@ -47,7 +47,9 @@ internal class HapticEcgSampler(
 
     private val maxPulseDurationMs: Long = activePulses.maxOfOrNull { it.durationMs } ?: 0L
 
-    fun sampleAt(timeMs: Long): HapticEcgSample {
+    fun sampleAt(timeMs: Long): HapticEcgSample = sampleAt(timeMs, includeCrisp = true)
+
+    private fun sampleAt(timeMs: Long, includeCrisp: Boolean): HapticEcgSample {
         if (!profile.enabled || timeMs < 0L || activePulses.isEmpty()) return HapticEcgSample.SILENT
 
         val lastIdx = lastStartAtOrBefore(timeMs)
@@ -63,7 +65,9 @@ internal class HapticEcgSampler(
             val pulse = activePulses[i]
             val elapsed = timeMs - pulse.timeMs
             if (elapsed > maxPulseDurationMs) break
-            if (elapsed in 0L..pulse.durationMs) {
+            val active = if (pulse.crispTap) includeCrisp && elapsed < pulse.durationMs
+                else elapsed <= pulse.durationMs
+            if (active) {
                 val (amp, sharp) = evaluatePulseState(pulse, elapsed)
                 if (amp > bestAmp) {
                     bestAmp = amp
@@ -87,22 +91,25 @@ internal class HapticEcgSampler(
         }
     }
 
-    fun sampleBucketPeak(bucketStartMs: Long, bucketEndMs: Long): HapticEcgSample {
+    fun sampleBucketPeak(bucketStartMs: Long, bucketEndMs: Long): HapticEcgSample =
+        sampleBucketPeak(bucketStartMs, bucketEndMs, includeCrisp = true)
+
+    private fun sampleBucketPeak(bucketStartMs: Long, bucketEndMs: Long, includeCrisp: Boolean): HapticEcgSample {
         if (!profile.enabled || bucketEndMs < 0L || activePulses.isEmpty()) return HapticEcgSample.SILENT
         val clampedStart = bucketStartMs.coerceAtLeast(0L)
         val clampedEnd = bucketEndMs.coerceAtLeast(clampedStart)
 
         val span = clampedEnd - clampedStart
         val probeStep = if (span <= 6L) 2L else (span / 3L).coerceIn(2L, 6L)
-        var peak = sampleAt(clampedStart)
+        var peak = sampleAt(clampedStart, includeCrisp)
         var t = clampedStart + probeStep
         while (t < clampedEnd) {
-            val candidate = sampleAt(t)
+            val candidate = sampleAt(t, includeCrisp)
             if (candidate.amplitude > peak.amplitude) peak = candidate
             t += probeStep
         }
         if (clampedEnd > clampedStart) {
-            val endSample = sampleAt(clampedEnd)
+            val endSample = sampleAt(clampedEnd, includeCrisp)
             if (endSample.amplitude > peak.amplitude) peak = endSample
         }
 
@@ -112,7 +119,7 @@ internal class HapticEcgSampler(
             val pulse = activePulses[idx]
             val peakOffset = peakOffsetMs(pulse)
             val probeTime = (pulse.timeMs + peakOffset).coerceIn(clampedStart, clampedEnd)
-            val hit = sampleAt(probeTime)
+            val hit = sampleAt(probeTime, includeCrisp)
             if (hit.amplitude > peak.amplitude) peak = hit
             idx++
         }
@@ -127,7 +134,9 @@ internal class HapticEcgSampler(
         if (!profile.enabled || stepCount <= 0 || stepMs <= 0L) return null
         val timingsList = ArrayList<Long>(stepCount * 2)
         val ampsList = ArrayList<Int>(stepCount * 2)
-        var anyActive = false
+        val taps = crispOverlay(startMs, (stepMs * stepCount).toInt())
+        var anyActive = taps != null
+        var offset = 0
 
         fun appendSegment(durationMs: Long, amplitude: Int) {
             if (durationMs <= 0L) return
@@ -139,10 +148,24 @@ internal class HapticEcgSampler(
             }
         }
 
+        fun appendWithTaps(durationMs: Long, amplitude: Int) {
+            if (taps == null) {
+                appendSegment(durationMs, amplitude)
+                return
+            }
+            val end = offset + durationMs.toInt()
+            while (offset < end) {
+                val amp = maxOf(amplitude, taps[offset])
+                val from = offset++
+                while (offset < end && maxOf(amplitude, taps[offset]) == amp) offset++
+                appendSegment((offset - from).toLong(), amp)
+            }
+        }
+
         for (i in 0 until stepCount) {
             val t0 = startMs + i * stepMs
             val t1 = t0 + stepMs
-            val drive = sampleBucketPeak(t0, t1).amplitude
+            val drive = sampleBucketPeak(t0, t1, includeCrisp = false).amplitude
             if (drive > 0.025f) {
                 anyActive = true
                 val amp = (16f + drive.coerceIn(0f, 1f) * 239f).roundToInt().coerceIn(16, 255)
@@ -153,10 +176,10 @@ internal class HapticEcgSampler(
                 }
                 val onMs = (stepMs * duty).roundToInt().toLong().coerceIn(4L, stepMs)
                 val offMs = stepMs - onMs
-                appendSegment(onMs, amp)
-                if (offMs > 0L) appendSegment(offMs, 0)
+                appendWithTaps(onMs, amp)
+                if (offMs > 0L) appendWithTaps(offMs, 0)
             } else {
-                appendSegment(stepMs, 0)
+                appendWithTaps(stepMs, 0)
             }
         }
 
@@ -165,6 +188,26 @@ internal class HapticEcgSampler(
         } else {
             null
         }
+    }
+
+    // A tap that straddles a sampling bucket still starts and ends at its own
+    // timestamps. The existing coarse sampler continues to drive other hits.
+    private fun crispOverlay(startMs: Long, length: Int): IntArray? {
+        val endMs = startMs + length
+        var taps: IntArray? = null
+        var i = firstStartAtOrAfter(startMs - maxPulseDurationMs)
+        while (i < activePulses.size) {
+            val pulse = activePulses[i++]
+            if (pulse.timeMs >= endMs) break
+            if (!pulse.crispTap || pulse.timeMs + pulse.durationMs <= startMs) continue
+            val drive = MiHapticPatternBuilder.effectiveDrive(pulse.intensity, profile.strengthPercent, profile.responseCurve)
+            val amp = (drive * 255f).roundToInt().coerceIn(1, 255)
+            val from = (pulse.timeMs - startMs).coerceAtLeast(0L).toInt()
+            val until = (pulse.timeMs + pulse.durationMs - startMs).coerceAtMost(length.toLong()).toInt()
+            val overlay = taps ?: IntArray(length).also { taps = it }
+            for (ms in from until until) overlay[ms] = maxOf(overlay[ms], amp)
+        }
+        return taps
     }
 
     fun nextActiveStartMs(fromMs: Long): Long? {
@@ -194,6 +237,7 @@ internal class HapticEcgSampler(
             profile.strengthPercent,
             profile.responseCurve,
         )
+        if (pulse.crispTap) return scaledPeak to pulse.attackSharpness
         val overdrive = MiHapticPatternBuilder.overdriveFactor(profile.strengthPercent)
 
         val duration = pulse.durationMs.coerceAtLeast(1L)
@@ -235,6 +279,7 @@ internal class HapticEcgSampler(
     }
 
     private fun peakOffsetMs(pulse: VibrationPulse): Long {
+        if (pulse.crispTap) return 0L
         if (pulse.isContinuousContour) {
             return pulse.curvePoints.maxByOrNull { it.intensity }?.timeMs?.coerceIn(0L, pulse.durationMs) ?: 0L
         }

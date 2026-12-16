@@ -1,7 +1,7 @@
 use super::{
     cache, decode,
     reaccent::{Reaccent, ReaccentOutput},
-    AnalysisStyle, Band, Pulse, Score,
+    AnalysisStyle, Band, Pulse, Score, CRISP_TAP, CRISP_TAP_MS,
 };
 use std::fs;
 use std::path::PathBuf;
@@ -24,7 +24,7 @@ fn haptics_export_comparison_scores() {
             &clip,
             Band::new(0, 0, 0),
             &canceled,
-            AnalysisStyle::Original,
+            AnalysisStyle::Standard,
         )
         .unwrap_or_else(|| panic!("Could not analyze {clip:?}"));
         fs::write(clip.with_extension("bh2"), cache::encode(&score)).unwrap();
@@ -40,9 +40,6 @@ fn haptics_export_comparison_scores() {
             cache::encode(&enhanced),
         )
         .unwrap();
-        let crisp = decode(&clip, Band::new(0, 0, 0), &canceled, AnalysisStyle::Crisp)
-            .unwrap_or_else(|| panic!("Could not analyze {clip:?} with Rust Crisp Hits"));
-        fs::write(clip.with_extension("crisp.bh2"), cache::encode(&crisp)).unwrap();
     }
     let pulse = |ms| Pulse {
         ms,
@@ -55,6 +52,19 @@ fn haptics_export_comparison_scores() {
         level: 32,
         points: Vec::new(),
     };
+    let tap = Score {
+        band: Band::new(0, 0, 0),
+        duration: 500,
+        beats: vec![Pulse {
+            duration: CRISP_TAP_MS,
+            texture: CRISP_TAP,
+            ..pulse(123)
+        }],
+        melody: Vec::new(),
+        spectrum: Vec::new(),
+        spectrum_high_hz: 8000,
+    };
+    fs::write(dir.join("crisp-hit.bh2"), cache::encode(&tap)).unwrap();
     let base = cache::encode(&Score {
         band: Band::new(0, 0, 0),
         duration: 500,

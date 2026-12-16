@@ -2064,24 +2064,6 @@ abstract class AppLocalizations {
   /// **'Remove Data'**
   String get pluginManagerDeleteStorageRemove;
 
-  /// No description provided for @segmentsSheetTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Segments'**
-  String get segmentsSheetTitle;
-
-  /// No description provided for @segmentsSheetEmpty.
-  ///
-  /// In en, this message translates to:
-  /// **'No segments available'**
-  String get segmentsSheetEmpty;
-
-  /// No description provided for @segmentsSheetUntitled.
-  ///
-  /// In en, this message translates to:
-  /// **'Untitled Segment'**
-  String get segmentsSheetUntitled;
-
   /// No description provided for @smartReplaceTitle.
   ///
   /// In en, this message translates to:

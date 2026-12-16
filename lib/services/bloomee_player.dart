@@ -76,6 +76,9 @@ class BloomeeMusicPlayer extends BaseAudioHandler
   BehaviorSubject<bool> isResolving = BehaviorSubject<bool>.seeded(false);
 
   bool _isDisposed = false;
+  bool _restoringSession = false;
+  late Future<void> _sessionReady;
+  Future<void> get sessionReady => _sessionReady;
 
   // ── Concurrency tokens ─────────────────────────────────────────────────────
   CancelableCompleter<void>? _playCompleter;
@@ -140,27 +143,26 @@ class BloomeeMusicPlayer extends BaseAudioHandler
     // Engine settings (EQ, crossfade) restore happens async — acceptable
     // because the first play() will work with defaults until restore completes.
     _restoreEngineSettings();
-    // Session restore runs after engine settings but does NOT auto-play.
-    _restoreLastSession();
+    _sessionReady = _restoreLastSession();
   }
 
-  /// Restores the last queue from SettingsDAO so the user sees it on relaunch.
+  /// Restores the last queue and playback modes before the player is exposed.
   ///
   /// Intentionally does NOT auto-play — the user must tap play to resume.
   /// Guarded by [_isDisposed] so a rapid dispose() during cold start is safe.
   Future<void> _restoreLastSession() async {
     if (_isDisposed) return;
+    _restoringSession = true;
     try {
-      final restored = await _queueManager.restoreQueueState();
-      if (_isDisposed) return; // re-check after await
-      if (restored) {
-        final track = _queueManager.currentTrack;
-        if (track != null) {
-          _updateCurrentTrack(track);
-        }
-      }
+      final mode = await _queueManager.restoreQueueState();
+      if (_isDisposed || mode == null) return;
+      final track = _queueManager.currentTrack;
+      if (track != null) _updateCurrentTrack(track);
+      await _applyLoopMode(mode);
     } catch (e) {
       log('Session restore failed: $e', name: 'BloomeeMusicPlayer');
+    } finally {
+      _restoringSession = false;
     }
   }
 
@@ -412,8 +414,6 @@ class BloomeeMusicPlayer extends BaseAudioHandler
     _queueSyncSub = _queueManager.tracksStream.listen((tracks) {
       queue.add(tracks.map(trackToMediaItem).toList());
       _refreshPreloadIfStale();
-      // Don't persist during restore — we'd just write back what we read.
-      if (_queueManager.isRestoring) return;
       _schedulePersist();
     });
 
@@ -432,12 +432,17 @@ class BloomeeMusicPlayer extends BaseAudioHandler
   /// state. Must also run on index-only changes (auto-advance, skips), which
   /// do not emit on tracksStream.
   void _schedulePersist() {
-    if (_isDisposed || _queueManager.isRestoring) return;
+    if (_isDisposed || _restoringSession) return;
     EasyDebounce.debounce(
       'persist_queue',
       const Duration(seconds: 1),
-      () => unawaited(_queueManager.persistQueueState()),
+      () => unawaited(_persistSession()),
     );
+  }
+
+  Future<void> _persistSession() async {
+    if (_isDisposed || _restoringSession) return;
+    await _queueManager.persistQueueState(loopMode: loopMode.value);
   }
 
   // ─── Playback State Broadcast ─────────────────────────────────────────────
@@ -582,10 +587,17 @@ class BloomeeMusicPlayer extends BaseAudioHandler
   // ─── Loop / Shuffle ────────────────────────────────────────────────────────
 
   void setLoopMode(LoopMode mode) {
+    if (mode == loopMode.value) return;
+    unawaited(_applyLoopMode(mode));
+    unawaited(_persistSession());
+  }
+
+  Future<void> _applyLoopMode(LoopMode mode) async {
     loopMode.add(mode);
-    engine.setLoopMode(mode);
+    final applied = engine.setLoopMode(mode);
     // Loop-all changes what follows the last track.
     _refreshPreloadIfStale();
+    await applied;
   }
 
   void setCrossfadeDuration(Duration duration) {
@@ -601,7 +613,9 @@ class BloomeeMusicPlayer extends BaseAudioHandler
   }
 
   Future<void> shuffle(bool enabled) async {
+    if (shuffleMode.value == enabled) return;
     _queueManager.setShuffle(enabled);
+    await _persistSession();
   }
 
   // ─── Core Play Dispatch ────────────────────────────────────────────────────
@@ -983,12 +997,16 @@ class BloomeeMusicPlayer extends BaseAudioHandler
       processingState: AudioProcessingState.idle,
       playing: false,
     ));
+    _sessionReady = _restoreLastSession();
+    await _sessionReady;
 
     // M-12: reload last track at saved position (paused, no auto-play).
     final track = _queueManager.currentTrack;
     if (track != null) {
       Future.delayed(const Duration(milliseconds: 200), () async {
-        if (!_isDisposed) {
+        if (!_isDisposed &&
+            !_playRequested &&
+            _queueManager.currentTrack?.id == track.id) {
           await _enqueuePlayTrack(track,
               doPlay: false, initialPosition: _savedPositionForRevive);
         }
@@ -1145,8 +1163,10 @@ class BloomeeMusicPlayer extends BaseAudioHandler
         newIdx = pos != -1 ? pos : 0;
       }
 
+      final enablesShuffle = shuffling && !shuffleMode.value;
       _queueManager.loadTracks(sanitized,
           title: playlist.title, index: newIdx, shuffle: shuffling);
+      if (enablesShuffle) unawaited(_persistSession());
 
       if (doPlay || shuffling) {
         final track = _queueManager.currentTrack;
@@ -1283,7 +1303,8 @@ class BloomeeMusicPlayer extends BaseAudioHandler
   @override
   Future<void> onTaskRemoved() async {
     // Always persist queue before the OS kills us — this is our last chance.
-    await _queueManager.persistQueueState();
+    await _sessionReady;
+    await _persistSession();
     // Keep playing in background — only stop if nothing is active.
     if (!engine.playing) {
       await stop();

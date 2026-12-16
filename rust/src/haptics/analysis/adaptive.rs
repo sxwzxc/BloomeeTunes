@@ -1,7 +1,9 @@
 //! Auto works in relative acoustic units. The score stores tactile salience,
 //! not a decision made at one user's sensitivity. Both native renderers can
 //! therefore apply the same sensitivity scale without another analysis pass.
-use super::{level, middle, onset::Onsets, percentile, smooth, tonal::Note, Frame, Pulse, STEP};
+use super::{
+    crisp::Crisp, level, middle, onset::Onsets, percentile, smooth, tonal::Note, Frame, Pulse, STEP,
+};
 
 // Absolute guard only for near-silence (about -76 dBFS). All musical gates
 // below are relative to the recording and the surrounding passage.
@@ -159,6 +161,12 @@ struct Hit {
     confidence: f32,
 }
 
+fn frame_ms(i: usize, hop: usize, rate: u32) -> u32 {
+    // Center of the four-hop Hamming window; preserve the opening beat.
+    let sample = if i == 0 { 0 } else { (i + 2) * hop };
+    (sample as u64 * 1000 / u64::from(rate)) as u32
+}
+
 fn pick(attacks: &[Attack], hop: usize, rate: u32, duration: u32) -> Vec<Hit> {
     let fps = rate as f32 / hop as f32;
     let radius = (fps * 0.30).ceil() as usize;
@@ -192,10 +200,7 @@ fn pick(attacks: &[Attack], hop: usize, rate: u32, duration: u32) -> Vec<Hit> {
         if excess < 0.035 {
             continue;
         }
-        // Use the Hamming window's center (size = 4 hops), not its left edge.
-        // A recording that starts on a beat should still fire immediately.
-        let sample = if i == 0 { 0 } else { (i + 2) * hop };
-        let ms = (sample as u64 * 1000 / u64::from(rate)) as u32;
+        let ms = frame_ms(i, hop, rate);
         if ms >= duration {
             break;
         }
@@ -266,6 +271,7 @@ pub(super) fn beats(
     duration: u32,
     dynamics: &Dynamics,
     onsets: Option<&Onsets>,
+    crisp: Option<&Crisp>,
 ) -> Vec<Pulse> {
     let fps = rate as f32 / hop as f32;
     let Some(reference) = references(frames, (fps / 4.0).round() as usize) else {
@@ -382,7 +388,7 @@ pub(super) fn beats(
         } else {
             18.0 + 15.0 * intensity
         };
-        pulses.push(Pulse {
+        let mut pulse = Pulse {
             ms: hit.ms,
             duration: length.round() as u16,
             intensity,
@@ -396,7 +402,18 @@ pub(super) fn beats(
             texture: u8::from(punch),
             level: level(intensity),
             points: Vec::new(),
-        });
+        };
+        if let Some(crisp) = crisp.filter(|_| !tonal) {
+            // Both refinements stay within +/-18 ms of this same FFT frame.
+            // A sharp attack must not be refined a second time from a shifted center.
+            crisp.shape(
+                &mut pulse,
+                &frames[hit.frame],
+                frame_ms(hit.frame, hop, rate),
+                duration,
+            );
+        }
+        pulses.push(pulse);
     }
     // Leave a release gap even on fast subdivisions. No fixed events-per-song
     // target: a sparse piano performance should stay sparse.

@@ -13,6 +13,7 @@ fun main(args: Array<String>) {
     } else {
         val directory = File(args.single())
         checkRustReaccentWaveform(directory)
+        checkRustCrispWaveform(directory)
         compare(directory)
     }
 }

@@ -1100,15 +1100,6 @@ class AppLocalizationsHi extends AppLocalizations {
   String get pluginManagerDeleteStorageRemove => 'डेटा हटाएँ';
 
   @override
-  String get segmentsSheetTitle => 'सेगमेंट्स';
-
-  @override
-  String get segmentsSheetEmpty => 'कोई सेगमेंट उपलब्ध नहीं है';
-
-  @override
-  String get segmentsSheetUntitled => 'बिना नाम का सेगमेंट';
-
-  @override
   String get smartReplaceTitle => 'स्मार्ट रिप्लेस';
 
   @override

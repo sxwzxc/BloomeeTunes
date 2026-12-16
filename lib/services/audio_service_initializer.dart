@@ -56,6 +56,7 @@ class PlayerInitializer {
     final p = _player;
     if (p != null) {
       if (!p.isPlayerHealthy) await p.revive();
+      await p.sessionReady;
       return p;
     }
 
@@ -86,6 +87,7 @@ class PlayerInitializer {
         notificationColor: Default_Theme.accentColor2,
       ),
     );
+    await player.sessionReady;
     _player = player;
     return player;
   }

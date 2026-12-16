@@ -65,10 +65,13 @@ class TrackDAO {
   Future<void> persistQueueState(List<Track> tracks,
       {required int currentIndex,
       required String title,
+      bool shuffle = false,
+      List<String> unshuffledTrackIds = const [],
+      String loopMode = 'off',
       bool upsertTracks = true}) async {
     final isar = await _db;
     isar.writeTxnSync(() {
-      if (tracks.isEmpty) {
+      if (tracks.isEmpty && !shuffle && loopMode == 'off') {
         isar.appSettingsStrDBs
             .filter()
             .settingNameEqualTo(SettingKeys.lastQueueState)
@@ -83,10 +86,14 @@ class TrackDAO {
       isar.appSettingsStrDBs.putSync(AppSettingsStrDB(
           settingName: SettingKeys.lastQueueState,
           settingValue: jsonEncode({
-            'v': 2,
+            'v': 3,
             'trackIds': tracks.map((t) => t.id).toList(),
-            'currentIndex': currentIndex.clamp(0, tracks.length - 1),
-            'queueTitle': title
+            'currentIndex':
+                tracks.isEmpty ? 0 : currentIndex.clamp(0, tracks.length - 1),
+            'queueTitle': title,
+            'shuffle': shuffle,
+            if (shuffle) 'unshuffledTrackIds': unshuffledTrackIds,
+            'loopMode': loopMode,
           })));
     });
   }

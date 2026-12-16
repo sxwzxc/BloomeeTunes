@@ -1,6 +1,6 @@
 use super::adaptive::{self, Bands, Dynamics};
 use super::{AnalysisStyle, Analyzer, Band, Frame, Score};
-use crate::haptics::RenderProfile;
+use crate::haptics::{RenderProfile, CRISP_TAP};
 use std::f32::consts::TAU;
 use std::sync::atomic::AtomicBool;
 
@@ -82,7 +82,7 @@ fn crisp_hits_render_as_single_taps_at_drum_and_cymbal_attacks() {
         }
     }
     let original = at_48_khz_with_style(&pcm, AnalysisStyle::Original);
-    let crisp = at_48_khz_with_style(&pcm, AnalysisStyle::Crisp);
+    let crisp = at_48_khz_with_style(&pcm, AnalysisStyle::shared(false));
     assert_eq!(crisp.melody, original.melody);
     assert_eq!(crisp.beats.len(), original.beats.len());
     assert!(
@@ -126,6 +126,16 @@ fn crisp_hits_render_as_single_taps_at_drum_and_cymbal_attacks() {
         assert_eq!(base.texture, 1);
         assert!(crisp.beats.contains(base), "changed the kick at {ms}");
     }
+    let enhanced = at_48_khz_with_style(&pcm, AnalysisStyle::shared(true));
+    for ms in snares.into_iter().chain(hats).map(|ms| ms as u32) {
+        assert!(
+            enhanced
+                .beats
+                .iter()
+                .any(|beat| { beat.texture == CRISP_TAP && beat.ms.abs_diff(ms) <= 5 }),
+            "enhanced missed the crisp tap at {ms}"
+        );
+    }
 }
 
 #[test]
@@ -143,7 +153,10 @@ fn crisp_hits_do_not_turn_bright_sustained_tones_into_taps() {
         .collect();
     let original = at_48_khz_with_style(&pcm, AnalysisStyle::Original);
     assert!(!original.beats.is_empty());
-    assert_eq!(at_48_khz_with_style(&pcm, AnalysisStyle::Crisp), original);
+    assert_eq!(
+        at_48_khz_with_style(&pcm, AnalysisStyle::Standard),
+        original
+    );
 }
 
 #[test]
@@ -211,6 +224,7 @@ fn meter_example(pattern: &[(usize, f32)], beats: usize, enhanced: bool) -> Vec<
         frames.len() as u32 * 16,
         &Dynamics::default(),
         enhanced.then_some(&clock),
+        None,
     )
 }
 
@@ -293,6 +307,7 @@ fn rhythm(amplitudes: &[f32]) -> Vec<f32> {
         frames.len() as u32 * 16,
         &Dynamics::default(),
         None,
+        None,
     );
     assert!(beats
         .windows(2)
@@ -356,6 +371,7 @@ fn a_fast_hat_roll_retains_its_timing_without_turning_into_heavy_punches() {
             16_000,
             frames.len() as u32 * 16,
             &Dynamics::default(),
+            None,
             None,
         )
     };

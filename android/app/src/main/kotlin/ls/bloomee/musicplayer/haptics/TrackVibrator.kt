@@ -257,6 +257,26 @@ internal class TrackVibrator(context: Context) {
             profile.responseCurve,
         )
 
+        if (pulse.crispTap) {
+            synchronized(motorLock) {
+                if (activeSession.get() != sessionId) return
+                miHaptic.stop()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    val amplitude = if (vibrator.hasAmplitudeControl()) {
+                        (drive * 255f).roundToInt().coerceIn(1, 255)
+                    } else {
+                        VibrationEffect.DEFAULT_AMPLITUDE
+                    }
+                    vibrateEffectLocked(vibrator, buildPrimitiveEffect(vibrator, pulse, drive)
+                        ?: VibrationEffect.createOneShot(pulse.durationMs, amplitude))
+                } else {
+                    @Suppress("DEPRECATION")
+                    vibrator.vibrate(pulse.durationMs)
+                }
+            }
+            return
+        }
+
         // 1. Gentle hits: prefer AIDL hardware RTP Composition primitives on API 30+.
         if (!continuousFallback && !pulse.isContinuousContour && drive < 0.42f) {
             buildPrimitiveEffect(vibrator, pulse, drive)?.let { primitiveEffect ->
@@ -328,6 +348,7 @@ internal class TrackVibrator(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
         val scale = drive.coerceIn(0.08f, 0.72f)
         val primitiveId = when {
+            pulse.crispTap -> VibrationEffect.Composition.PRIMITIVE_TICK
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && pulse.sharpness < 0.34f ->
                 VibrationEffect.Composition.PRIMITIVE_LOW_TICK
             pulse.sharpness >= 0.75f -> VibrationEffect.Composition.PRIMITIVE_TICK

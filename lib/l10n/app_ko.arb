@@ -498,9 +498,6 @@
   },
   "pluginManagerDeleteStorageKeep": "데이터 유지",
   "pluginManagerDeleteStorageRemove": "데이터 삭제",
-  "segmentsSheetTitle": "구간 정보",
-  "segmentsSheetEmpty": "사용 가능한 구간이 없습니다",
-  "segmentsSheetUntitled": "제목 없는 구간",
   "smartReplaceTitle": "스마트 교체",
   "smartReplaceSubtitle": "\"{title}\" 트랙을 대체할 재생 가능한 곡을 찾아 플레이리스트 정보를 업데이트합니다.",
   "@smartReplaceSubtitle": {

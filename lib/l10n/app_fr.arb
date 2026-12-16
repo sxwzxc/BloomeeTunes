@@ -498,9 +498,6 @@
   },
   "pluginManagerDeleteStorageKeep": "Conserver les données",
   "pluginManagerDeleteStorageRemove": "Supprimer les données",
-  "segmentsSheetTitle": "Segments",
-  "segmentsSheetEmpty": "Aucun segment disponible",
-  "segmentsSheetUntitled": "Segment sans titre",
   "smartReplaceTitle": "Remplacer par un titre équivalent",
   "smartReplaceSubtitle": "Choisissez une version lisible de « {title} » pour mettre à jour ses références dans les playlists enregistrées.",
   "@smartReplaceSubtitle": {

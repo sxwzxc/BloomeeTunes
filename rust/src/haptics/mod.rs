@@ -15,8 +15,10 @@ use symphonia::core::io::MediaSourceStream;
 use symphonia::core::meta::MetadataOptions;
 use symphonia::core::probe::Hint;
 
-// Regenerate scores with note-aware Auto tracks; the BHAP format is unchanged.
-const ALGORITHM: u16 = 4;
+// Regenerate Auto scores to carry the shared, fixed-length crisp hit marker.
+const ALGORITHM: u16 = 5;
+const CRISP_TAP: u8 = 3;
+const CRISP_TAP_MS: u16 = 16;
 const BANDS: usize = 24;
 const STEP: u32 = 25;
 const MAX_DURATION: u32 = 60 * 60 * 1000;
@@ -77,8 +79,18 @@ struct Score {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum AnalysisStyle {
     Original,
+    Standard,
     Enhanced,
-    Crisp,
+}
+
+impl AnalysisStyle {
+    fn shared(enhanced: bool) -> Self {
+        if enhanced {
+            Self::Enhanced
+        } else {
+            Self::Standard
+        }
+    }
 }
 
 fn decode(path: &Path, band: Band, canceled: &AtomicBool, style: AnalysisStyle) -> Option<Score> {
@@ -220,7 +232,9 @@ fn render(
             continue;
         }
         let start = start_of(pulse);
-        let duration = if pulse.points.is_empty() {
+        let duration = if pulse.texture == CRISP_TAP {
+            u32::from(CRISP_TAP_MS)
+        } else if pulse.points.is_empty() {
             scaled_pulse_duration(pulse.duration, config.length)
         } else {
             u32::from(pulse.duration)
@@ -231,7 +245,7 @@ fn render(
         if from >= to {
             continue;
         }
-        if pulse.texture == 0 {
+        if pulse.texture == 0 || pulse.texture == CRISP_TAP {
             if from == start {
                 follow(RenderEvent {
                     start,

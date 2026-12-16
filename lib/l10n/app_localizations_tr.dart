@@ -1086,15 +1086,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get pluginManagerDeleteStorageRemove => 'Verileri sil';
 
   @override
-  String get segmentsSheetTitle => 'Bölümler';
-
-  @override
-  String get segmentsSheetEmpty => 'Kullanılabilir bölüm yok';
-
-  @override
-  String get segmentsSheetUntitled => 'Adsız bölüm';
-
-  @override
   String get smartReplaceTitle => 'Eşleşen parçayla değiştir';
 
   @override

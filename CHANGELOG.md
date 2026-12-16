@@ -1,3 +1,10 @@
+## [3.3.1] - 2026-12-16
+
+### Changed
+- **Crisp beat hits**: With a Rust engine and Smart Adaptive beat style, selected drum and cymbal attacks are short taps instead of a fading vibration. iPhone uses a sharp tap. Android uses a short tick. This applies to Rust, Reaccent, and Enhanced. Saved Rust analyses are rebuilt.
+- **Rust enhanced on iPhone**: Frequency Analysis on iPhone can use Rust: Enhanced. Beat mode still includes the short pause between closely spaced strong beats.
+- **Languages**: The haptic engine explanations are updated in every translation.
+
 ## [3.3.0] - 2026-12-16
 
 ### Added

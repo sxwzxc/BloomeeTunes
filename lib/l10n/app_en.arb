@@ -500,9 +500,6 @@
   },
   "pluginManagerDeleteStorageKeep": "Keep Data",
   "pluginManagerDeleteStorageRemove": "Remove Data",
-  "segmentsSheetTitle": "Segments",
-  "segmentsSheetEmpty": "No segments available",
-  "segmentsSheetUntitled": "Untitled Segment",
   "smartReplaceTitle": "Smart Replace",
   "smartReplaceSubtitle": "Choose a playable replacement for \"{title}\" and update saved playlist references.",
   "@smartReplaceSubtitle": {

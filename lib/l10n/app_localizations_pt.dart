@@ -1107,15 +1107,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get pluginManagerDeleteStorageRemove => 'Excluir dados';
 
   @override
-  String get segmentsSheetTitle => 'Trechos';
-
-  @override
-  String get segmentsSheetEmpty => 'Nenhum trecho disponível';
-
-  @override
-  String get segmentsSheetUntitled => 'Trecho sem título';
-
-  @override
   String get smartReplaceTitle => 'Substituir por uma faixa equivalente';
 
   @override

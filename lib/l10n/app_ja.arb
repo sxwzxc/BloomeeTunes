@@ -498,9 +498,6 @@
   },
   "pluginManagerDeleteStorageKeep": "データを残す",
   "pluginManagerDeleteStorageRemove": "データを削除",
-  "segmentsSheetTitle": "セグメント",
-  "segmentsSheetEmpty": "利用可能なセグメントがありません",
-  "segmentsSheetUntitled": "無題のセグメント",
   "smartReplaceTitle": "スマート置換",
   "smartReplaceSubtitle": "\"{title}\" を再生可能な別の曲に置き換え、プレイリストの情報を更新します。",
   "@smartReplaceSubtitle": {

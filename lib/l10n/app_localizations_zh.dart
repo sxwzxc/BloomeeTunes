@@ -1036,15 +1036,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pluginManagerDeleteStorageRemove => '移除数据';
 
   @override
-  String get segmentsSheetTitle => '片段';
-
-  @override
-  String get segmentsSheetEmpty => '暂无可用片段';
-
-  @override
-  String get segmentsSheetUntitled => '无标题片段';
-
-  @override
   String get smartReplaceTitle => '智能替换';
 
   @override

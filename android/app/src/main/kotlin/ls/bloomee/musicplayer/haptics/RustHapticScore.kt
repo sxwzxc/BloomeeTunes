@@ -14,6 +14,8 @@ internal class RustHapticScore private constructor(
     )
 
     companion object {
+        private const val CRISP_TAP = 3
+
         fun read(bytes: ByteArray): RustHapticScore {
             val data = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
             require(data.int == 0x50414842 && data.short.toInt() == 2)
@@ -26,7 +28,9 @@ internal class RustHapticScore private constructor(
             fun track(count: Int): List<VibrationPulse> = List(count) {
                 val time = data.int.toLong()
                 val duration = data.short.toLong()
-                val texture = HapticTexture.entries[data.get().toInt()]
+                val kind = data.get().toInt()
+                val crisp = kind == CRISP_TAP
+                val texture = if (crisp) HapticTexture.TRANSIENT else HapticTexture.entries[kind]
                 val level = data.get().toInt()
                 val intensity = data.float
                 val sharpness = data.float
@@ -40,7 +44,7 @@ internal class RustHapticScore private constructor(
                     val relative = if (intensity > 0f) (absolute / intensity).coerceIn(0f, 1f) else 0f
                     HapticCurvePoint(offset, relative, data.float)
                 }
-                VibrationPulse(time, intensity, duration, sharpness, attack, decay, texture, level, points)
+                VibrationPulse(time, intensity, duration, sharpness, attack, decay, texture, level, points, crispTap = crisp)
             }
             val beatTrack = track(beats)
             val melodyTrack = track(melody)

@@ -74,9 +74,16 @@ perceived pause depend on the device. Kotlin and the Melody style are unchanged.
 
 ## Rust Enhanced
 
-Select **Rust: Enhanced** in the same Android menu and use **Smart Adaptive**
-to try the additional analysis. It has its own cache; the original Rust option
-is unchanged. Enhanced Beat style also includes Reaccent.
+Select **Rust: Enhanced** on Android or iPhone and use **Smart Adaptive**
+to try the additional analysis. It has its own cache. Enhanced Beat style
+includes Reaccent on both platforms.
+
+All Rust backends use the same crisp-hit detector in Smart Adaptive Beat
+style. A selected broadband drum or cymbal attack becomes a short tap rather
+than a decaying body. iPhone uses a Core Haptics transient; Android uses a
+device tick or short one-shot for discrete output, and preserves the 16 ms
+event in a continuous waveform. The comparison check tests a tap straddling
+a 28 ms sample boundary. Kotlin does not take this path.
 
 - A 2 ms time-domain envelope can refine an already selected transient near
   its FFT timestamp. Uncertain or strongly tonal attacks keep their base time.

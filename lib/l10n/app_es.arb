@@ -498,9 +498,6 @@
   },
   "pluginManagerDeleteStorageKeep": "Mantener datos",
   "pluginManagerDeleteStorageRemove": "Borrar datos",
-  "segmentsSheetTitle": "Segmentos",
-  "segmentsSheetEmpty": "No hay segmentos disponibles",
-  "segmentsSheetUntitled": "Segmento sin título",
   "smartReplaceTitle": "Reemplazo inteligente",
   "smartReplaceSubtitle": "Elige una versión reproducible de «{title}» para actualizar sus referencias en las listas guardadas.",
   "@smartReplaceSubtitle": {

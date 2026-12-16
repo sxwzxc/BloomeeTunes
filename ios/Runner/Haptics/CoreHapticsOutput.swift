@@ -7,14 +7,14 @@ private struct HapticBand: Equatable {
   let mode: UInt32
   let low: UInt32
   let high: UInt32
-  let crisp: Bool
+  let enhanced: Bool
 
   init(_ args: [String: Any]) {
     mode = ["AUTO", "BASS", "VOICE", "BROAD", "CUSTOM"].firstIndex(of: args["analysisMode"] as? String ?? "AUTO")
       .map { UInt32($0) } ?? 0
     low = mode == 4 ? UInt32(clamping: args["customLowHz"] as? Int ?? 80) : 0
     high = mode == 4 ? UInt32(clamping: args["customHighHz"] as? Int ?? 1000) : 0
-    crisp = mode == 0 && args["analysisBackend"] as? String == "RUST_CRISP"
+    enhanced = mode == 0 && args["analysisBackend"] as? String == "RUST_ENHANCED"
   }
 }
 
@@ -235,7 +235,8 @@ final class IOSMusicHaptics {
         state = "idle"
       }
       profile = hapticProfile(args)
-      reaccent = args["analysisBackend"] as? String == "RUST_REACCENT"
+      let backend = args["analysisBackend"] as? String
+      reaccent = backend == "RUST_REACCENT" || backend == "RUST_ENHANCED"
       enabled = args["enabled"] as? Bool ?? false
       revision += 1
       resetWindow()
@@ -281,7 +282,7 @@ final class IOSMusicHaptics {
         sync(position: max(0, position.doubleValue), rate: rate.doubleValue)
       }
     case "suspend": suspend()
-    case "preview": preview(hapticProfile(args), crisp: HapticBand(args).crisp)
+    case "preview": preview(hapticProfile(args), crisp: HapticBand(args).mode == 0)
     default: result(FlutterMethodNotImplemented); return
     }
     result(nil)
@@ -352,11 +353,11 @@ final class IOSMusicHaptics {
     let values = try? url.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
     let version = lease.version ?? (values?.fileSize).map { "\($0):\(values?.contentModificationDate?.timeIntervalSince1970 ?? 0)" }
     let band = job.band
-    let key = band.crisp ? "crisp-v1:\(job.uri)" : job.uri
+    let key = band.enhanced ? "enhanced-v1:\(job.uri)" : job.uri
     if let version, !cache.isEmpty, let cached = bh_load(cache, key, version, band.mode, band.low, band.high) {
       return HapticScore(cached)
     }
-    let decoded = url.isFileURL ? bh_decode(url.path, band.mode, band.low, band.high, band.crisp, job.raw) : nil
+    let decoded = url.isFileURL ? bh_decode(url.path, band.mode, band.low, band.high, band.enhanced, job.raw) : nil
     guard let handle = decoded ?? (bh_task_is_cancelled(job.raw) ? nil : readAsset(url, job: job)) else { return nil }
     let score = HapticScore(handle)
     guard !bh_task_is_cancelled(job.raw) else { return nil }
@@ -392,7 +393,7 @@ final class IOSMusicHaptics {
         guard bytes > 0, bytes <= 4 * 1024 * 1024, bytes % MemoryLayout<Float>.size == 0 else { return false }
         if pcm == nil {
           rate = UInt32(format.mSampleRate)
-          pcm = bh_pcm_new(rate, job.band.mode, job.band.low, job.band.high, job.band.crisp)
+          pcm = bh_pcm_new(rate, job.band.mode, job.band.low, job.band.high, job.band.enhanced)
         }
         guard let pcm, rate == UInt32(format.mSampleRate) else { return false }
         var values = [Float](repeating: 0, count: bytes / MemoryLayout<Float>.size)

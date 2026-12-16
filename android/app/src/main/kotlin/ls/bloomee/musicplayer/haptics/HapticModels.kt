@@ -74,6 +74,7 @@ internal data class VibrationPulse(
     val texture: HapticTexture = HapticTexture.PUNCH,
     val level: Int = intensityToLevel(intensity),
     val curvePoints: List<HapticCurvePoint> = emptyList(),
+    val crispTap: Boolean = false,
 ) {
     val isContinuousContour: Boolean
         get() = curvePoints.size >= 2
@@ -159,10 +160,10 @@ internal data class VibrationProfile(
 
     fun scaledDurationMs(baseMs: Long): Long = (baseMs * lengthPercent / 100L).coerceIn(16L, 450L)
 
-    fun resolvedDurationMs(pulse: VibrationPulse): Long = if (pulse.isContinuousContour) {
-        pulse.durationMs.coerceIn(40L, 2_200L)
-    } else {
-        scaledDurationMs(pulse.durationMs)
+    fun resolvedDurationMs(pulse: VibrationPulse): Long = when {
+        pulse.crispTap -> pulse.durationMs
+        pulse.isContinuousContour -> pulse.durationMs.coerceIn(40L, 2_200L)
+        else -> scaledDurationMs(pulse.durationMs)
     }
 
     companion object {

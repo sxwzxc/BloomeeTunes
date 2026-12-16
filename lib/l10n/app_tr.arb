@@ -498,9 +498,6 @@
   },
   "pluginManagerDeleteStorageKeep": "Verileri koru",
   "pluginManagerDeleteStorageRemove": "Verileri sil",
-  "segmentsSheetTitle": "Bölümler",
-  "segmentsSheetEmpty": "Kullanılabilir bölüm yok",
-  "segmentsSheetUntitled": "Adsız bölüm",
   "smartReplaceTitle": "Eşleşen parçayla değiştir",
   "smartReplaceSubtitle": "“{title}” için çalınabilir bir alternatif seçin ve kayıtlı çalma listelerindeki bağlantılarını güncelleyin.",
   "@smartReplaceSubtitle": {

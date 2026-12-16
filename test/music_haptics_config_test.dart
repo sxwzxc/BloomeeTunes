@@ -62,12 +62,13 @@ void main() {
       );
     });
 
-    test('saves Crisp Hits as a separate iOS backend', () {
-      final crisp = MusicHapticsConfig.defaults.copyWith(
-        analysisBackend: MusicHapticsAnalysisBackend.rustCrisp,
+    test('migrates the former iOS Crisp Hits backend to shared Rust', () {
+      final config = MusicHapticsConfig.fromJson(
+        '{"enabled":true,"analysisBackend":"RUST_CRISP"}',
       );
-      expect(crisp.toMap()['analysisBackend'], 'RUST_CRISP');
-      expect(MusicHapticsConfig.fromJson(crisp.toJson()), crisp);
+      expect(config.enabled, isTrue);
+      expect(config.analysisBackend, MusicHapticsAnalysisBackend.rust);
+      expect(config.toMap()['analysisBackend'], 'RUST');
     });
 
     test('saves Rust Enhanced separately from the other Rust options', () {

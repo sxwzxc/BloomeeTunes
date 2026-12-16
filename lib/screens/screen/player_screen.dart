@@ -15,7 +15,6 @@ import 'package:Bloomee/screens/widgets/volume_slider.dart';
 import 'package:Bloomee/screens/widgets/media_metadata_links.dart';
 import 'package:Bloomee/screens/screen/player_views/music_haptics_view.dart';
 import 'package:Bloomee/screens/screen/player_views/haptic_monitor_view.dart';
-import 'package:Bloomee/screens/screen/player_views/segments_sheet.dart';
 import 'package:Bloomee/services/player/music_haptics.dart';
 import 'package:Bloomee/services/bloomee_player.dart';
 import 'package:audio_service/audio_service.dart';
@@ -150,21 +149,6 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
                     );
                   },
                 ),
-              IconButton(
-                onPressed: () {
-                  final mi = musicPlayer.mediaItem.valueOrNull;
-                  if (mi != null) {
-                    showSegmentsSheet(
-                      context,
-                      trackId: mi.id,
-                      trackDuration: mi.duration ?? Duration.zero,
-                      onSeek: (pos) => musicPlayer.seek(pos),
-                    );
-                  }
-                },
-                icon: const Icon(MingCute.list_check_3_line,
-                    size: 22, color: Default_Theme.primaryColor1),
-              ),
               IconButton(
                 onPressed: () =>
                     showMoreBottomSheet(context, musicPlayer.currentMedia),

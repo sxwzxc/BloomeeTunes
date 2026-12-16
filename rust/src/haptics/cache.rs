@@ -1,4 +1,6 @@
-use super::{Band, Point, Pulse, Score, ALGORITHM, BANDS, MAX_DURATION, STEP};
+use super::{
+    Band, Point, Pulse, Score, ALGORITHM, BANDS, CRISP_TAP, CRISP_TAP_MS, MAX_DURATION, STEP,
+};
 use sha2::{Digest, Sha256};
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
@@ -152,7 +154,8 @@ impl Reader<'_> {
             if ms >= duration
                 || (index > 0 && ms <= last)
                 || !(1..=2200).contains(&length)
-                || texture > 2
+                || texture > CRISP_TAP
+                || (texture == CRISP_TAP && length != CRISP_TAP_MS)
                 || !(1..=32).contains(&level)
                 || count > 100
                 || (texture == 2 && count < 2)

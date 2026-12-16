@@ -1,6 +1,6 @@
 #[cfg(any(target_os = "android", test))]
 use super::cache;
-use super::{scaled_pulse_duration, Pulse, RenderProfile};
+use super::{scaled_pulse_duration, Pulse, RenderProfile, CRISP_TAP};
 
 const STRONG: f32 = 0.72;
 const DIRECT_PAUSE_MS: u32 = 36;
@@ -57,11 +57,12 @@ impl Reaccent {
             ReaccentOutput::AndroidEnvelope => ENVELOPE_PAUSE_MS,
             _ => DIRECT_PAUSE_MS,
         };
-        // Core Haptics transients have no adjustable tail. They can trigger a
-        // reaccent, but cannot supply the preceding sustained hit.
+        // A crisp hit can trigger reaccent, but has no tail to trim. Ordinary
+        // Core Haptics transients likewise have no adjustable duration.
         let has_tail = |pulse: &Pulse| {
-            self.output != ReaccentOutput::CoreHaptics
-                || (pulse.texture != 0 && pulse.points.is_empty())
+            pulse.texture != CRISP_TAP
+                && (self.output != ReaccentOutput::CoreHaptics
+                    || (pulse.texture != 0 && pulse.points.is_empty()))
         };
 
         for index in 1..beats.len() {
@@ -128,7 +129,7 @@ impl Reaccent {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::haptics::{Band, Score};
+    use crate::haptics::{Band, Score, CRISP_TAP_MS};
 
     fn beat(ms: u32, duration: u16, intensity: f32) -> Pulse {
         Pulse {
@@ -206,6 +207,30 @@ mod tests {
             changed.beats,
             vec![beat(100, 50, 1.0), original.beats[1].clone()]
         );
+    }
+
+    #[test]
+    fn a_strong_crisp_tap_triggers_reaccent_without_being_stretched_or_trimmed() {
+        let tap = Pulse {
+            texture: CRISP_TAP,
+            ..beat(220, CRISP_TAP_MS, 0.9)
+        };
+        let base = score(vec![beat(100, 142, 1.0), tap.clone(), beat(265, 142, 0.95)]);
+        for (output, duration) in [
+            (ReaccentOutput::CoreHaptics, 84),
+            (ReaccentOutput::AndroidDirect, 84),
+            (ReaccentOutput::AndroidEnvelope, 50),
+        ] {
+            let config = Reaccent {
+                output,
+                ..profile()
+            };
+            let result = cache::decode(&config.apply(&cache::encode(&base)).unwrap()).unwrap();
+            assert_eq!(
+                result.beats,
+                [beat(100, duration, 1.0), tap.clone(), base.beats[2].clone()]
+            );
+        }
     }
 
     #[test]

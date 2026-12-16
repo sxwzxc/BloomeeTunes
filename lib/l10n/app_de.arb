@@ -498,9 +498,6 @@
   },
   "pluginManagerDeleteStorageKeep": "Daten behalten",
   "pluginManagerDeleteStorageRemove": "Daten entfernen",
-  "segmentsSheetTitle": "Segmente",
-  "segmentsSheetEmpty": "Keine Segmente verfügbar",
-  "segmentsSheetUntitled": "Unbenanntes Segment",
   "smartReplaceTitle": "Smart Replace",
   "smartReplaceSubtitle": "Wähle einen spielbaren Ersatz für „{title}“ und aktualisiere Verweise in deinen Playlists.",
   "@smartReplaceSubtitle": {

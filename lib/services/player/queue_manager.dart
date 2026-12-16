@@ -39,11 +39,6 @@ class QueueManager {
   /// in place, so an identical list means only the index or title changed.
   List<Track>? _persistedTracks;
 
-  /// True while [restoreQueueState] is populating the queue from disk, so
-  /// the player does not write back the data just read.
-  bool _isRestoring = false;
-  bool get isRestoring => _isRestoring;
-
   // ─── Getters ───────────────────────────────────────────────────────────────
 
   /// Unmodifiable; replaced (never mutated) on every change.
@@ -362,15 +357,19 @@ class QueueManager {
 
   // ─── Persistence ───────────────────────────────────────────────────────────
 
-  /// Saves the queue (track ids, index, title) for session restore. Track
-  /// rows are only rewritten when the list itself changed.
-  Future<void> persistQueueState() async {
+  /// Save playback modes and queue order as one session. Track rows are
+  /// only rewritten when the list itself changed.
+  Future<void> persistQueueState({required LoopMode loopMode}) async {
     final tracks = _queue.value;
     try {
       await TrackDAO(DBProvider.db).persistQueueState(
         tracks,
         currentIndex: _currentIndex,
         title: queueTitle.value,
+        shuffle: shuffleMode.value,
+        unshuffledTrackIds:
+            _unshuffled?.map((track) => track.id).toList() ?? const [],
+        loopMode: loopMode.name,
         upsertTracks: !identical(tracks, _persistedTracks),
       );
       _persistedTracks = tracks;
@@ -379,43 +378,53 @@ class QueueManager {
     }
   }
 
-  /// Restores the saved queue. Returns true if one was restored.
-  Future<bool> restoreQueueState() async {
+  /// Restores the saved queue and shuffle state without reshuffling it.
+  /// Returns the saved repeat mode, or null when there is no usable session.
+  Future<LoopMode?> restoreQueueState() async {
     try {
       final raw = await SettingsDAO(DBProvider.db)
           .getSettingStr(SettingKeys.lastQueueState);
-      if (raw == null || raw.isEmpty) return false;
+      if (raw == null || raw.isEmpty) return null;
       final data = jsonDecode(raw) as Map<String, dynamic>;
-      final ids = [
-        for (final id in (data['trackIds'] as List?) ?? const [])
-          if (id is String && id.isNotEmpty) id
-      ];
-      if (ids.isEmpty) return false;
+      List<String> readIds(Object? value) => value is List
+          ? value.whereType<String>().where((id) => id.isNotEmpty).toList()
+          : const [];
+      final ids = readIds(data['trackIds']);
 
       final byId = await TrackDAO(DBProvider.db).getTracksByMediaIds(ids);
-      final tracks = [
+      final tracks = _unique([
         for (final id in ids)
           if (byId[id] case final track?) track
-      ];
-      if (tracks.isEmpty) return false;
+      ]);
 
       // Find the saved current track by id: tracks missing from the DB
       // shift the indexes.
-      final savedIndex = (data['currentIndex'] as int? ?? 0);
+      final savedIndex =
+          data['currentIndex'] is int ? data['currentIndex'] as int : 0;
       final currentId =
           savedIndex >= 0 && savedIndex < ids.length ? ids[savedIndex] : null;
       final index = max(0, tracks.indexWhere((t) => t.id == currentId));
 
-      _isRestoring = true;
-      loadTracks(tracks,
-          index: index, title: data['queueTitle'] as String? ?? 'Queue');
+      final shuffle = data['shuffle'] == true;
+      final title = data['queueTitle'];
+      _unshuffled = shuffle
+          ? _unique([
+              for (final id in readIds(data['unshuffledTrackIds']))
+                if (byId[id] case final track?) track
+            ])
+          : null;
+      shuffleMode.add(shuffle);
+      queueTitle.add(title is String ? title : 'Queue');
+      _set(tracks, index);
       _persistedTracks = _queue.value;
-      return true;
+      return switch (data['loopMode']) {
+        'one' => LoopMode.one,
+        'all' => LoopMode.all,
+        _ => LoopMode.off,
+      };
     } catch (e) {
       log('Failed to restore queue: $e', name: 'QueueManager');
-      return false;
-    } finally {
-      _isRestoring = false;
+      return null;
     }
   }
 

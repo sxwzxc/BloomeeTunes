@@ -1095,15 +1095,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginManagerDeleteStorageRemove => 'Remove Data';
 
   @override
-  String get segmentsSheetTitle => 'Segments';
-
-  @override
-  String get segmentsSheetEmpty => 'No segments available';
-
-  @override
-  String get segmentsSheetUntitled => 'Untitled Segment';
-
-  @override
   String get smartReplaceTitle => 'Smart Replace';
 
   @override

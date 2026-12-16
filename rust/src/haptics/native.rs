@@ -42,14 +42,6 @@ fn into_handle<T>(value: Option<T>) -> *mut T {
         .unwrap_or(null_mut())
 }
 
-fn ios_style(crisp: bool) -> AnalysisStyle {
-    if crisp {
-        AnalysisStyle::Crisp
-    } else {
-        AnalysisStyle::Original
-    }
-}
-
 #[no_mangle]
 extern "C" fn bh_task_new() -> *mut AtomicBool {
     into_handle(Some(AtomicBool::new(false)))
@@ -81,7 +73,7 @@ unsafe extern "C" fn bh_decode(
     mode: u32,
     low: u32,
     high: u32,
-    crisp: bool,
+    enhanced: bool,
     task: *const AtomicBool,
 ) -> *mut NativeScore {
     into_handle(
@@ -92,7 +84,7 @@ unsafe extern "C" fn bh_decode(
                     Path::new(path),
                     Band::new(mode, low, high),
                     task,
-                    ios_style(crisp),
+                    AnalysisStyle::shared(enhanced),
                 )
             })
             .map(NativeScore::new),
@@ -100,11 +92,17 @@ unsafe extern "C" fn bh_decode(
 }
 
 #[no_mangle]
-extern "C" fn bh_pcm_new(rate: u32, mode: u32, low: u32, high: u32, crisp: bool) -> *mut Analyzer {
+extern "C" fn bh_pcm_new(
+    rate: u32,
+    mode: u32,
+    low: u32,
+    high: u32,
+    enhanced: bool,
+) -> *mut Analyzer {
     into_handle(Analyzer::with_style(
         rate,
         Band::new(mode, low, high),
-        ios_style(crisp),
+        AnalysisStyle::shared(enhanced),
     ))
 }
 
@@ -544,14 +542,6 @@ mod android {
     use jni::sys::{jboolean, jbyteArray, jint, jlong};
     use jni::JNIEnv;
 
-    fn analysis_style(enhanced: jboolean) -> AnalysisStyle {
-        if enhanced != 0 {
-            AnalysisStyle::Enhanced
-        } else {
-            AnalysisStyle::Original
-        }
-    }
-
     #[no_mangle]
     extern "system" fn Java_ls_bloomee_musicplayer_haptics_RustHapticAnalyzer_nativeReaccent(
         env: JNIEnv,
@@ -637,7 +627,12 @@ mod android {
                 if let Some(cached) = dir.and_then(|dir| cache::load(dir, &key, &version, band)) {
                     cached
                 } else {
-                    let score = decode(Path::new(&path), band, task, analysis_style(enhanced))?;
+                    let score = decode(
+                        Path::new(&path),
+                        band,
+                        task,
+                        AnalysisStyle::shared(enhanced != 0),
+                    )?;
                     if let Some(dir) = dir.filter(|_| !task.load(Ordering::Relaxed)) {
                         cache::store(dir, &key, &version, &score);
                     }
@@ -668,7 +663,7 @@ mod android {
         into_handle(Analyzer::with_style(
             rate as u32,
             Band::new(mode as u32, low as u32, high as u32),
-            analysis_style(enhanced),
+            AnalysisStyle::shared(enhanced != 0),
         )) as jlong
     }
 

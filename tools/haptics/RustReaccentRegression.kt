@@ -34,3 +34,28 @@ internal fun checkRustReaccentWaveform(directory: File) {
         }
     }
 }
+
+internal fun checkRustCrispWaveform(directory: File) {
+    val taps = RustHapticScore.read(directory.resolve("crisp-hit.bh2").readBytes())
+        .select(HapticFeelMode.BEAT).pulses
+    check(taps.single().crispTap)
+    val profile = VibrationProfile(enabled = true, lengthPercent = 175,
+        outputMode = HapticOutputMode.CONTINUOUS_ENVELOPE)
+    val sampler = HapticEcgSampler(taps, profile)
+    fun activeTimes(start: Long): List<Long> {
+        val chunk = checkNotNull(sampler.sampleWaveformChunk(start))
+        check(chunk.timings.sum() == 504L)
+        var time = start
+        return buildList {
+            chunk.timings.forEachIndexed { i, duration ->
+                if (chunk.amplitudes[i] > 0) addAll(time until time + duration)
+                time += duration
+            }
+        }
+    }
+    check(activeTimes(100L) == (123L until 139L).toList()) { "The tap straddles the 128 ms bucket boundary" }
+    check(activeTimes(130L) == (130L until 139L).toList()) { "A new chunk must not restart the tap" }
+    check(sampler.sampleAt(122L).amplitude == 0f && sampler.sampleAt(123L).amplitude > 0f)
+    check(sampler.sampleAt(139L).amplitude == 0f)
+    println("Rust crisp hit: Android waveform preserves the 123-139 ms tap at 175% length")
+}

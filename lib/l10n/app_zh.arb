@@ -498,9 +498,6 @@
   },
   "pluginManagerDeleteStorageKeep": "保留数据",
   "pluginManagerDeleteStorageRemove": "移除数据",
-  "segmentsSheetTitle": "片段",
-  "segmentsSheetEmpty": "暂无可用片段",
-  "segmentsSheetUntitled": "无标题片段",
   "smartReplaceTitle": "智能替换",
   "smartReplaceSubtitle": "为 \"{title}\" 选择一个可播放的替代源，并更新已保存的歌单引用。",
   "@smartReplaceSubtitle": {

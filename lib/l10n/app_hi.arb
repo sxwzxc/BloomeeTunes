@@ -498,9 +498,6 @@
   },
   "pluginManagerDeleteStorageKeep": "डेटा रखें",
   "pluginManagerDeleteStorageRemove": "डेटा हटाएँ",
-  "segmentsSheetTitle": "सेगमेंट्स",
-  "segmentsSheetEmpty": "कोई सेगमेंट उपलब्ध नहीं है",
-  "segmentsSheetUntitled": "बिना नाम का सेगमेंट",
   "smartReplaceTitle": "स्मार्ट रिप्लेस",
   "smartReplaceSubtitle": "\"{title}\" की जगह चलने वाला कोई दूसरा ट्रैक चुनें और सेव की गई प्लेलिस्ट को अपडेट करें।",
   "@smartReplaceSubtitle": {

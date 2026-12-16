@@ -1,8 +1,8 @@
 use super::{adaptive::Bands, onset::Onsets, Pulse};
+use crate::haptics::{CRISP_TAP, CRISP_TAP_MS};
 use std::f32::consts::TAU;
 
 pub(super) struct Crisp {
-    rate: u32,
     follow: f32,
     low: f32,
     edges: Onsets,
@@ -11,7 +11,6 @@ pub(super) struct Crisp {
 impl Crisp {
     pub fn new(rate: u32) -> Self {
         Self {
-            rate,
             follow: 1.0 - (-TAU * 1800.0 / rate as f32).exp(),
             low: 0.0,
             edges: Onsets::new(rate),
@@ -23,28 +22,23 @@ impl Crisp {
         self.edges.push(sample - self.low);
     }
 
-    pub fn apply(mut self, beats: &mut [Pulse], frames: &[Bands], hop: usize, duration: u32) {
+    pub fn finish(&mut self) {
         self.edges.finish();
-        for beat in beats {
-            // Use the same centered frame clock as the Auto beat picker.
-            let center = (u64::from(beat.ms) * u64::from(self.rate) + 500 * hop as u64)
-                / (1000 * hop as u64);
-            let frame = (center as usize).saturating_sub(2);
-            let Some(attack) = frames.get(frame).and_then(bright_attack) else {
-                continue;
-            };
-            if beat.intensity < 0.16 {
-                continue;
-            }
-            // The detector's +/-18 ms bound cannot reorder Auto's hits,
-            // which are picked at least 80 ms apart.
-            beat.ms = self.edges.refine(beat.ms).min(duration - 1);
-            beat.texture = 0; // Core Haptics transient only, no continuous body.
-            beat.duration = 16;
-            beat.attack = (0.68 + 0.24 * attack).max(beat.attack).min(0.96);
-            beat.intensity = (beat.intensity * 1.18 + 0.03).min(1.0);
-            beat.level = super::level(beat.intensity);
+    }
+
+    pub fn shape(&self, beat: &mut Pulse, frame: &Bands, rough: u32, duration: u32) {
+        let Some(attack) = bright_attack(frame) else {
+            return;
+        };
+        if beat.intensity < 0.16 {
+            return;
         }
+        beat.ms = self.edges.refine(rough).min(duration - 1);
+        beat.texture = CRISP_TAP;
+        beat.duration = CRISP_TAP_MS;
+        beat.attack = (0.68 + 0.24 * attack).max(beat.attack).min(0.96);
+        beat.intensity = (beat.intensity * 1.18 + 0.03).min(1.0);
+        beat.level = super::level(beat.intensity);
     }
 }
 
