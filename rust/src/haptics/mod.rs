@@ -14,7 +14,8 @@ use symphonia::core::io::MediaSourceStream;
 use symphonia::core::meta::MetadataOptions;
 use symphonia::core::probe::Hint;
 
-const ALGORITHM: u16 = 2;
+// Invalidate peak-normalized scores without changing the BHAP wire format.
+const ALGORITHM: u16 = 3;
 const BANDS: usize = 24;
 const STEP: u32 = 25;
 const MAX_DURATION: u32 = 60 * 60 * 1000;
@@ -145,6 +146,12 @@ struct RenderProfile {
     offset: i32,
 }
 
+impl RenderProfile {
+    fn threshold(self) -> f32 {
+        0.92 - 0.88 * self.sensitivity.min(100) as f32 / 100.0
+    }
+}
+
 #[repr(C)]
 #[derive(Clone, Copy)]
 struct RenderEvent {
@@ -168,7 +175,14 @@ impl Score {
     }
 
     fn render(&self, profile: RenderProfile, from: u32, to: u32, follow: impl FnMut(RenderEvent)) {
-        render(self.pulses(profile), profile, from, to, follow);
+        render(
+            self.pulses(profile),
+            profile,
+            from,
+            to,
+            self.band.mode == 0,
+            follow,
+        );
     }
 }
 
@@ -177,9 +191,10 @@ fn render(
     config: RenderProfile,
     from: u32,
     to: u32,
+    adaptive: bool,
     mut follow: impl FnMut(RenderEvent),
 ) {
-    let threshold = 0.92 - 0.88 * config.sensitivity.min(100) as f32 / 100.0;
+    let threshold = config.threshold();
     let offset = config.offset.clamp(-200, 1000);
     let strength = config.strength.clamp(10, 200) as f32 / 100.0;
     let mapped = |x: f32| {
@@ -219,6 +234,18 @@ fn render(
             }
             continue;
         }
+        // Gate absolute contour points, not the peak of a whole two-second
+        // phrase. As on Android, apply the knee after the response curve.
+        let gate_contour = adaptive && pulse.texture == 2;
+        let drive = |x: f32| {
+            if !gate_contour {
+                mapped(x)
+            } else if x < threshold {
+                0.0
+            } else {
+                mapped(x) * ((x - threshold) / 0.045).clamp(0.25, 1.0)
+            }
+        };
         let at = |t: u32| -> (f32, f32) {
             let ms = (t - start) as u16;
             if pulse.points.len() < 2 {
@@ -243,14 +270,26 @@ fn render(
         };
         let mut left = from;
         while left < to {
-            let right = (left + STEP).min(to);
+            // Preserve peaks between scheduler windows even after a seek.
+            let right = if gate_contour {
+                left + STEP - (left - start) % STEP
+            } else {
+                left + STEP
+            }
+            .min(to);
             let (a, sharpness) = at(left);
             let (b, end_sharpness) = at(right);
+            let intensity = drive(a);
+            let end_intensity = drive(b);
+            if gate_contour && intensity == 0.0 && end_intensity == 0.0 {
+                left = right;
+                continue;
+            }
             follow(RenderEvent {
                 start: left,
                 duration: right - left,
-                intensity: mapped(a),
-                end_intensity: mapped(b),
+                intensity,
+                end_intensity,
                 sharpness,
                 end_sharpness,
                 texture: u32::from(pulse.texture),

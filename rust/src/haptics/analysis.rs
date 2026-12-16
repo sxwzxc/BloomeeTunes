@@ -2,11 +2,16 @@ use super::{Band, Point, Pulse, Score, BANDS, MAX_DURATION, STEP};
 use std::f32::consts::TAU;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+mod adaptive;
+#[cfg(test)]
+mod tests;
+
 #[derive(Clone, Copy, Default)]
 struct Frame {
     novelty: f32,
     energy: f32,
     sharpness: f32,
+    tonal_share: f32,
 }
 
 pub(super) struct Analyzer {
@@ -23,6 +28,7 @@ pub(super) struct Analyzer {
     fft: Vec<(f32, f32)>,
     past: [Vec<f32>; 2],
     frames: Vec<Frame>,
+    adaptive: Vec<adaptive::Bands>,
     contour: Vec<Frame>,
     spectrum: Vec<[u8; BANDS]>,
     spectrum_bins: [(usize, usize); BANDS],
@@ -34,7 +40,11 @@ impl Analyzer {
         if !(8000..=384_000).contains(&rate) || band.low as f32 >= rate as f32 * 0.48 {
             return None;
         }
-        let size: usize = if rate >= 32_000 {
+        // Keep Auto's bass resolution and hop duration comparable on hi-res
+        // files. In particular, a 2048-point FFT at 192 kHz merges most kicks.
+        let size: usize = if band.mode == 0 && rate >= 64_000 {
+            4096 << (rate / 64_000).ilog2()
+        } else if rate >= 32_000 {
             2048
         } else if rate >= 16_000 {
             1024
@@ -68,6 +78,7 @@ impl Analyzer {
             fft: vec![(0., 0.); size],
             past: [vec![0.; size / 2 + 1], vec![0.; size / 2 + 1]],
             frames: Vec::new(),
+            adaptive: Vec::new(),
             contour: Vec::new(),
             spectrum: Vec::new(),
             spectrum_bins: std::array::from_fn(|i| (edge(i), edge(i + 1))),
@@ -134,31 +145,42 @@ impl Analyzer {
         let lo = bin(self.band.low);
         let hi = bin(self.band.high.min(self.rate * 48 / 100)).max(lo);
         let auto = self.band.mode == 0;
-        let beat_bass_edge = bin(220);
         let melody_bass_edge = if auto { bin(145) } else { 0 };
+        let edges = [melody_bass_edge, bin(450), bin(2300)];
+        let mut bands = adaptive::Bands::default();
+        let mut tonal_peak = 0.0f32;
         let mut novelty = 0.0;
         let mut energy = 0.0;
         let mut centroid = 0.0;
         let mut bass_energy = 0.0;
         let mut bass_centroid = 0.0;
         let (old, recent) = self.past.split_at_mut(1);
-        for k in 0..=max_bin {
+        // Only the display bands and the detector's upper neighbor are read.
+        let last = self.spectrum_bins[BANDS - 1].1.max((hi + 1).min(max_bin));
+        for k in 0..=last {
             let (r, i) = self.fft[k];
             let m = (r * r + i * i).sqrt() * (2.0 / self.size as f32);
+            // Reuse the FFT scratch for the display spectrum. Auto compares
+            // linear magnitudes so scaling the PCM scales every band equally.
             let log = (40.0 * m).ln_1p();
+            self.fft[k].0 = log;
+            let magnitude = if auto { m } else { log };
             if (lo..=hi).contains(&k) {
                 // Two-frame, three-bin max filter, as in Kotlin's SuperFlux.
                 let reference = recent[0][k]
                     .max(recent[0][k - 1])
                     .max(recent[0][(k + 1).min(max_bin)])
                     .max(old[0][k]);
-                let weight = if auto && k <= beat_bass_edge {
-                    3.0
-                } else {
-                    1.0
-                };
-                novelty += (log - reference).max(0.0) * weight;
+                let change = (magnitude - reference).max(0.0);
                 let power = m * m;
+                if auto {
+                    let b = edges.partition_point(|&edge| edge < k);
+                    bands.energy[b] += power;
+                    bands.flux[b] += change * change;
+                    tonal_peak = tonal_peak.max(if b == 0 { 0.25 * power } else { power });
+                } else {
+                    novelty += change;
+                }
                 energy += power;
                 centroid += power * k as f32;
                 if k <= melody_bass_edge {
@@ -167,15 +189,19 @@ impl Analyzer {
                 }
             }
             // The older row is only referenced at k, so it can be overwritten in place.
-            old[0][k] = log;
+            old[0][k] = magnitude;
         }
         self.past.swap(0, 1);
-        let frame = Frame {
-            novelty,
-            energy: energy.sqrt(),
-            sharpness: spectral_sharpness(energy, centroid, self.rate, self.size),
-        };
-        self.frames.push(frame);
+        if auto {
+            self.adaptive.push(bands.amplitudes());
+        } else {
+            self.frames.push(Frame {
+                novelty,
+                energy: energy.sqrt(),
+                sharpness: spectral_sharpness(energy, centroid, self.rate, self.size),
+                tonal_share: 0.0,
+            });
+        }
         // Keep a low-frequency contribution in Auto melody without letting a
         // steady bass bed drive the contour as strongly as the lead.
         let melody_energy = energy - 0.75 * bass_energy;
@@ -187,9 +213,13 @@ impl Analyzer {
                 self.rate,
                 self.size,
             ),
-            ..frame
+            tonal_share: tonal_peak / melody_energy.max(1e-12),
+            novelty: 0.0,
         };
-        let index = (self.start * 1000 / u64::from(self.rate) / u64::from(STEP)) as usize;
+        let center = if auto { self.size as u64 / 2 } else { 0 };
+        let index = ((self.start + center).min(self.total - 1) * 1000
+            / u64::from(self.rate)
+            / u64::from(STEP)) as usize;
         if index >= self.contour.len() {
             self.contour.resize(index + 1, Frame::default());
         }
@@ -201,7 +231,7 @@ impl Analyzer {
         }
         for (b, &(lo, hi)) in self.spectrum_bins.iter().enumerate() {
             let mean =
-                self.past[1][lo..=hi].iter().map(|x| x * x).sum::<f32>() / (hi + 1 - lo) as f32;
+                self.fft[lo..=hi].iter().map(|(x, _)| x * x).sum::<f32>() / (hi + 1 - lo) as f32;
             let value = (mean.sqrt() * 75.0).round().clamp(0., 255.) as u8;
             self.spectrum[index][b] = self.spectrum[index][b].max(value);
         }
@@ -211,13 +241,19 @@ impl Analyzer {
         if self.total == 0 {
             return None;
         }
-        if self.frames.is_empty() {
+        if self.frames.is_empty() && self.adaptive.is_empty() {
             self.pcm.resize(self.size, 0.);
             self.frame();
         }
         let duration = (self.total * 1000 / u64::from(self.rate)).max(1) as u32;
-        let beats = self.beat_track(duration);
-        let melody = self.melody_track(duration);
+        let (beats, melody) = if self.band.mode == 0 {
+            let beats = adaptive::beats(&self.adaptive, self.hop, self.rate, duration);
+            adaptive::shape_contour(&mut self.contour);
+            let melody = self.phrases(duration, 0.04, |frame| frame.energy);
+            (beats, melody)
+        } else {
+            (self.beat_track(duration), self.melody_track(duration))
+        };
         Some(Score {
             band: self.band,
             duration,
@@ -312,6 +348,10 @@ impl Analyzer {
             (1.0 + db / range_db).max(0.80 * relative.powf(0.65))
         };
         let floor = (ceiling * 0.035).max(0.0018);
+        self.phrases(duration, floor, amplitude)
+    }
+
+    fn phrases(&self, duration: u32, floor: f32, amplitude: impl Fn(Frame) -> f32) -> Vec<Pulse> {
         let mut pulses = Vec::new();
         let mut start = 0;
         while start < self.contour.len() {
@@ -349,7 +389,7 @@ impl Analyzer {
                 });
                 points.push(Point {
                     ms: duration_ms as u16,
-                    intensity: next.map(amplitude).unwrap_or(0.0),
+                    intensity: next.map(&amplitude).unwrap_or(0.0),
                     sharpness: next.map(|f| f.sharpness).unwrap_or(last.sharpness),
                 });
                 let intensity = points.iter().map(|p| p.intensity).fold(0.0, f32::max);

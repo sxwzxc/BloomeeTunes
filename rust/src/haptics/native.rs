@@ -151,14 +151,19 @@ unsafe extern "C" fn bh_summary(
     let Some(score) = score.as_ref() else {
         return 0;
     };
-    let pulses = score.pulses(profile);
-    if let Some(levels) = levels.as_mut() {
-        *levels = pulses
-            .iter()
-            .fold(0u32, |bits, p| bits | (1u32 << (p.level - 1)))
-            .count_ones();
+    let threshold = profile.threshold();
+    let mut count = 0;
+    let mut used = 0u32;
+    for pulse in score.pulses(profile) {
+        if pulse.intensity >= threshold {
+            count += 1;
+            used |= 1u32 << (pulse.level - 1);
+        }
     }
-    pulses.len() as u32
+    if let Some(levels) = levels.as_mut() {
+        *levels = used.count_ones();
+    }
+    count
 }
 
 #[no_mangle]
@@ -244,7 +249,7 @@ unsafe extern "C" fn bh_preview(
     profile.offset = 0;
     profile.sensitivity = 100;
     let mut count = 0;
-    render(&[soft, strong], profile, 0, 500, |event| {
+    render(&[soft, strong], profile, 0, 500, false, |event| {
         if count < capacity {
             output.add(count).write(event);
             count += 1;

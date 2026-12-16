@@ -1,3 +1,8 @@
+## [3.1.14] - 2026-12-16
+
+### Changed
+- **Rust music haptics**: On iPhone, and on Android when Rust (experimental) is selected, beats and melody are judged against each recording rather than a fixed loudness. A track that starts on a beat can vibrate immediately, a quiet kick stays present, and a fast hi-hat roll no longer feels like a series of downbeats. A louder beat that follows a pickup is kept. Changing sensitivity changes the vibration strength without analyzing the file again. Saved Rust analyses are rebuilt.
+
 ## [3.1.13] - 2026-12-16
 
 ### Fixed
