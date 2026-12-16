@@ -77,6 +77,9 @@ class AppLocalizationsHi extends AppLocalizations {
   String get iosMusicImportFolder => 'फ़ोल्डर की कॉपी इंपोर्ट करें';
 
   @override
+  String get iosMusicImportInbox => 'इंपोर्ट फ़ोल्डर से जोड़ें';
+
+  @override
   String get iosMusicLinkFolder => 'फ़ोल्डर लिंक करें';
 
   @override

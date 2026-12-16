@@ -1,3 +1,12 @@
+## [3.2.3] - 2026-12-16
+
+### Added
+- **Add songs on iPhone**: Local can copy one or more selected audio files without linking their folder. Copies with the same content are recognized, and deleting a managed copy still asks for confirmation.
+- **Import from Inbox**: If the Files picker does not return a selection, open Local once, copy audio files into `Documents/Bloomee Imports`, then choose Local > More Options > Import from Inbox. Bloomee reports imported, duplicate, and failed files and leaves the staged copies in place.
+
+### Changed
+- **Languages**: The new iPhone import labels are translated.
+
 ## [3.2.2] - 2026-12-16
 
 ### Added

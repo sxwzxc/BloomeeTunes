@@ -22,6 +22,7 @@
   "localMusicAddFolder": "음악 폴더 추가",
   "iosMusicImportFiles": "곡 추가",
   "iosMusicImportFolder": "폴더 복사본 가져오기",
+  "iosMusicImportInbox": "가져오기 폴더에서 추가",
   "iosMusicLinkFolder": "폴더 연결",
   "iosMusicRelinkFolder": "폴더 접근 다시 허용",
   "iosMusicFolderUnavailable": "폴더를 사용할 수 없습니다. 접근을 다시 허용하거나 폴더가 온라인 상태일 때 다시 시도하세요.",

@@ -77,6 +77,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get iosMusicImportFolder => 'フォルダーをコピーしてインポート';
 
   @override
+  String get iosMusicImportInbox => '取り込み用フォルダーから追加';
+
+  @override
   String get iosMusicLinkFolder => 'フォルダーをリンク';
 
   @override

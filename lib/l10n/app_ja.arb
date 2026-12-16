@@ -22,6 +22,7 @@
   "localMusicAddFolder": "音楽フォルダーを追加",
   "iosMusicImportFiles": "曲を追加",
   "iosMusicImportFolder": "フォルダーをコピーしてインポート",
+  "iosMusicImportInbox": "取り込み用フォルダーから追加",
   "iosMusicLinkFolder": "フォルダーをリンク",
   "iosMusicRelinkFolder": "フォルダーへのアクセスを再許可",
   "iosMusicFolderUnavailable": "フォルダーを利用できません。アクセスを再許可するか、フォルダーがオンラインになってからやり直してください。",

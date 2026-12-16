@@ -22,6 +22,7 @@
   "localMusicAddFolder": "Añadir carpeta de música",
   "iosMusicImportFiles": "Añadir canciones",
   "iosMusicImportFolder": "Importar una copia de la carpeta",
+  "iosMusicImportInbox": "Importar desde la carpeta de entrada",
   "iosMusicLinkFolder": "Vincular carpeta",
   "iosMusicRelinkFolder": "Volver a autorizar la carpeta",
   "iosMusicFolderUnavailable": "Carpeta no disponible. Vuelve a autorizar el acceso o inténtalo cuando la carpeta esté en línea.",

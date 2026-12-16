@@ -76,6 +76,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get iosMusicImportFolder => '폴더 복사본 가져오기';
 
   @override
+  String get iosMusicImportInbox => '가져오기 폴더에서 추가';
+
+  @override
   String get iosMusicLinkFolder => '폴더 연결';
 
   @override

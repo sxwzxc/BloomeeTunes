@@ -75,6 +75,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get iosMusicImportFolder => '导入文件夹副本';
 
   @override
+  String get iosMusicImportInbox => '从导入文件夹添加';
+
+  @override
   String get iosMusicLinkFolder => '关联文件夹';
 
   @override

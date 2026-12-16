@@ -31,6 +31,7 @@ class LocalMusicScreen extends StatefulWidget {
 
 class _LocalMusicScreenState extends State<LocalMusicScreen> {
   bool _isSearch = false;
+  bool _iosImportPending = false;
   final TextEditingController _searchController = TextEditingController();
   List<Track> _filteredTracks = [];
   bool get _isIos => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
@@ -163,18 +164,28 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
       return;
     }
     if (action == 'importFolder') await _importIosMusic(folder: true);
+    if (action == 'importInbox') await _importIosMusic(inbox: true);
   }
 
-  Future<void> _importIosMusic({required bool folder}) async {
+  Future<void> _importIosMusic(
+      {bool folder = false, bool inbox = false}) async {
+    if (_iosImportPending) return;
     final labels = AppLocalizations.of(context)!;
-    final counts =
-        await context.read<LocalMusicCubit>().importIos(folder: folder);
-    if (counts != null && mounted) {
-      SnackbarService.showMessage(labels.iosMusicImportSummary(
-        counts['imported'] ?? 0,
-        counts['duplicate'] ?? 0,
-        counts['failed'] ?? 0,
-      ));
+    final cubit = context.read<LocalMusicCubit>();
+    setState(() => _iosImportPending = true);
+    try {
+      final counts = await (inbox
+          ? cubit.importIosInbox()
+          : cubit.importIos(folder: folder));
+      if (counts != null && mounted) {
+        SnackbarService.showMessage(labels.iosMusicImportSummary(
+          counts['imported'] ?? 0,
+          counts['duplicate'] ?? 0,
+          counts['failed'] ?? 0,
+        ));
+      }
+    } finally {
+      if (mounted) setState(() => _iosImportPending = false);
     }
   }
 
@@ -235,8 +246,13 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
           runSpacing: 4,
           children: [
             FilledButton.icon(
-              onPressed: () => _importIosMusic(folder: false),
-              icon: const Icon(Icons.library_add_outlined, size: 20),
+              onPressed: _iosImportPending ? null : () => _importIosMusic(),
+              icon: _iosImportPending
+                  ? const SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.library_add_outlined, size: 20),
               label: Text(labels.iosMusicImportFiles),
               style: FilledButton.styleFrom(
                 backgroundColor: Default_Theme.accentColor2,
@@ -244,7 +260,8 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
               ),
             ),
             OutlinedButton.icon(
-              onPressed: () => cubit.addFolderViaPicker(),
+              onPressed:
+                  _iosImportPending ? null : () => cubit.addFolderViaPicker(),
               icon: const Icon(MingCute.new_folder_line, size: 20),
               label: Text(labels.localMusicAddFolder),
               style: OutlinedButton.styleFrom(
@@ -252,7 +269,7 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
               ),
             ),
             OutlinedButton.icon(
-              onPressed: () => cubit.scan(),
+              onPressed: _iosImportPending ? null : () => cubit.scan(),
               icon: const Icon(MingCute.refresh_2_line, size: 20),
               label: Text(labels.localMusicScanNow),
               style: OutlinedButton.styleFrom(
@@ -711,6 +728,7 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
           ),
         if (!_isSearch && _isIos && state is! LocalMusicScanning)
           PopupMenuButton<String>(
+            enabled: !_iosImportPending,
             tooltip: AppLocalizations.of(context)!.tooltipMoreOptions,
             icon: const Icon(Icons.more_horiz),
             onSelected: _iosAction,
@@ -722,6 +740,9 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
                 PopupMenuItem(
                     value: 'importFolder',
                     child: Text(l10n.iosMusicImportFolder)),
+                PopupMenuItem(
+                    value: 'importInbox',
+                    child: Text(l10n.iosMusicImportInbox)),
                 PopupMenuItem(
                     value: 'link', child: Text(l10n.iosMusicLinkFolder)),
                 PopupMenuItem(

@@ -22,6 +22,7 @@
   "localMusicAddFolder": "Ajouter un dossier de musique",
   "iosMusicImportFiles": "Ajouter des morceaux",
   "iosMusicImportFolder": "Importer une copie du dossier",
+  "iosMusicImportInbox": "Importer depuis le dossier d’entrée",
   "iosMusicLinkFolder": "Associer un dossier",
   "iosMusicRelinkFolder": "Autoriser à nouveau le dossier",
   "iosMusicFolderUnavailable": "Dossier indisponible. Autorisez à nouveau l’accès ou réessayez quand le dossier sera en ligne.",

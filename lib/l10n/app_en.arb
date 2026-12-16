@@ -22,6 +22,7 @@
   "localMusicAddFolder": "Add Music Folder",
   "iosMusicImportFiles": "Add Songs",
   "iosMusicImportFolder": "Import Folder Copy",
+  "iosMusicImportInbox": "Import from Inbox",
   "iosMusicLinkFolder": "Link Folder",
   "iosMusicRelinkFolder": "Reauthorize Folder",
   "iosMusicFolderUnavailable": "Folder unavailable. Reauthorize access or try again when it is online.",

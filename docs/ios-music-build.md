@@ -16,9 +16,9 @@ be signed.
 
 Leave `ipa_export: none` (the default). No Apple signing secrets are needed
 in GitHub Actions, and `bundle_id` applies only to signed exports. Download
-`Bloomee-iOS-IPA-unsigned` from the run's **Artifacts**, extract its download
-ZIP, and import `Bloomee-iOS-unsigned.ipa` into SideStore. The IPA contains the
-device app at `Payload/Runner.app`; SideStore signs it before installation.
+`Bloomee-iOS-unsigned.ipa` directly from the run's **Artifacts** and import it
+into SideStore without extracting it. The IPA contains the device app at
+`Payload/Runner.app`; SideStore signs it before installation.
 
 ### Signed IPA
 
@@ -46,7 +46,7 @@ the explicit iOS App ID in the provisioning profile. The app defaults to
 | `debugging` | Apple Development + iOS App Development | Install for development on devices registered in the selected profile |
 | `app-store-connect` | Apple Distribution + App Store Connect | Upload separately to App Store Connect for TestFlight or App Store distribution |
 
-Download `Bloomee-iOS-IPA-<mode>` from the run's **Artifacts**. The workflow
+Download `Bloomee-iOS-<mode>.ipa` directly from the run's **Artifacts**. The workflow
 verifies the exported signature and Bundle ID, and removes the temporary
 signing materials. It does not publish to GitHub Releases or upload to Apple.
 
@@ -71,6 +71,23 @@ signing materials. It does not publish to GitHub Releases or upload to Apple.
   sequential. audio_service remains the lock-screen control entry point.
 - Removing a linked item, a Music item, or an existing download from Local
   Music does not delete the file. Existing downloads retain their original IDs.
+
+### Importing inside LiveContainer
+
+If tapping **Open** in the Files picker has no effect, open Bloomee's app
+settings inside LiveContainer, enable **Fix File Picker**, then relaunch
+Bloomee. This setting is per app. Bloomee's **Add Songs** requests a copy
+from the picker; it does not require a bookmark to the originals.
+
+If the picker still does not return selections, use the app's data folder:
+
+1. Open **Local** in Bloomee once to create `Documents/Bloomee Imports`.
+2. In LiveContainer, open the data folder for the container used by Bloomee.
+   In Files, copy the audio files into `Documents/Bloomee Imports`.
+3. Return to Bloomee and choose **Local > More Options > Import from Inbox**.
+   This imports without displaying the system picker and reports imported,
+   duplicate, and failed files. It does not delete the files you staged.
+   Once the songs are in the library, you can clear the staged copies in Files.
 
 ## Haptics rollout
 

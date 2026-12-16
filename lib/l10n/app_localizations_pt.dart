@@ -78,6 +78,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get iosMusicImportFolder => 'Importar uma cópia da pasta';
 
   @override
+  String get iosMusicImportInbox => 'Importar da pasta de entrada';
+
+  @override
   String get iosMusicLinkFolder => 'Vincular pasta';
 
   @override

@@ -109,12 +109,11 @@ jobs:
           mv -f -- "$ipa" "$GITHUB_WORKSPACE/Bloomee-iOS-unsigned.ipa"
       - name: Upload unsigned IPA
         if: inputs.ipa_export == 'none'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
-          name: Bloomee-iOS-IPA-unsigned
           path: Bloomee-iOS-unsigned.ipa
           if-no-files-found: error
-          compression-level: 0
+          archive: false
       - name: Prepare IPA signing
         if: inputs.ipa_export != 'none'
         env:
@@ -145,14 +144,14 @@ jobs:
           executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "${apps[0]}/Info.plist")
           bash .github/scripts/verify-ios-rust-exports.sh "${apps[0]}/$executable"
           codesign --verify --deep --strict "${apps[0]}"
+          mv -f -- "${packages[0]}" "$GITHUB_WORKSPACE/Bloomee-iOS-${IOS_EXPORT_METHOD}.ipa"
       - name: Clean up signing credentials
         if: ${{ always() && inputs.ipa_export != 'none' }}
         run: bash .github/scripts/ios-signing.sh cleanup
       - name: Upload signed IPA
         if: inputs.ipa_export != 'none'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
-          name: Bloomee-iOS-IPA-${{ inputs.ipa_export }}
-          path: build/ios/ipa/*.ipa
+          path: Bloomee-iOS-${{ inputs.ipa_export }}.ipa
           if-no-files-found: error
-          compression-level: 0
+          archive: false

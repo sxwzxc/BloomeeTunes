@@ -22,6 +22,7 @@
   "localMusicAddFolder": "Müzik klasörü ekle",
   "iosMusicImportFiles": "Şarkı ekle",
   "iosMusicImportFolder": "Klasörün kopyasını içe aktar",
+  "iosMusicImportInbox": "İçe aktarma klasöründen ekle",
   "iosMusicLinkFolder": "Klasörü bağla",
   "iosMusicRelinkFolder": "Klasöre yeniden erişim izni ver",
   "iosMusicFolderUnavailable": "Klasör kullanılamıyor. Yeniden erişim izni verin veya klasör çevrimiçi olduğunda tekrar deneyin.",

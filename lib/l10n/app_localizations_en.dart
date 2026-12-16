@@ -77,6 +77,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get iosMusicImportFolder => 'Import Folder Copy';
 
   @override
+  String get iosMusicImportInbox => 'Import from Inbox';
+
+  @override
   String get iosMusicLinkFolder => 'Link Folder';
 
   @override

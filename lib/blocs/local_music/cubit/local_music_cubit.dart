@@ -150,13 +150,19 @@ class LocalMusicCubit extends Cubit<LocalMusicState> {
   Future<void> relinkIosFolder(String folder) =>
       _editFolders(() => _pickIosFolder(folder));
 
-  Future<Map<String, int>?> importIos({required bool folder}) async {
+  Future<Map<String, int>?> importIos({required bool folder}) =>
+      _importIos(folder ? 'importFolder' : 'importFiles');
+
+  Future<Map<String, int>?> importIosInbox() => _importIos('importInbox');
+
+  Future<Map<String, int>?> _importIos(String method) async {
     Map<String, int>? counts;
     await _editFolders(() async {
-      counts = await IosMusicLibrary.channel.invokeMapMethod<String, int>(
-        folder ? 'importFolder' : 'importFiles',
-      );
-      if (counts != null) await _rescanIos();
+      counts =
+          await IosMusicLibrary.channel.invokeMapMethod<String, int>(method);
+      if ((counts?['imported'] ?? 0) > 0 || (counts?['duplicate'] ?? 0) > 0) {
+        await _rescanIos();
+      }
     });
     return counts;
   }

@@ -246,6 +246,12 @@ abstract class AppLocalizations {
   /// **'Import Folder Copy'**
   String get iosMusicImportFolder;
 
+  /// No description provided for @iosMusicImportInbox.
+  ///
+  /// In en, this message translates to:
+  /// **'Import from Inbox'**
+  String get iosMusicImportInbox;
+
   /// No description provided for @iosMusicLinkFolder.
   ///
   /// In en, this message translates to:

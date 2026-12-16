@@ -25,6 +25,13 @@ final class IOSMusicLibrary: NSObject, UIDocumentPickerDelegate {
     let bookmark: Data
   }
 
+  private struct PickerRequest {
+    let controller: UIDocumentPickerViewController
+    let mode: String
+    let replacement: String?
+    let result: FlutterResult
+  }
+
   private enum LibraryError: Error {
     case invalidReference, folderUnavailable, unavailable, notDownloaded, partialScan
   }
@@ -33,7 +40,9 @@ final class IOSMusicLibrary: NSObject, UIDocumentPickerDelegate {
   private let queue = DispatchQueue(label: "ls.bloomee.library", qos: .utility)
   private let libraryKey = "bloomee.music.systemLibrary"
   private var leases: [String: IOSMusicLease] = [:]
-  private var pendingPicker: (String, FlutterResult)?
+  private var pendingPicker: PickerRequest?
+  private var pickerWatchdog: Timer?
+  private var pickerDetachedAt: TimeInterval?
   private let keys: Set<URLResourceKey> = [
     .isRegularFileKey, .isSymbolicLinkKey, .isUbiquitousItemKey,
     .ubiquitousItemDownloadingStatusKey, .fileSizeKey, .contentModificationDateKey,
@@ -81,6 +90,16 @@ final class IOSMusicLibrary: NSObject, UIDocumentPickerDelegate {
     return root
   }
 
+  private func inboxRoot() throws -> URL {
+    let documents = try fm.url(for: .documentDirectory, in: .userDomainMask,
+                               appropriateFor: nil, create: true)
+    let inbox = documents.appendingPathComponent("Bloomee Imports", isDirectory: true)
+    try fm.createDirectory(at: inbox, withIntermediateDirectories: true)
+    let values = try inbox.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+    guard values.isDirectory == true, values.isSymbolicLink != true else { throw LibraryError.unavailable }
+    return inbox
+  }
+
   private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
     let args = call.arguments as? [String: Any] ?? [:]
     switch call.method {
@@ -110,11 +129,15 @@ final class IOSMusicLibrary: NSObject, UIDocumentPickerDelegate {
           let value: Any?
           switch call.method {
           case "folders":
+            // Make the Files-based fallback available without requiring a successful picker.
+            _ = try? inboxRoot()
             value = folders.sorted { $0.value.name < $1.value.name }.map { ["id": $0.key, "name": $0.value.name] }
           case "unlinkFolder":
             if let id = args["id"] as? String { try setFolder(nil, for: id) }
             value = nil
           case "scan": value = scan()
+          case "importInbox":
+            value = try importMusic([inboxRoot()], directory: true, locallyOwned: true, rejected: 0)
           case "acquireMetadata", "acquirePlayback", "acquirePreload":
             let lease = try resolve(args["uri"] as? String ?? "", materialize: call.method == "acquirePlayback")
             guard lease.url.isFileURL else { throw LibraryError.invalidReference }
@@ -147,8 +170,6 @@ final class IOSMusicLibrary: NSObject, UIDocumentPickerDelegate {
     FlutterError(code: "ios_music", message: String(describing: error), details: nil)
   }
 
-  private var replacementFolder: String?
-
   private func pick(_ mode: String, replacement: String?, result: @escaping FlutterResult) {
     guard pendingPicker == nil else {
       result(FlutterError(code: "picker_busy", message: nil, details: nil))
@@ -163,65 +184,102 @@ final class IOSMusicLibrary: NSObject, UIDocumentPickerDelegate {
     while let presented = presenter.presentedViewController { presenter = presented }
     let files = mode == "importFiles"
     let types = files ? [.audio] + extensions.compactMap { UTType(filenameExtension: $0) } : [.folder]
-    let picker = UIDocumentPickerViewController(forOpeningContentTypes: types)
+    // Songs are imported copies, not bookmarks to the provider's originals.
+    let picker = UIDocumentPickerViewController(forOpeningContentTypes: types, asCopy: files)
     picker.allowsMultipleSelection = files
     picker.delegate = self
-    pendingPicker = (mode, result)
-    replacementFolder = replacement
+    pendingPicker = PickerRequest(controller: picker, mode: mode, replacement: replacement, result: result)
     presenter.present(picker, animated: true)
+    watchPicker(picker)
+  }
+
+  private func takePicker(_ controller: UIDocumentPickerViewController) -> PickerRequest? {
+    guard let request = pendingPicker, request.controller === controller else { return nil }
+    pendingPicker = nil
+    pickerWatchdog?.invalidate()
+    pickerWatchdog = nil
+    pickerDetachedAt = nil
+    return request
+  }
+
+  private func watchPicker(_ picker: UIDocumentPickerViewController) {
+    let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self, weak picker] _ in
+      DispatchQueue.main.async { [weak self, weak picker] in
+        guard let self, let picker, self.pendingPicker?.controller === picker else { return }
+        if picker.presentingViewController != nil {
+          self.pickerDetachedAt = nil
+          return
+        }
+        // A host can dismiss the picker without forwarding either callback.
+        // Give normal delegate delivery time before unlocking the Flutter action.
+        let now = ProcessInfo.processInfo.systemUptime
+        if let detachedAt = self.pickerDetachedAt {
+          if now - detachedAt >= 1.5 {
+            self.takePicker(picker)?.result(FlutterError(
+              code: "picker_no_result", message: "The file picker closed without returning a selection.", details: nil))
+          }
+        } else {
+          self.pickerDetachedAt = now
+        }
+      }
+    }
+    pickerWatchdog = timer
+    RunLoop.main.add(timer, forMode: .common)
   }
 
   func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
-    let pending = pendingPicker
-    pendingPicker = nil
-    replacementFolder = nil
-    pending?.1(nil)
+    takePicker(controller)?.result(nil)
   }
 
   func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-    guard let (mode, result) = pendingPicker else { return }
-    let replacement = replacementFolder
-    replacementFolder = nil
-    // Start access before moving work off the picker callback.
-    let scoped = urls.compactMap { url in
-      url.startAccessingSecurityScopedResource() ? IOSMusicLease(url, scope: url) : nil
+    guard let request = takePicker(controller) else { return }
+    let mode = request.mode
+    let replacement = request.replacement
+    let result = request.result
+    let files = mode == "importFiles"
+    let sources = urls.compactMap { url -> IOSMusicLease? in
+      guard url.isFileURL else { return nil }
+      // Copies delivered by the picker don't need a security-scoped lease.
+      if files { return IOSMusicLease(url) }
+      guard url.startAccessingSecurityScopedResource() else { return nil }
+      return IOSMusicLease(url, scope: url)
     }
     queue.async { [self] in
       let value: Any
       do {
-        guard !scoped.isEmpty else { throw LibraryError.folderUnavailable }
-        if mode == "linkFolder", let url = scoped.first?.url {
+        if mode == "linkFolder" {
+          guard let url = sources.first?.url else { throw LibraryError.folderUnavailable }
           let bookmark = try url.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil)
           let existing = folders.first { (try? resolveBookmark($0.value.bookmark).0) == url }?.key
           let id = replacement ?? existing ?? UUID().uuidString
           try setFolder(Folder(name: url.lastPathComponent, bookmark: bookmark), for: id)
           value = ["id": id]
         } else {
-          value = try importMusic(scoped.map(\.url), directory: mode == "importFolder", rejected: urls.count - scoped.count)
+          value = try importMusic(sources.map(\.url), directory: mode == "importFolder",
+                                  locallyOwned: files, rejected: urls.count - sources.count)
         }
       } catch { value = flutterError(error) }
-      withExtendedLifetime(scoped) {}
-      DispatchQueue.main.async {
-        self.pendingPicker = nil
-        result(value)
-      }
+      withExtendedLifetime(sources) {}
+      DispatchQueue.main.async { result(value) }
     }
   }
 
-  private func importMusic(_ urls: [URL], directory: Bool, rejected: Int) throws -> [String: Int] {
+  private func importMusic(_ urls: [URL], directory: Bool, locallyOwned: Bool,
+                           rejected: Int) throws -> [String: Int] {
     let root = try managedRoot()
     var imported = 0, duplicate = 0, failed = rejected
     // Staging entries are hidden from the index until the copy is complete.
     for url in urls {
       let handle: (URL) -> Void = { source in
         do {
-          let copied = try self.coordinated(source) { try self.copy($0, to: root) }
+          let copyFile = { (item: URL) in try self.copy(item, to: root) }
+          let copied = try locallyOwned ? copyFile(source) : self.coordinated(source, .withoutChanges, copyFile)
           if copied { imported += 1 } else { duplicate += 1 }
         } catch { failed += 1 }
       }
       if directory {
         do {
-          let complete = try coordinated(url) { folder in
+          let visit = { (folder: URL) in
             // Coordinate the directory once; do not nest file coordination.
             try self.walk(folder) { source, _ in
               do {
@@ -229,6 +287,7 @@ final class IOSMusicLibrary: NSObject, UIDocumentPickerDelegate {
               } catch { failed += 1 }
             }
           }
+          let complete = try locallyOwned ? visit(url) : coordinated(url, .withoutChanges, visit)
           if !complete { failed += 1 }
         } catch { failed += 1 }
       } else if extensions.contains(url.pathExtension.lowercased()) { handle(url) }

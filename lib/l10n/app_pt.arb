@@ -22,6 +22,7 @@
   "localMusicAddFolder": "Adicionar pasta de músicas",
   "iosMusicImportFiles": "Adicionar músicas",
   "iosMusicImportFolder": "Importar uma cópia da pasta",
+  "iosMusicImportInbox": "Importar da pasta de entrada",
   "iosMusicLinkFolder": "Vincular pasta",
   "iosMusicRelinkFolder": "Autorizar a pasta novamente",
   "iosMusicFolderUnavailable": "Pasta indisponível. Autorize o acesso novamente ou tente quando a pasta estiver online.",

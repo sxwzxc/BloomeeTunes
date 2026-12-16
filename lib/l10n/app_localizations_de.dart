@@ -77,6 +77,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get iosMusicImportFolder => 'Ordner als Kopie importieren';
 
   @override
+  String get iosMusicImportInbox => 'Aus dem Importordner hinzufügen';
+
+  @override
   String get iosMusicLinkFolder => 'Ordner verknüpfen';
 
   @override

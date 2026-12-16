@@ -88,6 +88,26 @@ void main() {
     expect(cubit.state, isA<LocalMusicLoaded>());
   });
 
+  test('rejected iOS copies report failure without rescanning the library',
+      () async {
+    final service = _LocalMusicIndex(autoScan: false);
+    final cubit = LocalMusicCubit(service: service);
+    addTearDown(cubit.close);
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(IosMusicLibrary.channel, (_) async {
+      return {'imported': 0, 'duplicate': 0, 'failed': 1};
+    });
+    addTearDown(() =>
+        messenger.setMockMethodCallHandler(IosMusicLibrary.channel, null));
+
+    await cubit.load();
+    final result = await cubit.importIos(folder: false);
+    expect(result?['failed'], 1);
+    expect(service.scans, 0);
+    expect(cubit.state, isA<LocalMusicLoaded>());
+  });
+
   testWidgets('iOS offers direct song import alongside folder and scan actions',
       (tester) async {
     tester.view.devicePixelRatio = 1;
@@ -98,9 +118,11 @@ void main() {
     final cubit = _FolderActionCubit(service);
     addTearDown(cubit.close);
     final pickerCalls = <String>[];
+    final files = Completer<Map<String, int>>();
     final messenger = tester.binding.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(IosMusicLibrary.channel, (call) async {
       pickerCalls.add(call.method);
+      if (call.method == 'importFiles') return files.future;
       return {'imported': 2, 'duplicate': 0, 'failed': 0};
     });
     addTearDown(() =>
@@ -129,6 +151,9 @@ void main() {
     expect(tester.getTopLeft(scan).dy, lessThan(tester.getTopLeft(empty).dy));
 
     await tester.tap(addSongs);
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    files.complete({'imported': 2, 'duplicate': 0, 'failed': 0});
     await tester.pumpAndSettle();
     expect(pickerCalls, ['importFiles']);
     expect(service.scans, 1);
@@ -138,6 +163,16 @@ void main() {
     await tester.tap(scan);
     await tester.pumpAndSettle();
     expect(service.scans, 2);
+
+    // The fallback starts a local import without presenting a file picker.
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.pumpAndSettle();
+    final importInbox = find.text('Import from Inbox');
+    expect(importInbox, findsOneWidget);
+    await tester.tap(importInbox);
+    await tester.pumpAndSettle();
+    expect(pickerCalls, ['importFiles', 'importInbox']);
+    expect(service.scans, 3);
     expect(tester.takeException(), isNull);
   }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
 

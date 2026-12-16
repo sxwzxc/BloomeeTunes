@@ -22,6 +22,7 @@
   "localMusicAddFolder": "添加音乐文件夹",
   "iosMusicImportFiles": "添加歌曲",
   "iosMusicImportFolder": "导入文件夹副本",
+  "iosMusicImportInbox": "从导入文件夹添加",
   "iosMusicLinkFolder": "关联文件夹",
   "iosMusicRelinkFolder": "重新授权文件夹",
   "iosMusicFolderUnavailable": "文件夹不可用。请重新授权，或在文件夹上线后重试。",

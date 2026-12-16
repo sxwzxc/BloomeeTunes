@@ -78,6 +78,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get iosMusicImportFolder => 'Importar una copia de la carpeta';
 
   @override
+  String get iosMusicImportInbox => 'Importar desde la carpeta de entrada';
+
+  @override
   String get iosMusicLinkFolder => 'Vincular carpeta';
 
   @override
