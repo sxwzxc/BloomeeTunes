@@ -70,7 +70,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get localMusicAddFolder => '음악 폴더 추가';
 
   @override
-  String get iosMusicImportFiles => '파일 가져오기';
+  String get iosMusicImportFiles => '곡 추가';
 
   @override
   String get iosMusicImportFolder => '폴더 복사본 가져오기';

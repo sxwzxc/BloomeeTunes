@@ -237,7 +237,7 @@ abstract class AppLocalizations {
   /// No description provided for @iosMusicImportFiles.
   ///
   /// In en, this message translates to:
-  /// **'Import Files'**
+  /// **'Add Songs'**
   String get iosMusicImportFiles;
 
   /// No description provided for @iosMusicImportFolder.

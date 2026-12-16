@@ -54,6 +54,12 @@ scan button in Local Music to refresh the library manually. To build with the
 original online music features, pass `--dart-define=BLOOMEE_ONLINE_MUSIC=true`
 to `flutter run` or `flutter build`.
 
+Local lyrics also work without plugins. Put a UTF-8 `Song.lrc` next to
+`Song.mp3` in a readable music folder, or store lyrics in the audio file's
+lyrics tag. Lines with LRC timestamps scroll in sync; plain lyrics are shown
+as text. On iPhone, link the folder to use adjacent lyrics from Files. Adding
+an individual audio file copies the audio only, including any lyrics in its tag.
+
 ## 🚀 Features & Roadmap
 
 - [x] 🚫 **Ad-Free Experience:** Zero interruptions, just pure music.

@@ -20,7 +20,7 @@
   "localMusicStorageAccessRequired": "ストレージへのアクセス権限が必要です",
   "localMusicStorageAccessDesc": "デバイス内のオーディオファイルをスキャンして再生するために、アクセス権限を許可してください。",
   "localMusicAddFolder": "音楽フォルダーを追加",
-  "iosMusicImportFiles": "ファイルをインポート",
+  "iosMusicImportFiles": "曲を追加",
   "iosMusicImportFolder": "フォルダーをコピーしてインポート",
   "iosMusicLinkFolder": "フォルダーをリンク",
   "iosMusicRelinkFolder": "フォルダーへのアクセスを再許可",

@@ -1,10 +1,10 @@
 use super::{cache, Pulse};
 
 const STRONG: f32 = 0.72;
-const DIRECT_PAUSE_MS: u32 = 26;
+const DIRECT_PAUSE_MS: u32 = 36;
 // Android's continuous renderer takes peaks over 28 ms buckets, including
 // both edges. Allow at least one full silent bucket when spacing permits.
-const ENVELOPE_PAUSE_MS: u32 = 60;
+const ENVELOPE_PAUSE_MS: u32 = 70;
 const MIN_BODY_MS: u32 = 26;
 const MAX_TAIL_MS: u32 = 540;
 
@@ -154,11 +154,25 @@ mod tests {
         let changed = cache::decode(&profile().apply(&bytes).unwrap()).unwrap();
         assert_eq!(
             changed.beats,
-            vec![beat(100, 70, 1.0), original.beats[1].clone()]
+            vec![beat(100, 60, 1.0), original.beats[1].clone()]
         );
         assert_eq!(changed.melody, original.melody);
         assert_eq!(changed.spectrum, original.spectrum);
         assert_eq!(cache::decode(&bytes).unwrap(), original);
+    }
+
+    #[test]
+    fn continuous_output_gets_a_longer_pause_when_there_is_room() {
+        let original = score(vec![beat(100, 142, 1.0), beat(220, 131, 0.9)]);
+        let config = Reaccent {
+            continuous: true,
+            ..profile()
+        };
+        let changed = cache::decode(&config.apply(&cache::encode(&original)).unwrap()).unwrap();
+        assert_eq!(
+            changed.beats,
+            vec![beat(100, 50, 1.0), original.beats[1].clone()]
+        );
     }
 
     #[test]
@@ -200,7 +214,11 @@ mod tests {
         ] {
             let changed = cache::decode(&config.apply(&bytes).unwrap()).unwrap();
             let previous = config.duration(changed.beats[0].duration);
-            assert!((24..=54).contains(&previous), "{previous}");
+            if config.continuous {
+                assert_eq!(previous, 26);
+            } else {
+                assert!((24..=44).contains(&previous), "{previous}");
+            }
             assert_eq!(changed.beats[1], original.beats[1]);
         }
     }

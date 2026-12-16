@@ -29,6 +29,7 @@ import 'package:Bloomee/services/db/dao/playlist_dao.dart';
 import 'package:Bloomee/services/db/dao/search_history_dao.dart';
 import 'package:Bloomee/core/di/service_locator.dart';
 import 'package:Bloomee/services/db/dao/track_dao.dart';
+import 'package:Bloomee/services/local_lyrics_service.dart';
 import 'package:Bloomee/services/db/dao/settings_dao.dart';
 import 'package:Bloomee/services/db/db_provider.dart';
 import 'package:Bloomee/blocs/timer/timer_bloc.dart';
@@ -308,6 +309,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 
     final trackDao = TrackDAO(DBProvider.db);
     final playlistDao = PlaylistDAO(DBProvider.db, trackDao);
+    final downloadDao = DownloadDAO(DBProvider.db, trackDao, playlistDao);
     final historyDao = HistoryDAO(DBProvider.db, trackDao);
 
     return MultiBlocProvider(
@@ -399,6 +401,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
             lyricsDao: LyricsDAO(DBProvider.db),
             settingsDao: SettingsDAO(DBProvider.db),
             pluginService: ServiceLocator.pluginService,
+            loadLocalLyrics: LocalLyricsService(downloadDao).load,
+            allowOnlineLookup: onlineMusicEnabled,
           ),
         ),
         BlocProvider(
@@ -414,9 +418,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           create: (context) => DownloaderCubit(
             connectivityCubit: context.read<ConnectivityCubit>(),
             libraryItemsCubit: context.read<LibraryItemsCubit>(),
-            downloadRepo: DownloadRepository(
-              DownloadDAO(DBProvider.db, trackDao, playlistDao),
-            ),
+            downloadRepo: DownloadRepository(downloadDao),
             settingsDao: SettingsDAO(DBProvider.db),
             pluginService: ServiceLocator.pluginService,
           ),

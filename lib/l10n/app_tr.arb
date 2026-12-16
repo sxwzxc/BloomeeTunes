@@ -20,7 +20,7 @@
   "localMusicStorageAccessRequired": "Depolama erişimi gerekli",
   "localMusicStorageAccessDesc": "Cihazınızdaki ses dosyalarını taramak ve çalmak için erişim izni verin.",
   "localMusicAddFolder": "Müzik klasörü ekle",
-  "iosMusicImportFiles": "Dosyaları içe aktar",
+  "iosMusicImportFiles": "Şarkı ekle",
   "iosMusicImportFolder": "Klasörün kopyasını içe aktar",
   "iosMusicLinkFolder": "Klasörü bağla",
   "iosMusicRelinkFolder": "Klasöre yeniden erişim izni ver",

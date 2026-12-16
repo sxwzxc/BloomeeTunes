@@ -6,7 +6,11 @@
 import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `extract_cover_art`, `is_audio_file`, `walk_directory`
+// These functions are ignored because they are not marked as `pub`: `extract_cover_art`, `is_audio_file`, `read_audio_entry`, `walk_directory`
+
+Future<String?> readEmbeddedLyrics({required String filePath}) =>
+    RustLib.instance.api
+        .crateApiLocalMusicReadEmbeddedLyrics(filePath: filePath);
 
 Future<LocalTrackMeta> readAudioMetadata(
         {required String filePath, required String coverCacheDir}) =>

@@ -20,7 +20,7 @@
   "localMusicStorageAccessRequired": "저장공간 액세스 권한 필요",
   "localMusicStorageAccessDesc": "기기에 저장된 오디오 파일을 스캔하고 재생하려면 권한 허용이 필요합니다.",
   "localMusicAddFolder": "음악 폴더 추가",
-  "iosMusicImportFiles": "파일 가져오기",
+  "iosMusicImportFiles": "곡 추가",
   "iosMusicImportFolder": "폴더 복사본 가져오기",
   "iosMusicLinkFolder": "폴더 연결",
   "iosMusicRelinkFolder": "폴더 접근 다시 허용",

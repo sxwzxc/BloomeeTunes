@@ -69,7 +69,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get localMusicAddFolder => '添加音乐文件夹';
 
   @override
-  String get iosMusicImportFiles => '导入音乐文件';
+  String get iosMusicImportFiles => '添加歌曲';
 
   @override
   String get iosMusicImportFolder => '导入文件夹副本';

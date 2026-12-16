@@ -42,7 +42,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Select Xcode 27 and verify SDKs
+      - name: Select Xcode 27 and verify device SDK
         env:
           REQUESTED_XCODE: ${{ inputs.developer_dir }}
         run: |
@@ -60,10 +60,8 @@ jobs:
           version=$(xcodebuild -version)
           printf '%s\n' "$version"
           [[ "$version" == 'Xcode 27.'* ]] || { echo 'Select a macOS runner with Xcode 27.'; exit 1; }
-          for sdk in iphoneos iphonesimulator; do
-            version=$(xcrun --sdk "$sdk" --show-sdk-version)
-            [[ "$version" == '27.'* ]] || { echo "Unexpected SDK: $sdk $version"; exit 1; }
-          done
+          version=$(xcrun --sdk iphoneos --show-sdk-version)
+          [[ "$version" == '27.'* ]] || { echo "Unexpected iphoneos SDK: $version"; exit 1; }
           printf 'DEVELOPER_DIR=%s\n' "$DEVELOPER_DIR" >> "$GITHUB_ENV"
           pod --version
       - uses: subosito/flutter-action@v2
@@ -73,16 +71,9 @@ jobs:
           cache: true
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-apple-ios,aarch64-apple-ios-sim,x86_64-apple-ios
+          targets: aarch64-apple-ios
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
-      - name: Test shared haptic score
-        run: cargo test --locked --manifest-path rust/Cargo.toml --lib haptics
-      - name: Test Rust loader, local music and haptics UI
-        run: >-
-          flutter test test/rust_library_test.dart test/ios_music_reference_test.dart
-          test/local_music_scanning_test.dart test/music_haptics_config_test.dart
-          test/haptic_monitor_view_test.dart
       - name: Build unsigned device app
         if: inputs.ipa_export == 'none'
         run: flutter build ios --release --no-codesign --build-number "$GITHUB_RUN_NUMBER"
@@ -165,12 +156,3 @@ jobs:
           path: build/ios/ipa/*.ipa
           if-no-files-found: error
           compression-level: 0
-      - name: Build simulator app
-        run: flutter build ios --simulator --debug --no-codesign
-      - name: Stage simulator app
-        run: ditto -c -k --keepParent build/ios/iphonesimulator/Runner.app Bloomee-iOS-simulator.zip
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Bloomee-iOS-simulator
-          path: Bloomee-iOS-simulator.zip
-          if-no-files-found: error

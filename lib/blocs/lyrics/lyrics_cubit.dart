@@ -24,6 +24,8 @@ class LyricsCubit extends Cubit<LyricsState> {
   final SettingsDAO _settingsDao;
   final PluginService _pluginService;
   final CrossPluginResolver _resolver;
+  final Future<Lyrics?> Function(Track)? _loadLocalLyrics;
+  final bool _allowOnlineLookup;
   StreamSubscription? _mediaItemSubscription;
 
   static const double _kLyricsSearchMinConfidence = 0.56;
@@ -34,9 +36,13 @@ class LyricsCubit extends Cubit<LyricsState> {
     required LyricsDAO lyricsDao,
     required SettingsDAO settingsDao,
     required PluginService pluginService,
+    Future<Lyrics?> Function(Track)? loadLocalLyrics,
+    bool allowOnlineLookup = true,
   })  : _lyricsDao = lyricsDao,
         _settingsDao = settingsDao,
         _pluginService = pluginService,
+        _loadLocalLyrics = loadLocalLyrics,
+        _allowOnlineLookup = allowOnlineLookup,
         _resolver = CrossPluginResolver(
           pluginService: pluginService,
           pluginTimeout: const Duration(seconds: 10),
@@ -74,15 +80,37 @@ class LyricsCubit extends Cubit<LyricsState> {
     }
     if (_isStale(requestId)) return;
 
-    if (cached != null && cached.mediaID == track.id) {
+    if (cached != null && cached.mediaID == track.id && cached.hasContent) {
       emit(LyricsLoaded(cached, track));
       log('Lyrics loaded for ID: ${track.id} [Offline]', name: 'LyricsCubit');
       return;
     }
 
-    final priority = await _loadPriority();
+    Lyrics? local;
+    try {
+      local = await _loadLocalLyrics?.call(track);
+    } catch (error) {
+      log('Could not read local lyrics: $error', name: 'LyricsCubit');
+    }
     if (_isStale(requestId)) return;
+    if (local != null && local.mediaID == track.id && local.hasContent) {
+      emit(LyricsLoaded(local, track));
+      return;
+    }
+    if (!_allowOnlineLookup) {
+      emit(LyricsError(track));
+      return;
+    }
 
+    final List<String> priority;
+    try {
+      priority = await _loadPriority();
+    } catch (error) {
+      log('Could not load lyrics providers: $error', name: 'LyricsCubit');
+      if (!_isStale(requestId)) emit(LyricsNoPlugin(track));
+      return;
+    }
+    if (_isStale(requestId)) return;
     if (priority.isEmpty) {
       emit(LyricsNoPlugin(track));
       return;

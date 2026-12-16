@@ -1,3 +1,11 @@
+## [3.2.1] - 2026-12-16
+
+### Added
+- **Local lyrics**: Bloomee can show lyrics without a lyrics plugin. Put a UTF-8 `Song.lrc` next to `Song.mp3`, or store the lyrics in the audio file. Lines with timestamps scroll with the song. Plain lyrics are shown as text. On iPhone, link the music folder to use a lyric file beside the song. Importing one audio file copies the audio only, including lyrics stored in its tag.
+
+### Changed
+- **Rust reaccent**: The brief pause before an overlapping strong beat is a little longer, so the next hit is easier to separate.
+
 ## [3.2.0] - 2026-12-16
 
 ### Added

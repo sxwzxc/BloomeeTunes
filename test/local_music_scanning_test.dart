@@ -88,7 +88,7 @@ void main() {
     expect(cubit.state, isA<LocalMusicLoaded>());
   });
 
-  testWidgets('iOS exposes folder and scan actions above the empty library',
+  testWidgets('iOS offers direct song import alongside folder and scan actions',
       (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(320, 640);
@@ -97,6 +97,14 @@ void main() {
     final service = _LocalMusicIndex(autoScan: false);
     final cubit = _FolderActionCubit(service);
     addTearDown(cubit.close);
+    final pickerCalls = <String>[];
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(IosMusicLibrary.channel, (call) async {
+      pickerCalls.add(call.method);
+      return {'imported': 2, 'duplicate': 0, 'failed': 0};
+    });
+    addTearDown(() =>
+        messenger.setMockMethodCallHandler(IosMusicLibrary.channel, null));
     await cubit.load();
 
     await tester.pumpWidget(BlocProvider<LocalMusicCubit>.value(
@@ -110,18 +118,26 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
+    final addSongs = find.text('Add Songs');
     final addFolder = find.text('Add Music Folder');
     final scan = find.text('Scan Now');
     final empty = find.text('No local music found');
     expect(
+        tester.getTopLeft(addSongs).dy, lessThan(tester.getTopLeft(empty).dy));
+    expect(
         tester.getTopLeft(addFolder).dy, lessThan(tester.getTopLeft(empty).dy));
     expect(tester.getTopLeft(scan).dy, lessThan(tester.getTopLeft(empty).dy));
+
+    await tester.tap(addSongs);
+    await tester.pumpAndSettle();
+    expect(pickerCalls, ['importFiles']);
+    expect(service.scans, 1);
 
     await tester.tap(addFolder);
     expect(cubit.picks, 1);
     await tester.tap(scan);
     await tester.pumpAndSettle();
-    expect(service.scans, 1);
+    expect(service.scans, 2);
     expect(tester.takeException(), isNull);
   }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
 

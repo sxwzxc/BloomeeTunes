@@ -20,7 +20,7 @@
   "localMusicStorageAccessRequired": "Acceso al almacenamiento necesario",
   "localMusicStorageAccessDesc": "Permite el acceso para buscar y reproducir los archivos de audio de tu dispositivo.",
   "localMusicAddFolder": "Añadir carpeta de música",
-  "iosMusicImportFiles": "Importar archivos",
+  "iosMusicImportFiles": "Añadir canciones",
   "iosMusicImportFolder": "Importar una copia de la carpeta",
   "iosMusicLinkFolder": "Vincular carpeta",
   "iosMusicRelinkFolder": "Volver a autorizar la carpeta",

@@ -83,7 +83,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.12.0';
 
   @override
-  int get rustContentHash => 798287679;
+  int get rustContentHash => -1176537228;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -364,6 +364,9 @@ abstract class RustLibApi extends BaseApi {
 
   Future<LocalTrackMeta> crateApiLocalMusicReadAudioMetadata(
       {required String filePath, required String coverCacheDir});
+
+  Future<String?> crateApiLocalMusicReadEmbeddedLyrics(
+      {required String filePath});
 
   Future<void> crateApiBridgeRefreshAvailablePlugins(
       {required PluginManager manager});
@@ -2608,6 +2611,32 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<String?> crateApiLocalMusicReadEmbeddedLyrics(
+      {required String filePath}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_String(filePath, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 79, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_opt_String,
+        decodeErrorData: sse_decode_String,
+      ),
+      constMeta: kCrateApiLocalMusicReadEmbeddedLyricsConstMeta,
+      argValues: [filePath],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateApiLocalMusicReadEmbeddedLyricsConstMeta =>
+      const TaskConstMeta(
+        debugName: "read_embedded_lyrics",
+        argNames: ["filePath"],
+      );
+
+  @override
   Future<void> crateApiBridgeRefreshAvailablePlugins(
       {required PluginManager manager}) {
     return handler.executeNormal(NormalTask(
@@ -2616,7 +2645,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerPluginManager(
             manager, serializer);
         pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 79, port: port_);
+            funcId: 80, port: port_);
       },
       codec: SseCodec(
         decodeSuccessData: sse_decode_unit,
@@ -2643,7 +2672,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerDownloadManager(
             manager, serializer);
         pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 80, port: port_);
+            funcId: 81, port: port_);
       },
       codec: SseCodec(
         decodeSuccessData: sse_decode_list_download_task_snapshot,
@@ -2671,7 +2700,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             manager, serializer);
         sse_encode_String(taskId, serializer);
         pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 81, port: port_);
+            funcId: 82, port: port_);
       },
       codec: SseCodec(
         decodeSuccessData: sse_decode_bool,
@@ -2698,7 +2727,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_list_String(directories, serializer);
         sse_encode_String(coverCacheDir, serializer);
         pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 82, port: port_);
+            funcId: 83, port: port_);
       },
       codec: SseCodec(
         decodeSuccessData: sse_decode_list_local_track_meta,
@@ -2723,7 +2752,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         final serializer = SseSerializer(generalizedFrbRustBinding);
         sse_encode_String(directory, serializer);
         pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 83, port: port_);
+            funcId: 84, port: port_);
       },
       codec: SseCodec(
         decodeSuccessData: sse_decode_list_String,
@@ -2748,7 +2777,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         final serializer = SseSerializer(generalizedFrbRustBinding);
         sse_encode_box_autoadd_match_track(target, serializer);
         sse_encode_list_match_track(candidates, serializer);
-        return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 84)!;
+        return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 85)!;
       },
       codec: SseCodec(
         decodeSuccessData: sse_decode_list_prim_f_64_strict,
@@ -2775,7 +2804,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerPluginManager(
             manager, serializer);
         pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 85, port: port_);
+            funcId: 86, port: port_);
       },
       codec: SseCodec(
         decodeSuccessData: sse_decode_unit,
@@ -2799,7 +2828,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       callFfi: () {
         final serializer = SseSerializer(generalizedFrbRustBinding);
         sse_encode_String(value, serializer);
-        return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 86)!;
+        return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 87)!;
       },
       codec: SseCodec(
         decodeSuccessData: sse_decode_String,
@@ -2825,7 +2854,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         final serializer = SseSerializer(generalizedFrbRustBinding);
         sse_encode_String(left, serializer);
         sse_encode_String(right, serializer);
-        return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 87)!;
+        return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 88)!;
       },
       codec: SseCodec(
         decodeSuccessData: sse_decode_f_64,
@@ -2856,7 +2885,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_String(pluginId, serializer);
         sse_encode_plugin_type(pluginType, serializer);
         pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 88, port: port_);
+            funcId: 89, port: port_);
       },
       codec: SseCodec(
         decodeSuccessData: sse_decode_unit,
@@ -3373,7 +3402,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     switch (raw[0]) {
       case 0:
-        return const ChartProviderCommand_GetCharts();
+        return ChartProviderCommand_GetCharts();
       case 1:
         return ChartProviderCommand_GetChartDetails(
           id: dco_decode_String(raw[1]),
@@ -3469,7 +3498,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pageToken: dco_decode_opt_String(raw[2]),
         );
       case 10:
-        return const ContentResolverCommand_GetHomeSections();
+        return ContentResolverCommand_GetHomeSections();
       case 11:
         return ContentResolverCommand_LoadMore(
           id: dco_decode_String(raw[1]),
@@ -4383,7 +4412,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pluginId: dco_decode_String(raw[1]),
         );
       case 16:
-        return const PluginManagerEvent_ManagerInitialized();
+        return PluginManagerEvent_ManagerInitialized();
       case 17:
         return PluginManagerEvent_Error(
           message: dco_decode_String(raw[1]),
@@ -4523,7 +4552,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           dco_decode_list_import_track_item(raw[1]),
         );
       case 20:
-        return const PluginResponse_Ack();
+        return PluginResponse_Ack();
       default:
         throw Exception("unreachable");
     }
@@ -5258,7 +5287,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var tag_ = sse_decode_i_32(deserializer);
     switch (tag_) {
       case 0:
-        return const ChartProviderCommand_GetCharts();
+        return ChartProviderCommand_GetCharts();
       case 1:
         var var_id = sse_decode_String(deserializer);
         return ChartProviderCommand_GetChartDetails(id: var_id);
@@ -5351,7 +5380,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         return ContentResolverCommand_GetRadioTracks(
             id: var_id, pageToken: var_pageToken);
       case 10:
-        return const ContentResolverCommand_GetHomeSections();
+        return ContentResolverCommand_GetHomeSections();
       case 11:
         var var_id = sse_decode_String(deserializer);
         var var_moreLink = sse_decode_String(deserializer);
@@ -6520,7 +6549,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_pluginId = sse_decode_String(deserializer);
         return PluginManagerEvent_StorageCleared(pluginId: var_pluginId);
       case 16:
-        return const PluginManagerEvent_ManagerInitialized();
+        return PluginManagerEvent_ManagerInitialized();
       case 17:
         var var_message = sse_decode_String(deserializer);
         return PluginManagerEvent_Error(message: var_message);
@@ -6642,7 +6671,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_field0 = sse_decode_list_import_track_item(deserializer);
         return PluginResponse_ImportTracks(var_field0);
       case 20:
-        return const PluginResponse_Ack();
+        return PluginResponse_Ack();
       default:
         throw UnimplementedError('');
     }

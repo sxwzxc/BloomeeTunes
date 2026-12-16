@@ -7,8 +7,9 @@ The workflow defaults to the `xcode-27` runner label. For a different cloud
 runner, override `runner` and, if needed, `developer_dir`. The job refuses to
 build with a different Xcode or iOS SDK major version.
 
-The job runs the targeted Dart and Rust tests. It uploads a device IPA and a
-separate simulator archive. Choose the export mode based on where the IPA will
+This development workflow builds and uploads only the device IPA. It skips
+Dart and Rust tests and does not build a simulator app. IPA integrity and
+signing checks still run. Choose the export mode based on where the IPA will
 be signed.
 
 ### Unsigned IPA for SideStore
@@ -18,7 +19,6 @@ in GitHub Actions, and `bundle_id` applies only to signed exports. Download
 `Bloomee-iOS-IPA-unsigned` from the run's **Artifacts**, extract its download
 ZIP, and import `Bloomee-iOS-unsigned.ipa` into SideStore. The IPA contains the
 device app at `Payload/Runner.app`; SideStore signs it before installation.
-Do not use the separate simulator archive for sideloading.
 
 ### Signed IPA
 
@@ -52,7 +52,9 @@ signing materials. It does not publish to GitHub Releases or upload to Apple.
 
 ## Local sources
 
-- **Import Files** and **Import Folder Copy** make managed copies. Copies are
+- In **Local**, tap **Add Songs** to select one or more audio files directly
+  without linking their folder. **Add Songs** and **Import Folder Copy** make
+  managed copies. Copies are
   matched by content hash; files with the same name but different content are
   kept separately. Deleting a managed copy from Local Music requires confirmation.
 - In **Local**, tap **Add Music Folder**, open the music folder in the iOS Files

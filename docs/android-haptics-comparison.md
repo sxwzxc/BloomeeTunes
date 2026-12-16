@@ -65,8 +65,8 @@ standard **Rust (experimental)** option.
 
 Both options reuse the same Rust analysis cache. Reaccent shortens the tail
 before a second overlapping strong beat; the new beat retains its original
-timestamp and amplitude. The target pause is 26 ms for discrete output and
-up to 60 ms for continuous output, depending on available spacing. A short
+timestamp and amplitude. The target pause is 36 ms for discrete output and
+70 ms for continuous output; closely spaced beats can shorten it. A short
 body is retained for the outgoing hit. Isolated and weak hits are not triggers.
 This changes the intended envelope only; actual motor spin-down and the
 perceived pause depend on the device. Kotlin and the Melody style are unchanged.

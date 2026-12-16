@@ -20,7 +20,7 @@
   "localMusicStorageAccessRequired": "Storage Access Required",
   "localMusicStorageAccessDesc": "Please grant permission to scan and play audio files stored on your device.",
   "localMusicAddFolder": "Add Music Folder",
-  "iosMusicImportFiles": "Import Files",
+  "iosMusicImportFiles": "Add Songs",
   "iosMusicImportFolder": "Import Folder Copy",
   "iosMusicLinkFolder": "Link Folder",
   "iosMusicRelinkFolder": "Reauthorize Folder",

@@ -6,6 +6,7 @@ import 'package:Bloomee/src/rust/api/plugin/models.dart' as plugin_models;
 enum LyricsProvider {
   plugin,
   none,
+  local,
 }
 
 class Lyrics {
@@ -22,6 +23,10 @@ class Lyrics {
   final String? duration;
   final String? mediaID;
   final int? offset;
+
+  bool get hasContent =>
+      lyricsPlain.trim().isNotEmpty ||
+      (parsedLyrics?.lyrics.any((line) => line.text.isNotEmpty) ?? false);
 
   Lyrics({
     required this.artist,

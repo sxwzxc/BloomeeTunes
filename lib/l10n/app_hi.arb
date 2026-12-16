@@ -20,7 +20,7 @@
   "localMusicStorageAccessRequired": "स्टोरेज की अनुमति चाहिए",
   "localMusicStorageAccessDesc": "कृपया अपने डिवाइस पर मौजूद ऑडियो फ़ाइलों को स्कैन करने और चलाने की अनुमति दें।",
   "localMusicAddFolder": "म्यूज़िक फ़ोल्डर जोड़ें",
-  "iosMusicImportFiles": "फ़ाइलें इंपोर्ट करें",
+  "iosMusicImportFiles": "गाने जोड़ें",
   "iosMusicImportFolder": "फ़ोल्डर की कॉपी इंपोर्ट करें",
   "iosMusicLinkFolder": "फ़ोल्डर लिंक करें",
   "iosMusicRelinkFolder": "फ़ोल्डर का ऐक्सेस फिर से दें",

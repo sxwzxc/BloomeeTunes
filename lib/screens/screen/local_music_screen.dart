@@ -162,7 +162,13 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
       }
       return;
     }
-    final counts = await cubit.importIos(folder: action == 'importFolder');
+    if (action == 'importFolder') await _importIosMusic(folder: true);
+  }
+
+  Future<void> _importIosMusic({required bool folder}) async {
+    final labels = AppLocalizations.of(context)!;
+    final counts =
+        await context.read<LocalMusicCubit>().importIos(folder: folder);
     if (counts != null && mounted) {
       SnackbarService.showMessage(labels.iosMusicImportSummary(
         counts['imported'] ?? 0,
@@ -208,7 +214,7 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
     }
     if (state is LocalMusicError) {
       return [
-        if (_isIos && !_isSearch) _buildIosFolderActions(context),
+        if (_isIos && !_isSearch) _buildIosMusicActions(context),
         _buildErrorSliver(state),
       ];
     }
@@ -218,7 +224,7 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
     return [const SliverToBoxAdapter(child: SizedBox.shrink())];
   }
 
-  Widget _buildIosFolderActions(BuildContext context) {
+  Widget _buildIosMusicActions(BuildContext context) {
     final labels = AppLocalizations.of(context)!;
     final cubit = context.read<LocalMusicCubit>();
     return SliverToBoxAdapter(
@@ -229,12 +235,20 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
           runSpacing: 4,
           children: [
             FilledButton.icon(
-              onPressed: () => cubit.addFolderViaPicker(),
-              icon: const Icon(MingCute.new_folder_line, size: 20),
-              label: Text(labels.localMusicAddFolder),
+              onPressed: () => _importIosMusic(folder: false),
+              icon: const Icon(Icons.library_add_outlined, size: 20),
+              label: Text(labels.iosMusicImportFiles),
               style: FilledButton.styleFrom(
                 backgroundColor: Default_Theme.accentColor2,
                 foregroundColor: Colors.white,
+              ),
+            ),
+            OutlinedButton.icon(
+              onPressed: () => cubit.addFolderViaPicker(),
+              icon: const Icon(MingCute.new_folder_line, size: 20),
+              label: Text(labels.localMusicAddFolder),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Default_Theme.primaryColor1,
               ),
             ),
             OutlinedButton.icon(
@@ -348,7 +362,7 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
             : state.tracks;
 
     final widgets = <Widget>[
-      if (_isIos && !_isSearch) _buildIosFolderActions(context),
+      if (_isIos && !_isSearch) _buildIosMusicActions(context),
     ];
 
     if (LocalMusicService.supportsFolderPicker && state.folders.isNotEmpty) {
@@ -697,17 +711,14 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
           ),
         if (!_isSearch && _isIos && state is! LocalMusicScanning)
           PopupMenuButton<String>(
-            tooltip: AppLocalizations.of(context)!.iosMusicImportFiles,
-            icon: const Icon(Icons.library_add_outlined),
+            tooltip: AppLocalizations.of(context)!.tooltipMoreOptions,
+            icon: const Icon(Icons.more_horiz),
             onSelected: _iosAction,
             itemBuilder: (context) {
               final l10n = AppLocalizations.of(context)!;
               final systemOn =
                   state is LocalMusicLoaded && state.iosReport.system == 'on';
               return [
-                PopupMenuItem(
-                    value: 'importFiles',
-                    child: Text(l10n.iosMusicImportFiles)),
                 PopupMenuItem(
                     value: 'importFolder',
                     child: Text(l10n.iosMusicImportFolder)),

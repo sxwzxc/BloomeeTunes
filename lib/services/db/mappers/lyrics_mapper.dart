@@ -13,9 +13,11 @@ Lyrics? lyricsDBToLyrics(LyricsDB? lyricsDB) {
     duration: lyricsDB.duration.toString(),
     lyricsPlain: lyricsDB.plainLyrics,
     lyricsSynced: lyricsDB.syncedLyrics,
-    provider: lyricsDB.source == 'lrcnet' || lyricsDB.source == 'plugin'
-        ? LyricsProvider.plugin
-        : LyricsProvider.none,
+    provider: switch (lyricsDB.source) {
+      'lrcnet' || 'plugin' => LyricsProvider.plugin,
+      'local' => LyricsProvider.local,
+      _ => LyricsProvider.none,
+    },
     url: lyricsDB.url,
     mediaID: lyricsDB.mediaID,
     offset: lyricsDB.offset,
@@ -29,7 +31,7 @@ LyricsDB lyricsToLyricsDB(Lyrics lyrics, {int? offset}) {
     plainLyrics: lyrics.lyricsPlain,
     syncedLyrics: lyrics.lyricsSynced,
     title: lyrics.title,
-    source: lyrics.provider == LyricsProvider.plugin ? 'plugin' : 'none',
+    source: lyrics.provider.name,
     artist: lyrics.artist,
     album: lyrics.album,
     duration: double.parse(lyrics.duration ?? "0").toInt(),

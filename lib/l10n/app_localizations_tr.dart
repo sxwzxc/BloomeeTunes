@@ -71,7 +71,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get localMusicAddFolder => 'Müzik klasörü ekle';
 
   @override
-  String get iosMusicImportFiles => 'Dosyaları içe aktar';
+  String get iosMusicImportFiles => 'Şarkı ekle';
 
   @override
   String get iosMusicImportFolder => 'Klasörün kopyasını içe aktar';

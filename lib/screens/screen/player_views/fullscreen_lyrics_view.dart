@@ -4,6 +4,7 @@ import 'package:Bloomee/blocs/lyrics/lyrics_cubit.dart';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/blocs/mini_player/mini_player_cubit.dart';
 import 'package:Bloomee/core/adapters/track_adapter.dart';
+import 'package:Bloomee/core/constants/app_features.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/screens/screen/player_views/lyrics_search.dart';
@@ -400,14 +401,14 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
                     size: 32, color: Colors.white54),
                 const SizedBox(height: 16),
                 Text(
-                    state is LyricsNoPlugin
+                    onlineMusicEnabled && state is LyricsNoPlugin
                         ? l10n.playerLyricsNoPlugin
                         : l10n.playerNoLyricsFound,
                     textAlign: TextAlign.center,
                     style: Default_Theme.secondoryTextStyle
                         .copyWith(fontSize: 18, color: Colors.white70)),
                 const SizedBox(height: 16),
-                if (!_lyricsOnly)
+                if (onlineMusicEnabled && !_lyricsOnly)
                   TextButton.icon(
                     onPressed: _openSettings,
                     icon: const Icon(Icons.search_rounded, size: 20),
@@ -832,11 +833,12 @@ class _LyricsSettingsMenu extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            item(
-                _LyricsAction.search,
-                MingCute.search_2_line,
-                l10n.lyricsSettingsSearchTitle,
-                l10n.lyricsSettingsSearchSubtitle),
+            if (onlineMusicEnabled)
+              item(
+                  _LyricsAction.search,
+                  MingCute.search_2_line,
+                  l10n.lyricsSettingsSearchTitle,
+                  l10n.lyricsSettingsSearchSubtitle),
             item(_LyricsAction.timing, MingCute.time_line,
                 l10n.lyricsSettingsSyncTitle, l10n.lyricsSettingsSyncSubtitle,
                 enabled: synced),

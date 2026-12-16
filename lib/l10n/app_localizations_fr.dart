@@ -71,7 +71,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get localMusicAddFolder => 'Ajouter un dossier de musique';
 
   @override
-  String get iosMusicImportFiles => 'Importer des fichiers';
+  String get iosMusicImportFiles => 'Ajouter des morceaux';
 
   @override
   String get iosMusicImportFolder => 'Importer une copie du dossier';

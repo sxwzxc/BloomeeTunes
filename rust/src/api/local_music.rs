@@ -15,6 +15,27 @@ const AUDIO_EXTENSIONS: &[&str] = &[
 ];
 
 #[frb]
+pub fn read_embedded_lyrics(file_path: String) -> Result<Option<String>, String> {
+    let tagged_file = Probe::open(&file_path)
+        .and_then(|probe| probe.guess_file_type().map_err(Into::into))
+        .and_then(|probe| {
+            probe
+                .options(ParseOptions::new().read_properties(false).read_cover_art(false))
+                .read()
+        })
+        .map_err(|error| format!("Cannot read audio lyrics: {error}"))?;
+
+    let lyrics = tagged_file
+        .primary_tag()
+        .into_iter()
+        .chain(tagged_file.tags())
+        .flat_map(|tag| tag.get_strings(&ItemKey::Lyrics))
+        .find(|text| !text.trim().is_empty())
+        .map(str::to_owned);
+    Ok(lyrics)
+}
+
+#[frb]
 pub struct LocalTrackMeta {
     pub file_path: String,
     pub title: Option<String>,
@@ -153,6 +174,34 @@ fn is_audio_file(path: &Path) -> bool {
         .and_then(|ext| ext.to_str())
         .map(|ext| AUDIO_EXTENSIONS.contains(&ext.to_ascii_lowercase().as_str()))
         .unwrap_or(false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use lofty::config::WriteOptions;
+    use lofty::prelude::TagExt;
+    use lofty::tag::{Tag, TagType};
+
+    #[test]
+    fn reads_mp3_embedded_lyrics_and_accepts_an_untagged_track() {
+        let path = std::env::temp_dir().join(format!("lyrics-{:016x}.mp3", rand::random::<u64>()));
+        let mut frame = [0; 417];
+        frame[..4].copy_from_slice(&[0xff, 0xfb, 0x90, 0xc4]);
+        fs::write(&path, frame.repeat(4)).unwrap();
+        let name = path.to_string_lossy().into_owned();
+        let untagged = read_embedded_lyrics(name.clone());
+
+        let mut tag = Tag::new(TagType::Id3v2);
+        tag.insert_text(ItemKey::Lyrics, "[00:02.30]First line".to_owned());
+        let written = tag.save_to_path(&path, WriteOptions::default());
+        let embedded = read_embedded_lyrics(name);
+        fs::remove_file(&path).unwrap();
+
+        assert_eq!(untagged.unwrap(), None);
+        written.unwrap();
+        assert_eq!(embedded.unwrap().as_deref(), Some("[00:02.30]First line"));
+    }
 }
 
 fn extract_cover_art(
