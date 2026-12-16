@@ -70,6 +70,53 @@ class AppLocalizationsKo extends AppLocalizations {
   String get localMusicAddFolder => '음악 폴더 추가';
 
   @override
+  String get iosMusicImportFiles => 'Import Files';
+
+  @override
+  String get iosMusicImportFolder => 'Import Folder Copy';
+
+  @override
+  String get iosMusicLinkFolder => 'Link Folder';
+
+  @override
+  String get iosMusicRelinkFolder => 'Reauthorize Folder';
+
+  @override
+  String get iosMusicFolderUnavailable =>
+      'Folder unavailable. Reauthorize access or try again when it is online.';
+
+  @override
+  String get iosMusicEnableSystem => 'Include iPhone Music Library';
+
+  @override
+  String get iosMusicDisableSystem => 'Hide iPhone Music Library';
+
+  @override
+  String get iosMusicPermissionDenied =>
+      'Music access is off. Allow it in Settings to include your iPhone music library.';
+
+  @override
+  String iosMusicImportSummary(int imported, int duplicate, int failed) {
+    return 'Imported: $imported · Already imported: $duplicate · Failed: $failed';
+  }
+
+  @override
+  String iosMusicSkipped(int cloud, int protectedCount, int unreadable) {
+    return 'Skipped — cloud: $cloud, protected: $protectedCount, unreadable: $unreadable';
+  }
+
+  @override
+  String get iosMusicRemoveReference => 'Remove from Local Music';
+
+  @override
+  String get iosMusicReferenceRemoved =>
+      'Removed from Local Music. The original file was not changed.';
+
+  @override
+  String get iosMusicHapticsForeground =>
+      'Music haptics work while Bloomee is onscreen. Audio continues when the screen is locked.';
+
+  @override
   String get localMusicScanNow => '지금 스캔';
 
   @override
@@ -2345,14 +2392,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get playerSettingMusicHaptics => '음악 햅틱';
 
   @override
-  String get playerSettingMusicHapticsSubtitle => '로컬 음악의 비트와 멜로디에 맞춰 진동을 동기화합니다.';
+  String get playerSettingMusicHapticsSubtitle =>
+      '로컬 음악의 비트와 멜로디에 맞춰 진동을 동기화합니다.';
 
   @override
   String get playerSettingMusicHapticsActive => '활성';
 
   @override
   String playerSettingMusicHapticsActiveSummary(String mode, int strength) {
-    return '${mode} · ${strength}%';
+    return '$mode · $strength%';
   }
 
   @override
@@ -2412,22 +2460,22 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String hapticsStatusBeats(int count) {
-    return '감지된 비트: ${count}개';
+    return '감지된 비트: $count개';
   }
 
   @override
   String hapticsStatusBeatsLevels(int count, int levels) {
-    return '감지된 비트: ${count}개 (${levels}단계 강도)';
+    return '감지된 비트: $count개 ($levels단계 강도)';
   }
 
   @override
   String hapticsStatusPhrases(int count) {
-    return '감지된 멜로디 구간: ${count}개';
+    return '감지된 멜로디 구간: $count개';
   }
 
   @override
   String hapticsStatusPhrasesLevels(int count, int levels) {
-    return '감지된 멜로디 구간: ${count}개 (${levels}단계 강도)';
+    return '감지된 멜로디 구간: $count개 ($levels단계 강도)';
   }
 
   @override
@@ -2455,16 +2503,19 @@ class AppLocalizationsKo extends AppLocalizations {
   String get hapticsOutputMiHaptic => 'MiHaptic HE (다이내믹)';
 
   @override
-  String get hapticsOutputMiHapticReady => 'MiHaptic HE 하드웨어 채널 준비됨 (주파수 및 커브 지원).';
+  String get hapticsOutputMiHapticReady =>
+      'MiHaptic HE 하드웨어 채널 준비됨 (주파수 및 커브 지원).';
 
   @override
-  String get hapticsOutputMiHapticFallback => '다단계 이중 변조 Android 파형 (MiHaptic 미지원).';
+  String get hapticsOutputMiHapticFallback =>
+      '다단계 이중 변조 Android 파형 (MiHaptic 미지원).';
 
   @override
   String get hapticsOutputContinuous => '연속 엔벨로프';
 
   @override
-  String get hapticsOutputContinuousDesc => 'Android 진동기를 통해 부드러운 연속 진폭 엔벨로프를 출력합니다.';
+  String get hapticsOutputContinuousDesc =>
+      'Android 진동기를 통해 부드러운 연속 진폭 엔벨로프를 출력합니다.';
 
   @override
   String get hapticsCurveMode => '강도 커브';
@@ -2507,7 +2558,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String hapticsBandRange(int low, int high) {
-    return '${low}~${high} Hz';
+    return '$low~$high Hz';
   }
 
   @override
@@ -2529,7 +2580,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get hapticsStrength => '진동 세기';
 
   @override
-  String get hapticsFixedStrengthNote => '고정 강도 모터입니다. 펄스 길이와 싱크 오프셋은 계속 적용됩니다.';
+  String get hapticsFixedStrengthNote =>
+      '고정 강도 모터입니다. 펄스 길이와 싱크 오프셋은 계속 적용됩니다.';
 
   @override
   String get hapticsSensitivity => '감지 민감도';

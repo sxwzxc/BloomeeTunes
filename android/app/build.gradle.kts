@@ -34,6 +34,12 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        buildConfigField("boolean", "USE_SHARED_HAPTICS",
+            (providers.gradleProperty("bloomeeSharedHaptics").orNull == "true").toString())
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     splits {

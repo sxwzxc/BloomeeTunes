@@ -1,0 +1,84 @@
+# iPhone Music and Haptics
+
+## Cloud build
+
+Run **Build iOS** in GitHub Actions once the workflow is on the default branch.
+The workflow defaults to the `xcode-27` runner label. For a different cloud
+runner, override `runner` and, if needed, `developer_dir`. The job refuses to
+build with a different Xcode or iOS SDK major version.
+
+The job runs the targeted Dart and Rust tests. It uploads a device IPA and a
+separate simulator archive. Choose the export mode based on where the IPA will
+be signed.
+
+### Unsigned IPA for SideStore
+
+Leave `ipa_export: none` (the default). No Apple signing secrets are needed
+in GitHub Actions, and `bundle_id` applies only to signed exports. Download
+`Bloomee-iOS-IPA-unsigned` from the run's **Artifacts**, extract its download
+ZIP, and import `Bloomee-iOS-unsigned.ipa` into SideStore. The IPA contains the
+device app at `Payload/Runner.app`; SideStore signs it before installation.
+Do not use the separate simulator archive for sideloading.
+
+### Signed IPA
+
+In **Settings > Secrets and variables > Actions**, configure these repository
+secrets:
+
+| Secret | Value |
+| --- | --- |
+| `IOS_CERTIFICATE_BASE64` | Base64 of the `.p12` containing the Apple signing certificate and its private key |
+| `IOS_CERTIFICATE_PASSWORD` | Password used when exporting the `.p12` |
+| `IOS_PROVISIONING_PROFILE_BASE64` | Base64 of the matching `.mobileprovision` file |
+
+To encode a file on Windows without modifying it, use PowerShell:
+`[Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path './file.p12').Path))`.
+Use the same command with the profile filename for the profile secret. Never
+commit or share the secret values. Run the signing workflow only from trusted refs.
+
+Under **Build iOS > Run workflow**, select `ipa_export` and set `bundle_id` to
+the explicit iOS App ID in the provisioning profile. The app defaults to
+`ls.bloomee.musicplayer`; use an ID registered to your Apple team if different.
+
+| `ipa_export` | Certificate and profile | Where the IPA can be used |
+| --- | --- | --- |
+| `release-testing` | Apple Distribution + iOS Ad Hoc | Install on devices registered in the selected profile |
+| `debugging` | Apple Development + iOS App Development | Install for development on devices registered in the selected profile |
+| `app-store-connect` | Apple Distribution + App Store Connect | Upload separately to App Store Connect for TestFlight or App Store distribution |
+
+Download `Bloomee-iOS-IPA-<mode>` from the run's **Artifacts**. The workflow
+verifies the exported signature and Bundle ID, and removes the temporary
+signing materials. It does not publish to GitHub Releases or upload to Apple.
+
+## Local sources
+
+- **Import Files** and **Import Folder Copy** make managed copies. Copies are
+  matched by content hash; files with the same name but different content are
+  kept separately. Deleting a managed copy from Local Music requires confirmation.
+- **Link Folder** stores a local security-scoped bookmark. Scans read the
+  directory without downloading cloud placeholders, and failed or partial scans
+  do not delete old references. Reauthorize the folder from its chip. With
+  automatic scanning enabled, the app checks at startup and in the foreground.
+- **Include iPhone Music Library** is opt-in. Protected, cloud-only and
+  unreadable songs are reported separately. AVPlayer handles these local Music
+  items; regular and linked files stay on media_kit. Backend switches are
+  sequential. audio_service remains the lock-screen control entry point.
+- Removing a linked item, a Music item, or an existing download from Local
+  Music does not delete the file. Existing downloads retain their original IDs.
+
+## Haptics rollout
+
+iPhone uses the Rust dual-track score and shared render windows for Core
+Haptics, plus AVAssetReader when Symphonia cannot decode a source. Both the
+output and speculative analysis stop outside the foreground. The monitor
+shows the intended drive signal, not a physical motor measurement.
+
+Android keeps Kotlin as the default. Enable `shared_haptics` when running
+**Build Android APK** manually to try an artifact-only Rust build, or set
+`ORG_GRADLE_PROJECT_bloomeeSharedHaptics=true` in another cloud build. The path uses Rust decoding/analysis
+through JNI, with MediaCodec PCM fallback and the existing Android renderer
+and MiHaptic device strategy. The internal cache is versioned separately from
+the legacy cache. The Rust analyzer is a first shared implementation inspired
+by the Kotlin FFT/SuperFlux pipeline, not a line-for-line port. Full Kotlin
+fixture parity, migration of Android rendering, real-device availability,
+timing, and lock-screen behavior have not been validated.

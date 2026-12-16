@@ -1,0 +1,170 @@
+name: Build iOS
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: macOS runner label with Xcode 27 installed
+        type: string
+        default: xcode-27
+      developer_dir:
+        description: Optional path to Xcode's Contents/Developer directory
+        type: string
+        default: ''
+      ipa_export:
+        description: IPA signing mode (none creates an unsigned IPA for SideStore)
+        type: choice
+        options:
+          - none
+          - release-testing
+          - debugging
+          - app-store-connect
+        default: none
+      bundle_id:
+        description: Bundle ID for signed exports only; must match the provisioning profile
+        type: string
+        default: ls.bloomee.musicplayer
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: '3.47.7'
+
+jobs:
+  build-ios:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 60
+    env:
+      IOS_EXPORT_METHOD: ${{ inputs.ipa_export }}
+      IOS_BUNDLE_ID: ${{ inputs.bundle_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Select Xcode 27 and verify SDKs
+        env:
+          REQUESTED_XCODE: ${{ inputs.developer_dir }}
+        run: |
+          set -euo pipefail
+          export DEVELOPER_DIR="${REQUESTED_XCODE:-$(xcode-select -p)}"
+          if [[ -z "$REQUESTED_XCODE" ]] && ! xcodebuild -version | grep -q '^Xcode 27\.'; then
+            for app in /Applications/Xcode*.app; do
+              [[ -d "$app/Contents/Developer" ]] || continue
+              if DEVELOPER_DIR="$app/Contents/Developer" xcodebuild -version | grep -q '^Xcode 27\.'; then
+                export DEVELOPER_DIR="$app/Contents/Developer"
+                break
+              fi
+            done
+          fi
+          version=$(xcodebuild -version)
+          printf '%s\n' "$version"
+          [[ "$version" == 'Xcode 27.'* ]] || { echo 'Select a macOS runner with Xcode 27.'; exit 1; }
+          for sdk in iphoneos iphonesimulator; do
+            version=$(xcrun --sdk "$sdk" --show-sdk-version)
+            [[ "$version" == '27.'* ]] || { echo "Unexpected SDK: $sdk $version"; exit 1; }
+          done
+          printf 'DEVELOPER_DIR=%s\n' "$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          pod --version
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim,x86_64-apple-ios
+      - name: Install dependencies
+        run: flutter pub get --enforce-lockfile
+      - name: Test shared haptic score
+        run: cargo test --locked --manifest-path rust/Cargo.toml --lib haptics
+      - name: Test local music and haptics UI
+        run: flutter test test/ios_music_reference_test.dart test/local_music_scanning_test.dart test/music_haptics_config_test.dart test/haptic_monitor_view_test.dart
+      - name: Build unsigned device app
+        if: inputs.ipa_export == 'none'
+        run: flutter build ios --release --no-codesign --build-number "$GITHUB_RUN_NUMBER"
+      - name: Package and verify unsigned IPA
+        if: inputs.ipa_export == 'none'
+        run: |
+          set -euo pipefail
+          stage=$(mktemp -d "$RUNNER_TEMP/bloomee-ipa.XXXXXXXX")
+          trap 'rm -rf -- "$stage"' EXIT
+          mkdir "$stage/Payload"
+          ditto build/ios/iphoneos/Runner.app "$stage/Payload/Runner.app"
+          ipa="$stage/Bloomee-iOS-unsigned.ipa"
+          ditto -c -k --norsrc --keepParent "$stage/Payload" "$ipa"
+          python3 - "$ipa" <<'PY'
+          import plistlib
+          import sys
+          import zipfile
+
+          root = "Payload/Runner.app/"
+          with zipfile.ZipFile(sys.argv[1]) as archive:
+              info = plistlib.loads(archive.read(root + "Info.plist"))
+              if info.get("CFBundleSupportedPlatforms") != ["iPhoneOS"]:
+                  sys.exit("Expected a physical iOS device build, not a simulator app")
+              executable = info.get("CFBundleExecutable")
+              if not executable or "/" in executable or archive.getinfo(root + executable).file_size == 0:
+                  sys.exit("IPA is missing its app executable")
+              if root + "embedded.mobileprovision" in archive.namelist():
+                  sys.exit("Unsigned IPA unexpectedly contains a provisioning profile")
+              if bad_entry := archive.testzip():
+                  sys.exit(f"Corrupt IPA entry: {bad_entry}")
+          PY
+          mv -f -- "$ipa" "$GITHUB_WORKSPACE/Bloomee-iOS-unsigned.ipa"
+      - name: Upload unsigned IPA
+        if: inputs.ipa_export == 'none'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bloomee-iOS-IPA-unsigned
+          path: Bloomee-iOS-unsigned.ipa
+          if-no-files-found: error
+          compression-level: 0
+      - name: Prepare IPA signing
+        if: inputs.ipa_export != 'none'
+        env:
+          IOS_CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+        run: bash .github/scripts/ios-signing.sh prepare
+      - name: Build and verify signed IPA
+        if: inputs.ipa_export != 'none'
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          # Do not accidentally upload an artifact left by a previous runner job.
+          rm -f build/ios/ipa/*.ipa
+          signing_dir="$RUNNER_TEMP/bloomee-ios-signing-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          flutter build ipa --release --build-number "$GITHUB_RUN_NUMBER" \
+            --export-options-plist "$signing_dir/ExportOptions.plist"
+          packages=(build/ios/ipa/*.ipa)
+          [[ ${#packages[@]} -eq 1 && -s "${packages[0]}" ]] || { echo 'Expected one nonempty IPA'; exit 1; }
+          ditto -x -k "${packages[0]}" "$signing_dir/check"
+          apps=("$signing_dir"/check/Payload/*.app)
+          [[ ${#apps[@]} -eq 1 ]] || { echo 'Expected one app in the IPA Payload'; exit 1; }
+          if [[ "$IOS_EXPORT_METHOD" != app-store-connect && ! -f "${apps[0]}/embedded.mobileprovision" ]]; then
+            echo 'Device-installable IPA lacks its embedded provisioning profile'; exit 1
+          fi
+          actual_bundle_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "${apps[0]}/Info.plist")
+          [[ "$actual_bundle_id" == "$IOS_BUNDLE_ID" ]] || { echo 'IPA Bundle ID mismatch'; exit 1; }
+          codesign --verify --deep --strict "${apps[0]}"
+      - name: Clean up signing credentials
+        if: ${{ always() && inputs.ipa_export != 'none' }}
+        run: bash .github/scripts/ios-signing.sh cleanup
+      - name: Upload signed IPA
+        if: inputs.ipa_export != 'none'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bloomee-iOS-IPA-${{ inputs.ipa_export }}
+          path: build/ios/ipa/*.ipa
+          if-no-files-found: error
+          compression-level: 0
+      - name: Build simulator app
+        run: flutter build ios --simulator --debug --no-codesign
+      - name: Stage simulator app
+        run: ditto -c -k --keepParent build/ios/iphonesimulator/Runner.app Bloomee-iOS-simulator.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Bloomee-iOS-simulator
+          path: Bloomee-iOS-simulator.zip
+          if-no-files-found: error

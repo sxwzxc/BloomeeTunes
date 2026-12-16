@@ -72,6 +72,53 @@ class AppLocalizationsEs extends AppLocalizations {
   String get localMusicAddFolder => 'Añadir carpeta de música';
 
   @override
+  String get iosMusicImportFiles => 'Import Files';
+
+  @override
+  String get iosMusicImportFolder => 'Import Folder Copy';
+
+  @override
+  String get iosMusicLinkFolder => 'Link Folder';
+
+  @override
+  String get iosMusicRelinkFolder => 'Reauthorize Folder';
+
+  @override
+  String get iosMusicFolderUnavailable =>
+      'Folder unavailable. Reauthorize access or try again when it is online.';
+
+  @override
+  String get iosMusicEnableSystem => 'Include iPhone Music Library';
+
+  @override
+  String get iosMusicDisableSystem => 'Hide iPhone Music Library';
+
+  @override
+  String get iosMusicPermissionDenied =>
+      'Music access is off. Allow it in Settings to include your iPhone music library.';
+
+  @override
+  String iosMusicImportSummary(int imported, int duplicate, int failed) {
+    return 'Imported: $imported · Already imported: $duplicate · Failed: $failed';
+  }
+
+  @override
+  String iosMusicSkipped(int cloud, int protectedCount, int unreadable) {
+    return 'Skipped — cloud: $cloud, protected: $protectedCount, unreadable: $unreadable';
+  }
+
+  @override
+  String get iosMusicRemoveReference => 'Remove from Local Music';
+
+  @override
+  String get iosMusicReferenceRemoved =>
+      'Removed from Local Music. The original file was not changed.';
+
+  @override
+  String get iosMusicHapticsForeground =>
+      'Music haptics work while Bloomee is onscreen. Audio continues when the screen is locked.';
+
+  @override
   String get localMusicScanNow => 'Escanear ahora';
 
   @override
@@ -2502,14 +2549,15 @@ class AppLocalizationsEs extends AppLocalizations {
   String get playerSettingMusicHaptics => 'Háptica musical';
 
   @override
-  String get playerSettingMusicHapticsSubtitle => 'Sincroniza la vibración con los ritmos y melodías de música local.';
+  String get playerSettingMusicHapticsSubtitle =>
+      'Sincroniza la vibración con los ritmos y melodías de música local.';
 
   @override
   String get playerSettingMusicHapticsActive => 'Activo';
 
   @override
   String playerSettingMusicHapticsActiveSummary(String mode, int strength) {
-    return '${mode} · ${strength}%';
+    return '$mode · $strength%';
   }
 
   @override
@@ -2519,28 +2567,35 @@ class AppLocalizationsEs extends AppLocalizations {
   String get hapticsEnabledTitle => 'Vibrar con la música';
 
   @override
-  String get hapticsEnabledSubtitle => 'Analiza archivos locales en el dispositivo para vibrar en sincronía.';
+  String get hapticsEnabledSubtitle =>
+      'Analiza archivos locales en el dispositivo para vibrar en sincronía.';
 
   @override
-  String get hapticsLocalOnlyNotice => 'Funciona con archivos locales; las transmisiones en línea se omiten.';
+  String get hapticsLocalOnlyNotice =>
+      'Funciona con archivos locales; las transmisiones en línea se omiten.';
 
   @override
   String get hapticsStatusAnalyzing => 'Analizando pista actual...';
 
   @override
-  String get hapticsStatusIdle => 'Reproduce una pista local para sincronizar la vibración.';
+  String get hapticsStatusIdle =>
+      'Reproduce una pista local para sincronizar la vibración.';
 
   @override
-  String get hapticsStatusUnsupported => 'Transmisión en línea activa; la háptica funciona con archivos locales.';
+  String get hapticsStatusUnsupported =>
+      'Transmisión en línea activa; la háptica funciona con archivos locales.';
 
   @override
-  String get hapticsStatusError => 'No se pudo decodificar este archivo para háptica.';
+  String get hapticsStatusError =>
+      'No se pudo decodificar este archivo para háptica.';
 
   @override
-  String get hapticsStatusUnavailable => 'No se detectó motor de vibración en este dispositivo.';
+  String get hapticsStatusUnavailable =>
+      'No se detectó motor de vibración en este dispositivo.';
 
   @override
-  String get hapticsStatusNoBeats => 'No se detectaron ritmos destacados en esta pista.';
+  String get hapticsStatusNoBeats =>
+      'No se detectaron ritmos destacados en esta pista.';
 
   @override
   String get hapticsMonitorTitle => 'Monitor háptico';
@@ -2570,22 +2625,22 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String hapticsStatusBeats(int count) {
-    return '${count} golpes detectados';
+    return '$count golpes detectados';
   }
 
   @override
   String hapticsStatusBeatsLevels(int count, int levels) {
-    return '${count} golpes detectados (${levels} niveles dinámicos)';
+    return '$count golpes detectados ($levels niveles dinámicos)';
   }
 
   @override
   String hapticsStatusPhrases(int count) {
-    return '${count} frases melódicas detectadas';
+    return '$count frases melódicas detectadas';
   }
 
   @override
   String hapticsStatusPhrasesLevels(int count, int levels) {
-    return '${count} frases melódicas detectadas (${levels} niveles dinámicos)';
+    return '$count frases melódicas detectadas ($levels niveles dinámicos)';
   }
 
   @override
@@ -2598,13 +2653,15 @@ class AppLocalizationsEs extends AppLocalizations {
   String get hapticsFeelBeat => 'Modo ritmo';
 
   @override
-  String get hapticsFeelBeatDesc => 'Impulsos rítmicos nítidos con separación limpia para percusión.';
+  String get hapticsFeelBeatDesc =>
+      'Impulsos rítmicos nítidos con separación limpia para percusión.';
 
   @override
   String get hapticsFeelMelody => 'Modo melodía';
 
   @override
-  String get hapticsFeelMelodyDesc => 'Vibración continua que sigue notas sostenidas, voces y legato.';
+  String get hapticsFeelMelodyDesc =>
+      'Vibración continua que sigue notas sostenidas, voces y legato.';
 
   @override
   String get hapticsOutputMode => 'Motor de salida';
@@ -2613,16 +2670,19 @@ class AppLocalizationsEs extends AppLocalizations {
   String get hapticsOutputMiHaptic => 'MiHaptic HE (Dinámico)';
 
   @override
-  String get hapticsOutputMiHapticReady => 'Canal de hardware MiHaptic HE listo (frecuencia y curva).';
+  String get hapticsOutputMiHapticReady =>
+      'Canal de hardware MiHaptic HE listo (frecuencia y curva).';
 
   @override
-  String get hapticsOutputMiHapticFallback => 'Onda Android multinivel (MiHaptic no disponible).';
+  String get hapticsOutputMiHapticFallback =>
+      'Onda Android multinivel (MiHaptic no disponible).';
 
   @override
   String get hapticsOutputContinuous => 'Envolvente continua';
 
   @override
-  String get hapticsOutputContinuousDesc => 'Envolvente de amplitud suave y continua mediante Android Vibrator.';
+  String get hapticsOutputContinuousDesc =>
+      'Envolvente de amplitud suave y continua mediante Android Vibrator.';
 
   @override
   String get hapticsCurveMode => 'Curva de intensidad';
@@ -2631,13 +2691,15 @@ class AppLocalizationsEs extends AppLocalizations {
   String get hapticsCurveLog => 'Logarítmica';
 
   @override
-  String get hapticsCurveLogDesc => 'Curva perceptual: pasajes suaves delicados y picos potentes.';
+  String get hapticsCurveLogDesc =>
+      'Curva perceptual: pasajes suaves delicados y picos potentes.';
 
   @override
   String get hapticsCurveLinear => 'Lineal';
 
   @override
-  String get hapticsCurveLinearDesc => 'Salida proporcional directa con mayor presencia en golpes suaves.';
+  String get hapticsCurveLinearDesc =>
+      'Salida proporcional directa con mayor presencia en golpes suaves.';
 
   @override
   String get hapticsSectionAnalysis => 'Análisis de frecuencia';
@@ -2649,7 +2711,8 @@ class AppLocalizationsEs extends AppLocalizations {
   String get hapticsModeAuto => 'Adaptativo inteligente';
 
   @override
-  String get hapticsModeAutoDesc => 'Se adapta a mezclas suaves o ruidosas siguiendo ritmo y melodía.';
+  String get hapticsModeAutoDesc =>
+      'Se adapta a mezclas suaves o ruidosas siguiendo ritmo y melodía.';
 
   @override
   String get hapticsModeBass => 'Graves';
@@ -2665,7 +2728,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String hapticsBandRange(int low, int high) {
-    return '${low} a ${high} Hz';
+    return '$low a $high Hz';
   }
 
   @override
@@ -2675,7 +2738,8 @@ class AppLocalizationsEs extends AppLocalizations {
   String get hapticsBandHigh => 'Frecuencia máxima (Hz)';
 
   @override
-  String get hapticsBandError => 'Usa de 40 a 8000 Hz con al menos 40 Hz de diferencia.';
+  String get hapticsBandError =>
+      'Usa de 40 a 8000 Hz con al menos 40 Hz de diferencia.';
 
   @override
   String get hapticsBandApply => 'Aplicar rango';
@@ -2687,7 +2751,8 @@ class AppLocalizationsEs extends AppLocalizations {
   String get hapticsStrength => 'Intensidad';
 
   @override
-  String get hapticsFixedStrengthNote => 'Motor de intensidad fija; el tiempo y la duración siguen activos.';
+  String get hapticsFixedStrengthNote =>
+      'Motor de intensidad fija; el tiempo y la duración siguen activos.';
 
   @override
   String get hapticsSensitivity => 'Sensibilidad';

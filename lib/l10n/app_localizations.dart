@@ -234,6 +234,84 @@ abstract class AppLocalizations {
   /// **'Add Music Folder'**
   String get localMusicAddFolder;
 
+  /// No description provided for @iosMusicImportFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Import Files'**
+  String get iosMusicImportFiles;
+
+  /// No description provided for @iosMusicImportFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Import Folder Copy'**
+  String get iosMusicImportFolder;
+
+  /// No description provided for @iosMusicLinkFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Link Folder'**
+  String get iosMusicLinkFolder;
+
+  /// No description provided for @iosMusicRelinkFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Reauthorize Folder'**
+  String get iosMusicRelinkFolder;
+
+  /// No description provided for @iosMusicFolderUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder unavailable. Reauthorize access or try again when it is online.'**
+  String get iosMusicFolderUnavailable;
+
+  /// No description provided for @iosMusicEnableSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'Include iPhone Music Library'**
+  String get iosMusicEnableSystem;
+
+  /// No description provided for @iosMusicDisableSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide iPhone Music Library'**
+  String get iosMusicDisableSystem;
+
+  /// No description provided for @iosMusicPermissionDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Music access is off. Allow it in Settings to include your iPhone music library.'**
+  String get iosMusicPermissionDenied;
+
+  /// No description provided for @iosMusicImportSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported: {imported} · Already imported: {duplicate} · Failed: {failed}'**
+  String iosMusicImportSummary(int imported, int duplicate, int failed);
+
+  /// No description provided for @iosMusicSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped — cloud: {cloud}, protected: {protectedCount}, unreadable: {unreadable}'**
+  String iosMusicSkipped(int cloud, int protectedCount, int unreadable);
+
+  /// No description provided for @iosMusicRemoveReference.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from Local Music'**
+  String get iosMusicRemoveReference;
+
+  /// No description provided for @iosMusicReferenceRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed from Local Music. The original file was not changed.'**
+  String get iosMusicReferenceRemoved;
+
+  /// No description provided for @iosMusicHapticsForeground.
+  ///
+  /// In en, this message translates to:
+  /// **'Music haptics work while Bloomee is onscreen. Audio continues when the screen is locked.'**
+  String get iosMusicHapticsForeground;
+
   /// No description provided for @localMusicScanNow.
   ///
   /// In en, this message translates to:
@@ -1227,15 +1305,31 @@ abstract class AppLocalizations {
   /// No description provided for @localSettingScanNowSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Manually trigger a full library scan.'**
+  /// **'Refresh the library using the current folder rules.'**
   String get localSettingScanNowSubtitle;
 
+  /// No description provided for @localSettingAndroidAllFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'All audio indexed by Android, except excluded folders.'**
   String get localSettingAndroidAllFolders;
 
+  /// No description provided for @localSettingExcludedFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'Excluded folders'**
   String get localSettingExcludedFolders;
 
+  /// No description provided for @localSettingNoExcludedFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'No folders excluded.'**
   String get localSettingNoExcludedFolders;
 
+  /// No description provided for @localSettingAddExcludedFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Add excluded folder'**
   String get localSettingAddExcludedFolder;
 
   /// No description provided for @localSettingNoFolders.
@@ -4426,133 +4520,388 @@ abstract class AppLocalizations {
   /// **'A small card for news and new apps. Important notices always show.'**
   String get feedOnHomeSubtitle;
 
-
+  /// No description provided for @playerSettingMusicHaptics.
+  ///
+  /// In en, this message translates to:
+  /// **'Music Haptics'**
   String get playerSettingMusicHaptics;
 
+  /// No description provided for @playerSettingMusicHapticsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync phone vibration with local music beats and melody.'**
   String get playerSettingMusicHapticsSubtitle;
 
+  /// No description provided for @playerSettingMusicHapticsActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
   String get playerSettingMusicHapticsActive;
 
+  /// No description provided for @playerSettingMusicHapticsActiveSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{mode} · {strength}%'**
   String playerSettingMusicHapticsActiveSummary(String mode, int strength);
 
+  /// No description provided for @hapticsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Music Haptics'**
   String get hapticsTitle;
 
+  /// No description provided for @hapticsEnabledTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Vibrate with Music'**
   String get hapticsEnabledTitle;
 
+  /// No description provided for @hapticsEnabledSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Analyze local audio on-device and drive the motor in sync.'**
   String get hapticsEnabledSubtitle;
 
+  /// No description provided for @hapticsLocalOnlyNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Works with local audio files; online streams are skipped.'**
   String get hapticsLocalOnlyNotice;
 
+  /// No description provided for @hapticsStatusAnalyzing.
+  ///
+  /// In en, this message translates to:
+  /// **'Analyzing current track...'**
   String get hapticsStatusAnalyzing;
 
+  /// No description provided for @hapticsStatusIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'Play a local track to sync haptic feedback.'**
   String get hapticsStatusIdle;
 
+  /// No description provided for @hapticsStatusUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Online stream active; haptics runs on local audio files.'**
   String get hapticsStatusUnsupported;
 
+  /// No description provided for @hapticsStatusError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not decode this audio file for haptics.'**
   String get hapticsStatusError;
 
+  /// No description provided for @hapticsStatusUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No vibration motor detected on this device.'**
   String get hapticsStatusUnavailable;
 
+  /// No description provided for @hapticsStatusNoBeats.
+  ///
+  /// In en, this message translates to:
+  /// **'No prominent beats detected in this track.'**
   String get hapticsStatusNoBeats;
 
+  /// No description provided for @hapticsMonitorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Haptic Monitor'**
   String get hapticsMonitorTitle;
 
+  /// No description provided for @hapticsMonitorWaveform.
+  ///
+  /// In en, this message translates to:
+  /// **'Haptic drive waveform'**
   String get hapticsMonitorWaveform;
 
+  /// No description provided for @hapticsMonitorSpectrum.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio spectrum'**
   String get hapticsMonitorSpectrum;
 
+  /// No description provided for @hapticsMonitorSpectrogram.
+  ///
+  /// In en, this message translates to:
+  /// **'Spectrogram'**
   String get hapticsMonitorSpectrogram;
 
+  /// No description provided for @hapticsMonitorBars.
+  ///
+  /// In en, this message translates to:
+  /// **'Frequency bars'**
   String get hapticsMonitorBars;
 
+  /// No description provided for @hapticsMonitorDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Music haptics are off.'**
   String get hapticsMonitorDisabled;
 
+  /// No description provided for @hapticsMonitorNoTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'Play a local track to see its waveform.'**
   String get hapticsMonitorNoTrack;
 
+  /// No description provided for @hapticsMonitorUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The haptic monitor requires an Android device with a vibration motor.'**
   String get hapticsMonitorUnavailable;
 
+  /// No description provided for @hapticsStatusBeats.
+  ///
+  /// In en, this message translates to:
+  /// **'Detected {count} beats'**
   String hapticsStatusBeats(int count);
 
+  /// No description provided for @hapticsStatusBeatsLevels.
+  ///
+  /// In en, this message translates to:
+  /// **'Detected {count} beats ({levels} dynamic levels)'**
   String hapticsStatusBeatsLevels(int count, int levels);
 
+  /// No description provided for @hapticsStatusPhrases.
+  ///
+  /// In en, this message translates to:
+  /// **'Detected {count} melody phrases'**
   String hapticsStatusPhrases(int count);
 
+  /// No description provided for @hapticsStatusPhrasesLevels.
+  ///
+  /// In en, this message translates to:
+  /// **'Detected {count} melody phrases ({levels} dynamic levels)'**
   String hapticsStatusPhrasesLevels(int count, int levels);
 
+  /// No description provided for @hapticsSectionStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Style & Output'**
   String get hapticsSectionStyle;
 
+  /// No description provided for @hapticsFeelMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Vibration Style'**
   String get hapticsFeelMode;
 
+  /// No description provided for @hapticsFeelBeat.
+  ///
+  /// In en, this message translates to:
+  /// **'Beat Mode'**
   String get hapticsFeelBeat;
 
+  /// No description provided for @hapticsFeelBeatDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Crisp rhythmic hits with clean separation for drums and grooves.'**
   String get hapticsFeelBeatDesc;
 
+  /// No description provided for @hapticsFeelMelody.
+  ///
+  /// In en, this message translates to:
+  /// **'Melody Mode'**
   String get hapticsFeelMelody;
 
+  /// No description provided for @hapticsFeelMelodyDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Continuous flowing vibration following sustained notes, vocals, and legato phrases.'**
   String get hapticsFeelMelodyDesc;
 
+  /// No description provided for @hapticsOutputMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Output Engine'**
   String get hapticsOutputMode;
 
+  /// No description provided for @hapticsOutputMiHaptic.
+  ///
+  /// In en, this message translates to:
+  /// **'MiHaptic HE (Dynamic)'**
   String get hapticsOutputMiHaptic;
 
+  /// No description provided for @hapticsOutputMiHapticReady.
+  ///
+  /// In en, this message translates to:
+  /// **'MiHaptic HE hardware channel ready (frequency & curve).'**
   String get hapticsOutputMiHapticReady;
 
+  /// No description provided for @hapticsOutputMiHapticFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Multi-level dual-modulated Android waveform (MiHaptic unavailable).'**
   String get hapticsOutputMiHapticFallback;
 
+  /// No description provided for @hapticsOutputContinuous.
+  ///
+  /// In en, this message translates to:
+  /// **'Continuous Envelope'**
   String get hapticsOutputContinuous;
 
+  /// No description provided for @hapticsOutputContinuousDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Smooth continuous amplitude envelope via Android Vibrator.'**
   String get hapticsOutputContinuousDesc;
 
+  /// No description provided for @hapticsCurveMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Intensity Curve'**
   String get hapticsCurveMode;
 
+  /// No description provided for @hapticsCurveLog.
+  ///
+  /// In en, this message translates to:
+  /// **'Logarithmic'**
   String get hapticsCurveLog;
 
+  /// No description provided for @hapticsCurveLogDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Perceptual audio-taper curve: whisper-soft lows with dramatic peak punch.'**
   String get hapticsCurveLogDesc;
 
+  /// No description provided for @hapticsCurveLinear.
+  ///
+  /// In en, this message translates to:
+  /// **'Linear'**
   String get hapticsCurveLinear;
 
+  /// No description provided for @hapticsCurveLinearDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct proportional output with fuller presence on quieter beats.'**
   String get hapticsCurveLinearDesc;
 
+  /// No description provided for @hapticsSectionAnalysis.
+  ///
+  /// In en, this message translates to:
+  /// **'Frequency Analysis'**
   String get hapticsSectionAnalysis;
 
+  /// No description provided for @hapticsAnalysisMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Analysis Band'**
   String get hapticsAnalysisMode;
 
+  /// No description provided for @hapticsModeAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Smart Adaptive'**
   String get hapticsModeAuto;
 
+  /// No description provided for @hapticsModeAutoDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Adapts to quiet & noisy mixes, tracking main beats and melody.'**
   String get hapticsModeAutoDesc;
 
+  /// No description provided for @hapticsModeBass.
+  ///
+  /// In en, this message translates to:
+  /// **'Bass Beats'**
   String get hapticsModeBass;
 
+  /// No description provided for @hapticsModeVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice Range'**
   String get hapticsModeVoice;
 
+  /// No description provided for @hapticsModeBroad.
+  ///
+  /// In en, this message translates to:
+  /// **'Broad Spectrum'**
   String get hapticsModeBroad;
 
+  /// No description provided for @hapticsModeCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom Range'**
   String get hapticsModeCustom;
 
+  /// No description provided for @hapticsBandRange.
+  ///
+  /// In en, this message translates to:
+  /// **'{low} to {high} Hz'**
   String hapticsBandRange(int low, int high);
 
+  /// No description provided for @hapticsBandLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Low frequency (Hz)'**
   String get hapticsBandLow;
 
+  /// No description provided for @hapticsBandHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'High frequency (Hz)'**
   String get hapticsBandHigh;
 
+  /// No description provided for @hapticsBandError.
+  ///
+  /// In en, this message translates to:
+  /// **'Use 40 to 8000 Hz with at least 40 Hz between limits.'**
   String get hapticsBandError;
 
+  /// No description provided for @hapticsBandApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply Range'**
   String get hapticsBandApply;
 
+  /// No description provided for @hapticsSectionTuning.
+  ///
+  /// In en, this message translates to:
+  /// **'Fine Tuning'**
   String get hapticsSectionTuning;
 
+  /// No description provided for @hapticsStrength.
+  ///
+  /// In en, this message translates to:
+  /// **'Strength'**
   String get hapticsStrength;
 
+  /// No description provided for @hapticsFixedStrengthNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Fixed-strength vibrator; timing and pulse length still apply.'**
   String get hapticsFixedStrengthNote;
 
+  /// No description provided for @hapticsSensitivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Sensitivity'**
   String get hapticsSensitivity;
 
+  /// No description provided for @hapticsPulseLength.
+  ///
+  /// In en, this message translates to:
+  /// **'Pulse Length'**
   String get hapticsPulseLength;
 
+  /// No description provided for @hapticsSyncOffset.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync Offset'**
   String get hapticsSyncOffset;
 
+  /// No description provided for @hapticsTestVibration.
+  ///
+  /// In en, this message translates to:
+  /// **'Test Vibration'**
   String get hapticsTestVibration;
 
+  /// No description provided for @hapticsResetDefaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset Defaults'**
   String get hapticsResetDefaults;
 }
 

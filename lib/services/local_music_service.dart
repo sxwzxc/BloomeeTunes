@@ -11,6 +11,7 @@ import 'package:Bloomee/services/db/dao/settings_dao.dart';
 import 'package:Bloomee/services/db/dao/track_dao.dart';
 import 'package:Bloomee/services/db/db_provider.dart';
 import 'package:Bloomee/services/db/global_db.dart';
+import 'package:Bloomee/services/ios_music_library.dart';
 import 'package:Bloomee/services/local_music_scan_scope.dart';
 import 'package:Bloomee/src/rust/api/local_music.dart';
 import 'package:Bloomee/src/rust/api/plugin/models.dart';
@@ -25,9 +26,12 @@ class LocalMusicService {
   final SettingsDAO _settingsDao;
 
   /// Android discovers shared audio via MediaStore.
-  /// All other platforms (iOS, Windows, Linux, macOS) use folder-based scanning.
+  /// iOS uses explicit imports, bookmarks, and the optional system library.
   static bool get isMobile => Platform.isAndroid;
-  static bool get supportsFolderPicker => !Platform.isIOS;
+  static bool get supportsFolderPicker => true;
+  static bool get supportsExcludedFolders => !Platform.isIOS;
+  static const _iosRemovedReferences = 'iosMusicRemovedReferences';
+  IosMusicScanReport iosReport = const IosMusicScanReport();
   static const _audioIndex = MethodChannel('ls.bloomee/local_music');
   static const PermissionRequestOption _audioPermissionRequest =
       PermissionRequestOption(
@@ -109,20 +113,143 @@ class LocalMusicService {
   // ── Scanning ────────────────────────────────────────────────────────────────
 
   Future<List<Track>> scanAndPersist() async {
-    final scope = LocalMusicScanScope(
-      included: await getFolders(),
-      excluded: await getExcludedFolders(),
-    );
-    if (isMobile) {
-      await _scanMobile(scope);
+    if (Platform.isIOS) {
+      await _scanIos();
     } else {
-      await _scanDesktop(scope);
+      final scope = LocalMusicScanScope(
+        included: await getFolders(),
+        excluded: await getExcludedFolders(),
+      );
+      if (isMobile) {
+        await _scanMobile(scope);
+      } else {
+        await _scanDesktop(scope);
+      }
     }
     await _settingsDao.putSettingStr(
       SettingKeys.localMusicLastScan,
       DateTime.now().toIso8601String(),
     );
     return getLocalTracks();
+  }
+
+  Future<Set<String>> _iosHidden() async =>
+      (await _loadFolders(_iosRemovedReferences) ?? []).toSet();
+
+  Future<void> restoreIosStatus() async {
+    final state =
+        await IosMusicLibrary.channel.invokeMethod<String>('systemState');
+    if (state != null && state != iosReport.system) {
+      iosReport =
+          IosMusicScanReport(system: state, unavailable: iosReport.unavailable);
+    }
+  }
+
+  Future<void> _scanIos() async {
+    final response =
+        await IosMusicLibrary.channel.invokeMapMethod<String, Object?>('scan');
+    if (response == null) return;
+    final complete = Set<String>.from(response['complete'] as List);
+    final unavailable = List<String>.from(response['unavailable'] as List);
+    final system = response['system'] as String;
+    iosReport = IosMusicScanReport(
+      unavailable: unavailable,
+      system: system,
+      cloud: response['cloud'] as int,
+      protectedItems: response['protected'] as int,
+      unreadable: response['unreadable'] as int,
+    );
+
+    final covers = await _getCoverCacheDir();
+    final playlistId =
+        await _playlistDao.ensurePlaylist(SettingKeys.localMusicPlaylist);
+    final existing = {for (final track in await getLocalTracks()) track.id};
+    final seen = <String>{};
+    final hidden = await _iosHidden();
+    final versions = <String, String>{};
+    try {
+      versions.addAll(Map<String, String>.from(jsonDecode(
+        await _settingsDao.getSettingStr('iosMusicContentVersions') ?? '{}',
+      ) as Map));
+    } on FormatException {
+      // Re-read file metadata if the optional version index cannot be decoded.
+    } on TypeError {
+      // A malformed old settings row must not prevent a library refresh.
+    }
+    for (final row in (response['entries'] as List).cast<Map>()) {
+      final kind = IosMusicKind.values.byName(row['kind'] as String);
+      final path = List<String>.from(row['path'] as List);
+      if (kind == IosMusicKind.folder) path.insert(0, row['source'] as String);
+      final reference = IosMusicReference(kind, path);
+      final id = reference.mediaId;
+      if (IosMusicReference.fromMediaId(id) == null || hidden.contains(id)) {
+        continue;
+      }
+      seen.add(id);
+      final version = '${row['size']}:${row['mtime']}';
+      if (kind != IosMusicKind.system &&
+          existing.contains(id) &&
+          (versions[id] == version || row['offline'] == true)) {
+        continue;
+      }
+
+      final title = row['title'] as String;
+      final artist = row['artist'] as String?;
+      final album = row['album'] as String?;
+      final artists = [
+        if (artist != null && artist.isNotEmpty)
+          ArtistSummary(id: '', name: artist)
+      ];
+      var track = Track(
+        id: id,
+        title: title.isEmpty ? path.last : title,
+        artists: artists,
+        album: album == null || album.isEmpty
+            ? null
+            : AlbumSummary(id: '', title: album, artists: artists),
+        durationMs:
+            row['duration'] is int ? BigInt.from(row['duration'] as int) : null,
+        thumbnail: const Artwork(url: '', layout: ImageLayout.square),
+        isExplicit: false,
+      );
+      if (kind != IosMusicKind.system && row['offline'] != true) {
+        try {
+          final meta = await IosMusicLibrary.withMetadataPath(
+              reference,
+              (path) =>
+                  readAudioMetadata(filePath: path, coverCacheDir: covers));
+          track = _metaToTrack(meta, id, meta.coverArtPath);
+          versions[id] = version;
+        } catch (error) {
+          log('Could not read iOS track metadata',
+              name: 'LocalMusicService', error: error);
+          if (existing.contains(id)) continue;
+        }
+      }
+      await _playlistDao.addTrackToPlaylist(playlistId, track);
+    }
+
+    // Reuse downloaded tracks and their existing IDs, never index them as copies.
+    final downloads =
+        await _playlistDao.loadPlaylist(DownloadDAO.downloadsPlaylistName);
+    for (final track in downloads.tracks) {
+      if (hidden.contains(track.id)) continue;
+      final record = await _downloadDao.getDownloadRecord(track.id);
+      if (record == null) continue;
+      seen.add(track.id);
+      if (!existing.contains(track.id)) {
+        await _playlistDao.addTrackToPlaylist(playlistId, track);
+      }
+    }
+    for (final id in existing.difference(seen)) {
+      final reference = IosMusicReference.fromMediaId(id);
+      if (reference != null && complete.contains(reference.source)) {
+        await _playlistDao.removeTrackFromPlaylist(playlistId, id);
+        versions.remove(id);
+      }
+    }
+    await _settingsDao.putSettingStr(
+        'iosMusicContentVersions', jsonEncode(versions));
   }
 
   /// Android: MediaStore enumeration via photo_manager → Lofty metadata.
@@ -279,6 +406,26 @@ class LocalMusicService {
   /// Delete a local track: remove the audio file, its artwork cache, and all
   /// DB records (download record, playlist entry, orphan track row).
   Future<void> deleteTrack(Track track) async {
+    if (Platform.isIOS) {
+      final reference = IosMusicReference.fromMediaId(track.id);
+      if (reference?.kind == IosMusicKind.managed) {
+        await IosMusicLibrary.channel.invokeMethod<void>('deleteManaged', {
+          'uri': reference!.uri.toString(),
+        });
+        await _deleteCachedArtwork(track);
+        await _removeTrackFromAllPlaylists(track.id);
+      } else {
+        final hidden = (await _iosHidden())..add(track.id);
+        await _settingsDao.putSettingStr(
+            _iosRemovedReferences, jsonEncode(hidden.toList()));
+        final playlist = await _playlistDao
+            .getPlaylistByName(SettingKeys.localMusicPlaylist);
+        if (playlist != null) {
+          await _playlistDao.removeTrackFromPlaylist(playlist.id, track.id);
+        }
+      }
+      return;
+    }
     final record = await _downloadDao.getDownloadRecord(track.id);
 
     final deletedFromDevice = await _deleteTrackFromDevice(
@@ -471,6 +618,7 @@ class LocalMusicService {
   // ── Folder management ──────────────────────────────────────────────────────
 
   Future<List<String>> getFolders() async {
+    if (Platform.isIOS) return IosMusicLibrary.folders();
     final folders = await _loadFolders(SettingKeys.localMusicFolders);
     if (folders != null) return folders;
     if (isMobile) return [];
@@ -505,6 +653,21 @@ class LocalMusicService {
   }
 
   Future<void> removeFolder(String path, {bool excluded = false}) async {
+    if (Platform.isIOS && !excluded) {
+      final id = IosMusicLibrary.folderId(path);
+      await IosMusicLibrary.channel
+          .invokeMethod<void>('unlinkFolder', {'id': id});
+      final playlist =
+          await _playlistDao.getPlaylistByName(SettingKeys.localMusicPlaylist);
+      if (playlist == null) return;
+      for (final track in await _playlistDao.getPlaylistTracks(playlist.id)) {
+        if (IosMusicReference.fromMediaId(track.mediaId)?.source == id) {
+          await _playlistDao.removeTrackFromPlaylist(
+              playlist.id, track.mediaId);
+        }
+      }
+      return;
+    }
     final folders = excluded ? await getExcludedFolders() : await getFolders();
     folders.removeWhere((folder) => p.equals(folder, path));
     await _saveFolders(folders, excluded: excluded);
@@ -589,7 +752,8 @@ class LocalMusicService {
     }
   }
 
-  Future<void> _saveFolders(List<String> folders, {required bool excluded}) async {
+  Future<void> _saveFolders(List<String> folders,
+      {required bool excluded}) async {
     await _settingsDao.putSettingStr(
       excluded
           ? SettingKeys.localMusicExcludedFolders

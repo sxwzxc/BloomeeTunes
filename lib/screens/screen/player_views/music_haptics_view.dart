@@ -21,6 +21,7 @@ class MusicHapticsView extends StatefulWidget {
 class _MusicHapticsViewState extends State<MusicHapticsView> {
   MusicHapticsStatus _status = const MusicHapticsStatus();
   Timer? _statusTimer;
+  late final AppLifecycleListener _lifecycle;
   late TextEditingController _lowHzController;
   late TextEditingController _highHzController;
   int _syncedLowHz = MusicHapticsConfig.defaults.customLowHz;
@@ -35,6 +36,15 @@ class _MusicHapticsViewState extends State<MusicHapticsView> {
     _lowHzController = TextEditingController(text: _syncedLowHz.toString());
     _highHzController = TextEditingController(text: _syncedHighHz.toString());
 
+    _lifecycle = AppLifecycleListener(
+      onResume: _startPolling,
+      onInactive: () => _statusTimer?.cancel(),
+    );
+    _startPolling();
+  }
+
+  void _startPolling() {
+    _statusTimer?.cancel();
     _refreshStatus();
     _statusTimer = Timer.periodic(
       const Duration(milliseconds: 800),
@@ -44,6 +54,7 @@ class _MusicHapticsViewState extends State<MusicHapticsView> {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _statusTimer?.cancel();
     _lowHzController.dispose();
     _highHzController.dispose();
@@ -202,7 +213,9 @@ class _MusicHapticsViewState extends State<MusicHapticsView> {
                   SettingToggleTile(
                     icon: MingCute.cellphone_vibration_line,
                     title: l10n.hapticsEnabledTitle,
-                    subtitle: l10n.hapticsEnabledSubtitle,
+                    subtitle: MusicHaptics.isAndroid
+                        ? l10n.hapticsEnabledSubtitle
+                        : l10n.iosMusicHapticsForeground,
                     value: config.enabled && supported,
                     onChanged: (enabled) {
                       if (!supported) return;
@@ -294,29 +307,30 @@ class _MusicHapticsViewState extends State<MusicHapticsView> {
                         _applyConfig(config.copyWith(feelMode: mode)),
                   ),
                   const SettingDivider(),
-                  _HapticsRadioGroup<MusicHapticsOutputMode>(
-                    icon: Icons.vibration_rounded,
-                    title: l10n.hapticsOutputMode,
-                    enabled: controlsEnabled,
-                    selected: config.outputMode,
-                    options: [
-                      _HapticsRadioOption(
-                        value: MusicHapticsOutputMode.mihapticWaveform,
-                        title: l10n.hapticsOutputMiHaptic,
-                        subtitle: _status.capabilities.miHapticAvailable
-                            ? l10n.hapticsOutputMiHapticReady
-                            : l10n.hapticsOutputMiHapticFallback,
-                      ),
-                      _HapticsRadioOption(
-                        value: MusicHapticsOutputMode.continuousEnvelope,
-                        title: l10n.hapticsOutputContinuous,
-                        subtitle: l10n.hapticsOutputContinuousDesc,
-                      ),
-                    ],
-                    onSelected: (mode) =>
-                        _applyConfig(config.copyWith(outputMode: mode)),
-                  ),
-                  const SettingDivider(),
+                  if (MusicHaptics.isAndroid)
+                    _HapticsRadioGroup<MusicHapticsOutputMode>(
+                      icon: Icons.vibration_rounded,
+                      title: l10n.hapticsOutputMode,
+                      enabled: controlsEnabled,
+                      selected: config.outputMode,
+                      options: [
+                        _HapticsRadioOption(
+                          value: MusicHapticsOutputMode.mihapticWaveform,
+                          title: l10n.hapticsOutputMiHaptic,
+                          subtitle: _status.capabilities.miHapticAvailable
+                              ? l10n.hapticsOutputMiHapticReady
+                              : l10n.hapticsOutputMiHapticFallback,
+                        ),
+                        _HapticsRadioOption(
+                          value: MusicHapticsOutputMode.continuousEnvelope,
+                          title: l10n.hapticsOutputContinuous,
+                          subtitle: l10n.hapticsOutputContinuousDesc,
+                        ),
+                      ],
+                      onSelected: (mode) =>
+                          _applyConfig(config.copyWith(outputMode: mode)),
+                    ),
+                  if (MusicHaptics.isAndroid) const SettingDivider(),
                   _ResponseCurveRow(
                     selected: config.responseCurve,
                     enabled: controlsEnabled && canAdjustStrength,
@@ -383,7 +397,8 @@ class _MusicHapticsViewState extends State<MusicHapticsView> {
                       ),
                     ),
                   ),
-                  if (config.analysisMode == MusicHapticsAnalysisMode.custom) ...[
+                  if (config.analysisMode ==
+                      MusicHapticsAnalysisMode.custom) ...[
                     const SettingDivider(),
                     _CustomBandEditor(
                       lowController: _lowHzController,
@@ -494,14 +509,13 @@ class _MusicHapticsViewState extends State<MusicHapticsView> {
                   ),
                   const SizedBox(width: 12),
                   OutlinedButton(
-                    onPressed:
-                        supported ? () => _resetDefaults(config) : null,
+                    onPressed: supported ? () => _resetDefaults(config) : null,
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: Default_Theme.primaryColor2
-                          .withValues(alpha: 0.75),
+                      foregroundColor:
+                          Default_Theme.primaryColor2.withValues(alpha: 0.75),
                       side: BorderSide(
-                        color: Default_Theme.primaryColor2
-                            .withValues(alpha: 0.14),
+                        color:
+                            Default_Theme.primaryColor2.withValues(alpha: 0.14),
                       ),
                       padding: const EdgeInsets.symmetric(
                           horizontal: 18, vertical: 14),
@@ -826,8 +840,7 @@ class _CustomBandEditorState extends State<_CustomBandEditor> {
     final low = int.tryParse(widget.lowController.text.trim()) ?? -1;
     final high = int.tryParse(widget.highController.text.trim()) ?? -1;
     final valid = MusicHapticsConfig.isValidCustomBand(low, high);
-    final changed =
-        low != widget.currentLowHz || high != widget.currentHighHz;
+    final changed = low != widget.currentLowHz || high != widget.currentHighHz;
 
     return Opacity(
       opacity: widget.enabled ? 1.0 : 0.45,
@@ -1053,7 +1066,8 @@ class _HapticsSliderTileState extends State<_HapticsSliderTile> {
                 inactiveTrackColor:
                     Default_Theme.primaryColor2.withValues(alpha: 0.1),
                 thumbColor: Default_Theme.accentColor2,
-                overlayColor: Default_Theme.accentColor2.withValues(alpha: 0.15),
+                overlayColor:
+                    Default_Theme.accentColor2.withValues(alpha: 0.15),
                 disabledActiveTrackColor:
                     Default_Theme.primaryColor2.withValues(alpha: 0.2),
                 disabledInactiveTrackColor:
@@ -1068,9 +1082,8 @@ class _HapticsSliderTileState extends State<_HapticsSliderTile> {
                 onChanged: widget.enabled
                     ? (v) => setState(() => _localValue = v)
                     : null,
-                onChangeEnd: widget.enabled
-                    ? (v) => widget.onChanged(v.round())
-                    : null,
+                onChangeEnd:
+                    widget.enabled ? (v) => widget.onChanged(v.round()) : null,
               ),
             ),
           ],

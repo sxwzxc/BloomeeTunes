@@ -1,6 +1,8 @@
 import 'package:Bloomee/services/download/download_storage.dart';
+import 'package:Bloomee/services/ios_music_library.dart';
 import 'dart:developer';
 import 'dart:async';
+import 'dart:io';
 
 import 'package:Bloomee/core/constants/app_features.dart';
 import 'package:Bloomee/core/constants/setting_keys.dart';
@@ -19,12 +21,14 @@ import 'package:Bloomee/src/rust/api/plugin/commands.dart';
 
 class ResolvedMediaSource {
   final Uri uri;
+  final Uri? analysisUri;
   final bool isOffline;
   final Map<String, String>? headers;
 
   const ResolvedMediaSource({
     required this.uri,
     required this.isOffline,
+    this.analysisUri,
     this.headers,
   });
 }
@@ -84,6 +88,13 @@ class MediaResolverService {
   }
 
   Future<ResolvedMediaSource> _resolve(Track track) async {
+    final ios = IosMusicReference.fromMediaId(track.id);
+    if (ios != null && Platform.isIOS) {
+      return ResolvedMediaSource(
+          uri: await IosMusicLibrary.playbackUri(ios),
+          isOffline: true,
+          analysisUri: ios.uri);
+    }
     // 1. Check for an offline/downloaded version.
     try {
       final down = await _downloadDao.getDownloadRecord(track.id);

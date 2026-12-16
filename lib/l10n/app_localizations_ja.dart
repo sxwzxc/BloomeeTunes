@@ -71,6 +71,53 @@ class AppLocalizationsJa extends AppLocalizations {
   String get localMusicAddFolder => '音楽フォルダーを追加';
 
   @override
+  String get iosMusicImportFiles => 'Import Files';
+
+  @override
+  String get iosMusicImportFolder => 'Import Folder Copy';
+
+  @override
+  String get iosMusicLinkFolder => 'Link Folder';
+
+  @override
+  String get iosMusicRelinkFolder => 'Reauthorize Folder';
+
+  @override
+  String get iosMusicFolderUnavailable =>
+      'Folder unavailable. Reauthorize access or try again when it is online.';
+
+  @override
+  String get iosMusicEnableSystem => 'Include iPhone Music Library';
+
+  @override
+  String get iosMusicDisableSystem => 'Hide iPhone Music Library';
+
+  @override
+  String get iosMusicPermissionDenied =>
+      'Music access is off. Allow it in Settings to include your iPhone music library.';
+
+  @override
+  String iosMusicImportSummary(int imported, int duplicate, int failed) {
+    return 'Imported: $imported · Already imported: $duplicate · Failed: $failed';
+  }
+
+  @override
+  String iosMusicSkipped(int cloud, int protectedCount, int unreadable) {
+    return 'Skipped — cloud: $cloud, protected: $protectedCount, unreadable: $unreadable';
+  }
+
+  @override
+  String get iosMusicRemoveReference => 'Remove from Local Music';
+
+  @override
+  String get iosMusicReferenceRemoved =>
+      'Removed from Local Music. The original file was not changed.';
+
+  @override
+  String get iosMusicHapticsForeground =>
+      'Music haptics work while Bloomee is onscreen. Audio continues when the screen is locked.';
+
+  @override
   String get localMusicScanNow => '今すぐスキャン';
 
   @override
@@ -2344,14 +2391,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get playerSettingMusicHaptics => '音楽ハプティクス';
 
   @override
-  String get playerSettingMusicHapticsSubtitle => 'ローカル音楽のビートやメロディに合わせて端末を振動させます。';
+  String get playerSettingMusicHapticsSubtitle =>
+      'ローカル音楽のビートやメロディに合わせて端末を振動させます。';
 
   @override
   String get playerSettingMusicHapticsActive => '有効';
 
   @override
   String playerSettingMusicHapticsActiveSummary(String mode, int strength) {
-    return '${mode} · ${strength}%';
+    return '$mode · $strength%';
   }
 
   @override
@@ -2411,22 +2459,22 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String hapticsStatusBeats(int count) {
-    return '${count} 個のビートを検出';
+    return '$count 個のビートを検出';
   }
 
   @override
   String hapticsStatusBeatsLevels(int count, int levels) {
-    return '${count} 個のビートを検出（${levels} 段階の強度）';
+    return '$count 個のビートを検出（$levels 段階の強度）';
   }
 
   @override
   String hapticsStatusPhrases(int count) {
-    return '${count} 個のメロディ区間を検出';
+    return '$count 個のメロディ区間を検出';
   }
 
   @override
   String hapticsStatusPhrasesLevels(int count, int levels) {
-    return '${count} 個のメロディ区間を検出（${levels} 段階の強度）';
+    return '$count 個のメロディ区間を検出（$levels 段階の強度）';
   }
 
   @override
@@ -2454,16 +2502,19 @@ class AppLocalizationsJa extends AppLocalizations {
   String get hapticsOutputMiHaptic => 'MiHaptic HE（ダイナミック）';
 
   @override
-  String get hapticsOutputMiHapticReady => 'MiHaptic HE ハードウェア出力準備完了（周波数・カーブ対応）。';
+  String get hapticsOutputMiHapticReady =>
+      'MiHaptic HE ハードウェア出力準備完了（周波数・カーブ対応）。';
 
   @override
-  String get hapticsOutputMiHapticFallback => '多段階デュアル変調 Android 波形（MiHaptic 非対応）。';
+  String get hapticsOutputMiHapticFallback =>
+      '多段階デュアル変調 Android 波形（MiHaptic 非対応）。';
 
   @override
   String get hapticsOutputContinuous => '連続エンベロープ';
 
   @override
-  String get hapticsOutputContinuousDesc => 'Android Vibrator による滑らかな連続振幅エンベロープ出力。';
+  String get hapticsOutputContinuousDesc =>
+      'Android Vibrator による滑らかな連続振幅エンベロープ出力。';
 
   @override
   String get hapticsCurveMode => '強度カーブ';
@@ -2506,7 +2557,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String hapticsBandRange(int low, int high) {
-    return '${low}〜${high} Hz';
+    return '$low〜$high Hz';
   }
 
   @override

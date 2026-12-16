@@ -1,4 +1,5 @@
 import 'dart:developer';
+import 'dart:io';
 
 import 'package:Bloomee/blocs/local_music/cubit/local_music_cubit.dart';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
@@ -7,6 +8,7 @@ import 'package:Bloomee/core/models/exported.dart';
 import 'package:Bloomee/core/models/media_playlist_model.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
+import 'package:Bloomee/plugins/utils/media_id.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_view.dart';
 import 'package:Bloomee/screens/widgets/bloomee_ui_kit/bloomee_dialog.dart';
 import 'package:Bloomee/screens/widgets/more_bottom_sheet.dart';
@@ -14,6 +16,7 @@ import 'package:Bloomee/screens/widgets/sign_board_widget.dart';
 import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:Bloomee/screens/widgets/song_tile.dart';
 import 'package:Bloomee/services/local_music_service.dart';
+import 'package:Bloomee/services/ios_music_library.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:icons_plus/icons_plus.dart';
@@ -92,7 +95,11 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
     try {
       final linkedPlaylists =
           await cubit.getUserPlaylistsContainingTrack(track.id);
-      final shouldConfirm = await cubit.shouldConfirmDelete();
+      final managed = Platform.isIOS &&
+          IosMusicReference.fromMediaId(track.id)?.kind == IosMusicKind.managed;
+      final shouldConfirm =
+          managed || (!Platform.isIOS && await cubit.shouldConfirmDelete());
+      if (!mounted) return;
 
       if (shouldConfirm) {
         final result = await showDialog<_DeleteResult>(
@@ -100,6 +107,7 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
           builder: (context) => _DeleteConfirmDialog(
             trackTitle: track.title,
             linkedPlaylists: linkedPlaylists,
+            alwaysConfirm: managed,
           ),
         );
 
@@ -114,14 +122,52 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
 
       await cubit.deleteTrack(track);
       if (!mounted) return;
-      SnackbarService.showMessage(
-          AppLocalizations.of(context)!.snackbarDeletedTrack(track.title));
+      final labels = AppLocalizations.of(context)!;
+      SnackbarService.showMessage(Platform.isIOS && !managed
+          ? labels.iosMusicReferenceRemoved
+          : labels.snackbarDeletedTrack(track.title));
     } catch (error, stackTrace) {
       log('Failed to delete local track: $error\n$stackTrace',
           name: 'LocalMusicScreen');
       if (!mounted) return;
       SnackbarService.showMessage(
           AppLocalizations.of(context)!.snackbarDeleteFailed(track.title));
+    }
+  }
+
+  Future<void> _iosAction(String action) async {
+    final cubit = context.read<LocalMusicCubit>();
+    final labels = AppLocalizations.of(context)!;
+    if (action == 'link') return cubit.addFolderViaPicker();
+    if (action == 'systemOn' || action == 'systemOff') {
+      final result = await cubit.setIosSystemLibrary(action == 'systemOn');
+      if (result == 'denied' && mounted) {
+        final open = await showDialog<bool>(
+            context: context,
+            builder: (context) => AlertDialog(
+                  content: Text(labels.iosMusicPermissionDenied),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(context),
+                        child: Text(labels.buttonCancel)),
+                    TextButton(
+                        onPressed: () => Navigator.pop(context, true),
+                        child: Text(labels.settingsTitle)),
+                  ],
+                ));
+        if (open == true) {
+          await IosMusicLibrary.channel.invokeMethod<void>('openSettings');
+        }
+      }
+      return;
+    }
+    final counts = await cubit.importIos(folder: action == 'importFolder');
+    if (counts != null && mounted) {
+      SnackbarService.showMessage(labels.iosMusicImportSummary(
+        counts['imported'] ?? 0,
+        counts['duplicate'] ?? 0,
+        counts['failed'] ?? 0,
+      ));
     }
   }
 
@@ -267,7 +313,21 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
     final widgets = <Widget>[];
 
     if (LocalMusicService.supportsFolderPicker && state.folders.isNotEmpty) {
-      widgets.add(_buildFolderChips(context, state.folders));
+      widgets.add(_buildFolderChips(context, state.folders, state.iosReport));
+    }
+    final report = state.iosReport;
+    if (Platform.isIOS &&
+        (report.cloud + report.protectedItems + report.unreadable > 0 ||
+            report.system == 'denied')) {
+      final labels = AppLocalizations.of(context)!;
+      widgets.add(SliverToBoxAdapter(
+          child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Text(report.system == 'denied'
+            ? labels.iosMusicPermissionDenied
+            : labels.iosMusicSkipped(
+                report.cloud, report.protectedItems, report.unreadable)),
+      )));
     }
 
     if (state.tracks.isNotEmpty) {
@@ -277,7 +337,8 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
           child: Row(
             children: [
               Text(
-                '${AppLocalizations.of(context)!.localMusicTrackCount(displayedTracks.length)}',
+                AppLocalizations.of(context)!
+                    .localMusicTrackCount(displayedTracks.length),
                 style: TextStyle(
                     color: Default_Theme.primaryColor2.withValues(alpha: 0.6),
                     fontSize: 13),
@@ -400,8 +461,16 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
                       );
                 },
                 onOptionsTap: () {
+                  final referenceOnly = Platform.isIOS &&
+                      IosMusicReference.fromMediaId(track.id)?.kind !=
+                          IosMusicKind.managed;
                   showMoreBottomSheet(context, track,
-                      showDelete: true, onDelete: () => _handleDelete(track));
+                      showDelete: true,
+                      deleteLabel: referenceOnly
+                          ? AppLocalizations.of(context)!
+                              .iosMusicRemoveReference
+                          : null,
+                      onDelete: () => _handleDelete(track));
                 },
               );
             },
@@ -416,7 +485,8 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
   }
 
   SliverToBoxAdapter _buildFolderChips(
-      BuildContext context, List<String> folders) {
+      BuildContext context, List<String> folders, IosMusicScanReport report) {
+    final labels = AppLocalizations.of(context)!;
     return SliverToBoxAdapter(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
@@ -436,8 +506,16 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
               spacing: 12,
               runSpacing: 12,
               children: folders.map((folder) {
+                final name = Platform.isIOS
+                    ? IosMusicLibrary.folderName(folder)
+                    : p.basename(folder);
+                final unavailable = Platform.isIOS &&
+                    report.unavailable
+                        .contains(IosMusicLibrary.folderId(folder));
                 return Tooltip(
-                  message: folder,
+                  message: unavailable
+                      ? labels.iosMusicFolderUnavailable
+                      : (Platform.isIOS ? name : folder),
                   child: Container(
                     constraints: const BoxConstraints(maxWidth: 260),
                     padding: const EdgeInsets.symmetric(
@@ -467,7 +545,7 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
-                                p.basename(folder),
+                                name,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
@@ -476,21 +554,30 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                _compactFolderPath(folder),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: Default_Theme.primaryColor2
-                                      .withValues(alpha: 0.5),
-                                  fontSize: 11,
+                              if (!Platform.isIOS) const SizedBox(height: 2),
+                              if (!Platform.isIOS)
+                                Text(
+                                  _compactFolderPath(folder),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: Default_Theme.primaryColor2
+                                        .withValues(alpha: 0.5),
+                                    fontSize: 11,
+                                  ),
                                 ),
-                              ),
                             ],
                           ),
                         ),
                         const SizedBox(width: 8),
+                        if (unavailable)
+                          IconButton(
+                            tooltip: labels.iosMusicRelinkFolder,
+                            onPressed: () => context
+                                .read<LocalMusicCubit>()
+                                .relinkIosFolder(folder),
+                            icon: const Icon(Icons.link_off_rounded, size: 18),
+                          ),
                         IconButton(
                           tooltip: AppLocalizations.of(context)!
                               .localMusicRemoveFolder,
@@ -567,7 +654,34 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
                 color: Default_Theme.primaryColor1),
             onPressed: () => context.read<LocalMusicCubit>().scan(),
           ),
+        if (!_isSearch && Platform.isIOS && state is! LocalMusicScanning)
+          PopupMenuButton<String>(
+            tooltip: AppLocalizations.of(context)!.iosMusicImportFiles,
+            icon: const Icon(Icons.library_add_outlined),
+            onSelected: _iosAction,
+            itemBuilder: (context) {
+              final l10n = AppLocalizations.of(context)!;
+              final systemOn =
+                  state is LocalMusicLoaded && state.iosReport.system == 'on';
+              return [
+                PopupMenuItem(
+                    value: 'importFiles',
+                    child: Text(l10n.iosMusicImportFiles)),
+                PopupMenuItem(
+                    value: 'importFolder',
+                    child: Text(l10n.iosMusicImportFolder)),
+                PopupMenuItem(
+                    value: 'link', child: Text(l10n.iosMusicLinkFolder)),
+                PopupMenuItem(
+                    value: systemOn ? 'systemOff' : 'systemOn',
+                    child: Text(systemOn
+                        ? l10n.iosMusicDisableSystem
+                        : l10n.iosMusicEnableSystem)),
+              ];
+            },
+          ),
         if (!_isSearch &&
+            !Platform.isIOS &&
             state is! LocalMusicScanning &&
             LocalMusicService.supportsFolderPicker)
           IconButton(
@@ -644,10 +758,12 @@ class _DeleteResult {
 class _DeleteConfirmDialog extends StatefulWidget {
   final String trackTitle;
   final List<String> linkedPlaylists;
+  final bool alwaysConfirm;
 
   const _DeleteConfirmDialog({
     required this.trackTitle,
     required this.linkedPlaylists,
+    required this.alwaysConfirm,
   });
 
   @override
@@ -721,34 +837,36 @@ class _DeleteConfirmDialogState extends State<_DeleteConfirmDialog> {
                   .toList(),
             ),
           ],
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              SizedBox(
-                width: 24,
-                height: 24,
-                child: Checkbox(
-                  value: _dontAskAgain,
-                  onChanged: (v) => setState(() => _dontAskAgain = v ?? false),
-                  activeColor: Default_Theme.accentColor2,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(4)),
-                  side: BorderSide(
-                      color:
-                          Default_Theme.primaryColor2.withValues(alpha: 0.5)),
-                ),
-              ),
-              const SizedBox(width: 12),
-              GestureDetector(
-                onTap: () => setState(() => _dontAskAgain = !_dontAskAgain),
-                child: Text(AppLocalizations.of(context)!.dialogDontAskAgain,
-                    style: TextStyle(
+          if (!widget.alwaysConfirm) const SizedBox(height: 16),
+          if (!widget.alwaysConfirm)
+            Row(
+              children: [
+                SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: Checkbox(
+                    value: _dontAskAgain,
+                    onChanged: (v) =>
+                        setState(() => _dontAskAgain = v ?? false),
+                    activeColor: Default_Theme.accentColor2,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(4)),
+                    side: BorderSide(
                         color:
-                            Default_Theme.primaryColor2.withValues(alpha: 0.8),
-                        fontSize: 14)),
-              ),
-            ],
-          ),
+                            Default_Theme.primaryColor2.withValues(alpha: 0.5)),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                GestureDetector(
+                  onTap: () => setState(() => _dontAskAgain = !_dontAskAgain),
+                  child: Text(AppLocalizations.of(context)!.dialogDontAskAgain,
+                      style: TextStyle(
+                          color: Default_Theme.primaryColor2
+                              .withValues(alpha: 0.8),
+                          fontSize: 14)),
+                ),
+              ],
+            ),
           const SizedBox(height: 16),
           Row(
             mainAxisAlignment: MainAxisAlignment.end,

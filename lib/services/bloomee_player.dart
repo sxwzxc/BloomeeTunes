@@ -705,6 +705,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
         result = await engine.openDirect(
           resolved.$2.uri,
           httpHeaders: resolved.$2.headers,
+          analysisUri: resolved.$2.analysisUri,
           // Complete loading and establish the resume point before deciding
           // to play. Pause may arrive while the native open is awaiting I/O.
           autoPlay: false,
@@ -851,7 +852,8 @@ class BloomeeMusicPlayer extends BaseAudioHandler
 
     final op = CancelableOperation.fromFuture(_resolveWithFallback(next));
     _preResolveOp = op;
-    bool isCurrent() => !_isDisposed &&
+    bool isCurrent() =>
+        !_isDisposed &&
         !op.isCanceled &&
         identical(_preResolveOp, op) &&
         identical(_playCompleter, play);
@@ -865,9 +867,10 @@ class BloomeeMusicPlayer extends BaseAudioHandler
         engine.clearPreload(); // ignore: discarded_futures
         return;
       }
-      engine.setNextMusicHapticsSource(source.isOffline ? source.uri : null);
-      final ok =
-          await engine.preloadNext(source.uri, httpHeaders: source.headers);
+      engine.setNextMusicHapticsSource(
+          source.isOffline ? (source.analysisUri ?? source.uri) : null);
+      final ok = await engine.preloadNext(source.uri,
+          httpHeaders: source.headers, analysisUri: source.analysisUri);
       if (ok && isCurrent()) {
         _preloadedTrackId = track.id;
         _preloadedTrackOffline = source.isOffline;

@@ -108,3 +108,50 @@ String buildLocalMediaId(String absoluteFilePath) {
 /// temporary cache path on Android 10).
 String buildMobileLocalMediaId(String assetId) =>
     buildMediaId(kLocalPluginId, assetId);
+
+enum IosMusicKind { managed, folder, system }
+
+/// Persisted in TrackDB.mediaId; no sandbox path or bookmark is serialized.
+class IosMusicReference {
+  static const scheme = 'bloomee-ios';
+  final IosMusicKind kind;
+  final List<String> path;
+
+  const IosMusicReference(this.kind, this.path);
+
+  Uri get uri => Uri(scheme: scheme, host: kind.name, pathSegments: path);
+  String get mediaId => buildMediaId(kLocalPluginId, uri.toString());
+  String get source => kind == IosMusicKind.folder ? path.first : kind.name;
+  bool get isExternal => kind != IosMusicKind.managed;
+
+  static IosMusicReference? fromMediaId(String id) {
+    final parts = tryParseMediaId(id);
+    if (parts?.pluginId != kLocalPluginId) return null;
+    final uri = Uri.tryParse(parts!.localId);
+    if (uri?.scheme != scheme) return null;
+    final path = uri!.pathSegments;
+    if (uri.hasQuery ||
+        uri.hasFragment ||
+        uri.hasPort ||
+        uri.userInfo.isNotEmpty ||
+        path.any((part) =>
+            part.isEmpty ||
+            part == '.' ||
+            part == '..' ||
+            part.contains('/') ||
+            part.contains('\u0000'))) {
+      return null;
+    }
+    return switch (uri.host) {
+      'managed'
+          when path.length == 2 &&
+              RegExp(r'^[0-9a-f]{64}$').hasMatch(path.first) =>
+        IosMusicReference(IosMusicKind.managed, path),
+      'folder' when path.length >= 2 =>
+        IosMusicReference(IosMusicKind.folder, path),
+      'system' when path.length == 1 && RegExp(r'^\d+$').hasMatch(path.first) =>
+        IosMusicReference(IosMusicKind.system, path),
+      _ => null,
+    };
+  }
+}

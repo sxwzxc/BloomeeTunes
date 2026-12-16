@@ -23,6 +23,7 @@ internal class HapticTrackAnalyzer(private val context: Context) {
         analysisProfile: HapticAnalysisProfile,
         feelMode: HapticFeelMode,
         cancelled: () -> Boolean,
+        pcmSink: ((Int, FloatArray) -> Unit)? = null,
     ): TrackHapticsAnalysis {
         val uri = Uri.parse(uriString)
         val scheme = uri.scheme?.lowercase()
@@ -116,6 +117,9 @@ internal class HapticTrackAnalyzer(private val context: Context) {
                     }
 
                     if (samples != null && samples.isNotEmpty() && activePcm != null) {
+                        if (pcmSink != null) {
+                            pcmSink(activePcm.sampleRate, samples)
+                        } else {
                         val resolvedBand = fixedBand?.let { band ->
                             val upper = minOf(band.highHz.toFloat(), activePcm.sampleRate * 0.48f).toInt()
                             if (band.lowHz >= upper) null else FrequencyBand(band.lowHz, upper)
@@ -130,6 +134,7 @@ internal class HapticTrackAnalyzer(private val context: Context) {
                             ).also { window = it }
                             active.append(samples)
                         }
+                        }
                     }
 
                     lastProgress = SystemClock.elapsedRealtime()
@@ -138,6 +143,7 @@ internal class HapticTrackAnalyzer(private val context: Context) {
             }
 
             if (cancelled()) return TrackHapticsAnalysis()
+            if (pcmSink != null) return TrackHapticsAnalysis()
             window?.finish()
             if (cancelled()) return TrackHapticsAnalysis()
 

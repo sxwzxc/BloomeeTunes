@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:Bloomee/plugins/utils/media_id.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/services.dart';
 
@@ -138,6 +139,7 @@ class MusicHapticsConfig extends Equatable {
     final scheme = uri.scheme.toLowerCase();
     return scheme == 'file' ||
         scheme == 'content' ||
+        scheme == IosMusicReference.scheme ||
         (scheme.isEmpty && uri.path.startsWith('/'));
   }
 
@@ -397,22 +399,24 @@ class HapticMonitorFrame {
 }
 
 /// Bridges the active player's local media source, clock, and haptic profile
-/// to the Android native engine without blocking audio.
+/// to the native engine without blocking audio.
 class MusicHaptics {
   static const _channel = MethodChannel('ls.bloomee/music_haptics');
   static bool get isAndroid => Platform.isAndroid;
+  static bool get isMobile => Platform.isAndroid || Platform.isIOS;
 
   static Future<bool>? _availableFuture;
-  static Future<bool> get available => _availableFuture ??= _checkAvailability();
+  static Future<bool> get available =>
+      _availableFuture ??= _checkAvailability();
 
   static Future<bool> _checkAvailability() async {
-    if (!isAndroid) return false;
+    if (!isMobile) return false;
     final caps = await getCapabilities();
     return caps.available;
   }
 
   static Future<MusicHapticsCapabilities> getCapabilities() async {
-    if (!isAndroid) return const MusicHapticsCapabilities();
+    if (!isMobile) return const MusicHapticsCapabilities();
     try {
       final result =
           await _channel.invokeMethod<Map<Object?, Object?>>('capabilities');
@@ -425,7 +429,7 @@ class MusicHaptics {
   }
 
   static Future<MusicHapticsStatus> getStatus() async {
-    if (!isAndroid) return const MusicHapticsStatus();
+    if (!isMobile) return const MusicHapticsStatus();
     try {
       final result =
           await _channel.invokeMethod<Map<Object?, Object?>>('status');
@@ -438,7 +442,7 @@ class MusicHaptics {
   }
 
   static Future<HapticMonitorFrame?> readMonitor(Duration position) async {
-    if (!isAndroid) {
+    if (!isMobile) {
       return const HapticMonitorFrame(HapticMonitorState.unavailable);
     }
     try {
@@ -455,7 +459,7 @@ class MusicHaptics {
   }
 
   static Future<void> previewConfig(MusicHapticsConfig config) async {
-    if (!isAndroid) return;
+    if (!isMobile) return;
     await _invoke('preview', config.normalized().toMap());
   }
 
@@ -469,7 +473,7 @@ class MusicHaptics {
 
   void setConfig(MusicHapticsConfig next) {
     final normalized = next.normalized();
-    if (!isAndroid) {
+    if (!isMobile) {
       _config = normalized;
       return;
     }
@@ -493,7 +497,7 @@ class MusicHaptics {
   }
 
   void setSource(Uri? source, {Map<String, String>? headers}) {
-    if (!isAndroid) return;
+    if (!isMobile) return;
     if (_source == source) return;
     _source = source;
     _nextSource = null;
@@ -503,7 +507,7 @@ class MusicHaptics {
   }
 
   void setNextSource(Uri? source) {
-    if (!isAndroid) return;
+    if (!isMobile) return;
     final local = MusicHapticsConfig.isLocalUri(source) ? source : null;
     if (_nextSource == local) return;
     _nextSource = local;
@@ -523,7 +527,9 @@ class MusicHaptics {
   }
 
   void sync(Duration position, double rate) {
-    if (!isAndroid || !_config.enabled || !MusicHapticsConfig.isLocalUri(_source)) {
+    if (!isMobile ||
+        !_config.enabled ||
+        !MusicHapticsConfig.isLocalUri(_source)) {
       return;
     }
     final ms = position.inMilliseconds;
@@ -534,14 +540,14 @@ class MusicHaptics {
   }
 
   void suspend() {
-    if (!isAndroid) return;
+    if (!isMobile) return;
     if (_lastPosition == null) return;
     _lastPosition = null;
     _send('suspend');
   }
 
   void preview([MusicHapticsConfig? overrideConfig]) {
-    if (!isAndroid) return;
+    if (!isMobile) return;
     final target = (overrideConfig ?? _config).normalized();
     _send('preview', target.toMap());
   }

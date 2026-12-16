@@ -138,7 +138,7 @@ class _HapticMonitorViewState extends State<HapticMonitorView>
       null || HapticMonitorState.analyzing => l10n.hapticsStatusAnalyzing,
       HapticMonitorState.idle => l10n.hapticsMonitorNoTrack,
       HapticMonitorState.disabled => l10n.hapticsMonitorDisabled,
-      HapticMonitorState.unavailable => l10n.hapticsMonitorUnavailable,
+      HapticMonitorState.unavailable => l10n.hapticsStatusUnavailable,
       HapticMonitorState.unsupportedSource => l10n.hapticsStatusUnsupported,
       HapticMonitorState.error => l10n.hapticsStatusError,
       HapticMonitorState.ready => null,
@@ -150,7 +150,7 @@ class _HapticMonitorViewState extends State<HapticMonitorView>
       appBar: AppBar(
         title: Text(l10n.hapticsMonitorTitle),
         actions: [
-          if (MusicHaptics.isAndroid &&
+          if (MusicHaptics.isMobile &&
               frame?.state != HapticMonitorState.unavailable)
             IconButton(
               tooltip: l10n.hapticsTitle,
@@ -442,11 +442,14 @@ class _ScopePainter extends CustomPainter {
   ui.Vertices? _buildHeatmap() {
     final fft = spectrum;
     if (fft == null || bands <= 0 || fft.length < bands) return null;
-    final palette = List.generate(32, (i) => Color.lerp(
-          colors.surfaceContainerHighest,
-          colors.tertiary,
-          math.sqrt(i / 31),
-        )!.toARGB32());
+    final palette = List.generate(
+        32,
+        (i) => Color.lerp(
+              colors.surfaceContainerHighest,
+              colors.tertiary,
+              math.sqrt(i / 31),
+            )!
+                .toARGB32());
     // Bake the colored cells once per timeline chunk; scroll the mesh as a unit.
     final cells = fft.length ~/ bands * bands;
     final points = Float32List(cells * 8);

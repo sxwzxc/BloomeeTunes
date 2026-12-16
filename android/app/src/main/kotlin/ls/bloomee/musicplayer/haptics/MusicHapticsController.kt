@@ -7,6 +7,7 @@ import android.os.SystemClock
 import android.util.Log
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import ls.bloomee.musicplayer.BuildConfig
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
@@ -38,6 +39,7 @@ class MusicHapticsController private constructor(context: Context) {
     private val vibrator = TrackVibrator(appContext)
     private val analyzer = HapticTrackAnalyzer(appContext)
     private val analysisCache = HapticAnalysisCache(appContext)
+    private val sharedAnalyzer by lazy { RustHapticAnalyzer(appContext, analyzer, analysisCache) }
     private val analysisExecutor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "BloomeeHapticsAnalyzer").apply { isDaemon = true }
     }
@@ -335,6 +337,14 @@ class MusicHapticsController private constructor(context: Context) {
         publish: (TrackHapticsAnalysis) -> Unit = {},
     ) {
         if (cancelled()) return
+        if (BuildConfig.USE_SHARED_HAPTICS) {
+            val shared = sharedAnalyzer.analyze(uri, profile, feelMode, cancelled)
+            if (cancelled()) return
+            if (shared != null) {
+                publish(shared)
+                return
+            }
+        }
         val key = analysisCache.keyFor(uri, profile, feelMode)
         val cached = key?.let { runCatching { analysisCache.read(it) }.getOrNull() }
         if (cancelled()) return

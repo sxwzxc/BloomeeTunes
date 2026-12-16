@@ -3,6 +3,7 @@
 pub mod api;
 mod frb_generated;
 mod utils;
+mod haptics;
 mod discord_rpc;
 #[cfg(test)]
 mod bench;

@@ -1,8 +1,11 @@
+import 'dart:io';
+
 import 'package:Bloomee/blocs/local_music/cubit/local_music_cubit.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/setting_shared_widgets.dart';
 import 'package:Bloomee/services/local_music_service.dart';
+import 'package:Bloomee/services/ios_music_library.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:icons_plus/icons_plus.dart';
@@ -96,11 +99,16 @@ class _LocalMusicSettingsState extends State<LocalMusicSettings> {
         for (final folder in folders) ...[
           ListTile(
             leading: const SettingIconBox(icon: MingCute.folder_open_line),
-            title: Text(p.basename(folder)),
-            subtitle: Tooltip(
-              message: folder,
-              child: Text(folder, maxLines: 2, overflow: TextOverflow.ellipsis),
-            ),
+            title: Text(Platform.isIOS
+                ? IosMusicLibrary.folderName(folder)
+                : p.basename(folder)),
+            subtitle: Platform.isIOS
+                ? null
+                : Tooltip(
+                    message: folder,
+                    child: Text(folder,
+                        maxLines: 2, overflow: TextOverflow.ellipsis),
+                  ),
             trailing: IconButton(
               tooltip: removeLabel,
               icon: const Icon(Icons.remove_circle_outline),
@@ -210,8 +218,8 @@ class _LocalMusicSettingsState extends State<LocalMusicSettings> {
                   color: Colors.transparent,
                   child: InkWell(
                     onTap: scanning ? null : _scanNow,
-                    borderRadius:
-                        const BorderRadius.vertical(bottom: Radius.circular(20)),
+                    borderRadius: const BorderRadius.vertical(
+                        bottom: Radius.circular(20)),
                     highlightColor:
                         Default_Theme.primaryColor2.withValues(alpha: 0.05),
                     splashColor:
@@ -270,7 +278,6 @@ class _LocalMusicSettingsState extends State<LocalMusicSettings> {
                 ),
               ],
             ),
-
             if (LocalMusicService.supportsFolderPicker) ...[
               const SizedBox(height: 28),
               SettingSectionHeader(label: l10n.settingsMusicFolders),
@@ -280,10 +287,14 @@ class _LocalMusicSettingsState extends State<LocalMusicSettings> {
                 emptyLabel: LocalMusicService.isMobile
                     ? l10n.localSettingAndroidAllFolders
                     : l10n.localSettingNoFolders,
-                addLabel: l10n.localSettingAddFolder,
+                addLabel: Platform.isIOS
+                    ? l10n.iosMusicLinkFolder
+                    : l10n.localSettingAddFolder,
                 removeLabel: l10n.localMusicRemoveFolder,
                 enabled: !scanning,
               ),
+            ],
+            if (LocalMusicService.supportsExcludedFolders) ...[
               const SizedBox(height: 28),
               SettingSectionHeader(label: l10n.localSettingExcludedFolders),
               _folderList(
@@ -295,7 +306,6 @@ class _LocalMusicSettingsState extends State<LocalMusicSettings> {
                 enabled: !scanning,
               ),
             ],
-
             const SizedBox(height: 40),
           ],
         ),

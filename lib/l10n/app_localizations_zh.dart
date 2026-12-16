@@ -69,6 +69,49 @@ class AppLocalizationsZh extends AppLocalizations {
   String get localMusicAddFolder => '添加音乐文件夹';
 
   @override
+  String get iosMusicImportFiles => '导入音乐文件';
+
+  @override
+  String get iosMusicImportFolder => '导入文件夹副本';
+
+  @override
+  String get iosMusicLinkFolder => '关联文件夹';
+
+  @override
+  String get iosMusicRelinkFolder => '重新授权文件夹';
+
+  @override
+  String get iosMusicFolderUnavailable => '文件夹不可用。请重新授权，或在文件夹上线后重试。';
+
+  @override
+  String get iosMusicEnableSystem => '加入 iPhone 音乐资料库';
+
+  @override
+  String get iosMusicDisableSystem => '隐藏 iPhone 音乐资料库';
+
+  @override
+  String get iosMusicPermissionDenied => '音乐访问已关闭。请在系统设置中允许访问 iPhone 音乐资料库。';
+
+  @override
+  String iosMusicImportSummary(int imported, int duplicate, int failed) {
+    return '已导入：$imported · 已有副本：$duplicate · 失败：$failed';
+  }
+
+  @override
+  String iosMusicSkipped(int cloud, int protectedCount, int unreadable) {
+    return '已跳过：云端 $cloud 首，受保护 $protectedCount 首，不可读 $unreadable 首';
+  }
+
+  @override
+  String get iosMusicRemoveReference => '从本地音乐移除';
+
+  @override
+  String get iosMusicReferenceRemoved => '已从本地音乐移除，未修改原文件。';
+
+  @override
+  String get iosMusicHapticsForeground => '音乐震感仅在 Bloomee 位于前台时运行；锁屏后音乐继续播放。';
+
+  @override
   String get localMusicScanNow => '立即扫描';
 
   @override
@@ -2338,7 +2381,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String playerSettingMusicHapticsActiveSummary(String mode, int strength) {
-    return '${mode} · ${strength}%';
+    return '$mode · $strength%';
   }
 
   @override
@@ -2397,22 +2440,22 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String hapticsStatusBeats(int count) {
-    return '已识别节拍：${count}';
+    return '已识别节拍：$count';
   }
 
   @override
   String hapticsStatusBeatsLevels(int count, int levels) {
-    return '已识别节拍：${count}（${levels} 级细微力度）';
+    return '已识别节拍：$count（$levels 级细微力度）';
   }
 
   @override
   String hapticsStatusPhrases(int count) {
-    return '已识别旋律段：${count}';
+    return '已识别旋律段：$count';
   }
 
   @override
   String hapticsStatusPhrasesLevels(int count, int levels) {
-    return '已识别旋律段：${count}（${levels} 级细微力度）';
+    return '已识别旋律段：$count（$levels 级细微力度）';
   }
 
   @override
@@ -2492,7 +2535,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String hapticsBandRange(int low, int high) {
-    return '${low} 至 ${high} Hz';
+    return '$low 至 $high Hz';
   }
 
   @override

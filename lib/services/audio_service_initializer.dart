@@ -17,12 +17,9 @@ import 'package:audio_session/audio_session.dart';
 /// the session is fully configured before any BloomeeMusicPlayer method can run.
 Future<void> setupAudioSession() async {
   final session = await AudioSession.instance;
-  await session.configure(AudioSessionConfiguration(
+  await session.configure(const AudioSessionConfiguration(
     // iOS
     avAudioSessionCategory: AVAudioSessionCategory.playback,
-    avAudioSessionCategoryOptions:
-        AVAudioSessionCategoryOptions.allowBluetooth |
-            AVAudioSessionCategoryOptions.allowAirPlay,
     avAudioSessionMode: AVAudioSessionMode.defaultMode,
     avAudioSessionRouteSharingPolicy:
         AVAudioSessionRouteSharingPolicy.defaultPolicy,

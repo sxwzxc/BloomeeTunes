@@ -1,10 +1,14 @@
 import 'dart:async';
 import 'dart:developer';
+import 'dart:io';
 
+import 'package:Bloomee/plugins/utils/media_id.dart';
+import 'package:Bloomee/services/ios_music_library.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:rxdart/rxdart.dart';
 
 import 'music_haptics.dart';
+import 'ios_playback.dart';
 
 enum EngineState { idle, loading, buffering, ready, completed, error }
 
@@ -97,8 +101,10 @@ class PlayerEngine {
 
   Uri? _pendingPreloadUri;
   Map<String, String>? _pendingPreloadHeaders;
+  Uri? _pendingPreloadAnalysis;
   Uri? _preloadedNextUri;
   Map<String, String>? _preloadedNextHeaders;
+  Uri? _preloadedNextAnalysis;
   bool _standbyPreloaded = false;
 
   LoopMode _loopMode = LoopMode.off;
@@ -106,6 +112,11 @@ class PlayerEngine {
   double _playerAVolume = 100.0;
   double _playerBVolume = 100.0;
   bool _hasMedia = false;
+  IosPlayback? _iosPlayback;
+  final _iosAccess = <Player, IosMusicFileAccess>{};
+  double _iosPlaybackRate = 0;
+  bool _iosOpening = false;
+  var _preloadGeneration = 0;
   final _musicHaptics = MusicHaptics();
   Uri? _nextHapticSource;
   final BehaviorSubject<MusicHapticsConfig> _musicHapticsConfigSubject =
@@ -235,11 +246,17 @@ class PlayerEngine {
 
   List<StreamSubscription> _buildSubscriptions() {
     return [
+      if (Platform.isIOS)
+        IosPlayback.events.listen(_handleIosPlayback, onError: (Object e) {
+          if (_iosPlayback != null) _triggerEngineFailure(e.toString());
+        }),
       _activePlayerSubject.switchMap((p) => p.stream.playing).listen((playing) {
+        if (_iosPlayback != null) return;
         _playingSubject.add(playing && state != EngineState.error);
         _deriveState();
       }),
       _activePlayerSubject.switchMap((p) => p.stream.position).listen((pos) {
+        if (_iosPlayback != null) return;
         if (pos > Duration.zero && !_switchingTrack) {
           _lastPlaybackPosition = pos;
         }
@@ -248,18 +265,20 @@ class PlayerEngine {
         _syncMusicHaptics();
       }),
       _activePlayerSubject.switchMap((p) => p.stream.duration).listen((d) {
+        if (_iosPlayback != null) return;
         _durationSubject.add(d);
         _deriveState();
       }),
-      _activePlayerSubject
-          .switchMap((p) => p.stream.buffer)
-          .listen(_bufferedSubject.add),
+      _activePlayerSubject.switchMap((p) => p.stream.buffer).listen((value) {
+        if (_iosPlayback == null) _bufferedSubject.add(value);
+      }),
       _activePlayerSubject
           .switchMap((p) => p.stream.buffering)
           .listen((_) => _deriveState()),
       _activePlayerSubject
           .switchMap((p) => p.stream.completed)
           .listen((completed) {
+        if (_iosPlayback != null) return;
         if (completed && _hasMedia && !_disposed && !_crossfadeTriggered) {
           final pos = recoveryPosition;
           final dur = _durationSubject.value;
@@ -279,7 +298,9 @@ class PlayerEngine {
         }
       }),
       _activePlayerSubject.switchMap((p) => p.stream.volume).listen((v) {
-        if (!_isTransitioning) _volumeSubject.add((v / 100.0).clamp(0.0, 1.0));
+        if (!_isTransitioning && _iosPlayback == null) {
+          _volumeSubject.add((v / 100.0).clamp(0.0, 1.0));
+        }
       }),
       _playerA.stream.error.listen((error) {
         unawaited(_handlePlayerDiagnostic(_playerA, error));
@@ -290,6 +311,38 @@ class PlayerEngine {
       _playerA.stream.volume.listen((v) => _playerAVolume = v),
       _playerB.stream.volume.listen((v) => _playerBVolume = v),
     ];
+  }
+
+  void _handleIosPlayback(Map<Object?, Object?> event) {
+    if (_disposed || event['session'] != _iosPlayback?.id) return;
+    if (event['error'] case final String error) {
+      _triggerEngineFailure(error);
+      return;
+    }
+    if (_iosOpening || !_hasMedia || state == EngineState.completed) return;
+    final position = Duration(milliseconds: event['position'] as int);
+    _lastPlaybackPosition = position;
+    _positionSubject.add(position);
+    _durationSubject.add(Duration(milliseconds: event['duration'] as int));
+    _bufferedSubject.add(Duration(milliseconds: event['buffered'] as int));
+    _playingSubject.add(event['playing'] == true);
+    _iosPlaybackRate = (event['rate'] as num).toDouble();
+    _suppressIdleUntilMediaLoads = false;
+    _stateSubject.add(
+        event['buffering'] == true ? EngineState.buffering : EngineState.ready);
+    if (event['ended'] == true) {
+      _handleCompletion();
+    } else {
+      _syncMusicHaptics();
+    }
+  }
+
+  Future<void> _closeIosPlayback() async {
+    final ios = _iosPlayback;
+    _iosPlayback = null;
+    _iosOpening = false;
+    _iosPlaybackRate = 0;
+    await ios?.send('close').catchError((_) {});
   }
 
   Future<void> _handlePlayerDiagnostic(Player player, String error) async {
@@ -312,7 +365,7 @@ class PlayerEngine {
 
   void _handleNativeIdle(Player player) {
     final diagnostic = _nativeDiagnostics[player];
-    if (_disposed || diagnostic == null) return;
+    if (_disposed || _iosPlayback != null || diagnostic == null) return;
     if (player == _active && _hasMedia) {
       _triggerEngineFailure(diagnostic);
     } else if (player == _standby) {
@@ -322,6 +375,7 @@ class PlayerEngine {
 
   void _checkCrossfadeTrigger(Duration pos) {
     if (_disposed || !_hasMedia || crossfadeDuration <= Duration.zero) return;
+    if (Platform.isIOS && !_standbyPreloaded) return;
     if (_crossfadeTriggered || _isTransitioning || _loopMode == LoopMode.one) {
       return;
     }
@@ -348,9 +402,16 @@ class PlayerEngine {
   /// Stops [player] on purpose. The resulting idle state is our own doing,
   /// so diagnostics from its earlier playback must not turn it into a load
   /// failure (of whichever track is current by then).
-  Future<void> _stopPlayer(Player player) {
+  Future<void> _stopPlayer(Player player) async {
     _nativeDiagnostics.remove(player);
-    return player.stop().catchError((_) {});
+    final access = _iosAccess.remove(player);
+    try {
+      await player.stop();
+    } catch (_) {
+      // The player may already be closed by the transport.
+    } finally {
+      await access?.release().catchError((_) {});
+    }
   }
 
   /// Starts a switch to another track: from here on, a failure belongs to
@@ -385,7 +446,7 @@ class PlayerEngine {
   }
 
   void _deriveState() {
-    if (_disposed) return;
+    if (_disposed || _iosPlayback != null) return;
     if (!_hasMedia) {
       if (!_suppressIdleUntilMediaLoads && state != EngineState.error) {
         _stateSubject.add(EngineState.idle);
@@ -444,21 +505,23 @@ class PlayerEngine {
   }
 
   void _syncMusicHaptics() {
-    if (!MusicHaptics.isAndroid) return;
+    if (!MusicHaptics.isMobile) return;
     final player = _active.state;
+    final useIos = _iosPlayback != null;
     if (_disposed ||
         !_hasMedia ||
         _switchingTrack ||
         _hapticsPauseRequested ||
         _hapticsSeeking ||
         state != EngineState.ready ||
-        !player.playing ||
-        player.buffering ||
+        !(useIos ? playing : player.playing) ||
+        (!useIos && player.buffering) ||
         _userVolume == 0) {
       _musicHaptics.suspend();
       return;
     }
-    _musicHaptics.sync(player.position, player.rate);
+    _musicHaptics.sync(useIos ? position : player.position,
+        useIos ? _iosPlaybackRate : player.rate);
   }
 
   EngineState get state => _stateSubject.value;
@@ -489,6 +552,7 @@ class PlayerEngine {
 
   Future<EngineResult> openDirect(Uri uri,
       {Map<String, String>? httpHeaders,
+      Uri? analysisUri,
       bool autoPlay = true,
       Duration? initialPosition}) async {
     if (_disposed) return EngineFailure('Engine disposed');
@@ -507,13 +571,54 @@ class PlayerEngine {
     _hasMedia = false;
 
     setLoadingState();
+    IosMusicFileAccess? acquiring;
 
     try {
+      await _closeIosPlayback();
+      if (_disposed || _generation != gen) return EngineCanceled();
+      if (Platform.isIOS && IosPlayback.handles(uri)) {
+        final ios = IosPlayback();
+        _iosPlayback = ios;
+        _iosOpening = true;
+        await Future.wait([_stopPlayer(_active), clearPreload()]);
+        if (_disposed || _generation != gen) return EngineCanceled();
+        final snapshot = await ios.open(uri,
+            play: autoPlay,
+            loop: _loopMode == LoopMode.one,
+            volume: _userVolume,
+            speed: speed,
+            position: initialPosition ?? Duration.zero);
+        if (_disposed || _generation != gen) return EngineCanceled();
+        if (snapshot == null ||
+            snapshot.isEmpty ||
+            state == EngineState.error) {
+          throw StateError('AVPlayer could not open the selected resource');
+        }
+        _iosOpening = false;
+        _hasMedia = true;
+        _handleIosPlayback(snapshot);
+        _setHapticSource(analysisUri ?? uri, null);
+        return EngineSuccess();
+      }
       await _nativeConfiguration;
       if (_disposed || _generation != gen) return EngineCanceled();
-      await _active.setVolume(_userVolume * 100.0);
-      await _active.open(
-          Media(uri.toString(),
+      final player = _active;
+      if (_iosAccess.containsKey(player)) await _stopPlayer(player);
+      if (Platform.isIOS && uri.scheme == IosMusicReference.scheme) {
+        acquiring = await IosMusicLibrary.acquireForPlayback(uri);
+      }
+      if (_disposed || _generation != gen) return EngineCanceled();
+      final playbackUri = acquiring?.uri ?? uri;
+      if (acquiring != null) {
+        _iosAccess[player] = acquiring;
+        acquiring = null;
+      }
+      await player.setVolume(_userVolume * 100.0);
+      if (_disposed || _generation != gen) return EngineCanceled();
+      if (Platform.isIOS) await player.setRate(speed);
+      if (_disposed || _generation != gen) return EngineCanceled();
+      await player.open(
+          Media(playbackUri.toString(),
               httpHeaders: httpHeaders, start: initialPosition),
           play: autoPlay);
       if (_disposed || _generation != gen) return EngineCanceled();
@@ -523,12 +628,16 @@ class PlayerEngine {
       // when it becomes active (after _swapActivePlayer in crossfade paths).
       if (_eqEnabled) await _applyEqualizerToPlayer(_active);
       _deriveState();
-      _setHapticSource(uri, httpHeaders);
+      _setHapticSource(analysisUri ?? uri, httpHeaders);
       return EngineSuccess();
     } catch (e) {
       if (_generation != gen) return EngineCanceled();
+      await _closeIosPlayback();
+      if (_generation != gen) return EngineCanceled();
       _triggerEngineFailure(e.toString());
       return EngineFailure(e);
+    } finally {
+      await acquiring?.release().catchError((_) {});
     }
   }
 
@@ -537,9 +646,12 @@ class PlayerEngine {
       if (_pendingPreloadUri != null) {
         final uri = _pendingPreloadUri!;
         final headers = _pendingPreloadHeaders;
+        final analysis = _pendingPreloadAnalysis;
         _pendingPreloadUri = null;
         _pendingPreloadHeaders = null;
-        return openDirect(uri, httpHeaders: headers, autoPlay: autoPlay);
+        _pendingPreloadAnalysis = null;
+        return openDirect(uri,
+            httpHeaders: headers, analysisUri: analysis, autoPlay: autoPlay);
       }
       return EngineFailure('Not preloaded');
     }
@@ -558,6 +670,7 @@ class PlayerEngine {
     final newPlayer = _standby;
     final nextUri = _preloadedNextUri!;
     final nextHeaders = _preloadedNextHeaders;
+    final nextAnalysis = _preloadedNextAnalysis;
 
     try {
       // Not awaited: the new track starts without waiting for the old one to
@@ -575,7 +688,8 @@ class PlayerEngine {
           log('Socket dropped while idle on standby. Executing fallback re-open.',
               name: 'PlayerEngine');
           await newPlayer.open(
-              Media(nextUri.toString(), httpHeaders: nextHeaders),
+              Media((_iosAccess[newPlayer]?.uri ?? nextUri).toString(),
+                  httpHeaders: nextHeaders),
               play: true);
         }
       }
@@ -587,7 +701,7 @@ class PlayerEngine {
       _hasMedia = true;
 
       _swapActivePlayer();
-      _setHapticSource(nextUri, nextHeaders);
+      _setHapticSource(nextAnalysis ?? nextUri, nextHeaders);
       // FIX M-09: Apply EQ to the newly active player after swap.
       if (_eqEnabled) await _applyEqualizerToPlayer(_active);
 
@@ -609,9 +723,12 @@ class PlayerEngine {
       if (_pendingPreloadUri != null) {
         final uri = _pendingPreloadUri!;
         final headers = _pendingPreloadHeaders;
+        final analysis = _pendingPreloadAnalysis;
         _pendingPreloadUri = null;
         _pendingPreloadHeaders = null;
-        return openDirect(uri, httpHeaders: headers, autoPlay: true);
+        _pendingPreloadAnalysis = null;
+        return openDirect(uri,
+            httpHeaders: headers, analysisUri: analysis, autoPlay: true);
       }
       return EngineFailure('Not preloaded');
     }
@@ -633,6 +750,7 @@ class PlayerEngine {
     final oldStartVol = _aIsActive ? _playerAVolume : _playerBVolume;
     final nextUri = _preloadedNextUri!;
     final nextHeaders = _preloadedNextHeaders;
+    final nextAnalysis = _preloadedNextAnalysis;
 
     try {
       await newPlayer.setVolume(0.0);
@@ -642,7 +760,8 @@ class PlayerEngine {
         log('Socket dropped while idle on standby. Executing fallback re-open.',
             name: 'PlayerEngine');
         await newPlayer.open(
-            Media(nextUri.toString(), httpHeaders: nextHeaders),
+            Media((_iosAccess[newPlayer]?.uri ?? nextUri).toString(),
+                httpHeaders: nextHeaders),
             play: true);
       }
 
@@ -656,7 +775,7 @@ class PlayerEngine {
       _hasMedia = true;
 
       _swapActivePlayer();
-      _setHapticSource(nextUri, nextHeaders);
+      _setHapticSource(nextAnalysis ?? nextUri, nextHeaders);
       // FIX M-09: Apply EQ to the new active player immediately after swap.
       if (_eqEnabled) await _applyEqualizerToPlayer(_active);
 
@@ -699,6 +818,10 @@ class PlayerEngine {
   void fadeOutActive(Duration duration) {
     if (_disposed) return;
     _musicHaptics.setSource(null);
+    if (_iosPlayback != null) {
+      unawaited(_closeIosPlayback());
+      return;
+    }
     final player = _active;
     if (!player.state.playing) {
       _stopPlayer(player);
@@ -727,6 +850,7 @@ class PlayerEngine {
     _switchingTrack = false;
     _lastPlaybackPosition = Duration.zero;
     ++_generation;
+    ++_preloadGeneration;
     _nativeDiagnostics.clear();
 
     _oldPlayerFader.cancel();
@@ -740,8 +864,10 @@ class PlayerEngine {
     _standbyPreloaded = false;
     _preloadedNextUri = null;
     _preloadedNextHeaders = null;
+    _preloadedNextAnalysis = null;
     _pendingPreloadUri = null;
     _pendingPreloadHeaders = null;
+    _pendingPreloadAnalysis = null;
 
     if (!keepLoadingState) _suppressIdleUntilMediaLoads = false;
 
@@ -751,7 +877,8 @@ class PlayerEngine {
     _playingSubject.add(false);
 
     try {
-      await Future.wait([_playerA.stop(), _playerB.stop()]);
+      await _closeIosPlayback();
+      await Future.wait([_stopPlayer(_playerA), _stopPlayer(_playerB)]);
       final vol = _userVolume * 100.0;
       await Future.wait([_playerA.setVolume(vol), _playerB.setVolume(vol)]);
     } catch (e) {
@@ -764,19 +891,30 @@ class PlayerEngine {
   Future<void> play() async {
     if (_disposed) return;
     _hapticsPauseRequested = false;
-    await _active.play();
+    final ios = _iosPlayback;
+    if (ios == null) {
+      await _active.play();
+    } else {
+      await ios.send('play');
+    }
   }
 
   Future<void> pause() async {
     if (_disposed) return;
     _hapticsPauseRequested = true;
     _musicHaptics.suspend();
-    await _active.pause();
+    final ios = _iosPlayback;
+    if (ios == null) {
+      await _active.pause();
+    } else {
+      await ios.send('pause');
+    }
   }
 
   Future<void> seek(Duration position) async {
     if (_disposed) return;
-    final actualDuration = _active.state.duration;
+    final ios = _iosPlayback;
+    final actualDuration = ios == null ? _active.state.duration : duration;
     if (actualDuration <= Duration.zero) return;
     final clamped = Duration(
         milliseconds:
@@ -786,7 +924,11 @@ class PlayerEngine {
     _hapticsSeeking = true;
     _musicHaptics.suspend();
     try {
-      await _active.seek(clamped);
+      if (ios == null) {
+        await _active.seek(clamped);
+      } else {
+        await ios.seek(clamped);
+      }
     } finally {
       if (_hapticsSeekEpoch == epoch) _hapticsSeeking = false;
     }
@@ -796,6 +938,7 @@ class PlayerEngine {
     if (_disposed) return;
     _userVolume = value.clamp(0.0, 1.0);
     _syncMusicHaptics();
+    await _iosPlayback?.send('volume', _userVolume);
     if (!_isTransitioning) {
       final vol = _userVolume * 100.0;
       await Future.wait([_playerA.setVolume(vol), _playerB.setVolume(vol)]);
@@ -805,7 +948,13 @@ class PlayerEngine {
 
   Future<void> setSpeed(double speed) async {
     if (_disposed) return;
-    await _active.setRate(speed);
+    final ios = _iosPlayback;
+    if (ios == null) {
+      await _active.setRate(speed);
+    } else {
+      _musicHaptics.suspend();
+      await ios.send('speed', speed);
+    }
     _syncMusicHaptics();
     _speedSubject.add(speed);
   }
@@ -813,17 +962,26 @@ class PlayerEngine {
   Future<void> setLoopMode(LoopMode mode) async {
     if (_disposed) return;
     _loopMode = mode;
-    _musicHaptics.setNextSource(mode == LoopMode.one ? null : _nextHapticSource);
+    _musicHaptics
+        .setNextSource(mode == LoopMode.one ? null : _nextHapticSource);
+    await _iosPlayback?.send('loop', mode == LoopMode.one);
     final mpvMode =
         mode == LoopMode.one ? PlaylistMode.single : PlaylistMode.none;
     await Future.wait(
         [_playerA.setPlaylistMode(mpvMode), _playerB.setPlaylistMode(mpvMode)]);
   }
 
-  Future<bool> preloadNext(Uri uri, {Map<String, String>? httpHeaders}) async {
+  Future<bool> preloadNext(Uri uri,
+      {Map<String, String>? httpHeaders, Uri? analysisUri}) async {
     if (_disposed) return false;
+    if (Platform.isIOS && (_iosPlayback != null || IosPlayback.handles(uri))) {
+      await clearPreload();
+      return false;
+    }
+    final preload = ++_preloadGeneration;
     if (_standbyPreloaded &&
         _preloadedNextUri == uri &&
+        _preloadedNextAnalysis == analysisUri &&
         _preloadedNextHeaders == httpHeaders) {
       return true;
     }
@@ -831,40 +989,73 @@ class PlayerEngine {
     if (_isTransitioning) {
       _pendingPreloadUri = uri;
       _pendingPreloadHeaders = httpHeaders;
+      _pendingPreloadAnalysis = analysisUri;
       _preloadedNextUri = uri;
       _preloadedNextHeaders = httpHeaders;
+      _preloadedNextAnalysis = analysisUri;
       return true;
     }
 
+    IosMusicFileAccess? acquiring;
+    final player = _standby;
+    _standbyPreloaded = false;
     try {
       await _nativeConfiguration;
-      if (_disposed) return false;
-      _nativeDiagnostics.remove(_standby);
-      await _standby.setVolume(0);
-      await _standby.open(Media(uri.toString(), httpHeaders: httpHeaders),
+      if (_disposed || preload != _preloadGeneration) return false;
+      if (_iosAccess.containsKey(player)) await _stopPlayer(player);
+      if (_disposed || preload != _preloadGeneration) return false;
+      if (Platform.isIOS && uri.scheme == IosMusicReference.scheme) {
+        acquiring =
+            await IosMusicLibrary.acquireForPlayback(uri, preloading: true);
+      }
+      if (_disposed || preload != _preloadGeneration || player != _standby) {
+        return false;
+      }
+      final playbackUri = acquiring?.uri ?? uri;
+      if (acquiring != null) {
+        _iosAccess[player] = acquiring;
+        acquiring = null;
+      }
+      _nativeDiagnostics.remove(player);
+      await player.setVolume(0);
+      if (_disposed || preload != _preloadGeneration) return false;
+      if (Platform.isIOS) await player.setRate(speed);
+      if (_disposed || preload != _preloadGeneration) return false;
+      await player.open(Media(playbackUri.toString(), httpHeaders: httpHeaders),
           play: false);
+      if (_disposed || preload != _preloadGeneration) return false;
       _preloadedNextUri = uri;
       _preloadedNextHeaders = httpHeaders;
+      _preloadedNextAnalysis = analysisUri;
       _standbyPreloaded = true;
       _pendingPreloadUri = null;
       _pendingPreloadHeaders = null;
+      _pendingPreloadAnalysis = null;
       log('Preloaded next track: $uri', name: 'PlayerEngine');
       return true;
     } catch (e) {
+      if (_disposed || preload != _preloadGeneration) return false;
       log('Preload failed: $e', name: 'PlayerEngine');
       _preloadedNextUri = null;
       _preloadedNextHeaders = null;
+      _preloadedNextAnalysis = null;
       _standbyPreloaded = false;
+      if (_iosAccess.containsKey(player)) await _stopPlayer(player);
       return false;
+    } finally {
+      await acquiring?.release().catchError((_) {});
     }
   }
 
   Future<void> clearPreload() async {
+    ++_preloadGeneration;
     _preloadedNextUri = null;
     _preloadedNextHeaders = null;
+    _preloadedNextAnalysis = null;
     _standbyPreloaded = false;
     _pendingPreloadUri = null;
     _pendingPreloadHeaders = null;
+    _pendingPreloadAnalysis = null;
     if (!_isTransitioning) await _stopPlayer(_standby);
   }
 
@@ -1002,6 +1193,7 @@ class PlayerEngine {
     _musicHaptics.setEnabled(false);
     _musicHaptics.setSource(null);
     ++_generation;
+    await _closeIosPlayback();
 
     _oldPlayerFader.dispose();
     _newPlayerFader.dispose();
@@ -1017,6 +1209,10 @@ class PlayerEngine {
     await _nativeConfiguration;
     await _activePlayerSubject.close();
     await Future.wait([_playerA.dispose(), _playerB.dispose()]);
+    for (final access in _iosAccess.values) {
+      await access.release().catchError((_) {});
+    }
+    _iosAccess.clear();
     await _stateSubject.close();
     await _playingSubject.close();
     await _positionSubject.close();

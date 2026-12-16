@@ -119,7 +119,7 @@ class PlayerSettings extends StatelessWidget {
                           .setCrossfadeDuration(Duration(seconds: v));
                     },
                   ),
-                  if (MusicHaptics.isAndroid)
+                  if (MusicHaptics.isMobile)
                     FutureBuilder<bool>(
                       future: MusicHaptics.available,
                       builder: (context, snapshot) {

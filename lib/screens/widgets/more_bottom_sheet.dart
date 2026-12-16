@@ -27,6 +27,7 @@ void showMoreBottomSheet(
   bool showAddToQueue = true,
   bool showPlayNext = true,
   VoidCallback? onDelete,
+  String? deleteLabel,
 }) {
   final playerCubit = context.read<BloomeePlayerCubit>();
   final libraryCubit = context.read<LibraryItemsCubit>();
@@ -60,6 +61,7 @@ void showMoreBottomSheet(
           showAddToQueue: showAddToQueue,
           showPlayNext: showPlayNext,
           onDelete: onDelete,
+          deleteLabel: deleteLabel,
           parentContext: context,
         ),
       );
@@ -74,6 +76,7 @@ class _TrackOptionsBottomSheet extends StatelessWidget {
   final bool showAddToQueue;
   final bool showPlayNext;
   final VoidCallback? onDelete;
+  final String? deleteLabel;
   final BuildContext parentContext;
 
   const _TrackOptionsBottomSheet({
@@ -84,6 +87,7 @@ class _TrackOptionsBottomSheet extends StatelessWidget {
     required this.showPlayNext,
     required this.parentContext,
     this.onDelete,
+    this.deleteLabel,
   });
 
   @override
@@ -312,7 +316,7 @@ class _TrackOptionsBottomSheet extends StatelessWidget {
                         const SizedBox(height: 8),
                         _CompactTile(
                           icon: MingCute.delete_2_line,
-                          title: l10n.menuDeleteTrack,
+                          title: deleteLabel ?? l10n.menuDeleteTrack,
                           iconColor: Theme.of(context).colorScheme.error,
                           titleColor: Theme.of(context).colorScheme.error,
                           onTap: (ctx) {

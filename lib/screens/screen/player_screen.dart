@@ -116,7 +116,7 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
                   icon: const Icon(Icons.queue_music_rounded,
                       size: 22, color: Default_Theme.primaryColor1),
                 ),
-              if (MusicHaptics.isAndroid)
+              if (MusicHaptics.isMobile)
                 FutureBuilder<bool>(
                   future: MusicHaptics.available,
                   builder: (context, availability) {
@@ -750,7 +750,8 @@ class _HapticMonitorControl extends StatelessWidget {
           color: Default_Theme.primaryColor1, size: 24),
       onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => HapticMonitorView(
-          readFrame: () => MusicHaptics.readMonitor(musicPlayer.engine.position),
+          readFrame: () =>
+              MusicHaptics.readMonitor(musicPlayer.engine.position),
         ),
       )),
     );

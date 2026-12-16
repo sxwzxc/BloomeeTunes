@@ -30,19 +30,23 @@ internal class HapticAnalysisCache(private val context: Context) {
 
     fun keyFor(uriString: String, profile: HapticAnalysisProfile, feelMode: HapticFeelMode): String? =
         runCatching {
-            val uri = Uri.parse(uriString)
-            val stamp = when (uri.scheme) {
-                "content" -> contentStamp(uri)
-                "file" -> uri.path?.let(::fileStamp)
-                null -> fileStamp(uriString)
-                else -> null
-            } ?: return@runCatching null
+            val stamp = sourceVersion(uriString) ?: return@runCatching null
             val band = if (profile.isAdaptive) "adaptive" else "${profile.band.lowHz}:${profile.band.highHz}"
             val input = listOf(FORMAT_VERSION, appVersion, stamp, profile.mode.name, band, feelMode.name)
                 .joinToString("\u0000")
             MessageDigest.getInstance("SHA-256").digest(input.toByteArray(Charsets.UTF_8))
                 .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
         }.getOrNull()
+
+    fun sourceVersion(uriString: String): String? = runCatching {
+        val uri = Uri.parse(uriString)
+        when (uri.scheme) {
+            "content" -> contentStamp(uri)
+            "file" -> uri.path?.let(::fileStamp)
+            null -> fileStamp(uriString)
+            else -> null
+        }
+    }.getOrNull()
 
     fun read(key: String): TrackHapticsAnalysis? {
         val path = cacheFile(key)

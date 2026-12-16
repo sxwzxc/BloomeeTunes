@@ -1,3 +1,18 @@
+## [3.1.9] - 2026-12-16
+
+### Added
+- **iPhone local music**: Local Music can import files, import a folder copy, or link a folder without copying it. Linking keeps a folder authorization and can be granted again if access is lost. The iPhone Music library can be included from Local Music settings. Cloud-only, protected, and unreadable songs are counted separately and skipped.
+- **iPhone music haptics**: Local tracks can vibrate the phone while Bloomee is on screen. Audio continues when the screen locks, and haptics stop outside the foreground. The haptic monitor shows the intended vibration signal.
+- **Removing references**: Removing a linked item, an iPhone Music item, or an existing download from Local Music leaves the original file unchanged. Imported copies are still deleted only after confirmation.
+
+### Changed
+- **iPhone playback**: Songs from the iPhone Music library play through the system player. Imported and linked files keep the existing player. Lock-screen controls stay in one place.
+- **Languages**: The new iPhone music and haptics messages are written in English and Chinese.
+
+### Developer Notes
+- GitHub Actions can build an unsigned iOS IPA for SideStore, or a signed IPA for ad hoc testing, development, or App Store Connect. See `docs/ios-music-build.md`.
+- Android haptics still use the existing Kotlin analyzer. A manual Android build can try the shared Rust analyzer with `shared_haptics`.
+
 ## [3.1.8] - 2026-12-15
 
 ### Changed
