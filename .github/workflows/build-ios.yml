@@ -78,8 +78,11 @@ jobs:
         run: flutter pub get --enforce-lockfile
       - name: Test shared haptic score
         run: cargo test --locked --manifest-path rust/Cargo.toml --lib haptics
-      - name: Test local music and haptics UI
-        run: flutter test test/ios_music_reference_test.dart test/local_music_scanning_test.dart test/music_haptics_config_test.dart test/haptic_monitor_view_test.dart
+      - name: Test Rust loader, local music and haptics UI
+        run: >-
+          flutter test test/rust_library_test.dart test/ios_music_reference_test.dart
+          test/local_music_scanning_test.dart test/music_haptics_config_test.dart
+          test/haptic_monitor_view_test.dart
       - name: Build unsigned device app
         if: inputs.ipa_export == 'none'
         run: flutter build ios --release --no-codesign --build-number "$GITHUB_RUN_NUMBER"
@@ -87,6 +90,7 @@ jobs:
         if: inputs.ipa_export == 'none'
         run: |
           set -euo pipefail
+          bash .github/scripts/verify-ios-rust-exports.sh build/ios/iphoneos/Runner.app/Runner
           stage=$(mktemp -d "$RUNNER_TEMP/bloomee-ipa.XXXXXXXX")
           trap 'rm -rf -- "$stage"' EXIT
           mkdir "$stage/Payload"
@@ -147,6 +151,8 @@ jobs:
           fi
           actual_bundle_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "${apps[0]}/Info.plist")
           [[ "$actual_bundle_id" == "$IOS_BUNDLE_ID" ]] || { echo 'IPA Bundle ID mismatch'; exit 1; }
+          executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "${apps[0]}/Info.plist")
+          bash .github/scripts/verify-ios-rust-exports.sh "${apps[0]}/$executable"
           codesign --verify --deep --strict "${apps[0]}"
       - name: Clean up signing credentials
         if: ${{ always() && inputs.ipa_export != 'none' }}

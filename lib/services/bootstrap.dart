@@ -1,10 +1,12 @@
 import 'dart:developer';
+import 'dart:io' show Platform;
 
 import 'package:Bloomee/core/constants/app_features.dart';
 import 'package:Bloomee/core/di/service_locator.dart';
 import 'package:Bloomee/services/db/dao/settings_dao.dart';
 import 'package:Bloomee/services/plugin_bootstrap_service.dart';
 import 'package:Bloomee/services/onboarding_service.dart';
+import 'package:Bloomee/services/rust_library.dart';
 import 'package:Bloomee/src/rust/frb_generated.dart';
 import 'package:Bloomee/services/db/db_provider.dart';
 import 'package:path_provider/path_provider.dart';
@@ -18,7 +20,9 @@ import 'package:path_provider/path_provider.dart';
 /// - Wire the [ServiceLocator] and initialize plugins when enabled.
 Future<void> bootstrapApp() async {
   // Initialize flutter_rust_bridge before any Rust API call.
-  await RustLib.init();
+  await RustLib.init(
+    externalLibrary: rustLibraryOverride(isIOS: Platform.isIOS),
+  );
 
   final String appDocPath = (await getApplicationDocumentsDirectory()).path;
   final String appSuppPath = (await getApplicationSupportDirectory()).path;

@@ -1,3 +1,11 @@
+## [3.1.13] - 2026-12-16
+
+### Fixed
+- **iPhone Rust library**: Bloomee loads its Rust code from the iPhone app itself. Local music scanning and music haptics no longer look for a separate Rust library.
+
+### Developer Notes
+- The iOS build checks that the app executable exports the Rust bridge symbols.
+
 ## [3.1.12] - 2026-12-16
 
 ### Changed
