@@ -13,6 +13,7 @@ jobs:
   build-android:
     name: Build Android
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     outputs:
       version: ${{ steps.version.outputs.version }}
     env:
@@ -20,6 +21,8 @@ jobs:
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Setup Java
         uses: actions/setup-java@v6
@@ -33,6 +36,7 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
+          pub-cache: 'false'
 
       - name: Select Build JDK
         run: flutter config --jdk-dir="$JAVA_HOME"
@@ -53,8 +57,10 @@ jobs:
           key: android-flutter-${{ env.FLUTTER_VERSION }}-${{ hashFiles('android/settings.gradle.kts', 'android/gradle/wrapper/gradle-wrapper.properties', 'rust_builder/cargokit/**') }}
           cache-workspace-crates: true
 
-      - name: Install Dependencies
-        run: flutter pub get --enforce-lockfile
+      - name: Prepare Rust DSP runtimes and Flutter dependencies
+        uses: ./.github/actions/prepare-android-dsp
+        with:
+          abis: armeabi-v7a arm64-v8a x86_64
 
       - name: Extract version from pubspec.yaml
         id: version
@@ -113,10 +119,13 @@ jobs:
           mkdir -p dist
           for ABI in universal armeabi-v7a arm64-v8a x86_64; do
             APK="build/app/outputs/flutter-apk/app-$ABI-release.apk"
+            ABIS=("$ABI")
             if [ "$ABI" = universal ]; then
               APK="build/app/outputs/flutter-apk/app-release.apk"
+              ABIS=(armeabi-v7a arm64-v8a x86_64)
             fi
             "$BUILD_TOOLS/apksigner" verify "$APK"
+            python3 packages/bloomee_mpv/verify_runtime.py apk "$APK" "${ABIS[@]}"
             cp "$APK" "dist/bloomee_tunes_android_v${VERSION}+${GITHUB_RUN_NUMBER}_${ABI}.apk"
           done
           printf '%s\n' "$GITHUB_RUN_NUMBER" > dist/build-number.txt

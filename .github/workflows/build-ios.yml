@@ -35,7 +35,7 @@ env:
 jobs:
   build-ios:
     runs-on: ${{ inputs.runner || 'xcode-27' }}
-    timeout-minutes: 60
+    timeout-minutes: 120
     env:
       IOS_EXPORT_METHOD: ${{ inputs.ipa_export || 'none' }}
       IOS_BUNDLE_ID: ${{ inputs.bundle_id }}
@@ -65,16 +65,35 @@ jobs:
           [[ "$version" == '27.'* ]] || { echo "Unexpected iphoneos SDK: $version"; exit 1; }
           printf 'DEVELOPER_DIR=%s\n' "$DEVELOPER_DIR" >> "$GITHUB_ENV"
           pod --version
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
+          pub-cache: 'false'
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-ios
-      - name: Install dependencies
-        run: flutter pub get --enforce-lockfile
+      - name: Build Rust DSP device frameworks
+        shell: bash
+        run: |
+          brew install go meson ninja nasm coreutils pkgconf cmake
+          native=$(mktemp -d "$RUNNER_TEMP/bloomee-mpv.XXXXXXXX")
+          bash packages/bloomee_mpv/build-apple.sh "$native" ios
+          printf 'BLOOMEE_IOS_MPV_RUNTIME_DIR=%s/runtime\n' "$native" >> "$GITHUB_ENV"
+      - name: Install Flutter dependencies and stage media_kit frameworks
+        shell: bash
+        run: |
+          PUB_CACHE=$(mktemp -d "$RUNNER_TEMP/bloomee-pub.XXXXXXXX")
+          export PUB_CACHE
+          # The mobile media_kit framework replacement is wired through CocoaPods.
+          flutter config --no-enable-swift-package-manager
+          flutter pub get --enforce-lockfile
+          python3 packages/bloomee_mpv/stage_media_kit.py ios "$BLOOMEE_IOS_MPV_RUNTIME_DIR"
+          printf 'PUB_CACHE=%s\n' "$PUB_CACHE" >> "$GITHUB_ENV"
       - name: Build unsigned device app
         if: env.IOS_EXPORT_METHOD == 'none'
         run: flutter build ios --release --no-codesign --build-number "$GITHUB_RUN_NUMBER"
@@ -107,6 +126,7 @@ jobs:
               if bad_entry := archive.testzip():
                   sys.exit(f"Corrupt IPA entry: {bad_entry}")
           PY
+          python3 packages/bloomee_mpv/verify_runtime.py ipa "$ipa"
           mv -f -- "$ipa" "$GITHUB_WORKSPACE/Bloomee-iOS-unsigned.ipa"
       - name: Upload unsigned IPA
         if: env.IOS_EXPORT_METHOD == 'none'
@@ -147,6 +167,7 @@ jobs:
           executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "${apps[0]}/Info.plist")
           bash .github/scripts/verify-ios-rust-exports.sh "${apps[0]}/$executable"
           codesign --verify --deep --strict "${apps[0]}"
+          python3 packages/bloomee_mpv/verify_runtime.py ipa "${packages[0]}"
           mv -f -- "${packages[0]}" "$GITHUB_WORKSPACE/Bloomee-iOS-${IOS_EXPORT_METHOD}.ipa"
       - name: Clean up signing credentials
         if: ${{ always() && env.IOS_EXPORT_METHOD != 'none' }}

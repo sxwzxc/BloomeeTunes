@@ -38,6 +38,14 @@ The app's Windows install step uses the staged DLLs when
 runtime. Only a runtime reporting the `-bloomee-dsp1` build marker is eligible
 for the additional effects. The playback speed and EQ do not require it.
 
+## Mobile release builds
+
+GitHub Actions runs `build-android.sh` and `build-apple.sh` against pinned
+media_kit upstream recipes. `stage_media_kit.py` stages the outputs in an
+isolated pub cache, keeping the existing JNI or framework-loading contract.
+Release jobs use `verify_runtime.py` to reject a final APK or IPA with a stock
+mpv, missing native DSP, or an unexpected architecture before uploading it.
+
 ## Other targets
 
 `prepare-mpv.sh` also prepares the platform-independent sources. Build the Rust

@@ -8,6 +8,12 @@ APK and `Bloomee-iOS-unsigned.ipa` to the same GitHub Release. The unsigned
 iOS build needs no Apple signing secrets. For a manual build without a
 release, run **Build Android & iOS** with `publish_release` off.
 
+The mobile cloud builds package the Rust DSP-enabled playback runtime and
+check the finished APK and IPA before uploading them. Reverb and virtual
+surround apply to ordinary local files on both platforms, including FLAC.
+Tracks played through the separate iPhone Music Library backend remain outside
+this processing path.
+
 For an iOS-only artifact, run **Build iOS** manually in GitHub Actions.
 The workflow defaults to the `xcode-27` runner label. For a different cloud
 runner, override `runner` and, if needed, `developer_dir`. The job refuses to

@@ -31,7 +31,7 @@ jobs:
   build:
     if: github.event.deleted != true
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 55
     outputs:
       version: ${{ steps.version.outputs.version }}
       apk-name: BloomeeTunes-arm64-release.apk
@@ -55,6 +55,7 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
+          pub-cache: 'false'
 
       - name: Select Build JDK
         run: flutter config --jdk-dir="$JAVA_HOME"
@@ -73,8 +74,8 @@ jobs:
           workspaces: rust -> ../build/rust_lib_Bloomee/build
           key: android-release-${{ env.FLUTTER_VERSION }}
 
-      - name: Install dependencies
-        run: flutter pub get --enforce-lockfile
+      - name: Prepare ARM64 Rust DSP runtime and Flutter dependencies
+        uses: ./.github/actions/prepare-android-dsp
 
       - name: Static analysis
         run: flutter analyze --no-fatal-infos
@@ -158,6 +159,7 @@ jobs:
           APK="build/app/outputs/flutter-apk/app-arm64-v8a-release.apk"
           test -s "$APK"
           "$BUILD_TOOLS/apksigner" verify --print-certs "$APK"
+          python3 packages/bloomee_mpv/verify_runtime.py apk "$APK" arm64-v8a
           mkdir -p dist
           cp "$APK" "dist/BloomeeTunes-arm64-release.apk"
           ls -lh dist/
