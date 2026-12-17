@@ -1,3 +1,8 @@
+## [3.4.1] - 2026-12-17
+
+### Fixed
+- **iOS playback libraries**: The Apple build no longer treats the 509 in `libmbedx509` as a version number. The TLS libraries keep their names, so the iOS playback package can finish linking.
+
 ## [3.4.0] - 2026-12-17
 
 ### Added

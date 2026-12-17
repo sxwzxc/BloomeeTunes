@@ -51,6 +51,26 @@ if platform == 'ios':
     linker_args = "c_link_args += ['-Wl,-dead_strip_dylibs']\n"
     ffmpeg.write_text(text.replace(anchor, anchor + linker_args), encoding='utf-8')
 
+    # Upstream's unanchored version rewrite treats the 509 in libmbedx509.5
+    # as a version component. Preserve it and shorten only the dylib suffix.
+    dylibs = recipe / 'scripts/libs-arch/build.sh'
+    text = dylibs.read_text(encoding='utf-8')
+    start = '# libfoo.100.99.88.dylib -> libfoo.100.dylib\n'
+    stop = '# rename libmpv file'
+    assert text.count(start) == text.count(stop) == 1
+    prefix, rest = text.split(start, 1)
+    old, suffix = rest.split(stop, 1)
+    assert old.startswith('find ${OUTPUT_DIR} ')
+    normalize = r'''for dylib in "$OUTPUT_DIR"/*.dylib; do
+    [ -f "$dylib" ] && [ ! -L "$dylib" ] || continue
+    name=${dylib##*/}
+    normalized=$(printf '%s\n' "$name" | sed -E 's/(\.[0-9]+)(\.[0-9]+)+\.dylib$/\1.dylib/')
+    [ "$name" = "$normalized" ] || mv -- "$dylib" "$OUTPUT_DIR/$normalized"
+done
+
+'''
+    dylibs.write_text(prefix + start + normalize + stop + suffix, encoding='utf-8')
+
     # DEPS is the directory of dylibs being converted to app frameworks.
     # Do not turn an SDK install name into a reference to a nonexistent framework.
     frameworks = recipe / 'scripts/frameworks/ios/build-ios.sh'
