@@ -24,13 +24,16 @@ Dart and Rust tests and does not build a simulator app. IPA integrity and
 signing checks still run. Choose the export mode based on where the IPA will
 be signed.
 
-### Unsigned IPA for SideStore
+### Unsigned IPA for SideStore or LiveContainer
 
 Leave `ipa_export: none` (the default). No Apple signing secrets are needed
 in GitHub Actions, and `bundle_id` applies only to signed exports. Download
-`Bloomee-iOS-unsigned.ipa` directly from the run's **Artifacts** and import it
-into SideStore without extracting it. The IPA contains the device app at
-`Payload/Runner.app`; SideStore signs it before installation.
+`Bloomee-iOS-unsigned.ipa` from the release or the run's **Artifacts** and
+import it into SideStore or LiveContainer without extracting it. The IPA
+contains the device app at `Payload/Runner.app`. The workflow strips embedded
+Mach-O signatures (including Flutter's ad-hoc framework signatures) and checks
+the finished archive for remaining signatures, signing resources, or profiles.
+The destination installer performs its own signing.
 
 ### Signed IPA
 

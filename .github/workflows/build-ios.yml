@@ -105,27 +105,13 @@ jobs:
           stage=$(mktemp -d "$RUNNER_TEMP/bloomee-ipa.XXXXXXXX")
           trap 'rm -rf -- "$stage"' EXIT
           mkdir "$stage/Payload"
-          ditto build/ios/iphoneos/Runner.app "$stage/Payload/Runner.app"
+          app="$stage/Payload/Runner.app"
+          ditto build/ios/iphoneos/Runner.app "$app"
+          # --no-codesign does not remove Flutter's embedded framework signatures.
+          python3 .github/scripts/ios-unsigned.py strip "$app"
           ipa="$stage/Bloomee-iOS-unsigned.ipa"
           ditto -c -k --norsrc --keepParent "$stage/Payload" "$ipa"
-          python3 - "$ipa" <<'PY'
-          import plistlib
-          import sys
-          import zipfile
-
-          root = "Payload/Runner.app/"
-          with zipfile.ZipFile(sys.argv[1]) as archive:
-              info = plistlib.loads(archive.read(root + "Info.plist"))
-              if info.get("CFBundleSupportedPlatforms") != ["iPhoneOS"]:
-                  sys.exit("Expected a physical iOS device build, not a simulator app")
-              executable = info.get("CFBundleExecutable")
-              if not executable or "/" in executable or archive.getinfo(root + executable).file_size == 0:
-                  sys.exit("IPA is missing its app executable")
-              if root + "embedded.mobileprovision" in archive.namelist():
-                  sys.exit("Unsigned IPA unexpectedly contains a provisioning profile")
-              if bad_entry := archive.testzip():
-                  sys.exit(f"Corrupt IPA entry: {bad_entry}")
-          PY
+          python3 .github/scripts/ios-unsigned.py verify "$ipa"
           python3 packages/bloomee_mpv/verify_runtime.py ipa "$ipa"
           mv -f -- "$ipa" "$GITHUB_WORKSPACE/Bloomee-iOS-unsigned.ipa"
       - name: Upload unsigned IPA
