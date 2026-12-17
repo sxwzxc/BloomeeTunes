@@ -57,7 +57,11 @@ esac
 pkgconfig="build/intermediate/pkg-config_macos-$host"
 mkdir -p "$recipe/$pkgconfig/bin"
 ln -s "$(command -v pkgconf)" "$recipe/$pkgconfig/bin/pkg-config"
-(cd "$recipe" && make -j2 -o "$pkgconfig" "build/intermediate/frameworks_${key}-audio-default")
+(
+  cd "$recipe"
+  make build/intermediate/links
+  make -j2 -o "$pkgconfig" "build/intermediate/frameworks_${key}-audio-default"
+)
 shopt -s nullglob
 frameworks=("$recipe/build/intermediate/frameworks_${key}-audio-default"/*.framework)
 (( ${#frameworks[@]} ))
