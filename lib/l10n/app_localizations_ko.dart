@@ -1268,6 +1268,45 @@ class AppLocalizationsKo extends AppLocalizations {
   String get songInfoLabelSource => '소스';
 
   @override
+  String get songInfoLabelFileName => '파일 이름';
+
+  @override
+  String get songInfoLabelFileLocation => '파일 위치';
+
+  @override
+  String get songInfoLabelFileSize => '파일 크기';
+
+  @override
+  String get songInfoLabelFormat => '파일 형식';
+
+  @override
+  String get songInfoLabelCodec => '오디오 코덱';
+
+  @override
+  String get songInfoLabelAudioBitrate => '오디오 비트레이트';
+
+  @override
+  String get songInfoLabelTotalBitrate => '전체 파일 비트레이트';
+
+  @override
+  String get songInfoLabelSampleRate => '샘플링 레이트';
+
+  @override
+  String get songInfoLabelBitDepth => '비트 깊이';
+
+  @override
+  String get songInfoLabelChannels => '채널 수';
+
+  @override
+  String get songInfoReadingFileDetails => '파일 정보를 읽는 중…';
+
+  @override
+  String get songInfoFileDetailsUnavailable => '파일 정보를 읽을 수 없습니다.';
+
+  @override
+  String get songInfoAudioPropertiesUnavailable => '이 소스의 오디오 속성을 확인할 수 없습니다.';
+
+  @override
   String get songInfoLabelMediaId => '미디어 ID';
 
   @override

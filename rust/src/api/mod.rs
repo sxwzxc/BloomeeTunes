@@ -1,3 +1,4 @@
+pub mod audio_properties;
 pub mod bridge;
 pub mod discord;
 pub mod downloader;

@@ -1350,6 +1350,47 @@ class AppLocalizationsFr extends AppLocalizations {
   String get songInfoLabelSource => 'Source';
 
   @override
+  String get songInfoLabelFileName => 'Nom du fichier';
+
+  @override
+  String get songInfoLabelFileLocation => 'Emplacement du fichier';
+
+  @override
+  String get songInfoLabelFileSize => 'Taille du fichier';
+
+  @override
+  String get songInfoLabelFormat => 'Format du fichier';
+
+  @override
+  String get songInfoLabelCodec => 'Codec audio';
+
+  @override
+  String get songInfoLabelAudioBitrate => 'Débit audio';
+
+  @override
+  String get songInfoLabelTotalBitrate => 'Débit global du fichier';
+
+  @override
+  String get songInfoLabelSampleRate => 'Fréquence d’échantillonnage';
+
+  @override
+  String get songInfoLabelBitDepth => 'Profondeur de bits';
+
+  @override
+  String get songInfoLabelChannels => 'Canaux';
+
+  @override
+  String get songInfoReadingFileDetails => 'Lecture des détails du fichier…';
+
+  @override
+  String get songInfoFileDetailsUnavailable =>
+      'Les détails du fichier ne sont pas disponibles.';
+
+  @override
+  String get songInfoAudioPropertiesUnavailable =>
+      'Les propriétés audio ne sont pas disponibles pour cette source.';
+
+  @override
   String get songInfoLabelMediaId => 'Identifiant du média';
 
   @override

@@ -2490,6 +2490,84 @@ abstract class AppLocalizations {
   /// **'Source'**
   String get songInfoLabelSource;
 
+  /// No description provided for @songInfoLabelFileName.
+  ///
+  /// In en, this message translates to:
+  /// **'File name'**
+  String get songInfoLabelFileName;
+
+  /// No description provided for @songInfoLabelFileLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'File location'**
+  String get songInfoLabelFileLocation;
+
+  /// No description provided for @songInfoLabelFileSize.
+  ///
+  /// In en, this message translates to:
+  /// **'File size'**
+  String get songInfoLabelFileSize;
+
+  /// No description provided for @songInfoLabelFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'File format'**
+  String get songInfoLabelFormat;
+
+  /// No description provided for @songInfoLabelCodec.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio codec'**
+  String get songInfoLabelCodec;
+
+  /// No description provided for @songInfoLabelAudioBitrate.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio bitrate'**
+  String get songInfoLabelAudioBitrate;
+
+  /// No description provided for @songInfoLabelTotalBitrate.
+  ///
+  /// In en, this message translates to:
+  /// **'Overall file bitrate'**
+  String get songInfoLabelTotalBitrate;
+
+  /// No description provided for @songInfoLabelSampleRate.
+  ///
+  /// In en, this message translates to:
+  /// **'Sample rate'**
+  String get songInfoLabelSampleRate;
+
+  /// No description provided for @songInfoLabelBitDepth.
+  ///
+  /// In en, this message translates to:
+  /// **'Bit depth'**
+  String get songInfoLabelBitDepth;
+
+  /// No description provided for @songInfoLabelChannels.
+  ///
+  /// In en, this message translates to:
+  /// **'Channels'**
+  String get songInfoLabelChannels;
+
+  /// No description provided for @songInfoReadingFileDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading file details...'**
+  String get songInfoReadingFileDetails;
+
+  /// No description provided for @songInfoFileDetailsUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'File details are unavailable.'**
+  String get songInfoFileDetailsUnavailable;
+
+  /// No description provided for @songInfoAudioPropertiesUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio properties are unavailable for this source.'**
+  String get songInfoAudioPropertiesUnavailable;
+
   /// No description provided for @songInfoLabelMediaId.
   ///
   /// In en, this message translates to:

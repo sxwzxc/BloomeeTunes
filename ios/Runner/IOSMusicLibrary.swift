@@ -1,4 +1,5 @@
 import AVFoundation
+import AudioToolbox
 import CryptoKit
 import Flutter
 import MediaPlayer
@@ -123,6 +124,21 @@ final class IOSMusicLibrary: NSObject, UIDocumentPickerDelegate {
     case "systemState":
       if !UserDefaults.standard.bool(forKey: libraryKey) { result("off") }
       else { result(MPMediaLibrary.authorizationStatus() == .authorized ? "on" : "denied") }
+    case "systemTrackDetails":
+      guard let uri = args["uri"] as? String, let url = URL(string: uri),
+            url.scheme == "bloomee-ios", url.host == "system" else {
+        result(flutterError(LibraryError.invalidReference))
+        return
+      }
+      resolveAsync(uri, materialize: false) { [self] outcome in
+        switch outcome {
+        case .success(let lease):
+          Task { @MainActor in
+            result(await Self.inspectSystemAudio(lease.url))
+          }
+        case .failure(let error): result(flutterError(error))
+        }
+      }
     default:
       queue.async { [self] in
         do {
@@ -168,6 +184,43 @@ final class IOSMusicLibrary: NSObject, UIDocumentPickerDelegate {
 
   private func flutterError(_ error: Error) -> FlutterError {
     FlutterError(code: "ios_music", message: String(describing: error), details: nil)
+  }
+
+  private static func inspectSystemAudio(_ url: URL) async -> [String: Any] {
+    var info: [String: Any] = ["location": url.isFileURL ? url.path : url.absoluteString]
+    if url.isFileURL {
+      info["fileName"] = url.lastPathComponent
+      if let bytes = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize {
+        info["sizeBytes"] = bytes
+      }
+    }
+    let asset = AVURLAsset(url: url)
+    guard let tracks = try? await asset.loadTracks(withMediaType: .audio),
+          let track = tracks.first else { return info }
+    if let bitrate = try? await track.load(.estimatedDataRate), bitrate.isFinite, bitrate > 0,
+       bitrate <= Float(UInt32.max) {
+      info["audioBitrateKbps"] = max(1, Int((bitrate / 1000).rounded()))
+    }
+    if let descriptions = try? await track.load(.formatDescriptions),
+       let description = descriptions.first,
+       let format = CMAudioFormatDescriptionGetStreamBasicDescription(description)?.pointee {
+      switch format.mFormatID {
+      case kAudioFormatLinearPCM:
+        info["codec"] = "PCM"
+        if format.mBitsPerChannel > 0 { info["bitDepth"] = Int(format.mBitsPerChannel) }
+      case kAudioFormatMPEG4AAC, kAudioFormatMPEG4AAC_HE, kAudioFormatMPEG4AAC_HE_V2:
+        info["codec"] = "AAC"
+      case kAudioFormatAppleLossless: info["codec"] = "ALAC"
+      case kAudioFormatFLAC: info["codec"] = "FLAC"
+      case kAudioFormatMPEGLayer3: info["codec"] = "MP3"
+      default: break
+      }
+      if format.mSampleRate.isFinite, format.mSampleRate > 0, format.mSampleRate <= Double(UInt32.max) {
+        info["sampleRateHz"] = Int(format.mSampleRate.rounded())
+      }
+      if format.mChannelsPerFrame > 0 { info["channels"] = Int(format.mChannelsPerFrame) }
+    }
+    return info
   }
 
   private func pick(_ mode: String, replacement: String?, result: @escaping FlutterResult) {

@@ -3,6 +3,7 @@
 
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
+import 'api/audio_properties.dart';
 import 'api/bridge.dart';
 import 'api/discord.dart';
 import 'api/downloader.dart';
@@ -139,6 +140,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Artwork dco_decode_artwork(dynamic raw);
+
+  @protected
+  AudioFileProperties dco_decode_audio_file_properties(dynamic raw);
 
   @protected
   bool dco_decode_bool(dynamic raw);
@@ -704,6 +708,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Artwork sse_decode_artwork(SseDeserializer deserializer);
+
+  @protected
+  AudioFileProperties sse_decode_audio_file_properties(
+      SseDeserializer deserializer);
 
   @protected
   bool sse_decode_bool(SseDeserializer deserializer);
@@ -1322,6 +1330,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_artwork(Artwork self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_audio_file_properties(
+      AudioFileProperties self, SseSerializer serializer);
 
   @protected
   void sse_encode_bool(bool self, SseSerializer serializer);

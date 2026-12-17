@@ -1319,6 +1319,47 @@ class AppLocalizationsTr extends AppLocalizations {
   String get songInfoLabelSource => 'Kaynak';
 
   @override
+  String get songInfoLabelFileName => 'Dosya adı';
+
+  @override
+  String get songInfoLabelFileLocation => 'Dosya konumu';
+
+  @override
+  String get songInfoLabelFileSize => 'Dosya boyutu';
+
+  @override
+  String get songInfoLabelFormat => 'Dosya biçimi';
+
+  @override
+  String get songInfoLabelCodec => 'Ses kodeği';
+
+  @override
+  String get songInfoLabelAudioBitrate => 'Ses bit hızı';
+
+  @override
+  String get songInfoLabelTotalBitrate => 'Dosyanın toplam bit hızı';
+
+  @override
+  String get songInfoLabelSampleRate => 'Örnekleme hızı';
+
+  @override
+  String get songInfoLabelBitDepth => 'Bit derinliği';
+
+  @override
+  String get songInfoLabelChannels => 'Kanal sayısı';
+
+  @override
+  String get songInfoReadingFileDetails => 'Dosya ayrıntıları okunuyor…';
+
+  @override
+  String get songInfoFileDetailsUnavailable =>
+      'Dosya ayrıntıları kullanılamıyor.';
+
+  @override
+  String get songInfoAudioPropertiesUnavailable =>
+      'Bu kaynak için ses özellikleri kullanılamıyor.';
+
+  @override
   String get songInfoLabelMediaId => 'Medya kimliği';
 
   @override

@@ -1261,6 +1261,45 @@ class AppLocalizationsZh extends AppLocalizations {
   String get songInfoLabelSource => '来源';
 
   @override
+  String get songInfoLabelFileName => '文件名';
+
+  @override
+  String get songInfoLabelFileLocation => '文件地址';
+
+  @override
+  String get songInfoLabelFileSize => '文件大小';
+
+  @override
+  String get songInfoLabelFormat => '文件格式';
+
+  @override
+  String get songInfoLabelCodec => '音频编码';
+
+  @override
+  String get songInfoLabelAudioBitrate => '音频码率';
+
+  @override
+  String get songInfoLabelTotalBitrate => '整文件平均码率';
+
+  @override
+  String get songInfoLabelSampleRate => '采样率';
+
+  @override
+  String get songInfoLabelBitDepth => '位深';
+
+  @override
+  String get songInfoLabelChannels => '声道数';
+
+  @override
+  String get songInfoReadingFileDetails => '正在读取文件详情…';
+
+  @override
+  String get songInfoFileDetailsUnavailable => '无法读取文件详情。';
+
+  @override
+  String get songInfoAudioPropertiesUnavailable => '此来源未提供音频参数。';
+
+  @override
   String get songInfoLabelMediaId => '媒体 ID';
 
   @override

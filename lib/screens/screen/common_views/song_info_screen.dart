@@ -2,7 +2,9 @@
 import 'dart:ui';
 
 import 'package:Bloomee/l10n/app_localizations.dart';
+import 'package:Bloomee/plugins/utils/media_id.dart';
 import 'package:Bloomee/screens/widgets/snackbar.dart';
+import 'package:Bloomee/services/local_audio_details_service.dart';
 import 'package:flutter/material.dart';
 import 'package:Bloomee/core/models/exported.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
@@ -10,35 +12,55 @@ import 'package:Bloomee/screens/widgets/media_metadata_links.dart';
 import 'package:Bloomee/utils/load_image.dart';
 import 'package:flutter/services.dart';
 import 'package:icons_plus/icons_plus.dart';
+import 'package:intl/intl.dart' show NumberFormat;
 
-class SongInfoScreen extends StatelessWidget {
+class SongInfoScreen extends StatefulWidget {
   final Track song;
+  final bool localPlayback;
+  final LocalAudioDetailsLoader? loadLocalAudioDetails;
+
   const SongInfoScreen({
     Key? key,
     required this.song,
+    this.localPlayback = false,
+    this.loadLocalAudioDetails,
   }) : super(key: key);
 
-  String _formatDuration(BigInt? durationMs) {
-    if (durationMs == null) return "0:00";
+  @override
+  State<SongInfoScreen> createState() => _SongInfoScreenState();
+}
+
+class _SongInfoScreenState extends State<SongInfoScreen> {
+  Track get song => widget.song;
+  bool get _isLocal => widget.localPlayback || isLocalMediaId(song.id);
+
+  late Future<LocalAudioDetails?>? _fileDetails = _loadFileDetails();
+
+  Future<LocalAudioDetails?>? _loadFileDetails() => _isLocal
+      ? Future.sync(() => (widget.loadLocalAudioDetails ??
+          const LocalAudioDetailsService().load)(song.id))
+      : null;
+
+  @override
+  void didUpdateWidget(SongInfoScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.song.id != song.id ||
+        oldWidget.localPlayback != widget.localPlayback ||
+        oldWidget.loadLocalAudioDetails != widget.loadLocalAudioDetails) {
+      _fileDetails = _loadFileDetails();
+    }
+  }
+
+  String _formatDuration(BigInt durationMs) {
     final totalSeconds = durationMs.toInt() ~/ 1000;
     final minutes = totalSeconds ~/ 60;
     final seconds = totalSeconds % 60;
     return "$minutes:${seconds.toString().padLeft(2, '0')}";
   }
 
-  String _getSourceName() {
-    final parts = song.id.split('::');
-    if (parts.length >= 2) return parts[0];
-    return "Unknown";
-  }
-
-  IconData _getSourceIcon() {
-    return MingCute.plugin_2_fill;
-  }
-
   @override
   Widget build(BuildContext context) {
-    // Applied your image logic
+    final l10n = AppLocalizations.of(context)!;
     final imageUrl = song.thumbnail.urlHigh ?? song.thumbnail.url;
 
     return Scaffold(
@@ -48,32 +70,13 @@ class SongInfoScreen extends StatelessWidget {
         backgroundColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
-        leadingWidth: 70, // Gives the custom back button enough breathing room
-        leading: Padding(
-          padding: const EdgeInsets.only(left: 16.0),
-          child: Center(
-            child: Material(
-              color: Default_Theme.themeColor.withValues(alpha: 0.5),
-              shape: CircleBorder(
-                side: BorderSide(
-                  color: Default_Theme.primaryColor2.withValues(alpha: 0.15),
-                ),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: () => Navigator.pop(context),
-                child: const Padding(
-                  padding: EdgeInsets.all(10.0),
-                  child: Icon(
-                    Icons.arrow_back_rounded,
-                    color: Default_Theme.primaryColor2,
-                    size: 22,
-                  ),
-                ),
-              ),
-            ),
+        leading: BackButton(
+          style: IconButton.styleFrom(
+            minimumSize: const Size.square(48),
+            visualDensity: VisualDensity.standard,
           ),
         ),
+        title: Text(l10n.tooltipSongInfo),
       ),
       body: Stack(
         fit: StackFit.expand,
@@ -275,6 +278,10 @@ class SongInfoScreen extends StatelessWidget {
   Widget _buildDetailsContent(BuildContext context,
       {required bool isMobileView}) {
     final l10n = AppLocalizations.of(context)!;
+    final isLocal = _isLocal;
+    final pluginId = isLocal ? null : pluginIdOf(song.id);
+    final duration = song.durationMs;
+    final fileDetails = _fileDetails;
     return Column(
       crossAxisAlignment:
           isMobileView ? CrossAxisAlignment.center : CrossAxisAlignment.start,
@@ -298,6 +305,7 @@ class SongInfoScreen extends StatelessWidget {
                 artists: song.artists,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
+                emptyText: l10n.playerUnknownQueue,
                 style: Default_Theme.secondoryTextStyle.merge(
                   const TextStyle(
                     color: Default_Theme.primaryColor2,
@@ -329,17 +337,21 @@ class SongInfoScreen extends StatelessWidget {
                 ),
               ),
             ],
+            if (duration != null && duration > BigInt.zero) ...[
+              const _DetailDivider(),
+              _DetailRow(
+                icon: MingCute.time_fill,
+                label: l10n.songInfoLabelDuration,
+                value: _formatDuration(duration),
+              ),
+            ],
             const _DetailDivider(),
             _DetailRow(
-              icon: MingCute.time_fill,
-              label: l10n.songInfoLabelDuration,
-              value: _formatDuration(song.durationMs),
-            ),
-            const _DetailDivider(),
-            _DetailRow(
-              icon: _getSourceIcon(),
+              icon: isLocal ? MingCute.file_music_fill : MingCute.plugin_2_fill,
               label: l10n.songInfoLabelSource,
-              value: _getSourceName(),
+              value: isLocal
+                  ? l10n.localMusicTitle
+                  : pluginId ?? l10n.playerUnknownQueue,
             ),
           ],
         ),
@@ -351,6 +363,7 @@ class SongInfoScreen extends StatelessWidget {
         const SizedBox(height: 16),
         _GlassCard(
           children: [
+            if (fileDetails != null) _FileAndAudioDetails(future: fileDetails),
             _DetailRow(
               icon: MingCute.IDcard_fill,
               label: l10n.songInfoLabelMediaId,
@@ -358,14 +371,16 @@ class SongInfoScreen extends StatelessWidget {
               isMonospace: true,
               maxLines: 1,
             ),
-            const _DetailDivider(),
-            _DetailRow(
-              icon: MingCute.plugin_2_fill,
-              label: l10n.songInfoLabelPluginId,
-              value: _getSourceName(),
-              isMonospace: true,
-              maxLines: 1,
-            ),
+            if (pluginId != null) ...[
+              const _DetailDivider(),
+              _DetailRow(
+                icon: MingCute.plugin_2_fill,
+                label: l10n.songInfoLabelPluginId,
+                value: pluginId,
+                isMonospace: true,
+                maxLines: 1,
+              ),
+            ],
           ],
         ),
 
@@ -383,6 +398,172 @@ class SongInfoScreen extends StatelessWidget {
           },
         ),
       ],
+    );
+  }
+}
+
+class _FileAndAudioDetails extends StatelessWidget {
+  const _FileAndAudioDetails({required this.future});
+
+  final Future<LocalAudioDetails?> future;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final decimal = NumberFormat('0.###', l10n.localeName);
+    final integer = NumberFormat.decimalPattern(l10n.localeName);
+
+    return FutureBuilder<LocalAudioDetails?>(
+      future: future,
+      builder: (context, snapshot) {
+        final info = snapshot.data;
+        final audio = info?.audio;
+        final format = audio?.format;
+        final codec = audio?.codec;
+        final bitrate = audio?.audioBitrateKbps;
+        final totalBitrate = audio?.totalBitrateKbps;
+        final rate = audio?.sampleRateHz;
+        final depth = audio?.bitDepth;
+        final channels = audio?.channels;
+        final name = info?.fileName;
+        final location = info?.location;
+        final size = info?.sizeBytes;
+
+        final audioRows = <Widget>[
+          if (format != null) _TechnicalValue(l10n.songInfoLabelFormat, format),
+          if (codec != null && codec != format)
+            _TechnicalValue(l10n.songInfoLabelCodec, codec),
+          if (bitrate != null)
+            _TechnicalValue(l10n.songInfoLabelAudioBitrate,
+                '${integer.format(bitrate)} kbps'),
+          if (totalBitrate != null && totalBitrate != bitrate)
+            _TechnicalValue(l10n.songInfoLabelTotalBitrate,
+                '${integer.format(totalBitrate)} kbps'),
+          if (rate != null)
+            _TechnicalValue(l10n.songInfoLabelSampleRate,
+                '${decimal.format(rate / 1000)} kHz'),
+          if (depth != null)
+            _TechnicalValue(
+                l10n.songInfoLabelBitDepth, '${integer.format(depth)} bit'),
+          if (channels != null)
+            _TechnicalValue(
+                l10n.songInfoLabelChannels, integer.format(channels)),
+        ];
+        final List<Widget> rows;
+        if (snapshot.connectionState != ConnectionState.done) {
+          rows = [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: LinearProgressIndicator(
+                semanticsLabel: l10n.songInfoReadingFileDetails,
+              ),
+            ),
+          ];
+        } else if (name == null &&
+            location == null &&
+            size == null &&
+            audioRows.isEmpty) {
+          rows = [_TechnicalNote(l10n.songInfoFileDetailsUnavailable)];
+        } else {
+          rows = [
+            if (name != null) _TechnicalValue(l10n.songInfoLabelFileName, name),
+            if (location != null)
+              _TechnicalValue(l10n.songInfoLabelFileLocation, location,
+                  copyable: true),
+            if (size != null)
+              _TechnicalValue(l10n.songInfoLabelFileSize,
+                  _formatFileSize(size, NumberFormat('0.##', l10n.localeName))),
+            ...audioRows,
+            if (audioRows.isEmpty)
+              _TechnicalNote(l10n.songInfoAudioPropertiesUnavailable),
+          ];
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final row in rows) ...[
+              row,
+              const Divider(height: 1, indent: 16, endIndent: 16)
+            ],
+          ],
+        );
+      },
+    );
+  }
+
+  String _formatFileSize(int bytes, NumberFormat number) {
+    const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
+    var value = bytes.toDouble();
+    var unit = 0;
+    while (value >= 1024 && unit < units.length - 1) {
+      value /= 1024;
+      unit++;
+    }
+    return '${number.format(value)} ${units[unit]}';
+  }
+}
+
+class _TechnicalNote extends StatelessWidget {
+  const _TechnicalNote(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.all(16),
+        child: Text(text, style: Theme.of(context).textTheme.bodyMedium),
+      );
+}
+
+class _TechnicalValue extends StatelessWidget {
+  const _TechnicalValue(this.label, this.value, {this.copyable = false});
+
+  final String label;
+  final String value;
+  final bool copyable;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: theme.textTheme.labelLarge),
+                const SizedBox(height: 4),
+                Text(
+                  value,
+                  style: theme.textTheme.bodyLarge,
+                  textDirection: copyable ? TextDirection.ltr : null,
+                ),
+              ],
+            ),
+          ),
+          if (copyable) ...[
+            const SizedBox(width: 8),
+            IconButton(
+              tooltip: l10n.tooltipCopyToClipboard,
+              icon: const Icon(MingCute.copy_2_line),
+              style: IconButton.styleFrom(
+                minimumSize: const Size.square(48),
+                visualDensity: VisualDensity.standard,
+              ),
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: value));
+                if (context.mounted) {
+                  SnackbarService.showMessage(l10n.snackbarCopiedToClipboard);
+                }
+              },
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

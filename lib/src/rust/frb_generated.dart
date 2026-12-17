@@ -3,6 +3,7 @@
 
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
+import 'api/audio_properties.dart';
 import 'api/bridge.dart';
 import 'api/discord.dart';
 import 'api/downloader.dart';
@@ -83,7 +84,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.12.0';
 
   @override
-  int get rustContentHash => -1176537228;
+  int get rustContentHash => -265146267;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -361,6 +362,9 @@ abstract class RustLibApi extends BaseApi {
 
   Future<void> crateApiPluginTypesPluginTypeTypeString(
       {required PluginType that});
+
+  Future<AudioFileProperties> crateApiAudioPropertiesReadAudioFileProperties(
+      {required String filePath});
 
   Future<LocalTrackMeta> crateApiLocalMusicReadAudioMetadata(
       {required String filePath, required String coverCacheDir});
@@ -2584,6 +2588,32 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<AudioFileProperties> crateApiAudioPropertiesReadAudioFileProperties(
+      {required String filePath}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_String(filePath, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 78, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_audio_file_properties,
+        decodeErrorData: sse_decode_String,
+      ),
+      constMeta: kCrateApiAudioPropertiesReadAudioFilePropertiesConstMeta,
+      argValues: [filePath],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateApiAudioPropertiesReadAudioFilePropertiesConstMeta =>
+      const TaskConstMeta(
+        debugName: "read_audio_file_properties",
+        argNames: ["filePath"],
+      );
+
+  @override
   Future<LocalTrackMeta> crateApiLocalMusicReadAudioMetadata(
       {required String filePath, required String coverCacheDir}) {
     return handler.executeNormal(NormalTask(
@@ -2592,7 +2622,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_String(filePath, serializer);
         sse_encode_String(coverCacheDir, serializer);
         pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 78, port: port_);
+            funcId: 79, port: port_);
       },
       codec: SseCodec(
         decodeSuccessData: sse_decode_local_track_meta,
@@ -2618,7 +2648,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         final serializer = SseSerializer(generalizedFrbRustBinding);
         sse_encode_String(filePath, serializer);
         pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 79, port: port_);
+            funcId: 80, port: port_);
       },
       codec: SseCodec(
         decodeSuccessData: sse_decode_opt_String,
@@ -2645,7 +2675,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerPluginManager(
             manager, serializer);
         pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 80, port: port_);
+            funcId: 81, port: port_);
       },
       codec: SseCodec(
         decodeSuccessData: sse_decode_unit,
@@ -2672,7 +2702,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerDownloadManager(
             manager, serializer);
         pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 81, port: port_);
+            funcId: 82, port: port_);
       },
       codec: SseCodec(
         decodeSuccessData: sse_decode_list_download_task_snapshot,
@@ -2700,7 +2730,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             manager, serializer);
         sse_encode_String(taskId, serializer);
         pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 82, port: port_);
+            funcId: 83, port: port_);
       },
       codec: SseCodec(
         decodeSuccessData: sse_decode_bool,
@@ -2727,7 +2757,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_list_String(directories, serializer);
         sse_encode_String(coverCacheDir, serializer);
         pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 83, port: port_);
+            funcId: 84, port: port_);
       },
       codec: SseCodec(
         decodeSuccessData: sse_decode_list_local_track_meta,
@@ -2752,7 +2782,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         final serializer = SseSerializer(generalizedFrbRustBinding);
         sse_encode_String(directory, serializer);
         pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 84, port: port_);
+            funcId: 85, port: port_);
       },
       codec: SseCodec(
         decodeSuccessData: sse_decode_list_String,
@@ -2777,7 +2807,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         final serializer = SseSerializer(generalizedFrbRustBinding);
         sse_encode_box_autoadd_match_track(target, serializer);
         sse_encode_list_match_track(candidates, serializer);
-        return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 85)!;
+        return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 86)!;
       },
       codec: SseCodec(
         decodeSuccessData: sse_decode_list_prim_f_64_strict,
@@ -2804,7 +2834,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerPluginManager(
             manager, serializer);
         pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 86, port: port_);
+            funcId: 87, port: port_);
       },
       codec: SseCodec(
         decodeSuccessData: sse_decode_unit,
@@ -2828,7 +2858,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       callFfi: () {
         final serializer = SseSerializer(generalizedFrbRustBinding);
         sse_encode_String(value, serializer);
-        return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 87)!;
+        return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 88)!;
       },
       codec: SseCodec(
         decodeSuccessData: sse_decode_String,
@@ -2854,7 +2884,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         final serializer = SseSerializer(generalizedFrbRustBinding);
         sse_encode_String(left, serializer);
         sse_encode_String(right, serializer);
-        return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 88)!;
+        return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 89)!;
       },
       codec: SseCodec(
         decodeSuccessData: sse_decode_f_64,
@@ -2885,7 +2915,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_String(pluginId, serializer);
         sse_encode_plugin_type(pluginType, serializer);
         pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 89, port: port_);
+            funcId: 90, port: port_);
       },
       codec: SseCodec(
         decodeSuccessData: sse_decode_unit,
@@ -3138,6 +3168,23 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       urlLow: dco_decode_opt_String(arr[1]),
       urlHigh: dco_decode_opt_String(arr[2]),
       layout: dco_decode_image_layout(arr[3]),
+    );
+  }
+
+  @protected
+  AudioFileProperties dco_decode_audio_file_properties(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    return AudioFileProperties(
+      format: dco_decode_opt_String(arr[0]),
+      codec: dco_decode_opt_String(arr[1]),
+      audioBitrateKbps: dco_decode_opt_box_autoadd_u_32(arr[2]),
+      totalBitrateKbps: dco_decode_opt_box_autoadd_u_32(arr[3]),
+      sampleRateHz: dco_decode_opt_box_autoadd_u_32(arr[4]),
+      bitDepth: dco_decode_opt_box_autoadd_u_8(arr[5]),
+      channels: dco_decode_opt_box_autoadd_u_8(arr[6]),
     );
   }
 
@@ -3402,7 +3449,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     switch (raw[0]) {
       case 0:
-        return ChartProviderCommand_GetCharts();
+        return const ChartProviderCommand_GetCharts();
       case 1:
         return ChartProviderCommand_GetChartDetails(
           id: dco_decode_String(raw[1]),
@@ -3498,7 +3545,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pageToken: dco_decode_opt_String(raw[2]),
         );
       case 10:
-        return ContentResolverCommand_GetHomeSections();
+        return const ContentResolverCommand_GetHomeSections();
       case 11:
         return ContentResolverCommand_LoadMore(
           id: dco_decode_String(raw[1]),
@@ -4412,7 +4459,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pluginId: dco_decode_String(raw[1]),
         );
       case 16:
-        return PluginManagerEvent_ManagerInitialized();
+        return const PluginManagerEvent_ManagerInitialized();
       case 17:
         return PluginManagerEvent_Error(
           message: dco_decode_String(raw[1]),
@@ -4552,7 +4599,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           dco_decode_list_import_track_item(raw[1]),
         );
       case 20:
-        return PluginResponse_Ack();
+        return const PluginResponse_Ack();
       default:
         throw Exception("unreachable");
     }
@@ -5002,6 +5049,27 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  AudioFileProperties sse_decode_audio_file_properties(
+      SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_format = sse_decode_opt_String(deserializer);
+    var var_codec = sse_decode_opt_String(deserializer);
+    var var_audioBitrateKbps = sse_decode_opt_box_autoadd_u_32(deserializer);
+    var var_totalBitrateKbps = sse_decode_opt_box_autoadd_u_32(deserializer);
+    var var_sampleRateHz = sse_decode_opt_box_autoadd_u_32(deserializer);
+    var var_bitDepth = sse_decode_opt_box_autoadd_u_8(deserializer);
+    var var_channels = sse_decode_opt_box_autoadd_u_8(deserializer);
+    return AudioFileProperties(
+        format: var_format,
+        codec: var_codec,
+        audioBitrateKbps: var_audioBitrateKbps,
+        totalBitrateKbps: var_totalBitrateKbps,
+        sampleRateHz: var_sampleRateHz,
+        bitDepth: var_bitDepth,
+        channels: var_channels);
+  }
+
+  @protected
   bool sse_decode_bool(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getUint8() != 0;
@@ -5287,7 +5355,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var tag_ = sse_decode_i_32(deserializer);
     switch (tag_) {
       case 0:
-        return ChartProviderCommand_GetCharts();
+        return const ChartProviderCommand_GetCharts();
       case 1:
         var var_id = sse_decode_String(deserializer);
         return ChartProviderCommand_GetChartDetails(id: var_id);
@@ -5380,7 +5448,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         return ContentResolverCommand_GetRadioTracks(
             id: var_id, pageToken: var_pageToken);
       case 10:
-        return ContentResolverCommand_GetHomeSections();
+        return const ContentResolverCommand_GetHomeSections();
       case 11:
         var var_id = sse_decode_String(deserializer);
         var var_moreLink = sse_decode_String(deserializer);
@@ -6549,7 +6617,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_pluginId = sse_decode_String(deserializer);
         return PluginManagerEvent_StorageCleared(pluginId: var_pluginId);
       case 16:
-        return PluginManagerEvent_ManagerInitialized();
+        return const PluginManagerEvent_ManagerInitialized();
       case 17:
         var var_message = sse_decode_String(deserializer);
         return PluginManagerEvent_Error(message: var_message);
@@ -6671,7 +6739,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_field0 = sse_decode_list_import_track_item(deserializer);
         return PluginResponse_ImportTracks(var_field0);
       case 20:
-        return PluginResponse_Ack();
+        return const PluginResponse_Ack();
       default:
         throw UnimplementedError('');
     }
@@ -7114,6 +7182,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_String(self.urlLow, serializer);
     sse_encode_opt_String(self.urlHigh, serializer);
     sse_encode_image_layout(self.layout, serializer);
+  }
+
+  @protected
+  void sse_encode_audio_file_properties(
+      AudioFileProperties self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_opt_String(self.format, serializer);
+    sse_encode_opt_String(self.codec, serializer);
+    sse_encode_opt_box_autoadd_u_32(self.audioBitrateKbps, serializer);
+    sse_encode_opt_box_autoadd_u_32(self.totalBitrateKbps, serializer);
+    sse_encode_opt_box_autoadd_u_32(self.sampleRateHz, serializer);
+    sse_encode_opt_box_autoadd_u_8(self.bitDepth, serializer);
+    sse_encode_opt_box_autoadd_u_8(self.channels, serializer);
   }
 
   @protected
