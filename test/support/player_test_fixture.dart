@@ -61,7 +61,7 @@ class TestMusicPlayer implements BloomeeMusicPlayer {
   @override
   final isResolving = BehaviorSubject.seeded(false);
   @override
-  final currentTrackInfo = const Track(
+  Track currentTrackInfo = const Track(
     id: 'current',
     title: 'Good For You (feat. A\$AP Rocky)',
     artists: [],
@@ -88,8 +88,15 @@ class TestMusicPlayer implements BloomeeMusicPlayer {
     ]);
   }
 
+  void setCurrentTrack(Track track) {
+    currentTrackInfo = track;
+    mediaItem.add(trackToMediaItem(track));
+  }
+
   @override
   void syncPublicState() {}
+  @override
+  void setLoopMode(LoopMode mode) => loopMode.add(mode);
   @override
   Future<void> skipToPrevious() async {}
   @override

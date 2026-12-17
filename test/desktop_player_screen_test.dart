@@ -105,6 +105,14 @@ void main() {
     expect(tester.state(find.byType(UpNextPanel)), same(panelState));
     expect(queueController.offset, queueOffset);
 
+    await tester.drag(find.text('Up Next'), const Offset(0, 96));
+    await tester.pumpAndSettle();
+    expect(find.text('Up Next'), findsNothing);
+    expect(find.byType(AudioPlayerView), findsOneWidget);
+    await tester.tap(find.byTooltip('Up Next'));
+    await tester.pumpAndSettle();
+    expect(queueController.offset, queueOffset);
+
     // Exercise the shared background fallback on desktop and mobile.
     player.mediaItem
         .add(MediaItem(id: 'current', title: player.currentTrackInfo.title));

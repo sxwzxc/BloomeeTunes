@@ -9,6 +9,8 @@ import 'package:Bloomee/src/rust/api/plugin/models.dart'
 import 'package:Bloomee/screens/screen/player_views/fullscreen_lyrics_view.dart';
 import 'package:Bloomee/screens/widgets/artwork_ambient_background.dart';
 import 'package:Bloomee/screens/widgets/gradient_progress_bar.dart';
+import 'package:Bloomee/screens/widgets/snackbar.dart';
+import 'package:Bloomee/screens/widgets/up_next_panel.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:Bloomee/screens/widgets/player_progress_bar.dart';
@@ -17,6 +19,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
+import 'support/clipboard_test_fixture.dart';
 import 'support/player_test_fixture.dart';
 
 class _Lyrics extends Cubit<LyricsState> implements LyricsCubit {
@@ -88,6 +91,7 @@ void main() {
       ],
       child: MaterialApp(
         locale: locale,
+        scaffoldMessengerKey: SnackbarService.messengerKey,
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context)
               .copyWith(textScaler: TextScaler.linear(textScale)),
@@ -243,6 +247,27 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets(
+      'a downward swipe on the lyrics queue title closes just the queue',
+      (tester) async {
+    await mount(tester, size: const Size(375, 800));
+    await tester.tap(find.byTooltip('Up Next'));
+    await tester.pumpAndSettle();
+    final header = find
+        .descendant(
+          of: find.byType(UpNextPanel),
+          matching: find.text('Up Next'),
+        )
+        .hitTestable();
+    expect(header, findsOneWidget);
+    await tester.drag(header, const Offset(0, 96));
+    await tester.pumpAndSettle();
+    expect(header, findsNothing);
+    expect(find.byType(FullscreenLyricsView), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('a new track clears stale highlight and manual following state',
       (tester) async {
     final (_, lyrics) = await mount(tester, position: 25);
@@ -278,11 +303,66 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('a timed line copies the lyrics, while a tap still seeks',
+      (tester) async {
+    final copies = recordClipboardWrites(tester);
+    final (player, lyrics) = await mount(tester, position: 12);
+    await tester.longPress(find.text('Line 1').hitTestable());
+    await tester.pumpAndSettle();
+    expect(copies, ['First line\nSecond line\nThird line']);
+    expect(find.text('Copied to clipboard').hitTestable(), findsOneWidget);
+    expect(player.lastSeek, isNull);
+
+    lyrics.replace(LyricsLoaded(
+      _document().copyWith(
+        lyricsPlain: '',
+        lyricsSynced: '[ar: Artist]\n[offset:20]\n'
+            '[00:10.00][00:30.00]Repeated chorus\n[00:20.00]Next verse',
+      ),
+      player.currentTrackInfo,
+    ));
+    await tester.pumpAndSettle();
+    final line = find.text('Repeated chorus').hitTestable().first;
+    await tester.longPress(line);
+    await tester.pumpAndSettle();
+    expect(copies, [
+      'First line\nSecond line\nThird line',
+      'Repeated chorus\nNext verse\nRepeated chorus',
+    ]);
+    expect(player.lastSeek, isNull);
+    await tester.tap(find.text('Next verse').hitTestable());
+    await tester.pumpAndSettle();
+    expect(player.lastSeek, const Duration(seconds: 20));
+    expect(copies, hasLength(2));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets(
+    'a long press copies plain lyrics in fullscreen without a selection menu',
+    (tester) async {
+      final copies = recordClipboardWrites(tester);
+      await mount(tester, plain: true, size: const Size(375, 800));
+      await tester.tap(find.byTooltip('Fullscreen lyrics'));
+      await tester.pumpAndSettle();
+      const text = 'First line\nSecond line\nThird line';
+      await tester.longPress(find.text(text).hitTestable());
+      await tester.pumpAndSettle();
+      expect(copies, [text]);
+      expect(find.byType(AdaptiveTextSelectionToolbar), findsNothing);
+      expect(find.text('Copied to clipboard').hitTestable(), findsOneWidget);
+      expect(find.byTooltip('Exit fullscreen'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    },
+    variant: const TargetPlatformVariant(
+      {TargetPlatform.android, TargetPlatform.iOS},
+    ),
+  );
+
   testWidgets(
       'empty timed data falls back to selectable plain lyrics on narrow windows',
       (tester) async {
     await mount(tester, plain: true);
-    expect(find.byType(SelectableText), findsOneWidget);
+    expect(find.byType(SelectionArea), findsOneWidget);
     expect(find.byType(FullscreenSyncedLyrics), findsNothing);
     for (final size in [
       const Size(900, 600),

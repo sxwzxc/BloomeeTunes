@@ -1,18 +1,32 @@
+import 'package:Bloomee/blocs/add_to_playlist/cubit/add_to_playlist_cubit.dart';
+import 'package:Bloomee/blocs/library/cubit/library_items_cubit.dart';
 import 'package:Bloomee/blocs/lyrics/lyrics_cubit.dart';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/blocs/mini_player/mini_player_cubit.dart';
 import 'package:Bloomee/blocs/player_overlay/player_overlay_cubit.dart';
+import 'package:Bloomee/core/constants/route_paths.dart';
+import 'package:Bloomee/core/constants/sentinel_values.dart';
+import 'package:Bloomee/core/models/exported.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
+import 'package:Bloomee/screens/screen/common_views/add_to_playlist_screen.dart';
+import 'package:Bloomee/screens/screen/common_views/song_info_screen.dart';
 import 'package:Bloomee/screens/screen/player_screen.dart';
 import 'package:Bloomee/screens/screen/player_views/fullscreen_lyrics_view.dart';
+import 'package:Bloomee/screens/widgets/player_overlay_wrapper.dart';
+import 'package:Bloomee/screens/widgets/snackbar.dart';
+import 'package:Bloomee/screens/widgets/up_next_panel.dart';
 import 'package:Bloomee/screens/widgets/volume_slider.dart';
+import 'package:Bloomee/services/player/player_engine.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:icons_plus/icons_plus.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 
+import 'support/clipboard_test_fixture.dart';
 import 'support/player_test_fixture.dart';
 
 class _Lyrics extends Cubit<LyricsState> implements LyricsCubit {
@@ -22,13 +36,59 @@ class _Lyrics extends Cubit<LyricsState> implements LyricsCubit {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _Library extends Cubit<LibraryItemsState> implements LibraryItemsCubit {
+  _Library()
+      : super(const LibraryItemsLoaded(playlists: [
+          PlaylistItemProperties(
+              playlistName: 'Road Trip', storageKey: 'Road Trip'),
+        ]));
+
+  (Track, String)? added;
+
+  @override
+  Future<bool> isTrackLiked(Track track) async => false;
+
+  @override
+  Future<Set<String>> getPlaylistsContainingTrack(String mediaId) async => {};
+
+  @override
+  Future<void> addToPlaylist(Track track, String playlistName,
+      {bool showSnackbar = true}) async {
+    added = (track, playlistName);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 void main() {
-  Future<TestPlayerEngine> mount(WidgetTester tester, Size size) async {
+  Future<TestMusicPlayer> mount(
+    WidgetTester tester,
+    Size size, {
+    Locale locale = const Locale('en'),
+    double textScale = 1,
+    bool reduceMotion = false,
+  }) async {
     final player = TestMusicPlayer();
     final cubit = BloomeePlayerCubit(player);
     final mini = MiniPlayerCubit(playerCubit: cubit);
-    final overlay = PlayerOverlayCubit();
+    final overlay = PlayerOverlayCubit()..showPlayer();
     final lyrics = _Lyrics(LyricsNoPlugin(player.currentTrackInfo));
+    final addToPlaylist = AddToPlaylistCubit();
+    final library = _Library();
+    final router = GoRouter(routes: [
+      GoRoute(
+        path: '/',
+        builder: (_, __) => const PlayerOverlayWrapper(
+          child: Scaffold(body: Center(child: Text('Previous page'))),
+        ),
+      ),
+      GoRoute(
+        path: '/AddToPlaylist',
+        name: RoutePaths.addToPlaylistScreen,
+        builder: (_, __) => const AddToPlaylistScreen(),
+      ),
+    ]);
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
     addTearDown(() async {
@@ -39,6 +99,9 @@ void main() {
       await mini.close();
       await cubit.close();
       await player.closeStreams();
+      await addToPlaylist.close();
+      await library.close();
+      router.dispose();
     });
 
     await tester.pumpWidget(MultiBlocProvider(
@@ -47,24 +110,33 @@ void main() {
         BlocProvider.value(value: mini),
         BlocProvider.value(value: overlay),
         BlocProvider<LyricsCubit>.value(value: lyrics),
+        BlocProvider.value(value: addToPlaylist),
+        BlocProvider<LibraryItemsCubit>.value(value: library),
       ],
-      child: MaterialApp(
+      child: MaterialApp.router(
+        routerConfig: router,
         theme: AppTheme().defaultThemeData,
-        locale: const Locale('en'),
+        locale: locale,
+        scaffoldMessengerKey: SnackbarService.messengerKey,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) => ResponsiveBreakpoints.builder(
-          child: child!,
+          child: MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(textScale),
+              disableAnimations: reduceMotion,
+            ),
+            child: child!,
+          ),
           breakpoints: const [
             Breakpoint(start: 0, end: 800, name: TABLET),
             Breakpoint(start: 801, end: double.infinity, name: DESKTOP),
           ],
         ),
-        home: const AudioPlayerView(),
       ),
     ));
     await tester.pumpAndSettle();
-    return player.engine as TestPlayerEngine;
+    return player;
   }
 
   final artwork = find.descendant(
@@ -76,11 +148,13 @@ void main() {
     matching: find.byType(Slider),
   );
   final lyricsPage = find.byType(FullscreenLyricsView);
+  final playerScreen = find.byType(AudioPlayerView);
+  final previousPage = find.text('Previous page').hitTestable();
 
   for (final size in [const Size(360, 800), const Size(740, 400)]) {
     testWidgets('artwork tap and either swipe open lyrics at $size',
         (tester) async {
-      final engine = await mount(tester, size);
+      final engine = (await mount(tester, size)).engine;
       for (final swipe in [0.0, -90.0, 90.0]) {
         if (swipe == 0) {
           await tester.tap(artwork);
@@ -98,9 +172,37 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
+    testWidgets('a downward swipe returns to the previous page at $size',
+        (tester) async {
+      await mount(tester, size, reduceMotion: size.width > size.height);
+      final start = tester.getCenter(artwork);
+      expect(previousPage, findsNothing);
+      await tester.dragFrom(start, const Offset(0, 40));
+      await tester.dragFrom(start, const Offset(0, -115));
+      await tester.pumpAndSettle();
+      expect(playerScreen, findsOneWidget);
+
+      final cancelled = await tester.startGesture(start);
+      await cancelled.moveBy(const Offset(0, 112));
+      await cancelled.cancel();
+      await tester.pumpAndSettle();
+      expect(playerScreen, findsOneWidget);
+
+      final swipe = await tester.startGesture(start);
+      await swipe.moveBy(const Offset(0, 112));
+      expect(playerScreen, findsOneWidget);
+      await swipe.up();
+      await tester.pumpAndSettle();
+      expect(playerScreen, findsNothing);
+      expect(previousPage, findsOneWidget);
+      expect(lyricsPage, findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+
     testWidgets('volume requires a vertical drag from the right edge at $size',
         (tester) async {
-      final engine = await mount(tester, size);
+      final engine = (await mount(tester, size)).engine;
       final edge = Offset(size.width - 6, size.height / 2);
       expect(volumeSlider.hitTestable(), findsNothing);
       await tester.tapAt(edge);
@@ -126,9 +228,10 @@ void main() {
       expect(volumeSlider.hitTestable(), findsOneWidget);
       await gesture.up();
 
-      await tester.dragFrom(edge, const Offset(0, 60));
+      await tester.dragFrom(edge, const Offset(0, 90));
       await tester.pumpAndSettle();
-      expect(engine.volume, closeTo(0.6, 0.001));
+      expect(playerScreen, findsOneWidget);
+      expect(engine.volume, closeTo(0.45, 0.001));
       await tester.tapAt(tester.getCenter(volumeSlider));
       await tester.pumpAndSettle();
       expect(engine.volume, closeTo(0.5, 0.05));
@@ -138,5 +241,180 @@ void main() {
       expect(lyricsPage, findsNothing);
       await tester.pumpWidget(const SizedBox());
     });
+
+    testWidgets('info button opens the current local song at $size',
+        (tester) async {
+      const locale = Locale('zh');
+      final player = await mount(tester, size,
+          locale: locale, textScale: 1.8, reduceMotion: true);
+      final l10n = await AppLocalizations.delegate.load(locale);
+      final info = find.byTooltip(l10n.tooltipSongInfo);
+      final page = find.byType(SongInfoScreen);
+      expect(find.byIcon(Icons.offline_pin_rounded), findsNothing);
+      expect(find.byIcon(MingCute.information_line).hitTestable(), findsOne);
+      expect(tester.getSize(info).shortestSide, greaterThanOrEqualTo(48));
+
+      // Files saved by older versions can have a plugin-shaped ID.
+      final track = Track(
+        id: 'archive::new-song',
+        title: 'New recording',
+        artists: const [ArtistSummary(id: '', name: 'Test artist')],
+        album: const AlbumSummary(id: '', title: 'Test album', artists: []),
+        durationMs: BigInt.from(245000),
+        thumbnail: const Artwork(url: '', layout: ImageLayout.square),
+        isExplicit: false,
+      );
+      player.setCurrentTrack(track);
+      await tester.pumpAndSettle();
+
+      await tester.longPress(info);
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.tooltipSongInfo), findsOneWidget);
+      expect(find.text(l10n.tooltipAvailableOffline), findsNothing);
+      expect(page, findsNothing);
+
+      await tester.tap(info);
+      await tester.pumpAndSettle();
+      expect(tester.widget<SongInfoScreen>(page).song, same(track));
+      expect(find.text(l10n.tooltipSongInfo), findsOneWidget);
+      await tester.ensureVisible(find.text(l10n.localMusicTitle));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.localMusicTitle).hitTestable(), findsOneWidget);
+      expect(find.text('Test artist'), findsOneWidget);
+      expect(find.text('Test album'), findsOneWidget);
+      expect(find.text('4:05'), findsOneWidget);
+      expect(find.text(l10n.songInfoLabelPluginId), findsNothing);
+      expect(tester.takeException(), isNull);
+
+      final backLabel =
+          MaterialLocalizations.of(tester.element(page)).backButtonTooltip;
+      await tester.tap(find.byTooltip(backLabel));
+      await tester.pumpAndSettle();
+      expect(page, findsNothing);
+      expect(info.hitTestable(), findsOneWidget);
+      player.setCurrentTrack(trackNull);
+      await tester.pumpAndSettle();
+      expect(info, findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
   }
+
+  testWidgets('long-pressing the title copies just the full song name',
+      (tester) async {
+    final copies = recordClipboardWrites(tester);
+    final player = await mount(tester, const Size(375, 800));
+    const track = Track(
+      id: 'local::long-title',
+      title: 'A track with a title long enough to be elided on small screens',
+      artists: [ArtistSummary(id: '', name: 'Not part of the copied text')],
+      thumbnail: Artwork(url: '', layout: ImageLayout.square),
+      isExplicit: false,
+    );
+    player.setCurrentTrack(track);
+    await tester.pumpAndSettle();
+    final title = find.text(track.title).hitTestable();
+    await tester.tap(title);
+    expect(copies, isEmpty);
+    await tester.longPress(title);
+    await tester.pumpAndSettle();
+    expect(copies, [track.title]);
+    expect(find.text('Copied to clipboard').hitTestable(), findsOneWidget);
+    expect(player.lastSeek, isNull);
+    expect(playerScreen, findsOneWidget);
+    expect(lyricsPage, findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the top loop control cycles directly and lyrics has a glyph',
+      (tester) async {
+    final player = await mount(tester, const Size(375, 800), textScale: 1.6);
+    final repeat = find.byTooltip('Repeat off');
+    final timer = find.byTooltip('Sleep Timer');
+    expect(tester.getCenter(repeat).dx, closeTo(tester.getCenter(timer).dx, 1));
+    expect(tester.getCenter(repeat).dy, lessThan(tester.getCenter(timer).dy));
+    expect(find.byIcon(Icons.repeat_rounded), findsOneWidget);
+    expect(find.byTooltip('Audio Effects'), findsNothing);
+
+    var button = repeat;
+    for (final (mode, label, icon) in [
+      (LoopMode.all, 'Loop All', Icons.repeat_on_rounded),
+      (LoopMode.one, 'Loop One', Icons.repeat_one_rounded),
+      (LoopMode.off, 'Repeat off', Icons.repeat_rounded),
+    ]) {
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(player.loopMode.value, mode);
+      expect(find.byType(PopupMenuItem), findsNothing);
+      expect(find.byIcon(icon), findsOneWidget);
+      button = find.byTooltip(label);
+      expect(button.hitTestable(), findsOneWidget);
+    }
+
+    expect(find.text('\u8bcd'), findsOneWidget);
+    await tester.tap(find.byTooltip('Lyrics'));
+    await tester.pumpAndSettle();
+    expect(lyricsPage, findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the plus opens the playlist picker for the displayed song',
+      (tester) async {
+    final player = await mount(tester, const Size(375, 800));
+    final song = player.currentTrackInfo;
+    final plus = find.byTooltip('Add to Playlist');
+    final library =
+        tester.element(playerScreen).read<LibraryItemsCubit>() as _Library;
+    expect(find.byIcon(MingCute.add_line), findsOneWidget);
+    await tester.tap(plus);
+    await tester.pumpAndSettle();
+    expect(find.byType(AddToPlaylistScreen), findsOneWidget);
+    expect(find.text(song.title), findsOneWidget);
+
+    // The next track may start while the picker is open.
+    player.setCurrentTrack(trackNull);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Road Trip'));
+    await tester.pumpAndSettle();
+    expect(library.added, (song, 'Road Trip'));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('queue scrolling wins, and a swipe from the header folds it',
+      (tester) async {
+    await mount(tester, const Size(360, 700));
+    final header = find.text('Up Next');
+    final queue = find.byType(UpNextPanel);
+    final panel = tester.widget<UpNextPanel>(queue).controller!;
+    await tester.tap(header);
+    await tester.pumpAndSettle();
+    expect(panel.isExpanded, isTrue);
+
+    final list = find.descendant(
+      of: queue,
+      matching: find.byType(CustomScrollView),
+    );
+    final scroll = tester.widget<CustomScrollView>(list).controller!;
+    scroll.jumpTo(scroll.position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    final previousOffset = scroll.offset;
+    await tester.drag(list, const Offset(0, 96));
+    await tester.pumpAndSettle();
+    expect(scroll.offset, lessThan(previousOffset));
+    expect(panel.isExpanded, isTrue);
+    expect(playerScreen, findsOneWidget);
+
+    await tester.drag(header, const Offset(0, 112));
+    await tester.pumpAndSettle();
+    expect(panel.isExpanded, isFalse);
+    expect(playerScreen, findsOneWidget);
+    expect(previousPage, findsNothing);
+
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_down_rounded));
+    await tester.pumpAndSettle();
+    expect(playerScreen, findsNothing);
+    expect(previousPage, findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
 }

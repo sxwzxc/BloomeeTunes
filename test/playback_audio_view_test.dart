@@ -1,14 +1,18 @@
+import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
+import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
 import 'package:Bloomee/core/models/playback_audio_settings.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
+import 'package:Bloomee/screens/screen/home_views/setting_views/player_setting.dart';
 import 'package:Bloomee/screens/screen/player_views/playback_audio_view.dart';
-import 'package:Bloomee/services/bloomee_player.dart';
-import 'package:Bloomee/services/player/player_engine.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rxdart/rxdart.dart';
 
-class _Engine implements PlayerEngine {
+import 'support/player_test_fixture.dart';
+
+class _Engine extends TestPlayerEngine {
   final settings = BehaviorSubject.seeded(PlaybackAudioSettings.defaults);
   final availability = BehaviorSubject.seeded(true);
 
@@ -22,18 +26,26 @@ class _Engine implements PlayerEngine {
   @override
   Stream<bool> get audioEffectsAvailableStream => availability.stream;
   @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+  Future<void> closeStreams() async {
+    await Future.wait(
+        [super.closeStreams(), settings.close(), availability.close()]);
+  }
 }
 
-class _Player implements BloomeeMusicPlayer {
+class _Player extends TestMusicPlayer {
   final audioEngine = _Engine();
 
-  @override
-  PlayerEngine get engine => audioEngine;
+  _Player() {
+    engine = audioEngine;
+  }
 
   @override
   Future<void> setPlaybackAudioSettings(PlaybackAudioSettings settings) async =>
       audioEngine.settings.add(settings);
+}
+
+class _Settings extends Cubit<SettingsState> implements SettingsCubit {
+  _Settings() : super(SettingsInitial());
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -41,36 +53,47 @@ class _Player implements BloomeeMusicPlayer {
 
 void main() {
   for (final size in [const Size(375, 667), const Size(667, 375)]) {
-    testWidgets('audio sheet works at $size with large Chinese text',
+    testWidgets('audio settings work at $size with large Chinese text',
         (tester) async {
       final player = _Player();
+      final playerCubit = BloomeePlayerCubit(player);
+      final settingsCubit = _Settings();
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = size;
       addTearDown(tester.view.resetDevicePixelRatio);
       addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(player.audioEngine.settings.close);
-      addTearDown(player.audioEngine.availability.close);
-      await tester.pumpWidget(MaterialApp(
-        theme: AppTheme().defaultThemeData,
-        locale: const Locale('zh'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(
-            textScaler: const TextScaler.linear(1.6),
-            disableAnimations: true,
+      addTearDown(() async {
+        await settingsCubit.close();
+        await playerCubit.close();
+        await player.closeStreams();
+      });
+      await tester.pumpWidget(MultiBlocProvider(
+        providers: [
+          BlocProvider.value(value: playerCubit),
+          BlocProvider<SettingsCubit>.value(value: settingsCubit),
+        ],
+        child: MaterialApp(
+          theme: AppTheme().defaultThemeData,
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: const TextScaler.linear(1.6),
+              disableAnimations: true,
+            ),
+            child: child!,
           ),
-          child: child!,
+          home: const PlayerSettings(),
         ),
-        home: Scaffold(body: Builder(builder: (context) {
-          return TextButton(
-            onPressed: () => showPlaybackAudioControls(context, player),
-            child: const Text('Open'),
-          );
-        })),
       ));
-      await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
+      expect(find.byType(PlayerSettings), findsOneWidget);
+      final scrollable = find.byType(Scrollable).first;
+      await tester.scrollUntilVisible(
+          find.byType(PlaybackAudioSettingsSection), 80,
+          scrollable: scrollable);
+      expect(find.byType(BottomSheet), findsNothing);
 
       Future<void> tapChoice(String label) async {
         final choice = find.widgetWithText(ChoiceChip, label);
@@ -121,7 +144,10 @@ void main() {
       await tester.scrollUntilVisible(find.text('当前播放路径不支持 DSP 音效。'), 60);
       expect(find.text('当前播放路径不支持 DSP 音效。'), findsOneWidget);
       expect(find.widgetWithText(ChoiceChip, '耳机空间'), findsNothing);
-      await tester.tap(find.byTooltip('恢复默认音效'));
+      final reset = find.byTooltip('恢复默认音效').hitTestable();
+      await tester.scrollUntilVisible(reset, -80, scrollable: scrollable);
+      await tester.pumpAndSettle();
+      await tester.tap(reset);
       await tester.pumpAndSettle();
       expect(player.engine.playbackAudioSettings.speed, 1);
       expect(player.engine.playbackAudioSettings.surround,

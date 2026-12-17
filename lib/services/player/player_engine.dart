@@ -15,7 +15,17 @@ import 'playback_audio_filters.dart';
 
 enum EngineState { idle, loading, buffering, ready, completed, error }
 
-enum LoopMode { off, one, all }
+enum LoopMode {
+  off,
+  one,
+  all;
+
+  LoopMode get next => switch (this) {
+        off => all,
+        all => one,
+        one => off,
+      };
+}
 
 sealed class EngineResult {}
 

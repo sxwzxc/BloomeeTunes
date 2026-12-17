@@ -1,9 +1,24 @@
 import 'package:Bloomee/core/theme/app_theme.dart';
+import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 class SnackbarService {
   static final GlobalKey<ScaffoldMessengerState> messengerKey =
       GlobalKey<ScaffoldMessengerState>();
+
+  static Future<void> copyText(BuildContext context, String text) async {
+    if (text.trim().isEmpty) return;
+    try {
+      await Clipboard.setData(ClipboardData(text: text));
+    } on PlatformException catch (error) {
+      debugPrint('Could not write to clipboard: ${error.code}');
+      return;
+    }
+    if (context.mounted) {
+      showMessage(AppLocalizations.of(context)!.snackbarCopiedToClipboard);
+    }
+  }
 
   static void showMessage(
     String message, {

@@ -1,9 +1,12 @@
 import 'dart:async';
 
-import 'package:Bloomee/blocs/downloader/cubit/downloader_cubit.dart';
+import 'package:Bloomee/blocs/add_to_playlist/cubit/add_to_playlist_cubit.dart';
 import 'package:Bloomee/blocs/library/cubit/library_items_cubit.dart';
 import 'package:Bloomee/blocs/player_overlay/player_overlay_cubit.dart';
 import 'package:Bloomee/core/adapters/track_adapter.dart';
+import 'package:Bloomee/core/constants/route_paths.dart';
+import 'package:Bloomee/core/constants/sentinel_values.dart';
+import 'package:Bloomee/screens/screen/common_views/song_info_screen.dart';
 import 'package:Bloomee/screens/screen/home_views/timer_view.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/player_setting.dart';
 import 'package:Bloomee/screens/widgets/player_progress_bar.dart';
@@ -21,6 +24,7 @@ import 'package:audio_service/audio_service.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:icons_plus/icons_plus.dart';
 import 'package:Bloomee/services/player/player_engine.dart';
@@ -32,7 +36,6 @@ import 'package:Bloomee/utils/load_image.dart';
 import '../../blocs/media_player/bloomee_player_cubit.dart';
 import '../../blocs/mini_player/mini_player_cubit.dart';
 import 'player_views/fullscreen_lyrics_view.dart';
-import 'player_views/playback_audio_view.dart';
 
 void _openLyrics(BuildContext context) {
   if (ModalRoute.of(context)?.isCurrent == false) return;
@@ -49,9 +52,11 @@ class AudioPlayerView extends StatefulWidget {
 }
 
 class _AudioPlayerViewState extends State<AudioPlayerView> {
+  static const _dismissSwipeDistance = 64.0;
   final UpNextPanelController _upNextPanelController = UpNextPanelController();
   bool _desktopQueueOpen = true;
   late final PlayerOverlayCubit _overlayCubit;
+  Offset? _dismissSwipeOrigin;
 
   @override
   void initState() {
@@ -72,6 +77,21 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
     super.dispose();
   }
 
+  void _collapseOrHidePlayer() {
+    if (!_upNextPanelController.collapse()) _overlayCubit.hidePlayer();
+  }
+
+  void _onDismissSwipeEnd(DragEndDetails details) {
+    final origin = _dismissSwipeOrigin;
+    _dismissSwipeOrigin = null;
+    if (origin == null) return;
+
+    final offset = details.globalPosition - origin;
+    if (offset.dy >= _dismissSwipeDistance && offset.dy > offset.dx.abs()) {
+      _collapseOrHidePlayer();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -80,7 +100,7 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
     final isMobile = MediaQuery.sizeOf(context).width <= 800;
     final insets = MediaQuery.viewPaddingOf(context);
 
-    return Stack(
+    final player = Stack(
       fit: StackFit.expand,
       children: [
         Positioned.fill(
@@ -109,12 +129,9 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
             foregroundColor: Default_Theme.primaryColor1,
             centerTitle: true,
             leading: IconButton(
+              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
               icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 32),
-              onPressed: () {
-                if (!isMobile || !_upNextPanelController.collapse()) {
-                  context.read<PlayerOverlayCubit>().hidePlayer();
-                }
-              },
+              onPressed: _collapseOrHidePlayer,
             ),
             actions: [
               if (!isMobile)
@@ -293,6 +310,23 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
           ),
       ],
     );
+
+    return Listener(
+      // Flutter can end an accepted drag when the OS cancels its pointer.
+      onPointerCancel: (_) => _dismissSwipeOrigin = null,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        supportedDevices: const {PointerDeviceKind.touch},
+        dragStartBehavior: DragStartBehavior.down,
+        onVerticalDragStart: (details) {
+          _dismissSwipeOrigin = details.globalPosition;
+        },
+        onVerticalDragEnd: _onDismissSwipeEnd,
+        onVerticalDragCancel: () => _dismissSwipeOrigin = null,
+        child: player,
+      ),
+    );
   }
 }
 
@@ -440,26 +474,34 @@ class _SongInfoRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final player = context.read<BloomeePlayerCubit>().bloomeePlayer;
-    return Row(
-      children: [
-        Expanded(
-          child: StreamBuilder<MediaItem?>(
-            stream: player.mediaItem,
-            builder: (context, snapshot) {
-              final currentTrack = player.currentTrackInfo;
-              return Column(
+    return StreamBuilder<MediaItem?>(
+      stream: player.mediaItem,
+      initialData: player.mediaItem.valueOrNull,
+      builder: (context, _) {
+        final currentTrack = player.currentTrackInfo;
+        return Row(
+          children: [
+            Expanded(
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    currentTrack.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style:
-                        Default_Theme.secondoryTextStyle.merge(const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                      color: Default_Theme.primaryColor1,
-                    )),
+                  InkWell(
+                    onLongPress: isTrackNull(currentTrack)
+                        ? null
+                        : () => SnackbarService.copyText(
+                            context, currentTrack.title),
+                    child: Text(
+                      currentTrack.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Default_Theme.secondoryTextStyle.merge(
+                        const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w700,
+                          color: Default_Theme.primaryColor1,
+                        ),
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 4),
                   TrackMetadataLinks(
@@ -474,86 +516,33 @@ class _SongInfoRow extends StatelessWidget {
                     )),
                   ),
                 ],
-              );
-            },
-          ),
-        ),
-        const SizedBox(width: 8),
-        const _DownloadButton(),
-        const _LikeButton(),
-      ],
-    );
-  }
-}
-
-/// FIX M-05: Replaced FutureBuilder (re-queries DB on every stream event) with
-/// a StatefulWidget that caches the download state and only re-queries when the
-/// media item ID actually changes.
-class _DownloadButton extends StatefulWidget {
-  const _DownloadButton();
-
-  @override
-  State<_DownloadButton> createState() => _DownloadButtonState();
-}
-
-class _DownloadButtonState extends State<_DownloadButton> {
-  String? _lastTrackId;
-  bool _isDownloaded = false;
-  StreamSubscription? _mediaSub;
-
-  @override
-  void initState() {
-    super.initState();
-    final player = context.read<BloomeePlayerCubit>().bloomeePlayer;
-    _lastTrackId = player.mediaItem.valueOrNull?.id;
-    _mediaSub = player.mediaItem.listen((mi) {
-      if (mi?.id != _lastTrackId) {
-        _lastTrackId = mi?.id;
-        _queryDownloadState(mi);
-      }
-    });
-    // Query immediately for the current track.
-    _queryDownloadState(player.mediaItem.valueOrNull);
-  }
-
-  Future<void> _queryDownloadState(MediaItem? mi) async {
-    if (mi == null) {
-      if (mounted) setState(() => _isDownloaded = false);
-      return;
-    }
-    try {
-      final info = await context
-          .read<DownloaderCubit>()
-          .getDownloadInfo(mediaItemToTrack(mi));
-      if (mounted && _lastTrackId == mi.id) {
-        setState(() => _isDownloaded = info != null);
-      }
-    } catch (_) {
-      if (mounted && _lastTrackId == mi.id) {
-        setState(() => _isDownloaded = false);
-      }
-    }
-  }
-
-  @override
-  void dispose() {
-    _mediaSub?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (!_isDownloaded) return const SizedBox.shrink();
-    return Tooltip(
-      message: AppLocalizations.of(context)!.tooltipAvailableOffline,
-      child: IconButton(
-        iconSize: 25,
-        icon: Icon(
-          Icons.offline_pin_rounded,
-          color: Default_Theme.primaryColor1.withValues(alpha: 0.5),
-        ),
-        onPressed: () {},
-      ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            if (!isTrackNull(currentTrack))
+              IconButton(
+                tooltip: AppLocalizations.of(context)!.tooltipSongInfo,
+                icon: const Icon(MingCute.information_line),
+                color: Default_Theme.primaryColor1,
+                style: IconButton.styleFrom(
+                  minimumSize: const Size.square(48),
+                  visualDensity: VisualDensity.standard,
+                ),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => SongInfoScreen(
+                      song: currentTrack,
+                      localPlayback: true,
+                    ),
+                  ),
+                ),
+              )
+            else
+              const SizedBox.shrink(),
+            const _LikeButton(),
+          ],
+        );
+      },
     );
   }
 }
@@ -669,13 +658,14 @@ class _PlayerControlsRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _buildControlColumn(
-          top: IconButton(
+          top: _LoopControl(musicPlayer: musicPlayer),
+          bottom: IconButton(
+            tooltip: l10n.timerTitle,
             icon: const Icon(MingCute.alarm_1_line,
-                color: Default_Theme.primaryColor1, size: 28),
+                color: Default_Theme.primaryColor1, size: 24),
             onPressed: () => Navigator.push(
                 context, MaterialPageRoute(builder: (_) => const TimerView())),
           ),
-          bottom: const _LoopControl(),
         ),
         _buildControlColumn(
           top: IconButton(
@@ -684,19 +674,25 @@ class _PlayerControlsRow extends StatelessWidget {
             onPressed: musicPlayer.skipToPrevious,
           ),
           bottom: IconButton(
-            icon: const Icon(MingCute.align_center_line,
-                color: Default_Theme.primaryColor1, size: 24),
+            tooltip: l10n.lyricsTitle,
+            icon: const ExcludeSemantics(
+              child: Text(
+                '\u8bcd',
+                textScaler: TextScaler.noScaling,
+                style: TextStyle(
+                  color: Default_Theme.primaryColor1,
+                  fontSize: 24,
+                  fontWeight: FontWeight.w600,
+                  height: 1,
+                ),
+              ),
+            ),
             onPressed: () => _openLyrics(context),
           ),
         ),
         _buildControlColumn(
           top: const _PlayPauseButton(),
-          bottom: IconButton(
-            tooltip: l10n.audioEffectsTitle,
-            icon: const Icon(Icons.tune_rounded,
-                color: Default_Theme.primaryColor1, size: 24),
-            onPressed: () => showPlaybackAudioControls(context, musicPlayer),
-          ),
+          bottom: _AddToPlaylistControl(musicPlayer: musicPlayer),
         ),
         _buildControlColumn(
           top: IconButton(
@@ -705,6 +701,7 @@ class _PlayerControlsRow extends StatelessWidget {
             onPressed: musicPlayer.skipToNext,
           ),
           bottom: IconButton(
+            tooltip: l10n.playerSettingTitle,
             icon: const Icon(MingCute.settings_6_line,
                 color: Default_Theme.primaryColor1, size: 24),
             onPressed: () => Navigator.push(context,
@@ -721,40 +718,64 @@ class _PlayerControlsRow extends StatelessWidget {
 }
 
 class _LoopControl extends StatelessWidget {
-  const _LoopControl();
+  const _LoopControl({required this.musicPlayer});
+
+  final BloomeeMusicPlayer musicPlayer;
 
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<LoopMode>(
-      stream: context.read<BloomeePlayerCubit>().bloomeePlayer.loopMode,
+      stream: musicPlayer.loopMode,
+      initialData: musicPlayer.loopMode.value,
       builder: (context, snapshot) {
-        final loopMode = snapshot.data ?? LoopMode.off;
+        final loopMode = snapshot.requireData;
         final l10n = AppLocalizations.of(context)!;
-        return PopupMenuButton(
-          itemBuilder: (_) => [
-            PopupMenuItem(value: 0, child: Text(l10n.playerLoopOff)),
-            PopupMenuItem(value: 1, child: Text(l10n.playerLoopOne)),
-            PopupMenuItem(value: 2, child: Text(l10n.playerLoopAll)),
-          ],
-          child: Icon(
-            loopMode == LoopMode.off
-                ? MingCute.repeat_line
-                : loopMode == LoopMode.one
-                    ? MingCute.repeat_one_line
-                    : MingCute.repeat_fill,
+        final (icon, label) = switch (loopMode) {
+          LoopMode.off => (Icons.repeat_rounded, l10n.shortcutRepeatOff),
+          LoopMode.all => (Icons.repeat_on_rounded, l10n.playerLoopAll),
+          LoopMode.one => (Icons.repeat_one_rounded, l10n.playerLoopOne),
+        };
+        return IconButton(
+          tooltip: label,
+          icon: Icon(
+            icon,
             color: loopMode == LoopMode.off
                 ? Default_Theme.primaryColor1
                 : Default_Theme.accentColor1,
-            size: 24,
+            size: 28,
           ),
-          onSelected: (value) {
-            final player = context.read<BloomeePlayerCubit>().bloomeePlayer;
-            if (value == 0) player.setLoopMode(LoopMode.off);
-            if (value == 1) player.setLoopMode(LoopMode.one);
-            if (value == 2) player.setLoopMode(LoopMode.all);
-          },
+          onPressed: () =>
+              musicPlayer.setLoopMode(musicPlayer.loopMode.value.next),
         );
       },
+    );
+  }
+}
+
+class _AddToPlaylistControl extends StatelessWidget {
+  const _AddToPlaylistControl({required this.musicPlayer});
+
+  final BloomeeMusicPlayer musicPlayer;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return StreamBuilder<MediaItem?>(
+      stream: musicPlayer.mediaItem,
+      initialData: musicPlayer.mediaItem.valueOrNull,
+      builder: (context, _) => IconButton(
+        tooltip: l10n.menuAddToPlaylist,
+        color: Default_Theme.primaryColor1,
+        icon: const Icon(MingCute.add_line, size: 24),
+        onPressed: isTrackNull(musicPlayer.currentTrackInfo)
+            ? null
+            : () {
+                final track = musicPlayer.currentTrackInfo;
+                if (isTrackNull(track)) return;
+                context.read<AddToPlaylistCubit>().setTrack(track);
+                context.pushNamed(RoutePaths.addToPlaylistScreen);
+              },
+      ),
     );
   }
 }

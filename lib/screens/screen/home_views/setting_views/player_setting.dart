@@ -115,14 +115,6 @@ class PlayerSettings extends StatelessWidget {
                     ),
                   const SettingDivider(),
                   SettingNavTile(
-                    icon: Icons.tune_rounded,
-                    title: l10n.audioEffectsTitle,
-                    subtitle: l10n.audioEffectsSubtitle,
-                    onTap: () => showPlaybackAudioControls(context,
-                        context.read<BloomeePlayerCubit>().bloomeePlayer),
-                  ),
-                  const SettingDivider(),
-                  SettingNavTile(
                     icon: Icons.equalizer_rounded,
                     title: l10n.playerSettingEqualizer,
                     subtitle: state.eqEnabled
@@ -141,6 +133,10 @@ class PlayerSettings extends StatelessWidget {
                 ],
               ),
 
+              const SizedBox(height: 20),
+              PlaybackAudioSettingsSection(
+                player: context.read<BloomeePlayerCubit>().bloomeePlayer,
+              ),
               const SizedBox(height: 40),
             ],
           );
@@ -277,21 +273,34 @@ class _CrossfadeSliderState extends State<_CrossfadeSlider> {
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [0, 2, 4, 6, 8, 10, 12].map((v) {
-                final active = _localValue.toInt() == v;
-                return Text(
-                  v == 0 ? offLabel : '${v}s',
-                  style: TextStyle(
-                    color: active
-                        ? Default_Theme.accentColor2
-                        : Default_Theme.primaryColor2.withValues(alpha: 0.3),
-                    fontSize: 11,
-                    fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                  ).merge(Default_Theme.secondoryTextStyle),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final scaledFontSize =
+                    MediaQuery.textScalerOf(context).scale(11);
+                final ticks = constraints.maxWidth < scaledFontSize * 24
+                    ? const [0, 12]
+                    : const [0, 2, 4, 6, 8, 10, 12];
+                return Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: ticks.map((v) {
+                    final active = _localValue.toInt() == v;
+                    return Flexible(
+                      child: Text(
+                        v == 0 ? offLabel : '${v}s',
+                        style: TextStyle(
+                          color: active
+                              ? Default_Theme.accentColor2
+                              : Default_Theme.primaryColor2
+                                  .withValues(alpha: 0.3),
+                          fontSize: 11,
+                          fontWeight:
+                              active ? FontWeight.w700 : FontWeight.w500,
+                        ).merge(Default_Theme.secondoryTextStyle),
+                      ),
+                    );
+                  }).toList(),
                 );
-              }).toList(),
+              },
             ),
           ),
         ],

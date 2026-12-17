@@ -6,6 +6,7 @@ import 'package:Bloomee/core/adapters/track_adapter.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:audio_service/audio_service.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:icons_plus/icons_plus.dart';
@@ -204,6 +205,7 @@ class _UpNextPanelState extends State<UpNextPanel> {
             peekHeight: widget.peekHeight,
             isExpanded: _isExpanded,
             onHeaderTap: _toggleSheet,
+            onHeaderCollapse: _collapseSheet,
             scrollController: scrollController,
             playerCubit: _playerCubit,
           );
@@ -217,6 +219,7 @@ class _PanelContent extends StatelessWidget {
   final double peekHeight;
   final bool isExpanded;
   final VoidCallback onHeaderTap;
+  final VoidCallback onHeaderCollapse;
   final ScrollController scrollController;
   final BloomeePlayerCubit playerCubit;
 
@@ -224,6 +227,7 @@ class _PanelContent extends StatelessWidget {
     required this.peekHeight,
     required this.isExpanded,
     required this.onHeaderTap,
+    required this.onHeaderCollapse,
     required this.scrollController,
     required this.playerCubit,
   });
@@ -249,39 +253,94 @@ class _PanelContent extends StatelessWidget {
                   top: BorderSide(
                       color: Colors.white.withValues(alpha: 0.1), width: 0.5)),
             ),
-            child: Column(
-              children: [
-                GestureDetector(
-                  onTap: onHeaderTap,
-                  behavior: HitTestBehavior.opaque,
-                  child: SizedBox(
-                    height: peekHeight - 0.5,
-                    child: _CompactHeader(isExpanded: isExpanded),
-                  ),
-                ),
-                Expanded(
-                  child: RepaintBoundary(
-                    child: CustomScrollView(
-                      controller: scrollController,
-                      physics: const ClampingScrollPhysics(),
-                      slivers: [
-                        SliverToBoxAdapter(
-                            child: _QueueInfoRow(playerCubit: playerCubit)),
-                        _SongListSliver(
-                            playerCubit: playerCubit,
-                            scrollController: scrollController),
-                        SliverToBoxAdapter(
-                            child: SizedBox(
-                                height:
-                                    MediaQuery.paddingOf(context).bottom + 20)),
-                      ],
+            child: LayoutBuilder(builder: (context, constraints) {
+              final headerHeight =
+                  math.min(peekHeight - 0.5, constraints.maxHeight);
+              return Column(
+                children: [
+                  _QueueHeaderGesture(
+                    onTap: onHeaderTap,
+                    onCollapse: isExpanded ? onHeaderCollapse : null,
+                    child: Semantics(
+                      button: true,
+                      expanded: isExpanded,
+                      child: SizedBox(
+                        height: headerHeight,
+                        child: _CompactHeader(isExpanded: isExpanded),
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
+                  Expanded(
+                    child: RepaintBoundary(
+                      child: CustomScrollView(
+                        controller: scrollController,
+                        physics: const ClampingScrollPhysics(),
+                        slivers: [
+                          SliverToBoxAdapter(
+                              child: _QueueInfoRow(playerCubit: playerCubit)),
+                          _SongListSliver(
+                              playerCubit: playerCubit,
+                              scrollController: scrollController),
+                          SliverToBoxAdapter(
+                              child: SizedBox(
+                                  height: MediaQuery.paddingOf(context).bottom +
+                                      20)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            }),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _QueueHeaderGesture extends StatefulWidget {
+  const _QueueHeaderGesture({
+    required this.child,
+    this.onTap,
+    this.onCollapse,
+  });
+
+  final Widget child;
+  final VoidCallback? onTap;
+  final VoidCallback? onCollapse;
+
+  @override
+  State<_QueueHeaderGesture> createState() => _QueueHeaderGestureState();
+}
+
+class _QueueHeaderGestureState extends State<_QueueHeaderGesture> {
+  Offset? _origin;
+
+  void _onDragEnd(DragEndDetails details) {
+    final origin = _origin;
+    _origin = null;
+    if (origin == null) return;
+    final delta = details.globalPosition - origin;
+    if (delta.dy >= 40 && delta.dy > delta.dx.abs()) {
+      widget.onCollapse?.call();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final canCollapse = widget.onCollapse != null;
+    return Listener(
+      onPointerCancel: (_) => _origin = null,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        dragStartBehavior: DragStartBehavior.down,
+        onVerticalDragStart:
+            canCollapse ? (details) => _origin = details.globalPosition : null,
+        onVerticalDragEnd: canCollapse ? _onDragEnd : null,
+        onVerticalDragCancel: canCollapse ? () => _origin = null : null,
+        child: widget.child,
       ),
     );
   }
@@ -612,7 +671,7 @@ class _DesktopHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    return Padding(
+    final header = Padding(
       padding: const EdgeInsets.fromLTRB(20, 16, 10, 14),
       child: Row(
         children: [
@@ -669,6 +728,7 @@ class _DesktopHeader extends StatelessWidget {
         ],
       ),
     );
+    return _QueueHeaderGesture(onCollapse: onCollapse, child: header);
   }
 }
 

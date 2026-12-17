@@ -10,6 +10,7 @@ import 'package:Bloomee/screens/widgets/artwork_ambient_background.dart';
 import 'package:Bloomee/screens/widgets/player_progress_bar.dart';
 import 'package:Bloomee/screens/widgets/media_metadata_links.dart';
 import 'package:Bloomee/screens/widgets/play_pause_widget.dart';
+import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:Bloomee/screens/widgets/up_next_panel.dart';
 import 'package:Bloomee/screens/widgets/window_frame.dart';
 import 'package:Bloomee/utils/lyrics_timing.dart';
@@ -475,11 +476,16 @@ class _LyricsTrackHeader extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(track.id == 'Null' ? title : track.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Default_Theme.secondoryTextStyle
-                    .copyWith(fontSize: 17, fontWeight: FontWeight.w600)),
+            InkWell(
+              onLongPress: track.id == 'Null'
+                  ? null
+                  : () => SnackbarService.copyText(context, track.title),
+              child: Text(track.id == 'Null' ? title : track.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Default_Theme.secondoryTextStyle
+                      .copyWith(fontSize: 17, fontWeight: FontWeight.w600)),
+            ),
             TrackMetadataLinks(
                 track: track,
                 maxLines: 1,
@@ -577,12 +583,18 @@ class _PlainLyrics extends StatelessWidget {
         child: Scrollbar(
           child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 36),
-            child: SelectableText(text,
-                style: Default_Theme.secondoryTextStyle.copyWith(
-                    fontSize: desktop ? 25 : 21,
-                    height: 1.75,
-                    fontWeight: FontWeight.w500,
-                    color: Colors.white.withValues(alpha: 0.85))),
+            child: SelectionArea(
+              child: InkWell(
+                onLongPress: () =>
+                    SnackbarService.copyText(context, text.trim()),
+                child: Text(text,
+                    style: Default_Theme.secondoryTextStyle.copyWith(
+                        fontSize: desktop ? 25 : 21,
+                        height: 1.75,
+                        fontWeight: FontWeight.w500,
+                        color: Colors.white.withValues(alpha: 0.85))),
+              ),
+            ),
           ),
         ),
       ),
@@ -688,6 +700,18 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics> {
     if (mounted) _onPosition(position);
   }
 
+  Future<void> _copyLyrics() {
+    final lyrics = widget.state.lyrics;
+    final plain = lyrics.lyricsPlain.trim();
+    final text = plain.isNotEmpty
+        ? plain
+        : lyrics.parsedLyrics!.lyrics
+            .map((line) => line.text)
+            .join('\n')
+            .trim();
+    return SnackbarService.copyText(context, text);
+  }
+
   @override
   void dispose() {
     _positionSubscription?.cancel();
@@ -697,6 +721,7 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics> {
   @override
   Widget build(BuildContext context) {
     final lines = widget.state.lyrics.parsedLyrics!.lyrics;
+    final l10n = AppLocalizations.of(context)!;
     return LayoutBuilder(builder: (context, constraints) {
       final horizontal =
           ((constraints.maxWidth - 800) / 2).clamp(24.0, double.infinity);
@@ -730,10 +755,12 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics> {
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Semantics(
                     selected: active,
+                    onLongPressHint: l10n.tooltipCopyToClipboard,
                     child: Material(
                       color: Colors.transparent,
                       child: InkWell(
                         onTap: () => _seek(index),
+                        onLongPress: _copyLyrics,
                         borderRadius: BorderRadius.circular(10),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(

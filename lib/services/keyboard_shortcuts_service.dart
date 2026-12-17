@@ -278,19 +278,7 @@ class _KeyboardShortcutsHandlerState extends State<KeyboardShortcutsHandler> {
   }
 
   LoopMode _cycleLoopMode(BloomeeMusicPlayer player) {
-    final currentMode = player.loopMode.value;
-    LoopMode nextMode;
-    switch (currentMode) {
-      case LoopMode.off:
-        nextMode = LoopMode.all;
-        break;
-      case LoopMode.all:
-        nextMode = LoopMode.one;
-        break;
-      case LoopMode.one:
-        nextMode = LoopMode.off;
-        break;
-    }
+    final nextMode = player.loopMode.value.next;
     player.setLoopMode(nextMode);
     return nextMode;
   }
