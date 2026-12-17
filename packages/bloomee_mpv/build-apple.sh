@@ -47,9 +47,17 @@ text = text.replace(anchor, anchor + '\t\tDEVELOPER_DIR="${DEVELOPER_DIR}" \\\n'
 make.write_text(text)
 PY
 
-# Use macOS 10.15+ for both frameworks. The deployment floor already follows
-# the Runner target; mpv output remains AudioUnit/CoreAudio, not system DSP.
-(cd "$recipe" && make -j2 "build/intermediate/frameworks_${key}-audio-default")
+# Upstream's pkg-config 0.29.2 includes a GLib that fails to compile on
+# Xcode 27. Keep its expected tool path but use the runner's pkgconf binary.
+case "$(uname -m)" in
+  arm64) host=arm64 ;;
+  x86_64) host=amd64 ;;
+  *) exit 2 ;;
+esac
+pkgconfig="build/intermediate/pkg-config_macos-$host"
+mkdir -p "$recipe/$pkgconfig/bin"
+ln -s "$(command -v pkgconf)" "$recipe/$pkgconfig/bin/pkg-config"
+(cd "$recipe" && make -j2 -o "$pkgconfig" "build/intermediate/frameworks_${key}-audio-default")
 shopt -s nullglob
 frameworks=("$recipe/build/intermediate/frameworks_${key}-audio-default"/*.framework)
 (( ${#frameworks[@]} ))

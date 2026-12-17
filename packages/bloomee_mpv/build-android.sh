@@ -6,9 +6,9 @@ mkdir -p -- "${1:?Usage: build-android.sh BUILD_DIRECTORY ABI}"
 out=$(cd -- "$1" && pwd)
 abi=${2:?Missing ABI}
 case "$abi" in
-  arm64-v8a) arch=arm64; target=aarch64-linux-android; clang="$target"; md5=6f4af754ae94da8cbb24655fd66c07ed ;;
-  armeabi-v7a) arch=armv7l; target=armv7-linux-androideabi; clang=armv7a-linux-androideabi; md5=d8d1ba181d3d6ecb341e1e8d87506e17 ;;
-  x86_64) arch=x86_64; target=x86_64-linux-android; clang="$target"; md5=43ed7b0e6bdaa1a6ed2c1eee01f5e44a ;;
+  arm64-v8a) arch=arm64; target=aarch64-linux-android; clang="$target"; hash=0481a64b5e246774da22573d7a4e67f9fb3d89a68630864d8819d3ff3a08bb09 ;;
+  armeabi-v7a) arch=armv7l; target=armv7-linux-androideabi; clang=armv7a-linux-androideabi; hash=1bba852f5b7f0098c54ab8c3a945866d2b730b9e146b472a6ffaa80fc0dceae9 ;;
+  x86_64) arch=x86_64; target=x86_64-linux-android; clang="$target"; hash=ddffa0465e2dbb42d52937dae08516dbe07c534d489e9ea995f36a02d31a7106 ;;
   *) echo "Unsupported APK ABI: $abi" >&2; exit 2 ;;
 esac
 sdk=${ANDROID_HOME:?Set ANDROID_HOME}
@@ -24,7 +24,10 @@ ln -s "$sdk" "$recipe/sdk/android-sdk-linux"
 (
   cd "$recipe"
   bash include/download-deps.sh
-  bash patch.sh
+  for patch in "$recipe"/patches/{ffmpeg,mpv}/*.patch; do
+    dependency=$(basename "$(dirname "$patch")")
+    git -C "$recipe/deps/$dependency" apply "$patch"
+  done
 )
 
 RUSTFLAGS='-C panic=abort' cargo rustc --locked --release --lib --crate-type staticlib \
@@ -40,6 +43,6 @@ python3 "$here/verify_runtime.py" library "$library"
 jar="default-$abi.jar"
 curl -fsSL --retry 3 -o "$out/$jar" "$upstream/releases/download/v1.1.8/$jar"
 # The stock archive is used for its helper JNI libraries, not its libmpv.
-printf '%s  %s\n' "$md5" "$out/$jar" | md5sum -c
+printf '%s  %s\n' "$hash" "$out/$jar" | sha256sum -c
 mkdir -p "$out/runtime"
 python3 "$here/verify_runtime.py" replace-jar "$out/$jar" "$library" "$abi" "$out/runtime/$jar"

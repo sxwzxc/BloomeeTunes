@@ -13,7 +13,7 @@ import wave
 
 
 RATE = 48_000
-DSP = 'scaletempo2,bloomee-dsp=mix=85:room=70:surround=2:strength=60'
+DSP = 'bloomee-dsp=mix=85:room=70:surround=2:strength=60'
 
 
 class Event(c.Structure):
@@ -129,7 +129,13 @@ def verify(runtime):
 
         dry = mpv.render(impulse, work / 'dry.raw')
         wet = mpv.render(impulse, work / 'wet.raw', af=DSP)
-        assert len(dry) == len(wet) == len(pcm)
+        # Older ao_pcm versions can pad the last device block. Only accept
+        # trailing digital silence, never missing samples or a shifted impulse.
+        count = len(pcm)
+        for name, rendered in (('bypass', dry), ('processed', wet)):
+            assert len(rendered) >= count, (name, len(rendered), count)
+            assert not any(rendered[count:]), (name, 'nonzero padding', len(rendered))
+        dry, wet = dry[:count], wet[:count]
         assert sum(abs(x) for x in dry) == 0.5
         assert sum(x * x for x in wet[3_000:]) > 1e-5
         expected = direct_dsp(runtime / reference, dry)
@@ -140,8 +146,9 @@ def verify(runtime):
                                      for n in range(3 * len(pcm))))
         write_fixture(tone, tone_pcm)
         for speed in (0.75, 1.5):
-            adjusted = mpv.render(tone, work / f'speed-{speed}.raw', af=DSP, speed=speed)
-            assert abs(len(adjusted) / len(tone_pcm) - 1 / speed) < 0.07
+            adjusted = mpv.render(tone, work / f'speed-{speed}.raw',
+                                  af=f'scaletempo2,{DSP}', speed=speed)
+            assert abs(len(adjusted) / len(tone_pcm) - 1 / speed) < 0.07, (speed, len(adjusted))
             middle = adjusted[RATE:2 * RATE:2]
             crossings = sum(a <= 0 < b for a, b in zip(middle, middle[1:]))
             assert abs(crossings * 2 - 440) < 15, (speed, crossings)

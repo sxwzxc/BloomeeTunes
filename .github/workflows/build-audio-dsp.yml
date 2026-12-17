@@ -201,7 +201,7 @@ jobs:
         env:
           PLATFORM: ${{ matrix.platform }}
         run: |
-          brew install go meson ninja nasm coreutils
+          brew install go meson ninja nasm coreutils pkgconf
           bash packages/bloomee_mpv/build-apple.sh "$RUNNER_TEMP/bloomee-mpv" "$PLATFORM"
       - uses: subosito/flutter-action@v2
         with:

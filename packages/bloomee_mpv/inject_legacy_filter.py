@@ -53,7 +53,10 @@ def inject(source, archive, backend):
     else:
         raise SystemExit(f'Unknown mpv build system: {backend}')
 
-    version_file.write_text(f'{version}-bloomee-dsp1\n', encoding='ascii')
+    # These releases can derive VERSION from git rather than the VERSION file.
+    # Put the capability suffix on the actual public property in either case.
+    replace_once(source / 'common/version.c', '"mpv " VERSION;',
+                 '"mpv " VERSION "-bloomee-dsp1";')
 
 
 if __name__ == '__main__':
