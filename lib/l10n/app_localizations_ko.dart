@@ -33,52 +33,52 @@ class AppLocalizationsKo extends AppLocalizations {
   String get audioCathedral => '대성당';
 
   @override
-  String get audioRoomStandard => 'Standard Room';
+  String get audioRoomStandard => '표준 공간';
 
   @override
-  String get audioSmallHall1 => 'Small Hall 1';
+  String get audioSmallHall1 => '작은 홀 1';
 
   @override
-  String get audioSmallHall2 => 'Small Hall 2';
+  String get audioSmallHall2 => '작은 홀 2';
 
   @override
-  String get audioLargeHall => 'Large Hall';
+  String get audioLargeHall => '큰 홀';
 
   @override
-  String get audioSmallRoom => 'Small Room';
+  String get audioSmallRoom => '작은 방';
 
   @override
-  String get audioMediumRoom => 'Medium Room';
+  String get audioMediumRoom => '중간 방';
 
   @override
-  String get audioLargeRoom => 'Large Room';
+  String get audioLargeRoom => '큰 방';
 
   @override
-  String get audioPlateHigh => 'Bright Plate';
+  String get audioPlateHigh => '밝은 플레이트';
 
   @override
-  String get audioPlateLow => 'Dark Plate';
+  String get audioPlateLow => '어두운 플레이트';
 
   @override
-  String get audioLongReverb2 => 'Long Reverb 2';
+  String get audioLongReverb2 => '긴 리버브 2';
 
   @override
   String get audioReverbMix => '리버브 비율';
 
   @override
-  String get audioDynamicBass => 'Dynamic Bass';
+  String get audioDynamicBass => '다이내믹 베이스 강화';
 
   @override
-  String get audioBassMaxGain => 'Maximum Bass Gain';
+  String get audioBassMaxGain => '최대 베이스 게인';
 
   @override
-  String get audioCompressor => 'Dynamic Range Compression';
+  String get audioCompressor => '다이내믹 레인지 압축';
 
   @override
-  String get audioCompressionAmount => 'Compression Strength';
+  String get audioCompressionAmount => '압축 강도';
 
   @override
-  String get audioCompressionResponse => 'Response Time';
+  String get audioCompressionResponse => '응답 시간';
 
   @override
   String get audioRoomSize => '공간 크기';
@@ -99,7 +99,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get audioReset => '오디오 설정 초기화';
 
   @override
-  String get audioEffectsUnavailable => '이 오디오 소스에서는 리버브와 가상 서라운드를 사용할 수 없습니다.';
+  String get audioEffectsUnavailable => '현재 재생 경로에서는 DSP 효과를 사용할 수 없습니다.';
 
   @override
   String get audioApplyFailed => '오디오 설정을 적용하거나 저장할 수 없습니다.';

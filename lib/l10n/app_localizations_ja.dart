@@ -33,52 +33,52 @@ class AppLocalizationsJa extends AppLocalizations {
   String get audioCathedral => '大聖堂';
 
   @override
-  String get audioRoomStandard => 'Standard Room';
+  String get audioRoomStandard => '標準ルーム';
 
   @override
-  String get audioSmallHall1 => 'Small Hall 1';
+  String get audioSmallHall1 => '小ホール 1';
 
   @override
-  String get audioSmallHall2 => 'Small Hall 2';
+  String get audioSmallHall2 => '小ホール 2';
 
   @override
-  String get audioLargeHall => 'Large Hall';
+  String get audioLargeHall => '大ホール';
 
   @override
-  String get audioSmallRoom => 'Small Room';
+  String get audioSmallRoom => '小さな部屋';
 
   @override
-  String get audioMediumRoom => 'Medium Room';
+  String get audioMediumRoom => '中くらいの部屋';
 
   @override
-  String get audioLargeRoom => 'Large Room';
+  String get audioLargeRoom => '大きな部屋';
 
   @override
-  String get audioPlateHigh => 'Bright Plate';
+  String get audioPlateHigh => '明るいプレート';
 
   @override
-  String get audioPlateLow => 'Dark Plate';
+  String get audioPlateLow => '暗めのプレート';
 
   @override
-  String get audioLongReverb2 => 'Long Reverb 2';
+  String get audioLongReverb2 => 'ロングリバーブ 2';
 
   @override
   String get audioReverbMix => 'リバーブの割合';
 
   @override
-  String get audioDynamicBass => 'Dynamic Bass';
+  String get audioDynamicBass => 'ダイナミック低音強調';
 
   @override
-  String get audioBassMaxGain => 'Maximum Bass Gain';
+  String get audioBassMaxGain => '低音の最大ゲイン';
 
   @override
-  String get audioCompressor => 'Dynamic Range Compression';
+  String get audioCompressor => 'ダイナミックレンジ圧縮';
 
   @override
-  String get audioCompressionAmount => 'Compression Strength';
+  String get audioCompressionAmount => '圧縮の強さ';
 
   @override
-  String get audioCompressionResponse => 'Response Time';
+  String get audioCompressionResponse => '応答時間';
 
   @override
   String get audioRoomSize => '部屋の広さ';
@@ -99,7 +99,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get audioReset => 'オーディオ設定をリセット';
 
   @override
-  String get audioEffectsUnavailable => 'この音源ではリバーブとバーチャルサラウンドは使用できません。';
+  String get audioEffectsUnavailable => '現在の再生経路では DSP エフェクトを利用できません。';
 
   @override
   String get audioApplyFailed => 'オーディオ設定を適用または保存できませんでした。';

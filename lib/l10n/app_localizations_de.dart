@@ -34,52 +34,52 @@ class AppLocalizationsDe extends AppLocalizations {
   String get audioCathedral => 'Kathedrale';
 
   @override
-  String get audioRoomStandard => 'Standard Room';
+  String get audioRoomStandard => 'Standardraum';
 
   @override
-  String get audioSmallHall1 => 'Small Hall 1';
+  String get audioSmallHall1 => 'Kleiner Saal 1';
 
   @override
-  String get audioSmallHall2 => 'Small Hall 2';
+  String get audioSmallHall2 => 'Kleiner Saal 2';
 
   @override
-  String get audioLargeHall => 'Large Hall';
+  String get audioLargeHall => 'Großer Saal';
 
   @override
-  String get audioSmallRoom => 'Small Room';
+  String get audioSmallRoom => 'Kleiner Raum';
 
   @override
-  String get audioMediumRoom => 'Medium Room';
+  String get audioMediumRoom => 'Mittlerer Raum';
 
   @override
-  String get audioLargeRoom => 'Large Room';
+  String get audioLargeRoom => 'Großer Raum';
 
   @override
-  String get audioPlateHigh => 'Bright Plate';
+  String get audioPlateHigh => 'Heller Plattenhall';
 
   @override
-  String get audioPlateLow => 'Dark Plate';
+  String get audioPlateLow => 'Dunkler Plattenhall';
 
   @override
-  String get audioLongReverb2 => 'Long Reverb 2';
+  String get audioLongReverb2 => 'Langer Hall 2';
 
   @override
   String get audioReverbMix => 'Hallanteil';
 
   @override
-  String get audioDynamicBass => 'Dynamic Bass';
+  String get audioDynamicBass => 'Dynamische Bassanhebung';
 
   @override
-  String get audioBassMaxGain => 'Maximum Bass Gain';
+  String get audioBassMaxGain => 'Maximale Bassanhebung';
 
   @override
-  String get audioCompressor => 'Dynamic Range Compression';
+  String get audioCompressor => 'Dynamikkompression';
 
   @override
-  String get audioCompressionAmount => 'Compression Strength';
+  String get audioCompressionAmount => 'Kompressionsstärke';
 
   @override
-  String get audioCompressionResponse => 'Response Time';
+  String get audioCompressionResponse => 'Reaktionszeit';
 
   @override
   String get audioRoomSize => 'Raumgröße';
@@ -101,7 +101,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get audioEffectsUnavailable =>
-      'Hall und virtueller Raumklang sind für diese Audioquelle nicht verfügbar.';
+      'DSP-Effekte sind für den aktuellen Wiedergabepfad nicht verfügbar.';
 
   @override
   String get audioApplyFailed =>

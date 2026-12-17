@@ -34,52 +34,52 @@ class AppLocalizationsTr extends AppLocalizations {
   String get audioCathedral => 'Katedral';
 
   @override
-  String get audioRoomStandard => 'Standard Room';
+  String get audioRoomStandard => 'Standart oda';
 
   @override
-  String get audioSmallHall1 => 'Small Hall 1';
+  String get audioSmallHall1 => 'Küçük salon 1';
 
   @override
-  String get audioSmallHall2 => 'Small Hall 2';
+  String get audioSmallHall2 => 'Küçük salon 2';
 
   @override
-  String get audioLargeHall => 'Large Hall';
+  String get audioLargeHall => 'Büyük salon';
 
   @override
-  String get audioSmallRoom => 'Small Room';
+  String get audioSmallRoom => 'Küçük oda';
 
   @override
-  String get audioMediumRoom => 'Medium Room';
+  String get audioMediumRoom => 'Orta boy oda';
 
   @override
-  String get audioLargeRoom => 'Large Room';
+  String get audioLargeRoom => 'Büyük oda';
 
   @override
-  String get audioPlateHigh => 'Bright Plate';
+  String get audioPlateHigh => 'Parlak plaka';
 
   @override
-  String get audioPlateLow => 'Dark Plate';
+  String get audioPlateLow => 'Koyu plaka';
 
   @override
-  String get audioLongReverb2 => 'Long Reverb 2';
+  String get audioLongReverb2 => 'Uzun yankı 2';
 
   @override
   String get audioReverbMix => 'Yankı Oranı';
 
   @override
-  String get audioDynamicBass => 'Dynamic Bass';
+  String get audioDynamicBass => 'Dinamik bas güçlendirme';
 
   @override
-  String get audioBassMaxGain => 'Maximum Bass Gain';
+  String get audioBassMaxGain => 'Maksimum bas kazancı';
 
   @override
-  String get audioCompressor => 'Dynamic Range Compression';
+  String get audioCompressor => 'Dinamik aralık sıkıştırma';
 
   @override
-  String get audioCompressionAmount => 'Compression Strength';
+  String get audioCompressionAmount => 'Sıkıştırma gücü';
 
   @override
-  String get audioCompressionResponse => 'Response Time';
+  String get audioCompressionResponse => 'Tepki süresi';
 
   @override
   String get audioRoomSize => 'Oda Boyutu';
@@ -101,7 +101,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get audioEffectsUnavailable =>
-      'Bu ses kaynağı için yankı ve sanal çevresel ses kullanılamaz.';
+      'Geçerli oynatma yolunda DSP efektleri kullanılamıyor.';
 
   @override
   String get audioApplyFailed =>

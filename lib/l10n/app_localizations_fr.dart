@@ -34,52 +34,52 @@ class AppLocalizationsFr extends AppLocalizations {
   String get audioCathedral => 'Cathédrale';
 
   @override
-  String get audioRoomStandard => 'Standard Room';
+  String get audioRoomStandard => 'Pièce standard';
 
   @override
-  String get audioSmallHall1 => 'Small Hall 1';
+  String get audioSmallHall1 => 'Petite salle 1';
 
   @override
-  String get audioSmallHall2 => 'Small Hall 2';
+  String get audioSmallHall2 => 'Petite salle 2';
 
   @override
-  String get audioLargeHall => 'Large Hall';
+  String get audioLargeHall => 'Grande salle';
 
   @override
-  String get audioSmallRoom => 'Small Room';
+  String get audioSmallRoom => 'Petite pièce';
 
   @override
-  String get audioMediumRoom => 'Medium Room';
+  String get audioMediumRoom => 'Pièce moyenne';
 
   @override
-  String get audioLargeRoom => 'Large Room';
+  String get audioLargeRoom => 'Grande pièce';
 
   @override
-  String get audioPlateHigh => 'Bright Plate';
+  String get audioPlateHigh => 'Plaque brillante';
 
   @override
-  String get audioPlateLow => 'Dark Plate';
+  String get audioPlateLow => 'Plaque sombre';
 
   @override
-  String get audioLongReverb2 => 'Long Reverb 2';
+  String get audioLongReverb2 => 'Réverbération longue 2';
 
   @override
   String get audioReverbMix => 'Dosage de la réverbération';
 
   @override
-  String get audioDynamicBass => 'Dynamic Bass';
+  String get audioDynamicBass => 'Renforcement dynamique des graves';
 
   @override
-  String get audioBassMaxGain => 'Maximum Bass Gain';
+  String get audioBassMaxGain => 'Gain maximal des graves';
 
   @override
-  String get audioCompressor => 'Dynamic Range Compression';
+  String get audioCompressor => 'Compression de la dynamique';
 
   @override
-  String get audioCompressionAmount => 'Compression Strength';
+  String get audioCompressionAmount => 'Intensité de compression';
 
   @override
-  String get audioCompressionResponse => 'Response Time';
+  String get audioCompressionResponse => 'Temps de réponse';
 
   @override
   String get audioRoomSize => 'Taille de la pièce';
@@ -101,7 +101,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get audioEffectsUnavailable =>
-      'La réverbération et le son surround virtuel ne sont pas disponibles pour cette source audio.';
+      'Les effets DSP sont indisponibles sur le chemin de lecture actuel.';
 
   @override
   String get audioApplyFailed =>

@@ -33,52 +33,52 @@ class AppLocalizationsHi extends AppLocalizations {
   String get audioCathedral => 'गिरजाघर';
 
   @override
-  String get audioRoomStandard => 'Standard Room';
+  String get audioRoomStandard => 'मानक कक्ष';
 
   @override
-  String get audioSmallHall1 => 'Small Hall 1';
+  String get audioSmallHall1 => 'छोटा हॉल 1';
 
   @override
-  String get audioSmallHall2 => 'Small Hall 2';
+  String get audioSmallHall2 => 'छोटा हॉल 2';
 
   @override
-  String get audioLargeHall => 'Large Hall';
+  String get audioLargeHall => 'बड़ा हॉल';
 
   @override
-  String get audioSmallRoom => 'Small Room';
+  String get audioSmallRoom => 'छोटा कमरा';
 
   @override
-  String get audioMediumRoom => 'Medium Room';
+  String get audioMediumRoom => 'मध्यम कमरा';
 
   @override
-  String get audioLargeRoom => 'Large Room';
+  String get audioLargeRoom => 'बड़ा कमरा';
 
   @override
-  String get audioPlateHigh => 'Bright Plate';
+  String get audioPlateHigh => 'चमकीली प्लेट';
 
   @override
-  String get audioPlateLow => 'Dark Plate';
+  String get audioPlateLow => 'गहरी प्लेट';
 
   @override
-  String get audioLongReverb2 => 'Long Reverb 2';
+  String get audioLongReverb2 => 'लंबा रिवर्ब 2';
 
   @override
   String get audioReverbMix => 'रिवर्ब मिश्रण';
 
   @override
-  String get audioDynamicBass => 'Dynamic Bass';
+  String get audioDynamicBass => 'डायनामिक बास बूस्ट';
 
   @override
-  String get audioBassMaxGain => 'Maximum Bass Gain';
+  String get audioBassMaxGain => 'अधिकतम बास गेन';
 
   @override
-  String get audioCompressor => 'Dynamic Range Compression';
+  String get audioCompressor => 'डायनामिक रेंज कम्प्रेशन';
 
   @override
-  String get audioCompressionAmount => 'Compression Strength';
+  String get audioCompressionAmount => 'कम्प्रेशन की तीव्रता';
 
   @override
-  String get audioCompressionResponse => 'Response Time';
+  String get audioCompressionResponse => 'प्रतिक्रिया समय';
 
   @override
   String get audioRoomSize => 'कमरे का आकार';
@@ -100,7 +100,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get audioEffectsUnavailable =>
-      'इस ऑडियो स्रोत के लिए रिवर्ब और वर्चुअल सराउंड उपलब्ध नहीं हैं।';
+      'मौजूदा प्लेबैक पथ पर DSP इफ़ेक्ट उपलब्ध नहीं हैं।';
 
   @override
   String get audioApplyFailed => 'ऑडियो सेटिंग लागू या सेव नहीं हो सकीं।';
