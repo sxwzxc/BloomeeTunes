@@ -1198,6 +1198,8 @@
   "hapticsStatusUnavailable": "Bu cihazda titreşim motoru algılanmadı.",
   "hapticsStatusNoBeats": "Bu parçada belirgin ritim algılanmadı.",
   "hapticsMonitorTitle": "Titreşim monitörü",
+  "hapticsMonitorFreeze": "Grafikleri dondur",
+  "hapticsMonitorResume": "Canlı grafikleri sürdür",
   "hapticsMonitorWaveform": "Titreşim sinyalinin dalga biçimi",
   "hapticsMonitorSpectrum": "Ses spektrumu",
   "hapticsMonitorSpectrogram": "Spektrogram",

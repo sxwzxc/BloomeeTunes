@@ -1198,6 +1198,8 @@
   "hapticsStatusUnavailable": "Aucun moteur de vibration détecté sur cet appareil.",
   "hapticsStatusNoBeats": "Aucun battement marqué détecté sur ce morceau.",
   "hapticsMonitorTitle": "Moniteur haptique",
+  "hapticsMonitorFreeze": "Figer les graphiques",
+  "hapticsMonitorResume": "Reprendre les graphiques en direct",
   "hapticsMonitorWaveform": "Forme d’onde du signal haptique",
   "hapticsMonitorSpectrum": "Spectre audio",
   "hapticsMonitorSpectrogram": "Spectrogramme",

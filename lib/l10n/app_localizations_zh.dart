@@ -2412,6 +2412,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get hapticsMonitorTitle => '震动心电图';
 
   @override
+  String get hapticsMonitorFreeze => '冻结图表';
+
+  @override
+  String get hapticsMonitorResume => '恢复实时图表';
+
+  @override
   String get hapticsMonitorWaveform => '震动驱动波形';
 
   @override

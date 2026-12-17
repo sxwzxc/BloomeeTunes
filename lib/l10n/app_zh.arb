@@ -1198,6 +1198,8 @@
   "hapticsStatusUnavailable": "当前设备未检测到震动马达。",
   "hapticsStatusNoBeats": "当前曲目未检测到明显节拍。",
   "hapticsMonitorTitle": "震动心电图",
+  "hapticsMonitorFreeze": "冻结图表",
+  "hapticsMonitorResume": "恢复实时图表",
   "hapticsMonitorWaveform": "震动驱动波形",
   "hapticsMonitorSpectrum": "音频频谱",
   "hapticsMonitorSpectrogram": "频谱热图",

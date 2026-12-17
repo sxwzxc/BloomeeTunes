@@ -79,7 +79,12 @@ class MusicHapticsController private constructor(context: Context) {
             "available" -> result.success(vibrator.available)
             "capabilities" -> result.success(vibrator.capabilities.toMap())
             "status" -> result.success(buildStatusMap())
-            "telemetry" -> readTelemetry(call.argument<Number>("position")?.toLong() ?: 0L, result)
+            "telemetry" -> readTelemetry(
+                call.argument<Number>("position")?.toLong() ?: 0L,
+                call.argument<Number>("timelineStartMs")?.toLong(),
+                call.argument<Number>("timelineRevision")?.toLong(),
+                result,
+            )
             "configure" -> {
                 val map = call.arguments as? Map<*, *>
                 applyConfiguration(map)
@@ -461,7 +466,7 @@ class MusicHapticsController private constructor(context: Context) {
         )
     }
 
-    private fun readTelemetry(fallbackPositionMs: Long, result: MethodChannel.Result) {
+    private fun readTelemetry(fallbackPositionMs: Long, knownStart: Long?, knownRevision: Long?, result: MethodChannel.Result) {
         val analysis: TrackHapticsAnalysis
         val profile: VibrationProfile
         val generation: Long
@@ -494,7 +499,7 @@ class MusicHapticsController private constructor(context: Context) {
                     telemetryInput = analysis to profile
                     telemetryRevision++
                 }
-                checkNotNull(telemetry).frame(position, rate, telemetryRevision)
+                checkNotNull(telemetry).frame(position, rate, telemetryRevision, knownStart, knownRevision)
             }.getOrElse { mapOf("state" to STATE_ERROR) }
             val stillCurrent = synchronized(stateLock) {
                 generation == analysisGeneration.get() && profile == vibrationProfile

@@ -1259,6 +1259,8 @@
   "hapticsStatusUnavailable": "No vibration motor detected on this device.",
   "hapticsStatusNoBeats": "No prominent beats detected in this track.",
   "hapticsMonitorTitle": "Haptic Monitor",
+  "hapticsMonitorFreeze": "Freeze charts",
+  "hapticsMonitorResume": "Resume live charts",
   "hapticsMonitorWaveform": "Haptic drive waveform",
   "hapticsMonitorSpectrum": "Audio spectrum",
   "hapticsMonitorSpectrogram": "Spectrogram",

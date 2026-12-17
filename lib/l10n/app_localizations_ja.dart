@@ -2429,6 +2429,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get hapticsMonitorTitle => 'ハプティクスモニター';
 
   @override
+  String get hapticsMonitorFreeze => 'グラフを停止';
+
+  @override
+  String get hapticsMonitorResume => 'リアルタイム表示を再開';
+
+  @override
   String get hapticsMonitorWaveform => '振動の駆動波形';
 
   @override

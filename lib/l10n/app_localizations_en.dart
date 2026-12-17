@@ -2566,6 +2566,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hapticsMonitorTitle => 'Haptic Monitor';
 
   @override
+  String get hapticsMonitorFreeze => 'Freeze charts';
+
+  @override
+  String get hapticsMonitorResume => 'Resume live charts';
+
+  @override
   String get hapticsMonitorWaveform => 'Haptic drive waveform';
 
   @override

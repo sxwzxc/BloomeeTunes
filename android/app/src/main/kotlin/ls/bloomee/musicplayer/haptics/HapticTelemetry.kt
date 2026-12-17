@@ -69,7 +69,8 @@ internal class HapticTelemetry(analysis: TrackHapticsAnalysis, profile: Vibratio
     private var waveform = ByteArray(0)
     private var spectrumWindow = ByteArray(0)
 
-    fun frame(positionMs: Long, rate: Double, revision: Long): Map<String, Any> {
+    fun frame(positionMs: Long, rate: Double, revision: Long,
+              knownStart: Long? = null, knownRevision: Long? = null): Map<String, Any> {
         val startMs = positionMs / CHUNK_MS * CHUNK_MS - HISTORY_MS - LOOK_BEHIND_MS
         if (startMs != timelineStartMs) {
             waveform = ByteArray(WAVE_SAMPLES) { index ->
@@ -79,19 +80,19 @@ internal class HapticTelemetry(analysis: TrackHapticsAnalysis, profile: Vibratio
             spectrumWindow = spectrum.window(startMs, SPECTRUM_COLUMNS, SPECTRUM_STEP_MS)
             timelineStartMs = startMs
         }
-        return mapOf(
+        val frame = mapOf<String, Any>(
             "state" to "ready",
             "drive" to (sampler.sampleAt(positionMs).amplitude * 100f).roundToInt(),
             "positionMs" to positionMs,
             "rate" to rate,
             "timelineStartMs" to timelineStartMs,
             "timelineRevision" to revision,
-            "waveform" to waveform,
-            "spectrum" to spectrumWindow,
             "bands" to TrackSpectrum.BANDS,
             "minHz" to TrackSpectrum.MIN_HZ,
             "maxHz" to spectrum.maxHz,
         )
+        return if (knownStart == timelineStartMs && knownRevision == revision) frame
+            else frame + mapOf("waveform" to waveform, "spectrum" to spectrumWindow)
     }
 
     private companion object {

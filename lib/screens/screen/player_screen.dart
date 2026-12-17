@@ -734,8 +734,9 @@ class _HapticMonitorControl extends StatelessWidget {
           color: Default_Theme.primaryColor1, size: 24),
       onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => HapticMonitorView(
-          readFrame: () =>
-              MusicHaptics.readMonitor(musicPlayer.engine.position),
+          readFrame: (known) => MusicHaptics.readMonitor(
+              musicPlayer.engine.position,
+              knownTimeline: known),
         ),
       )),
     );

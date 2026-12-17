@@ -2528,6 +2528,12 @@ class AppLocalizationsTr extends AppLocalizations {
   String get hapticsMonitorTitle => 'Titreşim monitörü';
 
   @override
+  String get hapticsMonitorFreeze => 'Grafikleri dondur';
+
+  @override
+  String get hapticsMonitorResume => 'Canlı grafikleri sürdür';
+
+  @override
   String get hapticsMonitorWaveform => 'Titreşim sinyalinin dalga biçimi';
 
   @override

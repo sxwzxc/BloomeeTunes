@@ -2616,6 +2616,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get hapticsMonitorTitle => 'Moniteur haptique';
 
   @override
+  String get hapticsMonitorFreeze => 'Figer les graphiques';
+
+  @override
+  String get hapticsMonitorResume => 'Reprendre les graphiques en direct';
+
+  @override
   String get hapticsMonitorWaveform => 'Forme d’onde du signal haptique';
 
   @override

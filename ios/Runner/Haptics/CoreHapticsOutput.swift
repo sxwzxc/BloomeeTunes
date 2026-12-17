@@ -151,6 +151,14 @@ final class IOSMusicHaptics {
     func estimate(_ now: TimeInterval) -> Double { position + (now - at) * 1000 * rate }
   }
 
+  private struct MonitorChunk {
+    let start: Int64
+    let revision: Int
+    let wave: Data
+    let spectrum: Data
+    let maxHz: UInt32
+  }
+
   private let output = CoreHapticsOutput()
   private let library: IOSMusicLibrary
   private let work = DispatchQueue(label: "ls.bloomee.haptic_analysis", qos: .utility)
@@ -172,6 +180,7 @@ final class IOSMusicHaptics {
   private var scheduledThrough: UInt32?
   private var outputGeneration = 0
   private var revision = 0
+  private var monitorChunk: MonitorChunk?
   private var previewUntil: TimeInterval = 0
   private var buffer = [BHEvent](repeating: BHEvent(), count: 192)
 
@@ -224,7 +233,7 @@ final class IOSMusicHaptics {
       value["isMelody"] = profile.melody != 0
       result(value)
       return
-    case "telemetry": result(telemetry()); return
+    case "telemetry": result(telemetry(args)); return
     case "configure":
       let newBand = HapticBand(args)
       if newBand != band {
@@ -471,21 +480,37 @@ final class IOSMusicHaptics {
     } catch { output.deactivate() }
   }
 
-  private func telemetry() -> [String: Any] {
+  private func telemetry(_ args: [String: Any]) -> [String: Any] {
     guard output.available else { return ["state": "unavailable"] }
     guard enabled else { return ["state": "disabled"] }
-    guard foreground, let score, let clock else { return ["state": state == "ready" ? "idle" : state] }
+    guard foreground, let score else { return ["state": state == "ready" ? "idle" : state] }
     let now = ProcessInfo.processInfo.systemUptime
-    guard now - clock.at <= 0.45 else { return ["state": "idle"] }
-    let position = UInt32(max(0, min(10_000_000, clock.estimate(now))))
+    let liveClock: Clock? = clock.flatMap { now - $0.at <= 0.45 ? $0 : nil }
+    let fallback = (args["position"] as? NSNumber)?.doubleValue ?? 0
+    let position = UInt32(max(0, min(10_000_000, liveClock?.estimate(now) ?? fallback)))
     let start = Int64(position / 600) * 600 - 4600
-    var spectrum = [UInt8](repeating: 0, count: 24 * 146)
-    var wave = [UInt8](repeating: 0, count: 365)
-    var maxHz: UInt32 = 8000
-    let drive = bh_telemetry(score.raw, profile, position, start, &wave, 365, &spectrum, 146, &maxHz)
-    return ["state": "ready", "drive": drive, "positionMs": position, "rate": clock.rate,
-            "waveform": FlutterStandardTypedData(bytes: Data(wave)),
-            "spectrum": FlutterStandardTypedData(bytes: Data(spectrum)),
-            "bands": 24, "minHz": 30, "maxHz": maxHz, "timelineStartMs": start, "timelineRevision": revision]
+    let chunk: MonitorChunk
+    if let cached = monitorChunk, cached.start == start, cached.revision == revision {
+      chunk = cached
+    } else {
+      var spectrum = [UInt8](repeating: 0, count: 24 * 146)
+      var wave = [UInt8](repeating: 0, count: 365)
+      var maxHz: UInt32 = 8000
+      _ = bh_telemetry(score.raw, profile, position, start, &wave, 365, &spectrum, 146, &maxHz)
+      chunk = MonitorChunk(start: start, revision: revision, wave: Data(wave),
+                           spectrum: Data(spectrum), maxHz: maxHz)
+      monitorChunk = chunk
+    }
+    let index = Int((Int64(position) - start) / 20)
+    let drive = chunk.wave.indices.contains(index) ? Int(chunk.wave[index]) * 100 / 255 : 0
+    var frame: [String: Any] = ["state": "ready", "drive": drive, "positionMs": position,
+                               "rate": liveClock?.rate ?? 0, "bands": 24, "minHz": 30,
+                               "maxHz": chunk.maxHz, "timelineStartMs": start, "timelineRevision": revision]
+    if (args["timelineStartMs"] as? NSNumber)?.int64Value != start ||
+       (args["timelineRevision"] as? NSNumber)?.intValue != revision {
+      frame["waveform"] = FlutterStandardTypedData(bytes: chunk.wave)
+      frame["spectrum"] = FlutterStandardTypedData(bytes: chunk.spectrum)
+    }
+    return frame
   }
 }

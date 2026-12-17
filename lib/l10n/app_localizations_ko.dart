@@ -2430,6 +2430,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get hapticsMonitorTitle => '햅틱 모니터';
 
   @override
+  String get hapticsMonitorFreeze => '차트 일시 정지';
+
+  @override
+  String get hapticsMonitorResume => '실시간 차트 다시 시작';
+
+  @override
   String get hapticsMonitorWaveform => '진동 구동 파형';
 
   @override

@@ -2578,6 +2578,12 @@ class AppLocalizationsHi extends AppLocalizations {
   String get hapticsMonitorTitle => 'हैप्टिक मॉनिटर';
 
   @override
+  String get hapticsMonitorFreeze => 'चार्ट रोकें';
+
+  @override
+  String get hapticsMonitorResume => 'लाइव चार्ट फिर शुरू करें';
+
+  @override
   String get hapticsMonitorWaveform => 'कंपन सिग्नल की तरंग';
 
   @override

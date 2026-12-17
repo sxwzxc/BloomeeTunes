@@ -10,12 +10,25 @@ import javax.sound.sampled.AudioSystem
 fun main(args: Array<String>) {
     if (args.isEmpty()) {
         checkRustMelodyDrive()
+        checkTelemetryPayloadReuse()
     } else {
         val directory = File(args.single())
         checkRustReaccentWaveform(directory)
         checkRustCrispWaveform(directory)
         compare(directory)
     }
+}
+
+private fun checkTelemetryPayloadReuse() {
+    val telemetry = HapticTelemetry(TrackHapticsAnalysis(), VibrationProfile(enabled = true))
+    val first = telemetry.frame(100, 1.0, 1)
+    val start = first.getValue("timelineStartMs") as Long
+    check(first.containsKey("waveform") && first.containsKey("spectrum"))
+    val follow = telemetry.frame(150, 1.0, 1, start, 1)
+    check(follow["positionMs"] == 150L && !follow.containsKey("waveform") && !follow.containsKey("spectrum"))
+    check(telemetry.frame(650, 1.0, 1, start, 1).containsKey("waveform"))
+    check(telemetry.frame(150, 1.0, 2, start, 1).containsKey("spectrum"))
+    println("Haptic telemetry skips unchanged timeline data and resends after a window or revision change")
 }
 
 private fun compare(directory: File) {

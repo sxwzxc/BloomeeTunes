@@ -1,3 +1,12 @@
+## [3.3.3] - 2026-12-17
+
+### Added
+- **Freeze haptic charts**: The haptic monitor can pause the live waveform and spectrum so you can inspect them, then resume. On a wide screen the two charts sit side by side.
+
+### Changed
+- **iPhone monitor**: The monitor shows the intended vibration and audio spectrum on iPhone as well as Android.
+- **Languages**: The freeze and resume labels are translated.
+
 ## [3.3.2] - 2026-12-16
 
 ### Changed

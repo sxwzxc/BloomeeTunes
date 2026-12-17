@@ -4598,6 +4598,18 @@ abstract class AppLocalizations {
   /// **'Haptic Monitor'**
   String get hapticsMonitorTitle;
 
+  /// No description provided for @hapticsMonitorFreeze.
+  ///
+  /// In en, this message translates to:
+  /// **'Freeze charts'**
+  String get hapticsMonitorFreeze;
+
+  /// No description provided for @hapticsMonitorResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume live charts'**
+  String get hapticsMonitorResume;
+
   /// No description provided for @hapticsMonitorWaveform.
   ///
   /// In en, this message translates to:

@@ -390,7 +390,8 @@ class HapticMonitorFrame {
     this.timelineRevision,
   });
 
-  factory HapticMonitorFrame.fromMap(Map<Object?, Object?> map) {
+  factory HapticMonitorFrame.fromMap(Map<Object?, Object?> map,
+      {HapticMonitorFrame? knownTimeline}) {
     final state = switch (map['state']) {
       'idle' => HapticMonitorState.idle,
       'disabled' => HapticMonitorState.disabled,
@@ -400,18 +401,27 @@ class HapticMonitorFrame {
       'ready' => HapticMonitorState.ready,
       _ => HapticMonitorState.error,
     };
+    final start = map['timelineStartMs'] as int?;
+    final revision = map['timelineRevision'] as int?;
+    final reuse = state == HapticMonitorState.ready &&
+        start != null &&
+        revision != null &&
+        start == knownTimeline?.timelineStartMs &&
+        revision == knownTimeline?.timelineRevision;
     return HapticMonitorFrame(
       state,
       drive: (map['drive'] as int? ?? 0).clamp(0, 100),
-      waveform: map['waveform'] as Uint8List?,
-      spectrum: map['spectrum'] as Uint8List?,
+      waveform: (map['waveform'] as Uint8List?) ??
+          (reuse ? knownTimeline!.waveform : null),
+      spectrum: (map['spectrum'] as Uint8List?) ??
+          (reuse ? knownTimeline!.spectrum : null),
       bands: map['bands'] as int? ?? 0,
       minHz: map['minHz'] as int? ?? 30,
       maxHz: map['maxHz'] as int? ?? 8000,
       positionMs: map['positionMs'] as int?,
       rate: (map['rate'] as num?)?.toDouble() ?? 0,
-      timelineStartMs: map['timelineStartMs'] as int?,
-      timelineRevision: map['timelineRevision'] as int?,
+      timelineStartMs: start,
+      timelineRevision: revision,
     );
   }
 
@@ -471,16 +481,26 @@ class MusicHaptics {
     }
   }
 
-  static Future<HapticMonitorFrame?> readMonitor(Duration position) async {
+  static Future<HapticMonitorFrame?> readMonitor(Duration position,
+      {HapticMonitorFrame? knownTimeline}) async {
     if (!isMobile) {
       return const HapticMonitorFrame(HapticMonitorState.unavailable);
     }
     try {
       final result = await _channel.invokeMapMethod<Object?, Object?>(
         'telemetry',
-        {'position': position.inMilliseconds},
+        {
+          'position': position.inMilliseconds,
+          if (knownTimeline?.waveform != null &&
+              knownTimeline?.spectrum != null) ...{
+            'timelineStartMs': knownTimeline!.timelineStartMs,
+            'timelineRevision': knownTimeline.timelineRevision,
+          },
+        },
       );
-      return result == null ? null : HapticMonitorFrame.fromMap(result);
+      return result == null
+          ? null
+          : HapticMonitorFrame.fromMap(result, knownTimeline: knownTimeline);
     } on PlatformException {
       return const HapticMonitorFrame(HapticMonitorState.error);
     } on MissingPluginException {

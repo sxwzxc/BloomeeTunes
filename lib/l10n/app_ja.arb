@@ -1198,6 +1198,8 @@
   "hapticsStatusUnavailable": "この端末では振動モーターが検出されませんでした。",
   "hapticsStatusNoBeats": "この曲では明確なビートが検出されませんでした。",
   "hapticsMonitorTitle": "ハプティクスモニター",
+  "hapticsMonitorFreeze": "グラフを停止",
+  "hapticsMonitorResume": "リアルタイム表示を再開",
   "hapticsMonitorWaveform": "振動の駆動波形",
   "hapticsMonitorSpectrum": "音声スペクトル",
   "hapticsMonitorSpectrogram": "スペクトログラム",

@@ -2590,6 +2590,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get hapticsMonitorTitle => 'Haptik-Monitor';
 
   @override
+  String get hapticsMonitorFreeze => 'Diagramme einfrieren';
+
+  @override
+  String get hapticsMonitorResume => 'Live-Diagramme fortsetzen';
+
+  @override
   String get hapticsMonitorWaveform => 'Wellenform des Vibrationssignals';
 
   @override

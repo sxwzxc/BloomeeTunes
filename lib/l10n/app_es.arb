@@ -1198,6 +1198,8 @@
   "hapticsStatusUnavailable": "No se detectó motor de vibración en este dispositivo.",
   "hapticsStatusNoBeats": "No se detectaron ritmos destacados en esta pista.",
   "hapticsMonitorTitle": "Monitor háptico",
+  "hapticsMonitorFreeze": "Congelar gráficos",
+  "hapticsMonitorResume": "Reanudar gráficos en tiempo real",
   "hapticsMonitorWaveform": "Forma de onda de la señal háptica",
   "hapticsMonitorSpectrum": "Espectro de audio",
   "hapticsMonitorSpectrogram": "Espectrograma",

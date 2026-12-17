@@ -1198,6 +1198,8 @@
   "hapticsStatusUnavailable": "इस डिवाइस पर कोई वाइब्रेशन मोटर नहीं मिला।",
   "hapticsStatusNoBeats": "इस ट्रैक में कोई स्पष्ट बीट नहीं मिली।",
   "hapticsMonitorTitle": "हैप्टिक मॉनिटर",
+  "hapticsMonitorFreeze": "चार्ट रोकें",
+  "hapticsMonitorResume": "लाइव चार्ट फिर शुरू करें",
   "hapticsMonitorWaveform": "कंपन सिग्नल की तरंग",
   "hapticsMonitorSpectrum": "ऑडियो स्पेक्ट्रम",
   "hapticsMonitorSpectrogram": "स्पेक्ट्रोग्राम",
