@@ -267,7 +267,7 @@ struct DifferentialSurround {
 impl DifferentialSurround {
     fn new(rate: u32) -> Self {
         let rate = rate as f32;
-        let step = |hz| 1.0 - (-std::f32::consts::TAU * hz / rate).exp();
+        let step = |hz: f32| 1.0 - (-std::f32::consts::TAU * hz / rate).exp();
         Self {
             delay: Delay::new(rate, 12.0),
             low_cut_step: step(180.0),
