@@ -14,7 +14,7 @@ source="$out/mpv-0.36.0"
 python3 "$here/inject_legacy_filter.py" meson "$source" "$out/rust/release/libbloomee_dsp.a"
 meson setup "$out/build" "$source" --buildtype=release --auto-features=disabled \
   -Dcplayer=false -Dlibmpv=true -Dlua=disabled -Dalsa=enabled -Dpulse=enabled \
-  -Dbuild-date=false
+  -Dbuild-date=false -Dgl=disabled -Dstdatomic=enabled
 meson compile -C "$out/build"
 mkdir -p -- "$out/runtime"
 cp -L -- "$out/build/libmpv.so.2" "$out/runtime/libmpv.so.2"
