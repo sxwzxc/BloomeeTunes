@@ -9,6 +9,60 @@ class AppLocalizationsTr extends AppLocalizations {
   AppLocalizationsTr([String locale = 'tr']) : super(locale);
 
   @override
+  String get audioEffectsTitle => 'Ses Efektleri';
+
+  @override
+  String get audioEffectsSubtitle =>
+      'Oynatma hızı, yankı ve sanal çevresel ses.';
+
+  @override
+  String get audioSpeed => 'Oynatma Hızı';
+
+  @override
+  String get audioReverb => 'Yankı';
+
+  @override
+  String get audioOff => 'Kapalı';
+
+  @override
+  String get audioStudio => 'Stüdyo';
+
+  @override
+  String get audioHall => 'Konser Salonu';
+
+  @override
+  String get audioCathedral => 'Katedral';
+
+  @override
+  String get audioReverbMix => 'Yankı Oranı';
+
+  @override
+  String get audioRoomSize => 'Oda Boyutu';
+
+  @override
+  String get audioSurround => 'Sanal Çevresel Ses';
+
+  @override
+  String get audioStereoWide => 'Geniş Stereo';
+
+  @override
+  String get audioHeadphones => 'Kulaklık Alanı';
+
+  @override
+  String get audioSurroundStrength => 'Çevresel Ses Düzeyi';
+
+  @override
+  String get audioReset => 'Ses ayarlarını sıfırla';
+
+  @override
+  String get audioEffectsUnavailable =>
+      'Bu ses kaynağı için yankı ve sanal çevresel ses kullanılamaz.';
+
+  @override
+  String get audioApplyFailed =>
+      'Ses ayarları uygulanamadı veya kaydedilemedi.';
+
+  @override
   String get onboardingTitle => 'Bloomee\'ye hoş geldiniz';
 
   @override

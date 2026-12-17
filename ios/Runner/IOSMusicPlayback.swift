@@ -48,6 +48,7 @@ final class IOSMusicPlayback: NSObject, FlutterStreamHandler {
     if call.method == "open", let uri = args["uri"] as? String {
       close()
       session = id
+      speed = (args["speed"] as? NSNumber)?.floatValue ?? 1
       library.resolveAsync(uri) { [self] resolved in
         guard session == id else { result(nil); return }
         switch resolved {
@@ -62,9 +63,9 @@ final class IOSMusicPlayback: NSObject, FlutterStreamHandler {
               durationMs = milliseconds(duration)
               lease = access
               let item = AVPlayerItem(asset: asset)
+              item.audioTimePitchAlgorithm = .spectral
               let p = AVPlayer(playerItem: item)
               player = p
-              speed = (args["speed"] as? NSNumber)?.floatValue ?? 1
               p.defaultRate = speed
               looping = args["loop"] as? Bool ?? false
               p.volume = (args["volume"] as? NSNumber)?.floatValue ?? 1
@@ -85,6 +86,14 @@ final class IOSMusicPlayback: NSObject, FlutterStreamHandler {
     }
     guard session == id else { result(nil); return }
     if call.method == "close" { close(); result(nil); return }
+    if call.method == "speed" {
+      speed = (args["value"] as? NSNumber)?.floatValue ?? 1
+      player?.defaultRate = speed
+      if wantsPlay { player?.playImmediately(atRate: speed) }
+      publish()
+      result(nil)
+      return
+    }
     guard let player else { result(nil); return }
     switch call.method {
     case "play":
@@ -107,10 +116,6 @@ final class IOSMusicPlayback: NSObject, FlutterStreamHandler {
       return
     case "volume": player.volume = (args["value"] as? NSNumber)?.floatValue ?? 1
     case "loop": looping = args["value"] as? Bool ?? false
-    case "speed":
-      speed = (args["value"] as? NSNumber)?.floatValue ?? 1
-      player.defaultRate = speed
-      if wantsPlay { player.playImmediately(atRate: speed) }
     default: result(FlutterMethodNotImplemented); return
     }
     publish()

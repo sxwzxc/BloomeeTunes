@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:Bloomee/core/adapters/track_adapter.dart';
 import 'package:Bloomee/core/models/exported.dart' hide MediaItem;
 import 'package:Bloomee/core/models/media_playlist_model.dart';
+import 'package:Bloomee/core/models/playback_audio_settings.dart';
 import 'package:Bloomee/core/constants/sentinel_values.dart';
 import 'package:Bloomee/core/constants/setting_keys.dart';
 import 'package:Bloomee/screens/widgets/snackbar.dart';
@@ -69,6 +70,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
   bool _restoringSession = false;
   late Future<void> _sessionReady;
   Future<void> get sessionReady => _sessionReady;
+  Future<void> _audioSettingsWrite = Future.value();
 
   // ── Concurrency tokens ─────────────────────────────────────────────────────
   CancelableCompleter<void>? _playCompleter;
@@ -124,10 +126,11 @@ class BloomeeMusicPlayer extends BaseAudioHandler
     _initModules();
     _initSubscriptions();
     _setupInterruptionListeners();
-    // Engine settings (EQ, crossfade) restore happens async — acceptable
-    // because the first play() will work with defaults until restore completes.
-    _restoreEngineSettings();
-    _sessionReady = _restoreLastSession();
+    _sessionReady = _restorePlayerPreferencesAndSession();
+  }
+
+  Future<void> _restorePlayerPreferencesAndSession() async {
+    await Future.wait([_restoreEngineSettings(), _restoreLastSession()]);
   }
 
   /// Restores the last queue and playback modes before the player is exposed.
@@ -276,6 +279,20 @@ class BloomeeMusicPlayer extends BaseAudioHandler
   Future<void> reloadPreferences() => _restoreEngineSettings();
 
   Future<void> _restoreEngineSettings() async {
+    final target = engine;
+    try {
+      final dao = SettingsDAO(DBProvider.db);
+      final audioSettings =
+          await dao.getSettingStr(SettingKeys.playbackAudioSettings);
+      if (_isDisposed || engine != target) return;
+      await target.setPlaybackAudioSettings(
+        PlaybackAudioSettings.fromJson(audioSettings),
+      );
+    } catch (e) {
+      log('Playback audio settings restore failed: $e',
+          name: 'BloomeeMusicPlayer');
+    }
+    if (_isDisposed || engine != target) return;
     try {
       final dao = SettingsDAO(DBProvider.db);
 
@@ -318,6 +335,31 @@ class BloomeeMusicPlayer extends BaseAudioHandler
     } catch (e) {
       log('restoreEngineSettings failed: $e', name: 'BloomeeMusicPlayer');
     }
+  }
+
+  Future<void> setPlaybackAudioSettings(PlaybackAudioSettings settings) =>
+      _writePlaybackAudioSettings(
+          (target) => target.setPlaybackAudioSettings(settings));
+
+  @override
+  Future<void> setSpeed(double speed) =>
+      _writePlaybackAudioSettings((target) => target.setSpeed(speed));
+
+  Future<void> _writePlaybackAudioSettings(
+    Future<void> Function(PlayerEngine) update,
+  ) {
+    final target = engine;
+    final operation = _audioSettingsWrite.then((_) async {
+      await sessionReady;
+      if (_isDisposed || engine != target) return;
+      await update(target);
+      await SettingsDAO(DBProvider.db).putSettingStr(
+        SettingKeys.playbackAudioSettings,
+        target.playbackAudioSettings.toJson(),
+      );
+    });
+    _audioSettingsWrite = operation.catchError((Object _, StackTrace __) {});
+    return operation;
   }
 
   // ─── Module Init ───────────────────────────────────────────────────────────
@@ -832,14 +874,13 @@ class BloomeeMusicPlayer extends BaseAudioHandler
     _initModules();
     _initSubscriptions();
     _setupInterruptionListeners();
-    _restoreEngineSettings();
     _isDisposed = false;
 
     playbackState.add(playbackState.value.copyWith(
       processingState: AudioProcessingState.idle,
       playing: false,
     ));
-    _sessionReady = _restoreLastSession();
+    _sessionReady = _restorePlayerPreferencesAndSession();
     await _sessionReady;
 
     // M-12: reload last track at saved position (paused, no auto-play).

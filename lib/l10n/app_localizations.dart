@@ -114,6 +114,108 @@ abstract class AppLocalizations {
     Locale('zh')
   ];
 
+  /// No description provided for @audioEffectsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio Effects'**
+  String get audioEffectsTitle;
+
+  /// No description provided for @audioEffectsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Playback speed, reverb, and virtual surround.'**
+  String get audioEffectsSubtitle;
+
+  /// No description provided for @audioSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Playback Speed'**
+  String get audioSpeed;
+
+  /// No description provided for @audioReverb.
+  ///
+  /// In en, this message translates to:
+  /// **'Reverb'**
+  String get audioReverb;
+
+  /// No description provided for @audioOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get audioOff;
+
+  /// No description provided for @audioStudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Studio'**
+  String get audioStudio;
+
+  /// No description provided for @audioHall.
+  ///
+  /// In en, this message translates to:
+  /// **'Concert Hall'**
+  String get audioHall;
+
+  /// No description provided for @audioCathedral.
+  ///
+  /// In en, this message translates to:
+  /// **'Cathedral'**
+  String get audioCathedral;
+
+  /// No description provided for @audioReverbMix.
+  ///
+  /// In en, this message translates to:
+  /// **'Reverb Mix'**
+  String get audioReverbMix;
+
+  /// No description provided for @audioRoomSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Room Size'**
+  String get audioRoomSize;
+
+  /// No description provided for @audioSurround.
+  ///
+  /// In en, this message translates to:
+  /// **'Virtual Surround'**
+  String get audioSurround;
+
+  /// No description provided for @audioStereoWide.
+  ///
+  /// In en, this message translates to:
+  /// **'Wide Stereo'**
+  String get audioStereoWide;
+
+  /// No description provided for @audioHeadphones.
+  ///
+  /// In en, this message translates to:
+  /// **'Headphone Space'**
+  String get audioHeadphones;
+
+  /// No description provided for @audioSurroundStrength.
+  ///
+  /// In en, this message translates to:
+  /// **'Surround Strength'**
+  String get audioSurroundStrength;
+
+  /// No description provided for @audioReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset audio settings'**
+  String get audioReset;
+
+  /// No description provided for @audioEffectsUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Reverb and virtual surround are unavailable for this audio source.'**
+  String get audioEffectsUnavailable;
+
+  /// No description provided for @audioApplyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not apply or save the audio settings.'**
+  String get audioApplyFailed;
+
   /// No description provided for @onboardingTitle.
   ///
   /// In en, this message translates to:

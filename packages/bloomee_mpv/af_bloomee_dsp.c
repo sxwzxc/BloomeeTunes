@@ -1,0 +1,134 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
+
+#include "audio/aframe.h"
+#include "audio/chmap.h"
+#include "audio/format.h"
+#include "filters/f_autoconvert.h"
+#include "filters/filter_internal.h"
+#include "filters/user_filters.h"
+#include "options/m_option.h"
+
+#include "bloomee_dsp.h"
+
+struct dsp_options {
+    int mix;
+    int room;
+    int surround;
+    int strength;
+};
+
+struct priv {
+    struct dsp_options *options;
+    struct mp_pin *input;
+    BloomeeDsp *dsp;
+    int rate;
+};
+
+static void reset(struct mp_filter *filter)
+{
+    struct priv *p = filter->priv;
+    if (p->dsp)
+        bloomee_dsp_reset(p->dsp);
+}
+
+static void destroy(struct mp_filter *filter)
+{
+    struct priv *p = filter->priv;
+    bloomee_dsp_destroy(p->dsp);
+}
+
+static void update_sample_rate(struct priv *p, int rate)
+{
+    if (rate == p->rate)
+        return;
+
+    bloomee_dsp_destroy(p->dsp);
+    p->rate = rate;
+    p->dsp = bloomee_dsp_create(rate);
+    if (p->dsp) {
+        const struct dsp_options *opts = p->options;
+        bloomee_dsp_configure(p->dsp, opts->mix / 100.0f, opts->room / 100.0f,
+                              opts->surround, opts->strength / 100.0f);
+        bloomee_dsp_reset(p->dsp);
+    }
+}
+
+static void process(struct mp_filter *filter)
+{
+    struct priv *p = filter->priv;
+    struct mp_pin *output = filter->ppins[1];
+    if (!mp_pin_can_transfer_data(output, p->input))
+        return;
+
+    struct mp_frame frame = mp_pin_out_read(p->input);
+    if (frame.type == MP_FRAME_AUDIO) {
+        struct mp_aframe *audio = frame.data;
+        if (mp_aframe_get_format(audio) == AF_FORMAT_FLOAT &&
+            mp_aframe_get_channels(audio) == 2) {
+            update_sample_rate(p, mp_aframe_get_rate(audio));
+            if (p->dsp) {
+                uint8_t **planes = mp_aframe_get_data_rw(audio);
+                if (planes)
+                    bloomee_dsp_process(p->dsp, (float *)planes[0],
+                                        mp_aframe_get_size(audio));
+            }
+        }
+    } else if (frame.type == MP_FRAME_EOF) {
+        reset(filter);
+    }
+
+    // mpv keeps ownership of the frame, including its timestamps and speed.
+    mp_pin_in_write(output, frame);
+}
+
+static const struct mp_filter_info info = {
+    .name = "bloomee-dsp",
+    .priv_size = sizeof(struct priv),
+    .process = process,
+    .reset = reset,
+    .destroy = destroy,
+};
+
+static struct mp_filter *create(struct mp_filter *parent, void *options)
+{
+    struct mp_filter *filter = mp_filter_create(parent, &info);
+    if (!filter) {
+        talloc_free(options);
+        return NULL;
+    }
+    struct priv *p = filter->priv;
+    p->options = talloc_steal(p, options);
+
+    mp_filter_add_pin(filter, MP_PIN_IN, "in");
+    mp_filter_add_pin(filter, MP_PIN_OUT, "out");
+
+    struct mp_autoconvert *convert = mp_autoconvert_create(filter);
+    if (!convert) {
+        talloc_free(filter);
+        return NULL;
+    }
+    struct mp_chmap stereo = MP_CHMAP_INIT_STEREO;
+    mp_autoconvert_add_afmt(convert, AF_FORMAT_FLOAT);
+    mp_autoconvert_add_chmap(convert, &stereo);
+    mp_pin_connect(convert->f->pins[0], filter->ppins[0]);
+    p->input = convert->f->pins[1];
+    return filter;
+}
+
+#define OPT_BASE_STRUCT struct dsp_options
+
+const struct mp_user_filter_entry af_bloomee_dsp = {
+    .desc = {
+        .description = "Bloomee PCM effects (DSP ABI 1)",
+        .name = "bloomee-dsp",
+        .priv_size = sizeof(OPT_BASE_STRUCT),
+        .options = (const struct m_option[]) {
+            {"mix", OPT_INT(mix), M_RANGE(0, 100)},
+            {"room", OPT_INT(room), M_RANGE(0, 100)},
+            {"surround", OPT_INT(surround), M_RANGE(0, 2)},
+            {"strength", OPT_INT(strength), M_RANGE(0, 100)},
+            {0},
+        },
+    },
+    .create = create,
+};

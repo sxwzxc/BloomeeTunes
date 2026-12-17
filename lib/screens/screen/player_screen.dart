@@ -31,6 +31,7 @@ import 'package:Bloomee/utils/load_image.dart';
 import '../../blocs/media_player/bloomee_player_cubit.dart';
 import '../../blocs/mini_player/mini_player_cubit.dart';
 import 'player_views/fullscreen_lyrics_view.dart';
+import 'player_views/playback_audio_view.dart';
 
 class AudioPlayerView extends StatefulWidget {
   const AudioPlayerView({super.key});
@@ -602,6 +603,7 @@ class _PlayerControlsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -633,7 +635,12 @@ class _PlayerControlsRow extends StatelessWidget {
         ),
         _buildControlColumn(
           top: const _PlayPauseButton(),
-          bottom: const SizedBox(height: 40),
+          bottom: IconButton(
+            tooltip: l10n.audioEffectsTitle,
+            icon: const Icon(Icons.tune_rounded,
+                color: Default_Theme.primaryColor1, size: 24),
+            onPressed: () => showPlaybackAudioControls(context, musicPlayer),
+          ),
         ),
         _buildControlColumn(
           top: IconButton(

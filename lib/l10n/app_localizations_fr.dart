@@ -9,6 +9,60 @@ class AppLocalizationsFr extends AppLocalizations {
   AppLocalizationsFr([String locale = 'fr']) : super(locale);
 
   @override
+  String get audioEffectsTitle => 'Effets audio';
+
+  @override
+  String get audioEffectsSubtitle =>
+      'Vitesse de lecture, réverbération et son surround virtuel.';
+
+  @override
+  String get audioSpeed => 'Vitesse de lecture';
+
+  @override
+  String get audioReverb => 'Réverbération';
+
+  @override
+  String get audioOff => 'Désactivé';
+
+  @override
+  String get audioStudio => 'Studio';
+
+  @override
+  String get audioHall => 'Salle de concert';
+
+  @override
+  String get audioCathedral => 'Cathédrale';
+
+  @override
+  String get audioReverbMix => 'Dosage de la réverbération';
+
+  @override
+  String get audioRoomSize => 'Taille de la pièce';
+
+  @override
+  String get audioSurround => 'Son surround virtuel';
+
+  @override
+  String get audioStereoWide => 'Stéréo élargie';
+
+  @override
+  String get audioHeadphones => 'Spatialisation au casque';
+
+  @override
+  String get audioSurroundStrength => 'Intensité du surround';
+
+  @override
+  String get audioReset => 'Réinitialiser les réglages audio';
+
+  @override
+  String get audioEffectsUnavailable =>
+      'La réverbération et le son surround virtuel ne sont pas disponibles pour cette source audio.';
+
+  @override
+  String get audioApplyFailed =>
+      'Impossible d’appliquer ou d’enregistrer les réglages audio.';
+
+  @override
   String get onboardingTitle => 'Bienvenue sur Bloomee';
 
   @override

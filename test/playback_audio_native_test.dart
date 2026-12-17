@@ -1,0 +1,138 @@
+import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:Bloomee/core/models/playback_audio_settings.dart';
+import 'package:Bloomee/services/player/player_engine.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:media_kit/media_kit.dart';
+
+void main() {
+  final libmpv = Platform.environment['BLOOMEE_TEST_LIBMPV'];
+  final effectsExpected =
+      Platform.environment['BLOOMEE_TEST_LIBMPV_EFFECTS'] != '0';
+
+  test('native decks retain speed and supported effects through crossfade',
+      () async {
+    MediaKit.ensureInitialized(libmpv: libmpv);
+    final temp = await Directory.systemTemp.createTemp('bloomee_audio_test_');
+    addTearDown(() => temp.delete(recursive: true));
+    final first = File('${temp.path}/first.wav');
+    final second = File('${temp.path}/second.wav');
+    await first.writeAsBytes(_wave(220));
+    await second.writeAsBytes(_wave(330));
+
+    final a = Player();
+    final b = Player();
+    final engine = PlayerEngine(playerA: a, playerB: b);
+    addTearDown(engine.dispose);
+    final aNative = a.platform as NativePlayer;
+    final bNative = b.platform as NativePlayer;
+    for (final native in [aNative, bNative]) {
+      await native.setProperty('ao', 'null');
+    }
+
+    final configs = PlaybackAudioSettings.defaults.copyWith(
+      speed: 1.5,
+      reverb: ReverbPreset.cathedral,
+      surround: SurroundMode.headphones,
+    );
+    if (effectsExpected) {
+      await engine.setEqualizerBandGain(2, 3);
+      await engine.setEqualizerEnabled(true);
+    }
+    await engine.setPlaybackAudioSettings(configs);
+    expect(engine.audioEffectsAvailable, effectsExpected);
+
+    expect(await engine.openDirect(first.uri), isA<EngineSuccess>());
+    expect(await engine.preloadNext(second.uri), isTrue);
+    await _waitForAudio(aNative);
+    await _waitForAudio(bNative);
+    for (final native in [aNative, bNative]) {
+      expect(double.parse(await native.getProperty('speed')), 1.5);
+      expect(
+          await native.getProperty('af'),
+          effectsExpected
+              ? allOf(contains('scaletempo2,bloomee-dsp='),
+                  contains('equalizer='), contains('surround=2'))
+              : isEmpty);
+    }
+
+    expect(await engine.crossfadeToPreloaded(const Duration(milliseconds: 300)),
+        isA<EngineSuccess>());
+    await engine.setSpeed(0.75);
+    expect(engine.speed, 0.75);
+    expect(double.parse(await aNative.getProperty('speed')), 0.75);
+    expect(double.parse(await bNative.getProperty('speed')), 0.75);
+    await engine.pause();
+    expect(await bNative.getProperty('pause'), 'yes');
+    await engine.seek(const Duration(seconds: 2));
+    for (var i = 0; i < 50; i++) {
+      final position = double.tryParse(await bNative.getProperty('time-pos'));
+      if (position != null && (position - 2).abs() < 0.1) break;
+      if (i == 49) fail('The active deck did not seek to 2 seconds');
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    await engine.play();
+    expect(await bNative.getProperty('pause'), 'no');
+    if (!effectsExpected) return;
+
+    await engine.setEqualizerEnabled(false);
+    final afterEqToggle = await bNative.getProperty('af');
+    expect(afterEqToggle, contains('bloomee-dsp='));
+    expect(afterEqToggle, isNot(contains('equalizer=')));
+    await engine.setPlaybackAudioSettings(configs.copyWith(
+        speed: 0.75, reverb: ReverbPreset.off, surround: SurroundMode.wide));
+    expect(await bNative.getProperty('af'), contains('surround=1'));
+    await _waitForAudio(bNative);
+    await engine.setPlaybackAudioSettings(PlaybackAudioSettings.defaults);
+    expect(await aNative.getProperty('af'), isEmpty);
+    expect(await bNative.getProperty('af'), isEmpty);
+  },
+      skip: libmpv == null
+          ? 'Set BLOOMEE_TEST_LIBMPV to a local mpv library'
+          : false);
+}
+
+Future<void> _waitForAudio(NativePlayer player) async {
+  for (var attempt = 0; attempt < 100; attempt++) {
+    if (await player.getProperty('audio-out-params/channel-count') == '2') {
+      return;
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 25));
+  }
+  fail('mpv did not initialize stereo audio');
+}
+
+Uint8List _wave(int frequency) {
+  const rate = 44100;
+  const duration = 6;
+  const dataSize = rate * duration * 4;
+  final bytes = ByteData(44 + dataSize);
+  void writeTag(int offset, String tag) {
+    for (var index = 0; index < tag.length; index++) {
+      bytes.setUint8(offset + index, tag.codeUnitAt(index));
+    }
+  }
+
+  writeTag(0, 'RIFF');
+  bytes.setUint32(4, 36 + dataSize, Endian.little);
+  writeTag(8, 'WAVEfmt ');
+  bytes.setUint32(16, 16, Endian.little);
+  bytes.setUint16(20, 1, Endian.little);
+  bytes.setUint16(22, 2, Endian.little);
+  bytes.setUint32(24, rate, Endian.little);
+  bytes.setUint32(28, rate * 4, Endian.little);
+  bytes.setUint16(32, 4, Endian.little);
+  bytes.setUint16(34, 16, Endian.little);
+  writeTag(36, 'data');
+  bytes.setUint32(40, dataSize, Endian.little);
+  for (var index = 0; index < rate * duration; index++) {
+    final phase = 2 * math.pi * index * frequency / rate;
+    bytes.setInt16(
+        44 + index * 4, (4000 * math.sin(phase)).round(), Endian.little);
+    bytes.setInt16(
+        46 + index * 4, (4000 * math.cos(phase)).round(), Endian.little);
+  }
+  return bytes.buffer.asUint8List();
+}

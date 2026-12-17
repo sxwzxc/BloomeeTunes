@@ -74,6 +74,13 @@ set_target_properties(${BINARY_NAME}
 # them to the application.
 include(flutter/generated_plugins.cmake)
 
+if(DEFINED ENV{BLOOMEE_MPV_RUNTIME_DIR} AND NOT "$ENV{BLOOMEE_MPV_RUNTIME_DIR}" STREQUAL "")
+  set(BLOOMEE_MPV_LIBRARY "$ENV{BLOOMEE_MPV_RUNTIME_DIR}/libmpv.so.2")
+  if(NOT EXISTS "${BLOOMEE_MPV_LIBRARY}")
+    message(FATAL_ERROR "BLOOMEE_MPV_RUNTIME_DIR does not contain libmpv.so.2")
+  endif()
+  list(APPEND PLUGIN_BUNDLED_LIBRARIES "${BLOOMEE_MPV_LIBRARY}")
+endif()
 
 # === Installation ===
 # By default, "installing" just makes a relocatable bundle in the build

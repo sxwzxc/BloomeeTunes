@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:developer';
 import 'dart:io';
 
+import 'package:Bloomee/core/models/playback_audio_settings.dart';
 import 'package:Bloomee/plugins/utils/media_id.dart';
 import 'package:Bloomee/services/ios_music_library.dart';
 import 'package:media_kit/media_kit.dart';
@@ -10,6 +11,7 @@ import 'package:rxdart/rxdart.dart';
 import 'music_haptics.dart';
 import 'ios_playback.dart';
 import 'local_playback_uri.dart';
+import 'playback_audio_filters.dart';
 
 enum EngineState { idle, loading, buffering, ready, completed, error }
 
@@ -146,7 +148,11 @@ class PlayerEngine {
   final BehaviorSubject<Duration> _bufferedSubject =
       BehaviorSubject.seeded(Duration.zero);
   final BehaviorSubject<double> _volumeSubject = BehaviorSubject.seeded(1.0);
-  final BehaviorSubject<double> _speedSubject = BehaviorSubject.seeded(1.0);
+  final _audioSettings = BehaviorSubject.seeded(PlaybackAudioSettings.defaults);
+  final _audioEffectsAvailable = BehaviorSubject.seeded(false);
+  bool _bloomeeDspAvailable = false;
+  Future<void> _audioUpdate = Future.value();
+  final _appliedAudioFilters = <Player, String>{};
 
   final StreamController<void> _completionController =
       StreamController<void>.broadcast();
@@ -196,13 +202,16 @@ class PlayerEngine {
     _nativeConfiguration = Future.wait([
       _configureNativePlayer(_playerA),
       _configureNativePlayer(_playerB),
-    ]).then((_) {});
+    ]).then((supported) {
+      _bloomeeDspAvailable = supported.every((available) => available);
+      if (!_disposed) _updateAudioEffectsAvailability();
+    });
 
     _activePlayerSubject = BehaviorSubject.seeded(_playerA);
     _subs = _buildSubscriptions();
   }
 
-  Future<void> _configureNativePlayer(Player player) async {
+  Future<bool> _configureNativePlayer(Player player) async {
     if (player.platform is NativePlayer) {
       final native = player.platform as NativePlayer;
       await native.observeProperty('idle-active', (value) async {
@@ -222,6 +231,7 @@ class PlayerEngine {
         }
       }
       try {
+        await native.setProperty('audio-pitch-correction', 'yes');
         // Keep read-ahead in memory for local playback and the standby player.
         await native.setProperty('cache-on-disk', 'no');
         await native.setProperty('cache', 'auto');
@@ -235,7 +245,9 @@ class PlayerEngine {
         log('Could not configure native playback buffering',
             name: 'PlayerEngine', error: error, stackTrace: stack);
       }
+      return hasBloomeeDsp(await native.getProperty('mpv-version'));
     }
+    return false;
   }
 
   List<StreamSubscription> _buildSubscriptions() {
@@ -336,6 +348,7 @@ class PlayerEngine {
     _iosPlayback = null;
     _iosOpening = false;
     _iosPlaybackRate = 0;
+    if (ios != null && !_disposed) _updateAudioEffectsAvailability();
     await ios?.send('close').catchError((_) {});
   }
 
@@ -376,7 +389,9 @@ class PlayerEngine {
     final dur = _durationSubject.value;
     if (dur <= Duration.zero) return;
     final remaining = dur - pos;
-    if (remaining <= crossfadeDuration && remaining.inMilliseconds > 50) {
+    final realTimeRemaining = remaining.inMicroseconds / speed;
+    if (realTimeRemaining <= crossfadeDuration.inMicroseconds &&
+        realTimeRemaining > 50000) {
       _crossfadeTriggered = true;
       _handleCompletion();
     }
@@ -524,7 +539,12 @@ class PlayerEngine {
   Duration get duration => _durationSubject.value;
   Duration get buffered => _bufferedSubject.value;
   double get volume => _volumeSubject.value;
-  double get speed => _speedSubject.value;
+  PlaybackAudioSettings get playbackAudioSettings => _audioSettings.value;
+  Stream<PlaybackAudioSettings> get playbackAudioSettingsStream =>
+      _audioSettings.stream;
+  bool get audioEffectsAvailable => _audioEffectsAvailable.value;
+  Stream<bool> get audioEffectsAvailableStream => _audioEffectsAvailable.stream;
+  double get speed => playbackAudioSettings.speed;
   LoopMode get loopMode => _loopMode;
   Stream<EngineState> get stateStream => _stateSubject.stream;
   Stream<bool> get playingStream => _playingSubject.stream;
@@ -532,7 +552,8 @@ class PlayerEngine {
   Stream<Duration> get durationStream => _durationSubject.stream;
   Stream<Duration> get bufferedStream => _bufferedSubject.stream;
   Stream<double> get volumeStream => _volumeSubject.stream;
-  Stream<double> get speedStream => _speedSubject.stream;
+  Stream<double> get speedStream =>
+      playbackAudioSettingsStream.map((settings) => settings.speed).distinct();
   Stream<void> get completionStream => _completionController.stream;
   Stream<String> get errorStream => _errorController.stream;
 
@@ -575,6 +596,7 @@ class PlayerEngine {
       if (Platform.isIOS && IosPlayback.handles(uri)) {
         final ios = IosPlayback();
         _iosPlayback = ios;
+        _updateAudioEffectsAvailability();
         _iosOpening = true;
         await Future.wait([_stopPlayer(_active), clearPreload()]);
         if (_disposed || _generation != gen) return EngineCanceled();
@@ -611,16 +633,11 @@ class PlayerEngine {
       }
       await player.setVolume(_userVolume * 100.0);
       if (_disposed || _generation != gen) return EngineCanceled();
-      if (Platform.isIOS) await player.setRate(speed);
-      if (_disposed || _generation != gen) return EngineCanceled();
       await player.open(Media(playbackUri.toString(), start: initialPosition),
           play: autoPlay);
       if (_disposed || _generation != gen) return EngineCanceled();
 
       _hasMedia = true;
-      // FIX M-09: Apply EQ only to active player after open; standby gets it
-      // when it becomes active (after _swapActivePlayer in crossfade paths).
-      if (_eqEnabled) await _applyEqualizerToPlayer(_active);
       _deriveState();
       _setHapticSource(analysisUri ?? uri);
       return EngineSuccess();
@@ -690,8 +707,6 @@ class PlayerEngine {
 
       _swapActivePlayer();
       _setHapticSource(nextAnalysis ?? nextUri);
-      // FIX M-09: Apply EQ to the newly active player after swap.
-      if (_eqEnabled) await _applyEqualizerToPlayer(_active);
 
       return EngineSuccess();
     } catch (e) {
@@ -758,8 +773,6 @@ class PlayerEngine {
 
       _swapActivePlayer();
       _setHapticSource(nextAnalysis ?? nextUri);
-      // FIX M-09: Apply EQ to the new active player immediately after swap.
-      if (_eqEnabled) await _applyEqualizerToPlayer(_active);
 
       _oldPlayerFader.fade(oldPlayer, oldStartVol, 0.0, duration);
       _newPlayerFader.fade(newPlayer, 0.0, _userVolume * 100.0, duration);
@@ -926,17 +939,50 @@ class PlayerEngine {
     _volumeSubject.add(_userVolume);
   }
 
-  Future<void> setSpeed(double speed) async {
-    if (_disposed) return;
-    final ios = _iosPlayback;
-    if (ios == null) {
-      await _active.setRate(speed);
-    } else {
-      _musicHaptics.suspend();
-      await ios.send('speed', speed);
-    }
-    _syncMusicHaptics();
-    _speedSubject.add(speed);
+  Future<void> setSpeed(double speed) => _changePlaybackAudioSettings(
+        (current) => current.copyWith(speed: speed),
+      );
+
+  Future<void> setPlaybackAudioSettings(PlaybackAudioSettings settings) =>
+      _changePlaybackAudioSettings((_) => settings);
+
+  Future<void> _changePlaybackAudioSettings(
+    PlaybackAudioSettings Function(PlaybackAudioSettings) change,
+  ) =>
+      _queueAudioUpdate(() async {
+        final current = playbackAudioSettings;
+        final next = change(current);
+        if (current == next) return;
+        await _applyAudioFilters(next);
+        if (current.speed != next.speed) {
+          // mpv retains the rate across open/stop. Set both handles so the
+          // standby player is already at the right rate when the fade starts.
+          await Future.wait([
+            _playerA.setRate(next.speed),
+            _playerB.setRate(next.speed),
+          ]);
+          if (_iosPlayback case final ios?) {
+            _musicHaptics.suspend();
+            await ios.send('speed', next.speed);
+          }
+        }
+        if (_disposed) return;
+        _audioSettings.add(next);
+        _syncMusicHaptics();
+      });
+
+  void _updateAudioEffectsAvailability() {
+    _audioEffectsAvailable.add(_iosPlayback == null && _bloomeeDspAvailable);
+  }
+
+  Future<void> _queueAudioUpdate(Future<void> Function() update) {
+    final operation = _audioUpdate.then((_) async {
+      if (_disposed) return;
+      await _nativeConfiguration;
+      if (!_disposed) await update();
+    });
+    _audioUpdate = operation.catchError((Object _, StackTrace __) {});
+    return operation;
   }
 
   Future<void> setLoopMode(LoopMode mode) async {
@@ -994,8 +1040,6 @@ class PlayerEngine {
       }
       _nativeDiagnostics.remove(player);
       await player.setVolume(0);
-      if (_disposed || preload != _preloadGeneration) return false;
-      if (Platform.isIOS) await player.setRate(speed);
       if (_disposed || preload != _preloadGeneration) return false;
       await player.open(Media(playbackUri.toString()), play: false);
       if (_disposed || preload != _preloadGeneration) return false;
@@ -1095,50 +1139,35 @@ class PlayerEngine {
     });
   }
 
-  /// FIX M-09: Applies the EQ filter with context-awareness.
-  /// - During normal playback: apply to active player only.
-  /// - When not transitioning: apply to both players so the standby
-  ///   is ready for preload and crossfade with the correct filter.
-  /// - After a crossfade completes: re-apply to the now-active player
-  ///   via the post-crossfade Timer in crossfadeToPreloaded.
   Future<void> _applyEqualizer() async {
-    if (_disposed) return;
     try {
-      final filter = _eqEnabled ? _buildEqualizerFilter() : '';
-      log('Applying EQ filter: ${filter.isEmpty ? '<off>' : filter}',
-          name: 'PlayerEngine');
-
-      if (_isTransitioning) {
-        // During crossfade, only update the new active player (post-swap).
-        // The old player is fading out and will be stopped soon anyway.
-        await _applyEqualizerToPlayer(_active);
-      } else {
-        // Outside of transition, apply to both so preloaded standby is ready.
-        await Future.wait([
-          _applyEqualizerToPlayer(_playerA),
-          _applyEqualizerToPlayer(_playerB),
-        ]);
-      }
+      await _queueAudioUpdate(() => _applyAudioFilters(playbackAudioSettings));
     } catch (e) {
       log('Equalizer apply error: $e', name: 'PlayerEngine');
     }
   }
 
-  Future<void> _applyEqualizerToPlayer(Player player) async {
-    if (_disposed) return;
-    try {
-      final filter = _eqEnabled ? _buildEqualizerFilter() : '';
+  Future<void> _applyAudioFilters(PlaybackAudioSettings settings) async {
+    final filter = buildPlaybackAudioFilter(settings,
+        dspAvailable: _bloomeeDspAvailable,
+        equalizer: _eqEnabled ? _equalizerFilters() : const []);
+    for (final player in [_active, _standby]) {
       final platform = player.platform;
-      if (platform is NativePlayer) {
-        await platform.setProperty('af', filter);
+      if (platform is! NativePlayer ||
+          (_appliedAudioFilters[player] ?? '') == filter) {
+        continue;
       }
-    } catch (e) {
-      log('Equalizer apply to player error: $e', name: 'PlayerEngine');
+      await platform.setProperty('af', filter);
+      // media_kit's setter does not propagate libmpv's return code.
+      final applied = await platform.getProperty('af');
+      if (applied != filter) {
+        throw StateError('mpv rejected the playback audio filter: $applied');
+      }
+      _appliedAudioFilters[player] = filter;
     }
   }
 
-  String _buildEqualizerFilter() {
-    final parts = <String>[];
+  Iterable<String> _equalizerFilters() sync* {
     for (var i = 0; i < _eqBands.length; i++) {
       final band = _eqBands[i];
       if (band.gain.abs() < 0.05) continue;
@@ -1149,12 +1178,8 @@ class PlayerEngine {
         _ => 1.25,
       };
 
-      parts.add(
-        'equalizer=f=${band.centerFrequency}:t=o:w=$width:g=${band.gain.toStringAsFixed(2)}',
-      );
+      yield 'equalizer=f=${band.centerFrequency}:t=o:w=$width:g=${band.gain.toStringAsFixed(2)}';
     }
-    if (parts.isEmpty) return '';
-    return 'lavfi=[${parts.join(',')}]';
   }
 
   Future<void> dispose() async {
@@ -1177,6 +1202,7 @@ class PlayerEngine {
     }
 
     await _nativeConfiguration;
+    await _audioUpdate;
     await _activePlayerSubject.close();
     await Future.wait([_playerA.dispose(), _playerB.dispose()]);
     for (final access in _iosAccess.values) {
@@ -1189,7 +1215,8 @@ class PlayerEngine {
     await _durationSubject.close();
     await _bufferedSubject.close();
     await _volumeSubject.close();
-    await _speedSubject.close();
+    await _audioSettings.close();
+    await _audioEffectsAvailable.close();
     await _completionController.close();
     await _errorController.close();
     await _eqEnabledSubject.close();

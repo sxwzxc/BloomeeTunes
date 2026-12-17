@@ -69,7 +69,11 @@ Future<void> main(List<String> arguments) async {
   GestureBinding.instance.resamplingEnabled = true;
   await DesktopWindow.initialize();
   try {
-    MediaKit.ensureInitialized();
+    final appDir = io.File(io.Platform.resolvedExecutable).parent.path;
+    final linuxMpv = io.File('$appDir/lib/libmpv.so.2');
+    MediaKit.ensureInitialized(
+      libmpv: io.Platform.isLinux && linuxMpv.existsSync() ? linuxMpv.path : null,
+    );
     await bootstrapApp();
     unawaited(setHighRefreshRate());
     await setupPlayerCubit();

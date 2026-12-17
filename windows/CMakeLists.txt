@@ -57,6 +57,17 @@ add_subdirectory("runner")
 # them to the application.
 include(flutter/generated_plugins.cmake)
 
+# Use a staged Bloomee runtime when building an effects-enabled package.
+if(DEFINED ENV{BLOOMEE_MPV_RUNTIME_DIR} AND NOT "$ENV{BLOOMEE_MPV_RUNTIME_DIR}" STREQUAL "")
+  file(TO_CMAKE_PATH "$ENV{BLOOMEE_MPV_RUNTIME_DIR}" BLOOMEE_MPV_RUNTIME_DIR)
+  if(NOT EXISTS "${BLOOMEE_MPV_RUNTIME_DIR}/libmpv-2.dll" OR
+      NOT EXISTS "${BLOOMEE_MPV_RUNTIME_DIR}/bloomee_dsp.dll")
+    message(FATAL_ERROR "BLOOMEE_MPV_RUNTIME_DIR must contain the built mpv and DSP libraries")
+  endif()
+  list(FILTER PLUGIN_BUNDLED_LIBRARIES EXCLUDE REGEX "libmpv-2[.]dll$")
+  file(GLOB BLOOMEE_MPV_RUNTIME_FILES "${BLOOMEE_MPV_RUNTIME_DIR}/*.dll")
+  list(APPEND PLUGIN_BUNDLED_LIBRARIES ${BLOOMEE_MPV_RUNTIME_FILES})
+endif()
 
 # === Installation ===
 # Support files are copied into place next to the executable, so that it can

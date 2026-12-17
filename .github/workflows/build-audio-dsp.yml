@@ -1,0 +1,243 @@
+name: Build apps with Bloomee DSP
+
+on:
+  push:
+    branches: [codex/audio-dsp-cloud]
+  workflow_dispatch:
+    inputs:
+      apple_runner:
+        description: macOS runner with Xcode 27
+        type: string
+        default: xcode-27
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: '3.47.7'
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-gnu
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          path-type: inherit
+          update: true
+          install: >-
+            git mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-meson
+            mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-ffmpeg
+            mingw-w64-ucrt-x86_64-libplacebo mingw-w64-ucrt-x86_64-libass
+            mingw-w64-ucrt-x86_64-libiconv
+      - name: Build native runtime
+        shell: msys2 {0}
+        run: bash packages/bloomee_mpv/build-windows-ucrt64.sh build/bloomee-mpv
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Build and verify Windows app
+        shell: pwsh
+        run: |
+          $env:BLOOMEE_MPV_RUNTIME_DIR = (Resolve-Path build/bloomee-mpv/runtime).Path
+          flutter pub get --enforce-lockfile
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          flutter build windows --release --no-pub --build-number $env:GITHUB_RUN_NUMBER
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $app = (Resolve-Path build/windows/x64/runner/Release).Path
+          python packages/bloomee_mpv/test_pcm.py $app
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Compress-Archive -Path "$app/*" -DestinationPath Bloomee-DSP-Windows-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Bloomee-DSP-Windows-x64
+          path: Bloomee-DSP-Windows-x64.zip
+          if-no-files-found: error
+
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install native and Flutter dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build meson pkg-config libgtk-3-dev \
+            libayatana-appindicator3-dev liblzma-dev libstdc++-12-dev libass-dev \
+            libavcodec-dev libavfilter-dev libavformat-dev libavutil-dev \
+            libswresample-dev libswscale-dev libasound2-dev libpulse-dev
+      - name: Build and verify native runtime
+        run: |
+          bash packages/bloomee_mpv/build-linux.sh build/bloomee-mpv
+          python3 packages/bloomee_mpv/test_pcm.py build/bloomee-mpv/runtime
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Build and verify Linux app
+        run: |
+          export BLOOMEE_MPV_RUNTIME_DIR="$PWD/build/bloomee-mpv/runtime"
+          flutter pub get --enforce-lockfile
+          flutter build linux --release --no-pub --build-number "$GITHUB_RUN_NUMBER"
+          app=build/linux/x64/release/bundle
+          cmp "$BLOOMEE_MPV_RUNTIME_DIR/libmpv.so.2" "$app/lib/libmpv.so.2"
+          tar -czf Bloomee-DSP-Linux-x64.tar.gz -C "$app" .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Bloomee-DSP-Linux-x64
+          path: Bloomee-DSP-Linux-x64.tar.gz
+          if-no-files-found: error
+
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 85
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - abi: arm64-v8a
+            rust: aarch64-linux-android
+            flutter: android-arm64
+          - abi: armeabi-v7a
+            rust: armv7-linux-androideabi
+            flutter: android-arm
+          - abi: x86_64
+            rust: x86_64-linux-android
+            flutter: android-x64
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust }}
+      - name: Install native build requirements
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y autoconf libtool ninja-build pkg-config nasm unzip
+          python3 -m pip install meson jsonschema jinja2
+          sdkmanager 'ndk;27.1.12297006'
+      - name: Build native runtime
+        env:
+          ABI: ${{ matrix.abi }}
+        run: bash packages/bloomee_mpv/build-android.sh "$RUNNER_TEMP/bloomee-mpv" "$ABI"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+      - name: Build and verify APK
+        env:
+          ABI: ${{ matrix.abi }}
+          FLUTTER_TARGET: ${{ matrix.flutter }}
+        run: |
+          export PUB_CACHE="$RUNNER_TEMP/bloomee-pub-cache"
+          export BLOOMEE_ANDROID_MPV_JARS_DIR="$RUNNER_TEMP/bloomee-mpv/runtime"
+          flutter config --jdk-dir="$JAVA_HOME"
+          flutter pub get --enforce-lockfile
+          python3 packages/bloomee_mpv/stage_media_kit.py android "$BLOOMEE_ANDROID_MPV_JARS_DIR"
+          flutter build apk --release --no-pub --target-platform "$FLUTTER_TARGET" --build-number "$GITHUB_RUN_NUMBER"
+          apk=build/app/outputs/flutter-apk/app-release.apk
+          python3 packages/bloomee_mpv/verify_runtime.py apk "$apk" "$ABI"
+          cp "$apk" "Bloomee-DSP-Android-$ABI.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Bloomee-DSP-Android-${{ matrix.abi }}
+          path: Bloomee-DSP-Android-${{ matrix.abi }}.apk
+          if-no-files-found: error
+
+  apple:
+    runs-on: ${{ inputs.apple_runner || 'xcode-27' }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [ios, macos]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Select Xcode 27
+        run: |
+          set -euo pipefail
+          for developer in "$(xcode-select -p)" /Applications/Xcode*/Contents/Developer; do
+            [[ -d "$developer" ]] || continue
+            version=$(DEVELOPER_DIR="$developer" xcodebuild -version 2>/dev/null) || continue
+            if [[ "$version" == Xcode\ 27.* ]]; then
+              echo "DEVELOPER_DIR=$developer" >> "$GITHUB_ENV"
+              exit 0
+            fi
+          done
+          echo 'Xcode 27 is required' >&2
+          exit 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-darwin,x86_64-apple-darwin
+      - name: Build native runtime
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          brew install go meson ninja nasm coreutils
+          bash packages/bloomee_mpv/build-apple.sh "$RUNNER_TEMP/bloomee-mpv" "$PLATFORM"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+      - name: Build and verify app
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          set -euo pipefail
+          export PUB_CACHE="$RUNNER_TEMP/bloomee-pub-cache"
+          flutter config --no-enable-swift-package-manager
+          flutter pub get --enforce-lockfile
+          python3 packages/bloomee_mpv/stage_media_kit.py "$PLATFORM" "$RUNNER_TEMP/bloomee-mpv/runtime"
+          if [[ "$PLATFORM" == ios ]]; then
+            flutter build ios --release --no-codesign --no-pub --build-number "$GITHUB_RUN_NUMBER"
+            app=build/ios/iphoneos/Runner.app
+            python3 packages/bloomee_mpv/verify_runtime.py library "$app/Frameworks/Mpv.framework/Mpv"
+            stage=$(mktemp -d "$RUNNER_TEMP/bloomee-ipa.XXXXXXXX")
+            mkdir "$stage/Payload"
+            ditto "$app" "$stage/Payload/Runner.app"
+            ditto -c -k --keepParent "$stage/Payload" Bloomee-DSP-iOS-unsigned.ipa
+          else
+            flutter build macos --release --no-pub --build-number "$GITHUB_RUN_NUMBER"
+            apps=(build/macos/Build/Products/Release/*.app)
+            [[ ${#apps[@]} == 1 && -d "${apps[0]}" ]]
+            python3 packages/bloomee_mpv/verify_runtime.py library "${apps[0]}/Contents/Frameworks/Mpv.framework/Mpv"
+            ditto -c -k --keepParent "${apps[0]}" Bloomee-DSP-macOS.zip
+          fi
+      - uses: actions/upload-artifact@v4
+        if: matrix.platform == 'ios'
+        with:
+          name: Bloomee-DSP-iOS
+          path: Bloomee-DSP-iOS-unsigned.ipa
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: matrix.platform == 'macos'
+        with:
+          name: Bloomee-DSP-macOS
+          path: Bloomee-DSP-macOS.zip
+          if-no-files-found: error

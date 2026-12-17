@@ -9,6 +9,57 @@ class AppLocalizationsKo extends AppLocalizations {
   AppLocalizationsKo([String locale = 'ko']) : super(locale);
 
   @override
+  String get audioEffectsTitle => '오디오 효과';
+
+  @override
+  String get audioEffectsSubtitle => '재생 속도, 리버브 및 가상 서라운드.';
+
+  @override
+  String get audioSpeed => '재생 속도';
+
+  @override
+  String get audioReverb => '리버브';
+
+  @override
+  String get audioOff => '끔';
+
+  @override
+  String get audioStudio => '스튜디오';
+
+  @override
+  String get audioHall => '콘서트홀';
+
+  @override
+  String get audioCathedral => '대성당';
+
+  @override
+  String get audioReverbMix => '리버브 비율';
+
+  @override
+  String get audioRoomSize => '공간 크기';
+
+  @override
+  String get audioSurround => '가상 서라운드';
+
+  @override
+  String get audioStereoWide => '와이드 스테레오';
+
+  @override
+  String get audioHeadphones => '헤드폰 공간감';
+
+  @override
+  String get audioSurroundStrength => '서라운드 강도';
+
+  @override
+  String get audioReset => '오디오 설정 초기화';
+
+  @override
+  String get audioEffectsUnavailable => '이 오디오 소스에서는 리버브와 가상 서라운드를 사용할 수 없습니다.';
+
+  @override
+  String get audioApplyFailed => '오디오 설정을 적용하거나 저장할 수 없습니다.';
+
+  @override
   String get onboardingTitle => 'Bloomee에 오신 것을 환영합니다';
 
   @override
