@@ -1,3 +1,17 @@
+## [3.3.5] - 2026-12-17
+
+### Added
+- **Spatial audio**: Five-band soundstage width, BS2B headphone crossfeed (Weak and Strong), and differential surround can be used on their own or together. Soundstage width is neutral at 50.
+- **Playback effects**: More JamesDSP reverb presets, including rooms, halls, and plates, plus adjustable dynamic bass and dynamic range compression.
+- **Local track details**: Track information shows the file format, codec, bitrate, sample rate, bit depth, and channels when available.
+
+### Changed
+- **Player controls**: Audio Effects moved to Player Settings. Saved Wide Stereo and Headphone Space choices carry over to the new spatial controls.
+
+### Fixed
+- **Local audio effects on mobile**: Android and iOS release builds bundle the same DSP for ordinary local audio, including FLAC. Playback through the separate iPhone Music library backend remains outside this processing path.
+- **Unsigned iOS IPA**: The release package removes embedded Mach-O signatures, signing resources, and provisioning profiles so that SideStore or LiveContainer can apply its own signature.
+
 ## [3.3.4] - 2026-12-17
 
 ### Added
