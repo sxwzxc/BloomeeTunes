@@ -41,6 +41,23 @@ assert text.count(anchor) == 1
 command = (f'"{interpreter}" "${{PROJECT_DIR}}/bloomee/bloomee_mpv/inject_legacy_filter.py" '
            'meson "${SRC_DIR}" "${PROJECT_DIR}/bloomee/archives/${OS}-${ARCH}.a"')
 build.write_text(text.replace(anchor, command + '\n\n' + anchor))
+
+# Meson's CMake importer now emits only versioned dylibs. FFmpeg's configure
+# links by -lmbedtls/-lmbedx509/-lmbedcrypto and needs the unversioned aliases.
+tls = recipe / 'scripts/mbedtls/build.sh'
+text = tls.read_text()
+anchor = '## install pkgconfig file'
+assert text.count(anchor) == 1
+aliases = '''for library in mbedtls mbedx509 mbedcrypto; do
+    link="dist/lib/lib${library}.dylib"
+    [ ! -e "$link" ] || continue
+    set -- dist/lib/lib"${library}".*.dylib
+    [ "$#" -eq 1 ] && [ -f "$1" ]
+    ln -s "$(basename "$1")" "$link"
+done
+'''
+tls.write_text(text.replace(anchor, aliases + anchor))
+
 make = recipe / 'Makefile'
 text = make.read_text()
 anchor = 'PATH=${SANDBOX_PATH} \\\n'
@@ -76,7 +93,10 @@ ln -s pkg-config "$recipe/$pkgconfig/bin/pkgconfig"
 (
   cd "$recipe"
   make build/intermediate/links
-  make -j2 -o "$pkgconfig" "build/intermediate/frameworks_${key}-audio-default"
+  if ! make -j2 -o "$pkgconfig" "build/intermediate/frameworks_${key}-audio-default"; then
+    find build/tmp -path '*ffmpeg*/ffbuild/config.log' -type f -exec tail -n 75 '{}' \;
+    exit 1
+  fi
 )
 shopt -s nullglob
 frameworks=("$recipe/build/intermediate/frameworks_${key}-audio-default"/*.framework)
