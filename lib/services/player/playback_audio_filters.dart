@@ -1,7 +1,7 @@
 import 'package:Bloomee/core/models/playback_audio_settings.dart';
 
 bool hasBloomeeDsp(String version) =>
-    RegExp(r'-bloomee-dsp1(?:$|\s)').hasMatch(version);
+    RegExp(r'-bloomee-dsp2(?:$|\s)').hasMatch(version);
 
 /// Only the Bloomee build gets the native PCM filter. Keep EQ independent.
 String buildPlaybackAudioFilter(
@@ -14,13 +14,13 @@ String buildPlaybackAudioFilter(
   if (eq.isNotEmpty) filters.add('lavfi=graph=%${eq.length}%$eq');
   if (!dspAvailable) return filters.join(',');
 
-  final (mix, room) = switch (settings.reverb) {
-    ReverbPreset.off => (0, 0),
-    ReverbPreset.custom => (settings.reverbMix, settings.roomSize),
-    ReverbPreset.studio => (15, 22),
-    ReverbPreset.hall => (30, 55),
-    ReverbPreset.cathedral => (45, 90),
+  final mix = switch (settings.reverb) {
+    ReverbPreset.off => 0,
+    ReverbPreset.custom => settings.reverbMix,
+    _ => 100,
   };
+  final room =
+      mix > 0 && settings.reverb == ReverbPreset.custom ? settings.roomSize : 0;
   final mode = settings.surroundStrength == 0
       ? 0
       : switch (settings.surround) {
@@ -28,12 +28,17 @@ String buildPlaybackAudioFilter(
           SurroundMode.wide => 1,
           SurroundMode.headphones => 2,
         };
-  if (mix != 0 || mode != 0) {
+  final bass = settings.dynamicBass ? settings.bassGainDb : 0;
+  final compression = settings.compressor ? settings.compressionAmount : 0;
+  if (mix != 0 || mode != 0 || bass != 0 || compression != 0) {
     // mpv gives tempo control to an explicit user filter before falling back
     // to its automatic post-filter. Place the DSP after tempo conversion.
     filters.add('scaletempo2');
-    filters.add('bloomee-dsp=mix=$mix:room=${mix == 0 ? 0 : room}:'
-        'surround=$mode:strength=${mode == 0 ? 0 : settings.surroundStrength}');
+    filters.add('bloomee-dsp=preset=${mix == 0 ? 0 : settings.reverb.nativeId}:'
+        'mix=$mix:room=$room:surround=$mode:'
+        'strength=${mode == 0 ? 0 : settings.surroundStrength}:'
+        'bassdb=$bass:compress=$compression:'
+        'response=${compression == 0 ? 220 : settings.compressionTimeMs}');
   }
   return filters.join(',');
 }

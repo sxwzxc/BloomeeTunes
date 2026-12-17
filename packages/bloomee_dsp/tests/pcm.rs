@@ -1,4 +1,4 @@
-use bloomee_dsp::{Error, Settings, StereoDsp, Surround};
+use bloomee_dsp::{Error, RoomPreset, Settings, StereoDsp, Surround};
 
 const RATE: u32 = 48_000;
 
@@ -18,6 +18,28 @@ fn impulse(frames: usize) -> Vec<f32> {
 
 fn energy(samples: &[f32]) -> f32 {
     samples.iter().map(|sample| sample * sample).sum()
+}
+
+#[test]
+fn hall_preserves_direct_transient_and_adds_audible_tail() {
+    let mut processor = StereoDsp::new(RATE).unwrap();
+    processor
+        .configure(Settings {
+            reverb_preset: RoomPreset::MediumHall2,
+            reverb_mix: 0.30,
+            room: 0.55,
+            ..Settings::default()
+        })
+        .unwrap();
+    processor.reset();
+    let mut pcm = impulse(RATE as usize);
+    processor.process(&mut pcm).unwrap();
+    let dry_peak = pcm[0];
+    let tail_energy = energy(&pcm[(RATE as usize / 5)..]);
+    assert!(
+        dry_peak >= 0.485 && tail_energy >= 0.0005,
+        "0.5 input: direct peak={dry_peak}, late energy={tail_energy}"
+    );
 }
 
 #[test]
@@ -52,9 +74,11 @@ fn room_has_a_tail_and_reset_clears_it_without_changing_settings() {
         let mut silence = [0.0; 4096];
         processor.process(&mut silence).unwrap();
         assert_eq!(energy(&silence), 0.0);
+        // The modulation clock also advances through silent frames.
+        processor.reset();
         let mut again = impulse(rate as usize / 2);
         processor.process(&mut again).unwrap();
-        assert_eq!(pcm, again);
+        assert!(pcm == again, "reset changed the response at {rate} Hz");
     }
 }
 
@@ -102,6 +126,8 @@ fn rendering_is_independent_of_block_size_and_deck_state() {
     let settings = Settings {
         surround: Surround::Headphones,
         surround_strength: 1.0,
+        bass_gain_db: 8.0,
+        compression: 0.4,
         ..reverb(0.8)
     };
     let mut deck_a = StereoDsp::new(RATE).unwrap();
@@ -114,5 +140,57 @@ fn rendering_is_independent_of_block_size_and_deck_state() {
     for block in blocks.chunks_mut(226) {
         deck_b.process(block).unwrap();
     }
-    assert_eq!(contiguous, blocks);
+    assert!(
+        contiguous == blocks,
+        "combined effects changed with block size"
+    );
+}
+
+#[test]
+fn bass_follows_the_dominant_low_frequency_without_boosting_the_treble() {
+    let ratio = |hz: f32| {
+        let mut pcm = (0..RATE * 2)
+            .flat_map(|i| [0.12 * (std::f32::consts::TAU * hz * i as f32 / RATE as f32).sin(); 2])
+            .collect::<Vec<_>>();
+        let dry = energy(&pcm[2 * RATE as usize..]);
+        let mut dsp = StereoDsp::new(RATE).unwrap();
+        dsp.configure(Settings {
+            bass_gain_db: 9.0,
+            ..Settings::default()
+        })
+        .unwrap();
+        dsp.process(&mut pcm).unwrap();
+        (energy(&pcm[2 * RATE as usize..]) / dry).sqrt()
+    };
+    assert!(ratio(62.5) > 1.7);
+    assert!(ratio(156.25) > 1.6);
+    assert!((ratio(1000.0) - 1.0).abs() < 0.08);
+}
+
+#[test]
+fn compander_reduces_a_loud_burst_and_recovers_during_steady_audio() {
+    let begin = RATE as usize / 2;
+    let dry = (0..RATE as usize * 2)
+        .flat_map(|i| {
+            let level = if i < begin { 0.015 } else { 0.45 };
+            let x = level * (std::f32::consts::TAU * 441.0 * i as f32 / RATE as f32).sin();
+            [x, x * 0.5]
+        })
+        .collect::<Vec<_>>();
+    let mut pcm = dry.clone();
+    let mut dsp = StereoDsp::new(RATE).unwrap();
+    dsp.configure(Settings {
+        compression: 0.55,
+        ..Settings::default()
+    })
+    .unwrap();
+    dsp.process(&mut pcm).unwrap();
+    let range = (begin + 480) * 2..(begin + 2400) * 2;
+    let ratio = (energy(&pcm[range.clone()]) / energy(&dry[range])).sqrt();
+    assert!(ratio < 0.75, "initial level ratio={ratio}");
+    let late = RATE as usize * 3..;
+    assert!(energy(&pcm[late.clone()]) > 0.75 * energy(&dry[late]));
+    assert!(pcm
+        .chunks_exact(2)
+        .all(|frame| (frame[0] * 0.5 - frame[1]).abs() < 1e-6));
 }

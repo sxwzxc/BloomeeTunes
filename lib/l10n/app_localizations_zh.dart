@@ -33,7 +33,52 @@ class AppLocalizationsZh extends AppLocalizations {
   String get audioCathedral => '大教堂';
 
   @override
+  String get audioRoomStandard => '标准房间';
+
+  @override
+  String get audioSmallHall1 => '小厅 1';
+
+  @override
+  String get audioSmallHall2 => '小厅 2';
+
+  @override
+  String get audioLargeHall => '大厅';
+
+  @override
+  String get audioSmallRoom => '小房间';
+
+  @override
+  String get audioMediumRoom => '中房间';
+
+  @override
+  String get audioLargeRoom => '大房间';
+
+  @override
+  String get audioPlateHigh => '明亮板式';
+
+  @override
+  String get audioPlateLow => '暗色板式';
+
+  @override
+  String get audioLongReverb2 => '长混响 2';
+
+  @override
   String get audioReverbMix => '混响比例';
+
+  @override
+  String get audioDynamicBass => '动态低音增强';
+
+  @override
+  String get audioBassMaxGain => '低音最大增益';
+
+  @override
+  String get audioCompressor => '动态范围压缩';
+
+  @override
+  String get audioCompressionAmount => '压缩强度';
+
+  @override
+  String get audioCompressionResponse => '响应时间';
 
   @override
   String get audioRoomSize => '空间大小';
@@ -54,7 +99,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get audioReset => '恢复默认音效';
 
   @override
-  String get audioEffectsUnavailable => '当前音源不支持混响和虚拟环绕。';
+  String get audioEffectsUnavailable => '当前播放路径不支持 DSP 音效。';
 
   @override
   String get audioApplyFailed => '无法应用或保存音效设置。';

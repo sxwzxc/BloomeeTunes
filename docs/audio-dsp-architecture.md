@@ -6,15 +6,19 @@ Bloomee 要处理自己播放的采样，不接管设备上的其他应用，也
 
 参考项目的可迁移范围见 [RootlessJamesDSP 上游调研](audio-dsp-upstream-research.md)。
 
-- `packages/bloomee_dsp` 是独立 Cargo 包，当前有双声道混响、立体声扩展和带声道间延迟的耳机空间效果。它不依赖 Flutter、mpv、FFmpeg、解码器、文件或系统 API。耳机空间是双声道模拟，不是多声道或 HRTF。
-- 包可独立产出动态库和静态库。`include/bloomee_dsp.h` 定义第一版 C 接口，不依赖播放器代码。
-- [原生接入和 Windows x64 构建](../packages/bloomee_mpv/README.md) 仍沿用 media_kit/libmpv。打包时提供 `BLOOMEE_MPV_RUNTIME_DIR` 即使用带 Rust 滤镜的运行库；未提供时保留既有运行库，禁用混响和环绕，但不影响倍速、原声和原有均衡器。旧的 FFmpeg 混响和环绕原型不再用于产品播放。
+- `packages/bloomee_dsp` 是独立 Cargo 包，包含 JamesDSP Progenitor 2 混响、动态低音和时域压缩，以及原有立体声扩展与耳机空间。混响的 C 算法随 Rust 包一起编译；全程不依赖 Flutter、解码器、文件或系统音效 API。耳机空间是双声道模拟，不是多声道或 HRTF。
+- 包可独立产出动态库和静态库。`include/bloomee_dsp.h` 定义 C 接口，不依赖播放器代码。
+- C ABI 2 追加预设 ID、动态低音最大增益以及压缩强度和响应时间。Android 和 iOS 正式工作流校验成品中含 ABI 2；[Windows 构建](../packages/bloomee_mpv/README.md)通过 `BLOOMEE_MPV_RUNTIME_DIR` 使用同一套 DSP。旧运行库仍可播放、变速和使用原均衡器，但不会收到新音效参数。
+
+### JamesDSP 单项移植
+
+混响保留原版早期反射、调制延迟网络和预设湿声。Bloomee 从混响网络只取湿声，再与原本的直达声相加；不因选择预设固定降低干声。自定义模式继续提供混响比例与房间大小。动态低音用降采样频谱选择增强中心和增益，启用时需要约 4 ms 前瞻。时域压缩使用 JamesDSP 的 16 频段 Gammatone 检测与双声道联动增益，界面提供统一的压缩强度与响应时间，不移植 STFT、小波或七点曲线编辑器。三项效果启用时使用原思路的双声道限峰保护。出处与改动见[第三方说明](../packages/bloomee_dsp/THIRD_PARTY.md)。
 
 ## 模块分工
 
 | 模块 | 负责 | 不负责 |
 | --- | --- | --- |
-| `bloomee_dsp` | 接收交错立体声 PCM；应用混响和空间处理；维护延迟与参数平滑 | 解码、音频设备、Flutter、文件访问、队列与播放时钟 |
+| `bloomee_dsp` | 接收交错立体声 PCM；处理混响、低音、压缩和环绕；维护每条通道的独立状态 | 解码、音频设备、Flutter、文件访问、队列与播放时钟 |
 | 播放适配 | 取得 PCM；必要时转换声道；在每条播放通道持有一个 DSP 实例；控制改参、切歌、跳转、销毁 | 算法和参数实现 |
 | 应用 | 展示预设、保存用户选择与当前速度、媒体会话、交叉淡化、歌词和触感同步 | 操作 PCM 缓冲或调用平台系统音效 |
 

@@ -61,6 +61,23 @@ class _PlaybackAudioControlsState extends State<_PlaybackAudioControls> {
     final percent = NumberFormat.percentPattern(l10n.localeName);
     String rate(double value) => '${decimals.format(value)}\u00d7';
     String percentage(double value) => percent.format(value / 100);
+    String reverbLabel(ReverbPreset preset) => switch (preset) {
+          ReverbPreset.off => l10n.audioOff,
+          ReverbPreset.studio => l10n.audioStudio,
+          ReverbPreset.hall => l10n.audioHall,
+          ReverbPreset.cathedral => l10n.audioCathedral,
+          ReverbPreset.standard => l10n.audioRoomStandard,
+          ReverbPreset.smallHall1 => l10n.audioSmallHall1,
+          ReverbPreset.smallHall2 => l10n.audioSmallHall2,
+          ReverbPreset.largeHall => l10n.audioLargeHall,
+          ReverbPreset.smallRoom => l10n.audioSmallRoom,
+          ReverbPreset.mediumRoom => l10n.audioMediumRoom,
+          ReverbPreset.largeRoom => l10n.audioLargeRoom,
+          ReverbPreset.plateHigh => l10n.audioPlateHigh,
+          ReverbPreset.plateLow => l10n.audioPlateLow,
+          ReverbPreset.longReverb2 => l10n.audioLongReverb2,
+          ReverbPreset.custom => l10n.eqPresetCustom,
+        };
 
     return StreamBuilder<PlaybackAudioSettings>(
       stream: engine.playbackAudioSettingsStream,
@@ -157,27 +174,28 @@ class _PlaybackAudioControlsState extends State<_PlaybackAudioControls> {
                           Text(l10n.audioReverb,
                               style: theme.textTheme.titleMedium),
                           const SizedBox(height: 4),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 4,
-                            children: [
-                              for (final preset in ReverbPreset.values)
-                                _AudioChoice(
-                                  label: switch (preset) {
-                                    ReverbPreset.off => l10n.audioOff,
-                                    ReverbPreset.studio => l10n.audioStudio,
-                                    ReverbPreset.hall => l10n.audioHall,
-                                    ReverbPreset.cathedral =>
-                                      l10n.audioCathedral,
-                                    ReverbPreset.custom => l10n.eqPresetCustom,
-                                  },
-                                  selected: settings.reverb == preset,
-                                  onSelected: _saving
-                                      ? null
-                                      : () => _apply(
-                                          settings.copyWith(reverb: preset)),
-                                ),
-                            ],
+                          Semantics(
+                            label: l10n.audioReverb,
+                            child: DropdownButton<ReverbPreset>(
+                              key: const Key('audio-reverb-preset'),
+                              isExpanded: true,
+                              menuMaxHeight: 360,
+                              value: settings.reverb,
+                              items: [
+                                for (final preset in ReverbPreset.values)
+                                  DropdownMenuItem(
+                                      value: preset,
+                                      child: Text(reverbLabel(preset))),
+                              ],
+                              onChanged: _saving
+                                  ? null
+                                  : (preset) {
+                                      if (preset != null) {
+                                        _apply(
+                                            settings.copyWith(reverb: preset));
+                                      }
+                                    },
+                            ),
                           ),
                           if (settings.reverb == ReverbPreset.custom) ...[
                             const SizedBox(height: 8),
@@ -198,6 +216,63 @@ class _PlaybackAudioControlsState extends State<_PlaybackAudioControls> {
                                   ? null
                                   : (value) => _apply(settings.copyWith(
                                       roomSize: value.round())),
+                            ),
+                          ],
+                          const Divider(),
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(l10n.audioDynamicBass),
+                            value: settings.dynamicBass,
+                            onChanged: _saving
+                                ? null
+                                : (value) => _apply(
+                                    settings.copyWith(dynamicBass: value)),
+                          ),
+                          if (settings.dynamicBass)
+                            _AudioSlider(
+                              label: l10n.audioBassMaxGain,
+                              value: settings.bassGainDb.toDouble(),
+                              min: 3,
+                              max: 15,
+                              divisions: 12,
+                              format: (value) =>
+                                  '+${decimals.format(value)} dB',
+                              onChanged: _saving
+                                  ? null
+                                  : (value) => _apply(settings.copyWith(
+                                      bassGainDb: value.round())),
+                            ),
+                          const Divider(),
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(l10n.audioCompressor),
+                            value: settings.compressor,
+                            onChanged: _saving
+                                ? null
+                                : (value) => _apply(
+                                    settings.copyWith(compressor: value)),
+                          ),
+                          if (settings.compressor) ...[
+                            _AudioSlider(
+                              label: l10n.audioCompressionAmount,
+                              value: settings.compressionAmount.toDouble(),
+                              format: percentage,
+                              onChanged: _saving
+                                  ? null
+                                  : (value) => _apply(settings.copyWith(
+                                      compressionAmount: value.round())),
+                            ),
+                            _AudioSlider(
+                              label: l10n.audioCompressionResponse,
+                              value: settings.compressionTimeMs.toDouble(),
+                              min: 60,
+                              max: 300,
+                              divisions: 24,
+                              format: (value) => '${decimals.format(value)} ms',
+                              onChanged: _saving
+                                  ? null
+                                  : (value) => _apply(settings.copyWith(
+                                      compressionTimeMs: value.round())),
                             ),
                           ],
                           const SizedBox(height: 12),

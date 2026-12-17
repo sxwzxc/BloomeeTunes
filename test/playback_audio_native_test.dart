@@ -36,6 +36,9 @@ void main() {
       speed: 1.5,
       reverb: ReverbPreset.cathedral,
       surround: SurroundMode.headphones,
+      dynamicBass: true,
+      bassGainDb: 7,
+      compressor: true,
     );
     if (effectsExpected) {
       await engine.setEqualizerBandGain(2, 3);
@@ -53,8 +56,11 @@ void main() {
       expect(
           await native.getProperty('af'),
           effectsExpected
-              ? allOf(contains('scaletempo2,bloomee-dsp='),
-                  contains('equalizer='), contains('surround=2'))
+              ? allOf(
+                  contains('scaletempo2,bloomee-dsp='),
+                  contains('equalizer='),
+                  contains('surround=2'),
+                  contains('bassdb=7:compress=45:response=220'))
               : isEmpty);
     }
 

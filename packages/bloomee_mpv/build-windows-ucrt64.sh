@@ -45,6 +45,7 @@ stage_dll() {
 
 stage_dll "$stage/mpv-build/libmpv-2.dll"
 cp -- "$source_dir/LICENSE.GPL" "$runtime/mpv-LICENSE.GPL"
+cp -- "$dsp/THIRD_PARTY.md" "$runtime/bloomee-dsp-THIRD_PARTY.md"
 {
   cat "$source_dir/MPV_VERSION"
   rustc -V

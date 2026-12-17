@@ -7,7 +7,7 @@ from pathlib import Path, PurePosixPath
 
 
 def verify(payload, name):
-    for marker in (b'-bloomee-dsp1', b'bloomee-dsp', b'Bloomee PCM effects'):
+    for marker in (b'-bloomee-dsp2', b'bloomee-dsp\0', b'Bloomee PCM effects (DSP ABI 2)'):
         if marker not in payload:
             raise SystemExit(f'{name}: missing native DSP marker {marker!r}')
 

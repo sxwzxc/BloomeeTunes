@@ -81,21 +81,45 @@ void main() {
         await tester.pumpAndSettle();
       }
 
+      Future<void> chooseRoom(String label) async {
+        final picker = find.byKey(const Key('audio-reverb-preset'));
+        await tester.scrollUntilVisible(picker, 80);
+        await tester.ensureVisible(picker);
+        await tester.pumpAndSettle();
+        await tester.tap(picker);
+        await tester.pumpAndSettle();
+        final menu = find.byType(Scrollable).last;
+        final option =
+            find.descendant(of: menu, matching: find.text(label)).hitTestable();
+        await tester.scrollUntilVisible(option, 65, scrollable: menu);
+        await tester.pumpAndSettle();
+        await tester.tap(option);
+        await tester.pumpAndSettle();
+      }
+
       await tapChoice('1.5\u00d7');
       expect(player.engine.playbackAudioSettings.speed, 1.5);
-      await tapChoice('音乐厅');
+      await chooseRoom('音乐厅');
       expect(player.engine.playbackAudioSettings.reverb, ReverbPreset.hall);
-      await tapChoice('自定义');
+      await chooseRoom('自定义');
       await tester.scrollUntilVisible(find.text('混响比例'), 70);
       expect(find.text('混响比例'), findsOneWidget);
+      for (final label in ['动态低音增强', '动态范围压缩']) {
+        final toggle = find.widgetWithText(SwitchListTile, label);
+        await tester.scrollUntilVisible(toggle, 80);
+        await tester.tap(toggle);
+        await tester.pumpAndSettle();
+      }
+      expect(player.engine.playbackAudioSettings.dynamicBass, isTrue);
+      expect(player.engine.playbackAudioSettings.compressor, isTrue);
       await tapChoice('耳机空间');
       expect(player.engine.playbackAudioSettings.surround,
           SurroundMode.headphones);
 
       player.audioEngine.availability.add(false);
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.text('当前音源不支持混响和虚拟环绕。'), 60);
-      expect(find.text('当前音源不支持混响和虚拟环绕。'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('当前播放路径不支持 DSP 音效。'), 60);
+      expect(find.text('当前播放路径不支持 DSP 音效。'), findsOneWidget);
       expect(find.widgetWithText(ChoiceChip, '耳机空间'), findsNothing);
       await tester.tap(find.byTooltip('恢复默认音效'));
       await tester.pumpAndSettle();

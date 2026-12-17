@@ -1,0 +1,43 @@
+# JamesDSP effect provenance
+
+The algorithm reference is `ThePBone/JamesDSPManager` at
+`1b9f89dbd4b332a07724beb41d58bc2ffcb05395`, the `libjamesdsp` submodule pinned
+by the referenced RootlessJamesDSP checkout. Its `Main/LICENSE` is GPL v2.
+The Android application, capture services, JNI wrapper and GPL v3 app code
+are not included.
+
+- `native/james_reverb.c` adapts `Effects/reverb.c` (upstream source marked
+  MIT, copyright Sean Connelly, modified upstream by James34602) and uses the
+  corresponding reverb state from `jdsp_header.h`. The tank and preset table
+  are retained. Changes isolate the modulation RNG per deck, make resets
+  deterministic, stabilize cutoffs below Nyquist, and expose wet-only output.
+- `src/bass.rs` ports `Effects/dbb.c` and the anti-alias filter in
+  `generalDSP/digitalFilters.c`. It applies the detector's coefficient
+  updates at their actual positions in the PCM stream instead of once per
+  caller block. The 16-point DFT supplies the same magnitude bins as the FHT.
+- `src/compander.rs` ports the time-domain mode in `Effects/dynamic.c`. It uses
+  a uniform compression curve and does not carry the STFT, wavelet modes or
+  the original seven-point curve editor. `src/lib.rs` adapts the stereo-linked
+  output limiter from `jdspController.c`.
+
+## MIT notice for the reverb implementation
+
+Copyright (c) 2016 Sean Connelly (@voidqk)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.

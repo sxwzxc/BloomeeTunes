@@ -11,10 +11,14 @@
 #include "bloomee_dsp.h"
 
 struct dsp_options {
+    int preset;
     int mix;
     int room;
     int surround;
     int strength;
+    int bassdb;
+    int compress;
+    int response;
 };
 
 struct priv {
@@ -47,9 +51,22 @@ static void update_sample_rate(struct priv *p, int rate)
     p->dsp = bloomee_dsp_create(rate);
     if (p->dsp) {
         const struct dsp_options *opts = p->options;
-        bloomee_dsp_configure(p->dsp, opts->mix / 100.0f, opts->room / 100.0f,
-                              opts->surround, opts->strength / 100.0f);
-        bloomee_dsp_reset(p->dsp);
+        BloomeeDspSettingsV2 settings = {
+            .preset = opts->preset,
+            .mix = opts->mix / 100.0f,
+            .room = opts->room / 100.0f,
+            .surround = opts->surround,
+            .strength = opts->strength / 100.0f,
+            .bass_db = opts->bassdb,
+            .compression = opts->compress / 100.0f,
+            .response_ms = opts->response ? opts->response : 220,
+        };
+        if (bloomee_dsp_configure_v2(p->dsp, &settings) == 0) {
+            bloomee_dsp_reset(p->dsp);
+        } else {
+            bloomee_dsp_destroy(p->dsp);
+            p->dsp = NULL;
+        }
     }
 }
 
@@ -119,14 +136,18 @@ static struct mp_filter *create(struct mp_filter *parent, void *options)
 
 const struct mp_user_filter_entry af_bloomee_dsp = {
     .desc = {
-        .description = "Bloomee PCM effects (DSP ABI 1)",
+        .description = "Bloomee PCM effects (DSP ABI 2)",
         .name = "bloomee-dsp",
         .priv_size = sizeof(OPT_BASE_STRUCT),
         .options = (const struct m_option[]) {
+            {"preset", OPT_INT(preset), M_RANGE(0, 19)},
             {"mix", OPT_INT(mix), M_RANGE(0, 100)},
             {"room", OPT_INT(room), M_RANGE(0, 100)},
             {"surround", OPT_INT(surround), M_RANGE(0, 2)},
             {"strength", OPT_INT(strength), M_RANGE(0, 100)},
+            {"bassdb", OPT_INT(bassdb), M_RANGE(0, 15)},
+            {"compress", OPT_INT(compress), M_RANGE(0, 100)},
+            {"response", OPT_INT(response), M_RANGE(60, 300)},
             {0},
         },
     },

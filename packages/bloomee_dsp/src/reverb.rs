@@ -1,3 +1,140 @@
+use std::ffi::c_void;
+use std::ptr::NonNull;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[repr(u32)]
+pub enum RoomPreset {
+    Standard,
+    SmallHall1,
+    SmallHall2,
+    MediumHall1,
+    MediumHall2,
+    LargeHall1,
+    LargeHall2,
+    SmallRoom1,
+    SmallRoom2,
+    MediumRoom1,
+    MediumRoom2,
+    LargeRoom1,
+    LargeRoom2,
+    MediumEarly1,
+    MediumEarly2,
+    PlateHigh,
+    PlateLow,
+    Long1,
+    Long2,
+    #[default]
+    Custom,
+}
+
+impl RoomPreset {
+    pub(super) fn from_id(id: u32) -> Option<Self> {
+        use RoomPreset::*;
+        [
+            Standard,
+            SmallHall1,
+            SmallHall2,
+            MediumHall1,
+            MediumHall2,
+            LargeHall1,
+            LargeHall2,
+            SmallRoom1,
+            SmallRoom2,
+            MediumRoom1,
+            MediumRoom2,
+            LargeRoom1,
+            LargeRoom2,
+            MediumEarly1,
+            MediumEarly2,
+            PlateHigh,
+            PlateLow,
+            Long1,
+            Long2,
+            Custom,
+        ]
+        .get(id as usize)
+        .copied()
+    }
+}
+
+extern "C" {
+    fn bloomee_james_reverb_create() -> *mut c_void;
+    fn bloomee_james_reverb_destroy(state: *mut c_void);
+    fn bloomee_james_reverb_reset(state: *mut c_void, rate: i32, preset: u32, room: f32);
+    fn bloomee_james_reverb_process(
+        state: *mut c_void,
+        left: f32,
+        right: f32,
+        out_left: *mut f32,
+        out_right: *mut f32,
+    );
+}
+
+pub(super) struct RoomReverb {
+    state: NonNull<c_void>,
+    rate: u32,
+    preset: RoomPreset,
+    room: f32,
+}
+
+// The native state, including modulation RNG, is owned by one deck.
+unsafe impl Send for RoomReverb {}
+
+impl RoomReverb {
+    pub(super) fn new(rate: u32, preset: RoomPreset, room: f32) -> Option<Self> {
+        let state = NonNull::new(unsafe { bloomee_james_reverb_create() })?;
+        let mut instance = Self {
+            state,
+            rate,
+            preset,
+            room,
+        };
+        instance.reset();
+        Some(instance)
+    }
+
+    pub(super) fn configure(&mut self, preset: RoomPreset, room: f32, reenabled: bool) {
+        if reenabled || preset != self.preset || (preset == RoomPreset::Custom && room != self.room)
+        {
+            self.preset = preset;
+            self.room = room;
+            self.reset();
+        }
+    }
+
+    pub(super) fn process(&mut self, input: [f32; 2]) -> [f32; 2] {
+        let mut left = 0.0;
+        let mut right = 0.0;
+        unsafe {
+            bloomee_james_reverb_process(
+                self.state.as_ptr(),
+                input[0],
+                input[1],
+                &mut left,
+                &mut right,
+            )
+        };
+        [left, right]
+    }
+
+    pub(super) fn reset(&mut self) {
+        unsafe {
+            bloomee_james_reverb_reset(
+                self.state.as_ptr(),
+                self.rate as i32,
+                self.preset as u32,
+                self.room,
+            )
+        };
+    }
+}
+
+impl Drop for RoomReverb {
+    fn drop(&mut self) {
+        unsafe { bloomee_james_reverb_destroy(self.state.as_ptr()) };
+    }
+}
+
 pub(super) struct Delay {
     samples: Box<[f32]>,
     index: usize,
@@ -32,48 +169,5 @@ impl Delay {
     pub(super) fn reset(&mut self) {
         self.samples.fill(0.0);
         self.index = 0;
-    }
-}
-
-pub(super) struct Reverb {
-    combs: [Delay; 4],
-    damped: [f32; 4],
-    diffusers: [Delay; 2],
-}
-
-impl Reverb {
-    pub(super) fn new(sample_rate: f32, stereo_offset_ms: f32) -> Self {
-        Self {
-            combs: [29.7, 34.9, 39.3, 44.1]
-                .map(|ms| Delay::new(sample_rate, ms + stereo_offset_ms)),
-            damped: [0.0; 4],
-            diffusers: [3.1, 5.7].map(|ms| Delay::new(sample_rate, ms + stereo_offset_ms)),
-        }
-    }
-
-    pub(super) fn process(&mut self, input: f32, feedback: f32) -> f32 {
-        // Parallel damped feedback combs followed by series all-pass diffusers.
-        let mut sum = 0.0;
-        let injected = (0.28 * (1.0 - feedback)) * input;
-        for (delay, damped) in self.combs.iter_mut().zip(self.damped.iter_mut()) {
-            let tail = delay.read();
-            *damped = 0.72 * *damped + 0.28 * tail;
-            let next = injected + feedback * *damped;
-            delay.write(if next.abs() < 1e-20 { 0.0 } else { next });
-            sum += tail;
-        }
-        for delay in &mut self.diffusers {
-            let delayed = delay.read();
-            let next = sum + 0.5 * delayed;
-            delay.write(if next.abs() < 1e-20 { 0.0 } else { next });
-            sum = delayed - 0.5 * next;
-        }
-        sum
-    }
-
-    pub(super) fn reset(&mut self) {
-        self.combs.iter_mut().for_each(Delay::reset);
-        self.diffusers.iter_mut().for_each(Delay::reset);
-        self.damped.fill(0.0);
     }
 }

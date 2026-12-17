@@ -74,6 +74,9 @@ jobs:
           workspaces: rust -> ../build/rust_lib_Bloomee/build
           key: android-release-${{ env.FLUTTER_VERSION }}
 
+      - name: Test shared PCM effects
+        run: cargo test --locked --release --manifest-path packages/bloomee_dsp/Cargo.toml
+
       - name: Prepare ARM64 Rust DSP runtime and Flutter dependencies
         uses: ./.github/actions/prepare-android-dsp
 

@@ -33,7 +33,52 @@ class AppLocalizationsHi extends AppLocalizations {
   String get audioCathedral => 'गिरजाघर';
 
   @override
+  String get audioRoomStandard => 'Standard Room';
+
+  @override
+  String get audioSmallHall1 => 'Small Hall 1';
+
+  @override
+  String get audioSmallHall2 => 'Small Hall 2';
+
+  @override
+  String get audioLargeHall => 'Large Hall';
+
+  @override
+  String get audioSmallRoom => 'Small Room';
+
+  @override
+  String get audioMediumRoom => 'Medium Room';
+
+  @override
+  String get audioLargeRoom => 'Large Room';
+
+  @override
+  String get audioPlateHigh => 'Bright Plate';
+
+  @override
+  String get audioPlateLow => 'Dark Plate';
+
+  @override
+  String get audioLongReverb2 => 'Long Reverb 2';
+
+  @override
   String get audioReverbMix => 'रिवर्ब मिश्रण';
+
+  @override
+  String get audioDynamicBass => 'Dynamic Bass';
+
+  @override
+  String get audioBassMaxGain => 'Maximum Bass Gain';
+
+  @override
+  String get audioCompressor => 'Dynamic Range Compression';
+
+  @override
+  String get audioCompressionAmount => 'Compression Strength';
+
+  @override
+  String get audioCompressionResponse => 'Response Time';
 
   @override
   String get audioRoomSize => 'कमरे का आकार';

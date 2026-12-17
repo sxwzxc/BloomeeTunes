@@ -5,6 +5,8 @@ import ctypes as c
 import math
 import os
 from pathlib import Path
+import shutil
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import time
@@ -12,7 +14,15 @@ import wave
 
 
 RATE = 48_000
-DSP = 'scaletempo2,bloomee-dsp=mix=85:room=70:surround=2:strength=60'
+DSP = ('scaletempo2,bloomee-dsp=preset=4:mix=85:room=0:surround=2:strength=60:'
+       'bassdb=5:compress=45:response=220')
+HALL = 'scaletempo2,bloomee-dsp=preset=4:mix=100'
+
+
+class DspSettings(c.Structure):
+    _fields_ = [('preset', c.c_uint32), ('mix', c.c_float), ('room', c.c_float),
+                ('surround', c.c_uint32), ('strength', c.c_float), ('bass_db', c.c_float),
+                ('compression', c.c_float), ('response_ms', c.c_uint32)]
 
 
 class Event(c.Structure):
@@ -95,16 +105,18 @@ def write_fixture(path, pcm):
 def direct_dsp(library, dry):
     lib = c.CDLL(str(library))
     create = bind(lib, 'bloomee_dsp_create', c.c_void_p, c.c_uint32)
-    configure = bind(lib, 'bloomee_dsp_configure', c.c_int32, c.c_void_p,
-                     c.c_float, c.c_float, c.c_uint32, c.c_float)
+    configure = bind(lib, 'bloomee_dsp_configure_v2', c.c_int32, c.c_void_p,
+                     c.POINTER(DspSettings))
+    version = bind(lib, 'bloomee_dsp_abi_version', c.c_uint32)
     reset = bind(lib, 'bloomee_dsp_reset', c.c_int32, c.c_void_p)
     process = bind(lib, 'bloomee_dsp_process', c.c_int32, c.c_void_p,
                    c.POINTER(c.c_float), c.c_size_t)
     destroy = bind(lib, 'bloomee_dsp_destroy', None, c.c_void_p)
     handle = create(RATE)
-    assert handle
+    assert handle and version() == 2
     try:
-        assert configure(handle, 0.85, 0.70, 2, 0.60) == 0
+        settings = DspSettings(4, 0.85, 0, 2, 0.60, 5, 0.45, 220)
+        assert configure(handle, c.byref(settings)) == 0
         assert reset(handle) == 0
         samples = (c.c_float * len(dry)).from_buffer_copy(dry)
         assert process(handle, samples, len(samples) // 2) == 0
@@ -123,12 +135,22 @@ def verify(runtime):
         write_fixture(impulse, pcm)
 
         dry = mpv.render(impulse, work / 'dry.raw')
+        hall = mpv.render(impulse, work / 'hall.raw', af=HALL)
+        assert hall[2400] == dry[2400] == 0.5
+        assert sum(x * x for x in hall[7_200:]) > 0.001
         wet = mpv.render(impulse, work / 'wet.raw', af=DSP)
         assert len(dry) == len(wet) == len(pcm)
         assert sum(abs(x) for x in dry) == 0.5
         assert sum(x * x for x in wet[3_000:]) > 1e-5
         expected = direct_dsp(runtime / 'bloomee_dsp.dll', dry)
         assert max(abs(a - b) for a, b in zip(wet, expected)) < 1e-6
+
+        if ffmpeg := shutil.which('ffmpeg'):
+            lossless = work / 'impulse.flac'
+            subprocess.run([ffmpeg, '-v', 'error', '-i', str(impulse), str(lossless)], check=True)
+            flac_hall = mpv.render(lossless, work / 'flac-hall.raw', af=HALL)
+            assert flac_hall == hall
+            print('FLAC and WAV produce the same processed PCM.')
 
         tone = work / 'tone.wav'
         tone_pcm = array.array('h', (int(6000 * math.sin(2 * math.pi * 440 * (n // 2) / RATE))
@@ -140,7 +162,7 @@ def verify(runtime):
             middle = adjusted[RATE:2 * RATE:2]
             crossings = sum(a <= 0 < b for a, b in zip(middle, middle[1:]))
             assert abs(crossings * 2 - 440) < 15, (speed, crossings)
-        print('PCM matches the Rust ABI; decay, output length and pitch checks passed.')
+        print('PCM matches the Rust ABI; direct level, tail, dynamics, length and pitch passed.')
 
 
 if __name__ == '__main__':

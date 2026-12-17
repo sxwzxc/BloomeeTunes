@@ -162,11 +162,101 @@ abstract class AppLocalizations {
   /// **'Cathedral'**
   String get audioCathedral;
 
+  /// No description provided for @audioRoomStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard Room'**
+  String get audioRoomStandard;
+
+  /// No description provided for @audioSmallHall1.
+  ///
+  /// In en, this message translates to:
+  /// **'Small Hall 1'**
+  String get audioSmallHall1;
+
+  /// No description provided for @audioSmallHall2.
+  ///
+  /// In en, this message translates to:
+  /// **'Small Hall 2'**
+  String get audioSmallHall2;
+
+  /// No description provided for @audioLargeHall.
+  ///
+  /// In en, this message translates to:
+  /// **'Large Hall'**
+  String get audioLargeHall;
+
+  /// No description provided for @audioSmallRoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Small Room'**
+  String get audioSmallRoom;
+
+  /// No description provided for @audioMediumRoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Medium Room'**
+  String get audioMediumRoom;
+
+  /// No description provided for @audioLargeRoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Large Room'**
+  String get audioLargeRoom;
+
+  /// No description provided for @audioPlateHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'Bright Plate'**
+  String get audioPlateHigh;
+
+  /// No description provided for @audioPlateLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark Plate'**
+  String get audioPlateLow;
+
+  /// No description provided for @audioLongReverb2.
+  ///
+  /// In en, this message translates to:
+  /// **'Long Reverb 2'**
+  String get audioLongReverb2;
+
   /// No description provided for @audioReverbMix.
   ///
   /// In en, this message translates to:
   /// **'Reverb Mix'**
   String get audioReverbMix;
+
+  /// No description provided for @audioDynamicBass.
+  ///
+  /// In en, this message translates to:
+  /// **'Dynamic Bass'**
+  String get audioDynamicBass;
+
+  /// No description provided for @audioBassMaxGain.
+  ///
+  /// In en, this message translates to:
+  /// **'Maximum Bass Gain'**
+  String get audioBassMaxGain;
+
+  /// No description provided for @audioCompressor.
+  ///
+  /// In en, this message translates to:
+  /// **'Dynamic Range Compression'**
+  String get audioCompressor;
+
+  /// No description provided for @audioCompressionAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Compression Strength'**
+  String get audioCompressionAmount;
+
+  /// No description provided for @audioCompressionResponse.
+  ///
+  /// In en, this message translates to:
+  /// **'Response Time'**
+  String get audioCompressionResponse;
 
   /// No description provided for @audioRoomSize.
   ///
@@ -207,7 +297,7 @@ abstract class AppLocalizations {
   /// No description provided for @audioEffectsUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'Reverb and virtual surround are unavailable for this audio source.'**
+  /// **'DSP effects are unavailable on the current playback path.'**
   String get audioEffectsUnavailable;
 
   /// No description provided for @audioApplyFailed.

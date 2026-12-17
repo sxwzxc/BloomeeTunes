@@ -30,7 +30,8 @@ ln -s "$sdk" "$recipe/sdk/android-sdk-linux"
   done
 )
 
-RUSTFLAGS='-C panic=abort' cargo rustc --locked --release --lib --crate-type staticlib \
+CC="$ndk/${clang}21-clang" AR="$ndk/llvm-ar" RUSTFLAGS='-C panic=abort' \
+  cargo rustc --locked --release --lib --crate-type staticlib \
   --target "$target" --manifest-path "$here/../bloomee_dsp/Cargo.toml" --target-dir "$out/rust"
 python3 "$here/inject_legacy_filter.py" waf "$recipe/deps/mpv" \
   "$out/rust/$target/release/libbloomee_dsp.a"

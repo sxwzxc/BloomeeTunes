@@ -13,6 +13,11 @@ void main() {
       roomSize: 65,
       surround: SurroundMode.headphones,
       surroundStrength: 80,
+      dynamicBass: true,
+      bassGainDb: 12,
+      compressor: true,
+      compressionAmount: 65,
+      compressionTimeMs: 160,
     );
     expect(PlaybackAudioSettings.fromJson(settings.toJson()), settings);
     final custom = settings.copyWith(reverb: ReverbPreset.custom);
@@ -34,6 +39,8 @@ void main() {
     expect(decoded.roomSize, 100);
     expect(decoded.surround, SurroundMode.off);
     expect(decoded.surroundStrength, defaults.surroundStrength);
+    expect(decoded.dynamicBass, isFalse);
+    expect(decoded.compressor, isFalse);
   });
 
   test('bypasses disabled effects without dropping EQ', () {
@@ -83,8 +90,26 @@ void main() {
   });
 
   test('requires the owned playback runtime ABI', () {
-    expect(hasBloomeeDsp('mpv v0.42.0-bloomee-dsp1'), isTrue);
+    expect(hasBloomeeDsp('mpv v0.42.0-bloomee-dsp2'), isTrue);
+    expect(hasBloomeeDsp('mpv v0.42.0-bloomee-dsp1'), isFalse);
     expect(hasBloomeeDsp('mpv v0.42.0'), isFalse);
-    expect(hasBloomeeDsp('mpv v0.42.0-bloomee-dsp10'), isFalse);
+    expect(hasBloomeeDsp('mpv v0.42.0-bloomee-dsp20'), isFalse);
+  });
+
+  test('passes JamesDSP preset, bass gain and compander controls to the ABI',
+      () {
+    final settings = defaults.copyWith(
+      reverb: ReverbPreset.plateHigh,
+      dynamicBass: true,
+      bassGainDb: 7,
+      compressor: true,
+      compressionAmount: 40,
+      compressionTimeMs: 90,
+    );
+    expect(
+        buildPlaybackAudioFilter(settings),
+        allOf(contains('preset=15:mix=100'),
+            contains('bassdb=7:compress=40:response=90')));
+    expect(buildPlaybackAudioFilter(settings, dspAvailable: false), isEmpty);
   });
 }

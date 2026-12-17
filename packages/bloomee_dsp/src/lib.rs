@@ -1,7 +1,12 @@
+mod bass;
+mod compander;
 mod ffi;
 mod reverb;
 
-use reverb::{Delay, Reverb};
+use bass::DynamicBass;
+use compander::Compander;
+pub use reverb::RoomPreset;
+use reverb::{Delay, RoomReverb};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Surround {
@@ -11,12 +16,31 @@ pub enum Surround {
     Headphones,
 }
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct Settings {
+    pub reverb_preset: RoomPreset,
     pub reverb_mix: f32,
     pub room: f32,
     pub surround: Surround,
     pub surround_strength: f32,
+    pub bass_gain_db: f32,
+    pub compression: f32,
+    pub compression_time_ms: u32,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            reverb_preset: RoomPreset::Custom,
+            reverb_mix: 0.0,
+            room: 0.0,
+            surround: Surround::Off,
+            surround_strength: 0.0,
+            bass_gain_db: 0.0,
+            compression: 0.0,
+            compression_time_ms: 220,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,12 +48,12 @@ pub enum Error {
     SampleRate,
     Settings,
     IncompleteFrame,
+    Allocation,
 }
 
 #[derive(Clone, Copy)]
 struct Gains {
     wet: f32,
-    feedback: f32,
     width: f32,
     headphones: f32,
 }
@@ -37,8 +61,7 @@ struct Gains {
 impl From<Settings> for Gains {
     fn from(settings: Settings) -> Self {
         Self {
-            wet: 0.6 * settings.reverb_mix,
-            feedback: 0.30 + 0.58 * settings.room,
+            wet: settings.reverb_mix,
             width: if settings.surround == Surround::Wide {
                 0.8 * settings.surround_strength
             } else {
@@ -65,7 +88,6 @@ impl Gains {
         }
 
         ramp(&mut self.wet, target.wet, coefficient);
-        ramp(&mut self.feedback, target.feedback, coefficient);
         ramp(&mut self.width, target.width, coefficient);
         ramp(&mut self.headphones, target.headphones, coefficient);
     }
@@ -74,7 +96,14 @@ impl Gains {
 /// One realtime-safe processor per stereo playback deck. Create/reset it
 /// outside of the output callback; configure only at a block boundary.
 pub struct StereoDsp {
-    reverb: [Reverb; 2],
+    rate: u32,
+    reverb: Option<RoomReverb>,
+    bass: DynamicBass,
+    bass_gain_db: f32,
+    compander: Compander,
+    compression: bool,
+    limiter_envelope: f32,
+    limiter_release: f32,
     headphone_delay: [Delay; 2],
     current: Gains,
     target: Gains,
@@ -86,14 +115,21 @@ impl StereoDsp {
         if !(8_000..=192_000).contains(&sample_rate) {
             return Err(Error::SampleRate);
         }
-        let sample_rate = sample_rate as f32;
+        let rate = sample_rate as f32;
         let defaults = Gains::from(Settings::default());
         Ok(Self {
-            reverb: [Reverb::new(sample_rate, 0.0), Reverb::new(sample_rate, 0.9)],
-            headphone_delay: [Delay::new(sample_rate, 8.0), Delay::new(sample_rate, 11.0)],
+            rate: sample_rate,
+            reverb: None,
+            bass: DynamicBass::new(rate),
+            bass_gain_db: 0.0,
+            compander: Compander::new(rate),
+            compression: false,
+            limiter_envelope: 0.0,
+            limiter_release: (-1.0 / (0.060 * rate)).exp(),
+            headphone_delay: [Delay::new(rate, 8.0), Delay::new(rate, 11.0)],
             current: defaults,
             target: defaults,
-            slew: 1.0 - (-1.0 / (0.010 * sample_rate)).exp(),
+            slew: 1.0 - (-1.0 / (0.010 * rate)).exp(),
         })
     }
 
@@ -102,18 +138,50 @@ impl StereoDsp {
             settings.reverb_mix,
             settings.room,
             settings.surround_strength,
+            settings.compression,
         ]
         .into_iter()
         .all(|value| (0.0..=1.0).contains(&value))
+            || !(0.0..=15.0).contains(&settings.bass_gain_db)
+            || !(60..=300).contains(&settings.compression_time_ms)
         {
             return Err(Error::Settings);
         }
+        if settings.reverb_mix > 0.0 {
+            if let Some(reverb) = &mut self.reverb {
+                reverb.configure(
+                    settings.reverb_preset,
+                    settings.room,
+                    self.target.wet == 0.0,
+                );
+            } else {
+                self.reverb = Some(
+                    RoomReverb::new(self.rate, settings.reverb_preset, settings.room)
+                        .ok_or(Error::Allocation)?,
+                );
+            }
+        }
+        if self.bass_gain_db == 0.0 && settings.bass_gain_db > 0.0 {
+            self.bass.reset();
+        }
+        if settings.compression > 0.0 && !self.compression {
+            self.compander.reset();
+        }
+        self.bass_gain_db = settings.bass_gain_db;
+        self.compression = settings.compression > 0.0;
+        self.compander
+            .configure(settings.compression, settings.compression_time_ms);
         self.target = Gains::from(settings);
         Ok(())
     }
 
     pub fn reset(&mut self) {
-        self.reverb.iter_mut().for_each(Reverb::reset);
+        if let Some(reverb) = &mut self.reverb {
+            reverb.reset();
+        }
+        self.bass.reset();
+        self.compander.reset();
+        self.limiter_envelope = 0.0;
         self.headphone_delay.iter_mut().for_each(Delay::reset);
         self.current = self.target;
     }
@@ -126,25 +194,43 @@ impl StereoDsp {
         for frame in pcm.chunks_exact_mut(2) {
             self.current.approach(self.target, self.slew);
             let gains = self.current;
-            let (left, right) = (frame[0], frame[1]);
-
-            // Feed both channels into decorrelated reverb tanks. Always
-            // advance state so bypassing and re-enabling does not replay old sound.
-            let wet_l = self.reverb[0].process(0.8 * left + 0.2 * right, gains.feedback);
-            let wet_r = self.reverb[1].process(0.8 * right + 0.2 * left, gains.feedback);
-            let l = left + gains.wet * (wet_l - left);
-            let r = right + gains.wet * (wet_r - right);
+            let mut signal = [frame[0], frame[1]];
+            if self.bass_gain_db > 0.0 {
+                signal = self.bass.process(signal, self.bass_gain_db);
+            }
+            if self.compression {
+                signal = self.compander.process(signal);
+            }
+            if let Some(reverb) = self.reverb.as_mut().filter(|_| gains.wet > 0.0) {
+                let [wet_l, wet_r] = reverb.process(signal);
+                signal[0] += gains.wet * wet_l;
+                signal[1] += gains.wet * wet_r;
+            }
+            let [l, r] = signal;
             let delayed_l = self.headphone_delay[0].push(l);
             let delayed_r = self.headphone_delay[1].push(r);
 
-            if gains.wet == 0.0 && gains.width == 0.0 && gains.headphones == 0.0 {
+            let dynamics = self.bass_gain_db > 0.0 || self.compression || gains.wet > 0.0;
+            if !dynamics && gains.width == 0.0 && gains.headphones == 0.0 {
                 continue; // Bit-exact bypass.
             }
             let side_boost = 0.5 * gains.width * (l - r);
-            frame[0] = (l + side_boost + gains.headphones * (0.15 * delayed_r - 0.08 * r))
-                .clamp(-1.0, 1.0);
-            frame[1] = (r - side_boost + gains.headphones * (0.15 * delayed_l - 0.08 * l))
-                .clamp(-1.0, 1.0);
+            let output = [
+                l + side_boost + gains.headphones * (0.15 * delayed_r - 0.08 * r),
+                r - side_boost + gains.headphones * (0.15 * delayed_l - 0.08 * l),
+            ];
+            let output = if dynamics {
+                // JamesDSP's stereo-linked peak limiter, with its -0.1 dBFS ceiling.
+                const CEILING: f32 = 0.988_553_1;
+                let peak = output[0].abs().max(output[1].abs()).max(CEILING);
+                self.limiter_envelope =
+                    peak.max(peak + self.limiter_release * (self.limiter_envelope - peak));
+                output.map(|sample| sample * (CEILING / self.limiter_envelope))
+            } else {
+                self.limiter_envelope = 0.0;
+                output.map(|sample| sample.clamp(-1.0, 1.0))
+            };
+            frame.copy_from_slice(&output);
         }
         Ok(())
     }

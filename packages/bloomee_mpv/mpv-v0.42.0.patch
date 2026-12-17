@@ -3,7 +3,7 @@ diff --git a/MPV_VERSION b/MPV_VERSION
 +++ b/MPV_VERSION
 @@ -1 +1 @@
 -0.42.0
-+0.42.0-bloomee-dsp1
++0.42.0-bloomee-dsp2
 diff --git a/filters/user_filters.c b/filters/user_filters.c
 --- a/filters/user_filters.c
 +++ b/filters/user_filters.c
