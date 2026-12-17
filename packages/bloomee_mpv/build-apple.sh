@@ -43,7 +43,8 @@ make = recipe / 'Makefile'
 text = make.read_text()
 anchor = 'PATH=${SANDBOX_PATH} \\\n'
 assert anchor in text
-text = text.replace(anchor, anchor + '\t\tDEVELOPER_DIR="${DEVELOPER_DIR}" \\\n')
+text = text.replace(anchor, 'PATH="${SANDBOX_PATH}:$$PATH" \\\n'
+                    + '\t\tDEVELOPER_DIR="${DEVELOPER_DIR}" \\\n')
 make.write_text(text)
 PY
 
