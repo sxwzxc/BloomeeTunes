@@ -35,9 +35,9 @@ flutter build windows --debug --no-pub
 
 The app's Windows install step uses the staged DLLs when
 `BLOOMEE_MPV_RUNTIME_DIR` is set. Otherwise it keeps the standard media_kit
-runtime. Only a runtime reporting the `-bloomee-dsp3` build marker is eligible
+runtime. Only a runtime reporting the `-bloomee-dsp4` build marker is eligible
 for the additional effects. The playback speed and EQ do not require it.
-Use a fresh build directory when upgrading from ABI 1 or 2.
+Use a fresh build directory when upgrading from ABI 1, 2 or 3.
 
 ## Mobile release builds
 
@@ -46,6 +46,10 @@ media_kit upstream recipes. `stage_media_kit.py` stages the outputs in an
 isolated pub cache, keeping the existing JNI or framework-loading contract.
 Release jobs use `verify_runtime.py` to reject a final APK or IPA with a stock
 mpv, missing native DSP, or an unexpected architecture before uploading it.
+For iOS, FFmpeg drops unused SDK dylib links, and only packaged dylib paths
+are converted to framework paths. The IPA check follows libmpv's transitive
+`@rpath` dependencies and rejects any required runtime library missing from
+the app's `Frameworks` directory.
 
 ## Other targets
 

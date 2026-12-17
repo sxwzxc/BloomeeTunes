@@ -1,4 +1,5 @@
 import 'package:Bloomee/core/models/playback_audio_settings.dart';
+import 'package:Bloomee/core/models/viper_audio_settings.dart';
 import 'package:Bloomee/services/player/playback_audio_filters.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -11,6 +12,7 @@ void main() {
       reverb: ReverbPreset.hall,
       reverbMix: 70,
       roomSize: 65,
+      stereoWidthEnabled: true,
       stereoWidth: 65,
       crossfeed: CrossfeedPreset.bs2bStrong,
       differentialSurround: true,
@@ -53,7 +55,8 @@ void main() {
   test('migrates legacy surround without enabling zero-strength settings', () {
     final widened = PlaybackAudioSettings.fromJson(
         '{"surround":"wide","surroundStrength":80}');
-    expect(widened, defaults.copyWith(stereoWidth: 70));
+    expect(
+        widened, defaults.copyWith(stereoWidthEnabled: true, stereoWidth: 70));
     final weaker = PlaybackAudioSettings.fromJson('{"surround":"headphones"}');
     expect(weaker, defaults.copyWith(crossfeed: CrossfeedPreset.bs2bWeak));
     final stronger = PlaybackAudioSettings.fromJson(
@@ -69,6 +72,30 @@ void main() {
         PlaybackAudioSettings.fromJson(
             '{"surround":"headphones","crossfeed":"off"}'),
         defaults);
+  });
+
+  test('migrates saved widths and remembers the value while bypassed', () {
+    final wide = PlaybackAudioSettings.fromJson('{"stereoWidth":68}');
+    expect(wide.stereoWidthEnabled, isTrue);
+    expect(wide.effectiveStereoWidth, 68);
+    expect(PlaybackAudioSettings.fromJson('{"stereoWidth":50}'), defaults);
+
+    final disabled = wide.copyWith(stereoWidthEnabled: false);
+    final restored = PlaybackAudioSettings.fromJson(disabled.toJson());
+    expect(restored.stereoWidthEnabled, isFalse);
+    expect(restored.stereoWidth, 68);
+    expect(restored.effectiveStereoWidth, PlaybackAudioSettings.neutralWidth);
+    expect(buildPlaybackAudioFilter(restored), isEmpty);
+    expect(restored.copyWith(stereoWidthEnabled: true), wide);
+
+    final others = restored.copyWith(
+      crossfeed: CrossfeedPreset.bs2bStrong,
+      differentialSurround: true,
+    );
+    expect(buildPlaybackAudioFilter(others),
+        contains('width=50:crossfeed=2:differential=50'));
+    expect(buildPlaybackAudioFilter(others.copyWith(stereoWidthEnabled: true)),
+        contains('width=68:crossfeed=2:differential=50'));
   });
 
   test('bypasses disabled effects without dropping EQ', () {
@@ -105,6 +132,7 @@ void main() {
         isNot(buildPlaybackAudioFilter(custom)));
     final combined = buildPlaybackAudioFilter(
       custom.copyWith(
+        stereoWidthEnabled: true,
         stereoWidth: 65,
         crossfeed: CrossfeedPreset.bs2bStrong,
         differentialSurround: true,
@@ -119,7 +147,8 @@ void main() {
 
   test('each spatial effect inserts the filter on its own', () {
     const prefix = 'scaletempo2,bloomee-dsp=';
-    final width = buildPlaybackAudioFilter(defaults.copyWith(stereoWidth: 45));
+    final width = buildPlaybackAudioFilter(
+        defaults.copyWith(stereoWidthEnabled: true, stereoWidth: 45));
     final crossfeed = buildPlaybackAudioFilter(
         defaults.copyWith(crossfeed: CrossfeedPreset.bs2bWeak));
     final differential = buildPlaybackAudioFilter(defaults.copyWith(
@@ -139,10 +168,10 @@ void main() {
   });
 
   test('requires the owned playback runtime ABI', () {
-    expect(hasBloomeeDsp('mpv v0.42.0-bloomee-dsp3'), isTrue);
-    expect(hasBloomeeDsp('mpv v0.42.0-bloomee-dsp2'), isFalse);
+    expect(hasBloomeeDsp('mpv v0.42.0-bloomee-dsp4'), isTrue);
+    expect(hasBloomeeDsp('mpv v0.42.0-bloomee-dsp3'), isFalse);
     expect(hasBloomeeDsp('mpv v0.42.0'), isFalse);
-    expect(hasBloomeeDsp('mpv v0.42.0-bloomee-dsp30'), isFalse);
+    expect(hasBloomeeDsp('mpv v0.42.0-bloomee-dsp40'), isFalse);
   });
 
   test('passes JamesDSP preset, bass gain and compander controls to the ABI',
@@ -160,5 +189,36 @@ void main() {
         allOf(contains('preset=15:mix=100'),
             contains('bassdb=7:compress=40:response=90')));
     expect(buildPlaybackAudioFilter(settings, dspAvailable: false), isEmpty);
+  });
+
+  test('persists ViPER stages and sends only enabled stages to mpv', () {
+    final viper = ViperAudioSettings.defaults
+        .withEnabled(ViperEffect.differential, true)
+        .withValue(ViperEffect.differential, ViperControl.rightDelay, 45)
+        .withValue(ViperEffect.bass, ViperControl.bassGain, 9)
+        .withEnabled(ViperEffect.tube, true)
+        .withValue(ViperEffect.tube, ViperControl.tubeDrive, -999);
+    const wire = '7/0/45;10/-30';
+    expect(viper.toNative(), wire);
+    final settings = defaults.copyWith(viper: viper);
+    final restored = PlaybackAudioSettings.fromJson(settings.toJson());
+    expect(restored, settings);
+    expect(restored.viper.value(ViperEffect.bass, ViperControl.bassGain), 9);
+    expect(restored.viper.enabled(ViperEffect.bass), isFalse);
+    expect(buildPlaybackAudioFilter(settings),
+        contains('viper=%${wire.length}%$wire'));
+    expect(buildPlaybackAudioFilter(settings, dspAvailable: false), isEmpty);
+  });
+
+  test('provides a default, valid parameter row for all 12 ViPER stages', () {
+    var viper = ViperAudioSettings.defaults;
+    for (final effect in ViperEffect.values) {
+      viper = viper.withEnabled(effect, true);
+    }
+    final rows = viper.toNative().split(';');
+    expect(rows, hasLength(12));
+    expect(rows[0], '0/0/50/50/100/20/45/70/30/50/50/65/100');
+    expect(rows[3], '3/10/33/1000/6200/50/90/30/10');
+    expect(rows[7], '7/0/100');
   });
 }

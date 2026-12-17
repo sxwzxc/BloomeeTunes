@@ -86,20 +86,79 @@ class SettingIconBox extends StatelessWidget {
   }
 }
 
-// CONVERTED TO STATEFUL WIDGET FOR INSTANT SWITCH ANIMATION
+class SettingControlHeader extends StatelessWidget {
+  const SettingControlHeader({
+    super.key,
+    required this.title,
+    this.icon,
+    this.subtitle,
+    this.trailing,
+    this.compact = false,
+  });
+
+  final String title;
+  final IconData? icon;
+  final String? subtitle;
+  final Widget? trailing;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        if (icon != null) ...[
+          SettingIconBox(icon: icon!),
+          const SizedBox(width: 14),
+        ],
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                title,
+                style: Default_Theme.secondoryTextStyleMedium.copyWith(
+                  fontSize: compact ? 14 : 16,
+                  fontWeight: FontWeight.w600,
+                  color: compact
+                      ? Default_Theme.primaryColor2.withValues(alpha: 0.75)
+                      : Default_Theme.primaryColor2,
+                ),
+              ),
+              if (subtitle != null && subtitle!.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  subtitle!,
+                  style: Default_Theme.secondoryTextStyle.copyWith(
+                    color: Default_Theme.primaryColor2.withValues(alpha: 0.65),
+                    fontSize: 13,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        if (trailing != null) ...[const SizedBox(width: 12), trailing!],
+      ],
+    );
+  }
+}
+
 class SettingToggleTile extends StatefulWidget {
   final IconData icon;
   final String title;
-  final String subtitle;
+  final String? subtitle;
   final bool value;
-  final ValueChanged<bool> onChanged;
+  final ValueChanged<bool>? onChanged;
+  final bool optimistic;
 
   const SettingToggleTile({
     required this.icon,
     required this.title,
-    required this.subtitle,
+    this.subtitle,
     required this.value,
     required this.onChanged,
+    this.optimistic = true,
     super.key,
   });
 
@@ -127,47 +186,25 @@ class _SettingToggleTileState extends State<SettingToggleTile> {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-      child: Row(
-        children: [
-          SettingIconBox(icon: widget.icon),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min, // Layout Performance Fix
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  widget.title,
-                  style: Default_Theme.secondoryTextStyleMedium.copyWith(
-                    color: Default_Theme.primaryColor2,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: -0.2,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  widget.subtitle,
-                  style: Default_Theme.secondoryTextStyle.copyWith(
-                    color: Default_Theme.primaryColor2.withValues(alpha: 0.5),
-                    fontSize: 13,
-                    fontWeight: FontWeight.w400,
-                  ),
-                ),
-              ],
-            ),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: MergeSemantics(
+        child: SettingControlHeader(
+          icon: widget.icon,
+          title: widget.title,
+          subtitle: widget.subtitle,
+          trailing: BloomeeSwitch(
+            value: widget.optimistic ? _currentValue : widget.value,
+            optimistic: widget.optimistic,
+            onChanged: widget.onChanged == null
+                ? null
+                : () {
+                    final next =
+                        !(widget.optimistic ? _currentValue : widget.value);
+                    if (widget.optimistic) _currentValue = next;
+                    widget.onChanged!(next);
+                  },
           ),
-          const SizedBox(width: 12),
-          BloomeeSwitch(
-            value: _currentValue,
-            onChanged: () {
-              final newValue = !_currentValue;
-              _currentValue = newValue;
-              widget.onChanged(newValue);
-            },
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -653,15 +690,15 @@ class SettingDropdownItem<T> {
 class SettingDropdownTile<T> extends StatelessWidget {
   final IconData icon;
   final String title;
-  final String subtitle;
+  final String? subtitle;
   final T value;
   final List<SettingDropdownItem<T>> items;
-  final ValueChanged<T?> onChanged;
+  final ValueChanged<T?>? onChanged;
 
   const SettingDropdownTile({
     required this.icon,
     required this.title,
-    required this.subtitle,
+    this.subtitle,
     required this.value,
     required this.items,
     required this.onChanged,
@@ -675,21 +712,23 @@ class SettingDropdownTile<T> extends StatelessWidget {
     return '';
   }
 
-  void _openSelector(BuildContext context) {
-    showModalBottomSheet(
+  Future<void> _openSelector(BuildContext context) async {
+    final selected = await showModalBottomSheet<T>(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (_) => _DropdownBottomSheet<T>(
+      useSafeArea: true,
+      constraints: const BoxConstraints(maxWidth: kSettingsContentMaxWidth),
+      builder: (sheetContext) => _DropdownBottomSheet<T>(
         title: title,
         items: items,
         currentValue: value,
-        onSelected: (selected) {
-          onChanged(selected);
-          Navigator.of(context).pop();
-        },
+        onSelected: (selected) => Navigator.of(sheetContext).pop(selected),
       ),
     );
+    if (context.mounted && selected != null && selected != value) {
+      onChanged?.call(selected);
+    }
   }
 
   @override
@@ -697,78 +736,95 @@ class SettingDropdownTile<T> extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: () => _openSelector(context),
+        onTap: onChanged == null ? null : () => _openSelector(context),
         borderRadius: BorderRadius.circular(20),
         highlightColor: Default_Theme.primaryColor2.withValues(alpha: 0.05),
         splashColor: Default_Theme.primaryColor2.withValues(alpha: 0.05),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-          child: Row(
-            children: [
-              SettingIconBox(icon: icon),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min, // Layout Performance Fix
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: Default_Theme.secondoryTextStyleMedium.copyWith(
-                        color: Default_Theme.primaryColor2,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: -0.2,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle,
-                      style: Default_Theme.secondoryTextStyle.copyWith(
-                        color:
-                            Default_Theme.primaryColor2.withValues(alpha: 0.5),
-                        fontSize: 13,
-                        fontWeight: FontWeight.w400,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                decoration: BoxDecoration(
-                  color: Default_Theme.accentColor2.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: Default_Theme.accentColor2.withValues(alpha: 0.25),
-                    width: 1,
+          child: subtitle == null
+              ? SettingControlHeader(
+                  icon: icon,
+                  title: title,
+                  subtitle: _selectedLabel(),
+                  trailing: Icon(
+                    Icons.unfold_more_rounded,
+                    size: 20,
+                    color: Default_Theme.primaryColor2.withValues(alpha: 0.60),
                   ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+                )
+              : Row(
                   children: [
-                    Text(
-                      _selectedLabel(),
-                      style: Default_Theme.secondoryTextStyleMedium.copyWith(
-                        color: Default_Theme.accentColor2,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.1,
+                    SettingIconBox(icon: icon),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        mainAxisSize:
+                            MainAxisSize.min, // Layout Performance Fix
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            style:
+                                Default_Theme.secondoryTextStyleMedium.copyWith(
+                              color: Default_Theme.primaryColor2,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: -0.2,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            subtitle!,
+                            style: Default_Theme.secondoryTextStyle.copyWith(
+                              color: Default_Theme.primaryColor2
+                                  .withValues(alpha: 0.5),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w400,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(width: 4),
-                    Icon(
-                      Icons.unfold_more_rounded,
-                      color: Default_Theme.accentColor2.withValues(alpha: 0.7),
-                      size: 16,
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 7),
+                      decoration: BoxDecoration(
+                        color:
+                            Default_Theme.accentColor2.withValues(alpha: 0.10),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: Default_Theme.accentColor2
+                              .withValues(alpha: 0.25),
+                          width: 1,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            _selectedLabel(),
+                            style:
+                                Default_Theme.secondoryTextStyleMedium.copyWith(
+                              color: Default_Theme.accentColor2,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.1,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(
+                            Icons.unfold_more_rounded,
+                            color: Default_Theme.accentColor2
+                                .withValues(alpha: 0.7),
+                            size: 16,
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
-              ),
-            ],
-          ),
         ),
       ),
     );

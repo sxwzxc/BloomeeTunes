@@ -1,3 +1,12 @@
+## [3.4.0] - 2026-12-17
+
+### Added
+- **ViPER effects**: Audio Effects adds a ViPER section. Each effect can be turned on and adjusted: reverb, bass, clarity, dynamic bass, headphone surround, Cure+ crossfeed, field surround, differential surround, spectrum extension, analog color, tube simulation, and speaker optimization. The choices are saved with the other audio settings.
+
+### Changed
+- **Unavailable effects**: When the current playback path cannot process the audio, the sheet says DSP effects are unavailable.
+- **Languages**: The ViPER labels are translated.
+
 ## [3.3.5] - 2026-12-17
 
 ### Added

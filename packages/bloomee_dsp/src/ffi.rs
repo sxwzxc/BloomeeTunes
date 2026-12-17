@@ -1,9 +1,12 @@
-use crate::{CrossfeedPreset, RoomPreset, Settings, StereoDsp, Surround};
-use std::{mem, ptr, slice};
+use crate::{CrossfeedPreset, RoomPreset, Settings, StereoDsp, Surround, ViperSettings};
+use std::{
+    ffi::{c_char, CStr},
+    mem, ptr, slice,
+};
 
 #[no_mangle]
 pub extern "C" fn bloomee_dsp_abi_version() -> u32 {
-    3
+    4
 }
 
 #[no_mangle]
@@ -106,6 +109,15 @@ pub unsafe extern "C" fn bloomee_dsp_configure_v3(
     dsp: *mut StereoDsp,
     options: *const NativeSettingsV3,
 ) -> i32 {
+    bloomee_dsp_configure_v4(dsp, options, ptr::null())
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn bloomee_dsp_configure_v4(
+    dsp: *mut StereoDsp,
+    options: *const NativeSettingsV3,
+    viper: *const c_char,
+) -> i32 {
     let Some(dsp) = dsp.as_mut() else { return -1 };
     if !options.is_aligned() {
         return -1;
@@ -122,6 +134,15 @@ pub unsafe extern "C" fn bloomee_dsp_configure_v3(
     settings.stereo_width = options.width;
     settings.crossfeed = crossfeed;
     settings.differential_strength = options.differential;
+    if !viper.is_null() {
+        let Ok(text) = CStr::from_ptr(viper).to_str() else {
+            return -1;
+        };
+        let Ok(parsed) = ViperSettings::parse(text) else {
+            return -1;
+        };
+        settings.viper = parsed;
+    }
     dsp.configure(settings).map_or(-1, |()| 0)
 }
 

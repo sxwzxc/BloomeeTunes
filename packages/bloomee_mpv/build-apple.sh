@@ -42,6 +42,24 @@ command = (f'"{interpreter}" "${{PROJECT_DIR}}/bloomee/bloomee_mpv/inject_legacy
            'meson "${SRC_DIR}" "${PROJECT_DIR}/bloomee/archives/${OS}-${ARCH}.a"')
 build.write_text(text.replace(anchor, command + '\n\n' + anchor))
 
+if platform == 'ios':
+    # The SDK can add Swift overlays even when FFmpeg binds no symbols from them.
+    ffmpeg = recipe / 'scripts/ffmpeg/meson.build'
+    text = ffmpeg.read_text(encoding='utf-8')
+    anchor = "c_link_args = get_option('c_link_args')\n"
+    assert text.count(anchor) == 1
+    linker_args = "c_link_args += ['-Wl,-dead_strip_dylibs']\n"
+    ffmpeg.write_text(text.replace(anchor, anchor + linker_args), encoding='utf-8')
+
+    # DEPS is the directory of dylibs being converted to app frameworks.
+    # Do not turn an SDK install name into a reference to a nonexistent framework.
+    frameworks = recipe / 'scripts/frameworks/ios/build-ios.sh'
+    text = frameworks.read_text(encoding='utf-8')
+    anchor = '        while read DEP; do\n'
+    assert text.count(anchor) == 1
+    guard = '            [ -f "${DEPS}/${DEP##*/}" ] || continue\n'
+    frameworks.write_text(text.replace(anchor, anchor + guard), encoding='utf-8')
+
 # Meson's CMake importer now emits only versioned dylibs. FFmpeg's configure
 # links by -lmbedtls/-lmbedx509/-lmbedcrypto and needs the unversioned aliases.
 tls = recipe / 'scripts/mbedtls/build.sh'

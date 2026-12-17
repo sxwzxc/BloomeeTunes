@@ -26,8 +26,33 @@ are not included.
 - `src/spatial.rs` also ports `Effects/bs2b.c` and the BS2B weak and strong
   presets selected by `Effects/crossfeed.c` (700 Hz / 4.5 dB and 650 Hz /
   9.5 dB). BS2B is by Boris Mikhaylov. No HRTF/impulse-response data or FFT
-  convolution from the other presets is included. Differential surround is a
-  separate Bloomee effect, not a JamesDSP preset.
+  convolution from the other presets is included. Side Ambience is the
+  original Bloomee side-diffusion effect, not a JamesDSP preset.
+
+## ViPER-style effect references
+
+The Rust `src/viper/` module uses the algorithms, parameter ranges and tuning
+in `alienware377/RootlessViPER4Android` at
+`74afb33150c83334738a9efdc32681735c7a549f`. No code from its Android wrapper,
+capture pipeline, HAL or a ViPER binary is bundled.
+
+- `diffsurround.c` and `hpsurround.c` are the references for channel delay and
+  headphone externalization. `viperextras.c` covers Clarity and Field Surround;
+  `viperextras2.c` covers Bass, Cure+, Speaker Optimization and the room models.
+- `vdynbass.c` and the `vdynBassPresets` coefficient table supply the Dynamic
+  Bass filter-bank paths and device settings. `spectrumExtension.c` supplies
+  the rectified-harmonic exciter design.
+- Room processing uses a classic comb/allpass bank, a figure-eight plate,
+  and both generations of eight-line hall/room networks. Tube processing uses
+  the six-band shaping and asymmetric saturation of `vacuumTube.c`, with
+  Bloomee's portable oversampler. Filter forms and delay interpolation are
+  implemented in Rust, so the results are not bit-exact upstream renders.
+- RootlessViPER4Android does not implement AnalogX. The optional AnalogX Color
+  stage is an independent Rust harmonic/tonal simulation, informed by the
+  three profiles described by `AndroidAudioMods/ViPERFX_RE` at
+  `eb65772bb01ef9040f8be034bd9315460f31394c`. It does not copy native source
+  or apply the reference's initial mute. No claim of hardware emulation or
+  equivalence to the original ViPER4Android binary is made.
 
 ## MIT notices for reverb and BS2B
 

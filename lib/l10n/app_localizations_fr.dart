@@ -88,6 +88,15 @@ class AppLocalizationsFr extends AppLocalizations {
   String get audioStereoWidth => 'Largeur stéréo';
 
   @override
+  String get audioSpatialGroup => 'Audio spatial';
+
+  @override
+  String get audioDynamicsGroup => 'Dynamique';
+
+  @override
+  String get audioWidthValue => 'Largeur';
+
+  @override
   String get audioCrossfeed => 'Mélange croisé pour casque';
 
   @override
@@ -97,7 +106,130 @@ class AppLocalizationsFr extends AppLocalizations {
   String get audioCrossfeedStrong => 'BS2B prononcé';
 
   @override
-  String get audioDifferentialSurround => 'Son surround différentiel';
+  String get audioDifferentialSurround => 'Ambiance latérale';
+
+  @override
+  String get viperGroup => 'Effets ViPER';
+
+  @override
+  String get viperReverb => 'Réverbération ViPER';
+
+  @override
+  String get viperBass => 'Graves ViPER';
+
+  @override
+  String get viperClarity => 'Clarté ViPER';
+
+  @override
+  String get viperDynamicBass => 'Graves dynamiques ViPER';
+
+  @override
+  String get viperHeadphone => 'Surround+ pour casque';
+
+  @override
+  String get viperCure => 'Mélange croisé Cure+';
+
+  @override
+  String get viperField => 'Champ surround';
+
+  @override
+  String get viperDifferential => 'Surround différentiel';
+
+  @override
+  String get viperSpectrum => 'Extension du spectre';
+
+  @override
+  String get viperAnalog => 'Couleur AnalogX';
+
+  @override
+  String get viperTube => 'Simulation de lampe (6N1J)';
+
+  @override
+  String get viperSpeaker => 'Optimisation des haut-parleurs';
+
+  @override
+  String get viperMode => 'Mode';
+
+  @override
+  String get viperGain => 'Gain';
+
+  @override
+  String get viperFrequency => 'Fréquence';
+
+  @override
+  String get viperDamping => 'Amortissement';
+
+  @override
+  String get viperPreDelay => 'Pré-délai';
+
+  @override
+  String get viperDecay => 'Décroissance';
+
+  @override
+  String get viperDiffusion => 'Diffusion';
+
+  @override
+  String get viperModulation => 'Modulation';
+
+  @override
+  String get viperBassDecay => 'Décroissance des graves';
+
+  @override
+  String get viperReflections => 'Premières réflexions';
+
+  @override
+  String get viperWet => 'Niveau traité';
+
+  @override
+  String get viperDry => 'Niveau direct';
+
+  @override
+  String get viperCenter => 'Image centrale';
+
+  @override
+  String get viperLeftDelay => 'Délai gauche';
+
+  @override
+  String get viperRightDelay => 'Délai droit';
+
+  @override
+  String get viperDrive => 'Gain d’entrée';
+
+  @override
+  String get viperSideGain => 'Gain latéral';
+
+  @override
+  String get viperStrength => 'Intensité';
+
+  @override
+  String get viperClassic => 'Classique';
+
+  @override
+  String get viperPlate => 'Plaque de studio';
+
+  @override
+  String get viperRoom => 'Pièce';
+
+  @override
+  String get viperSmoothHall => 'Salle de concert douce';
+
+  @override
+  String get viperSmoothRoom => 'Pièce douce';
+
+  @override
+  String get viperNatural => 'Naturel';
+
+  @override
+  String get viperSubwoofer => 'Caisson de graves';
+
+  @override
+  String get viperLight => 'Léger';
+
+  @override
+  String get viperMedium => 'Moyen';
+
+  @override
+  String get viperStrong => 'Fort';
 
   @override
   String get audioSurroundStrength => 'Intensité du surround';

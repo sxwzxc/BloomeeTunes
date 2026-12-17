@@ -14,8 +14,9 @@ import wave
 
 
 RATE = 48_000
+VIPER = '6/25/50;7/0/20'
 DSP = ('scaletempo2,bloomee-dsp=preset=4:mix=85:room=0:width=65:crossfeed=2:'
-       'differential=60:bassdb=5:compress=45:response=220')
+       f'differential=60:bassdb=5:compress=45:response=220:viper=%{len(VIPER)}%{VIPER}')
 HALL = 'scaletempo2,bloomee-dsp=preset=4:mix=100'
 
 
@@ -110,19 +111,19 @@ def write_fixture(path, pcm):
 def direct_dsp(library, dry):
     lib = c.CDLL(str(library))
     create = bind(lib, 'bloomee_dsp_create', c.c_void_p, c.c_uint32)
-    configure = bind(lib, 'bloomee_dsp_configure_v3', c.c_int32, c.c_void_p,
-                     c.POINTER(DspSettingsV3))
+    configure = bind(lib, 'bloomee_dsp_configure_v4', c.c_int32, c.c_void_p,
+                     c.POINTER(DspSettingsV3), c.c_char_p)
     version = bind(lib, 'bloomee_dsp_abi_version', c.c_uint32)
     reset = bind(lib, 'bloomee_dsp_reset', c.c_int32, c.c_void_p)
     process = bind(lib, 'bloomee_dsp_process', c.c_int32, c.c_void_p,
                    c.POINTER(c.c_float), c.c_size_t)
     destroy = bind(lib, 'bloomee_dsp_destroy', None, c.c_void_p)
     handle = create(RATE)
-    assert handle and version() == 3
+    assert handle and version() == 4
     try:
         settings = DspSettingsV3(DspSettingsV2(4, 0.85, 0, 0, 0, 5, 0.45, 220),
                                  0.65, 2, 0.60)
-        assert configure(handle, c.byref(settings)) == 0
+        assert configure(handle, c.byref(settings), VIPER.encode('ascii')) == 0
         assert reset(handle) == 0
         samples = (c.c_float * len(dry)).from_buffer_copy(dry)
         assert process(handle, samples, len(samples) // 2) == 0

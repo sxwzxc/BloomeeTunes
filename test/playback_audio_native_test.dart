@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:Bloomee/core/models/playback_audio_settings.dart';
+import 'package:Bloomee/core/models/viper_audio_settings.dart';
 import 'package:Bloomee/services/player/player_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart';
@@ -35,12 +36,15 @@ void main() {
     final configs = PlaybackAudioSettings.defaults.copyWith(
       speed: 1.5,
       reverb: ReverbPreset.cathedral,
+      stereoWidthEnabled: true,
       stereoWidth: 65,
       crossfeed: CrossfeedPreset.bs2bStrong,
       differentialSurround: true,
       dynamicBass: true,
       bassGainDb: 7,
       compressor: true,
+      viper: ViperAudioSettings.defaults
+          .withEnabled(ViperEffect.differential, true),
     );
     if (effectsExpected) {
       await engine.setEqualizerBandGain(2, 3);
@@ -62,7 +66,8 @@ void main() {
                   contains('scaletempo2,bloomee-dsp='),
                   contains('equalizer='),
                   contains('width=65:crossfeed=2:differential=50'),
-                  contains('bassdb=7:compress=45:response=220'))
+                  contains('bassdb=7:compress=45:response=220'),
+                  contains('7/0/100'))
               : isEmpty);
     }
 
@@ -89,8 +94,12 @@ void main() {
     final afterEqToggle = await bNative.getProperty('af');
     expect(afterEqToggle, contains('bloomee-dsp='));
     expect(afterEqToggle, isNot(contains('equalizer=')));
-    await engine.setPlaybackAudioSettings(
-        PlaybackAudioSettings.defaults.copyWith(speed: 0.75, stereoWidth: 45));
+    await engine
+        .setPlaybackAudioSettings(PlaybackAudioSettings.defaults.copyWith(
+      speed: 0.75,
+      stereoWidthEnabled: true,
+      stereoWidth: 45,
+    ));
     expect(await bNative.getProperty('af'),
         contains('width=45:crossfeed=0:differential=0'));
     await _waitForAudio(bNative);

@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:equatable/equatable.dart';
 
+import 'viper_audio_settings.dart';
+
 enum ReverbPreset {
   off(0),
   studio(8),
@@ -39,11 +41,13 @@ class PlaybackAudioSettings extends Equatable {
   static const minWidth = 30;
   static const maxWidth = 75;
   static const neutralWidth = 50;
+  static const defaultWidth = 65;
 
   final double speed;
   final ReverbPreset reverb;
   final int reverbMix;
   final int roomSize;
+  final bool stereoWidthEnabled;
   final int stereoWidth;
   final CrossfeedPreset crossfeed;
   final bool differentialSurround;
@@ -53,13 +57,15 @@ class PlaybackAudioSettings extends Equatable {
   final bool compressor;
   final int compressionAmount;
   final int compressionTimeMs;
+  final ViperAudioSettings viper;
 
   const PlaybackAudioSettings._({
     this.speed = 1,
     this.reverb = ReverbPreset.off,
     this.reverbMix = 25,
     this.roomSize = 45,
-    this.stereoWidth = neutralWidth,
+    this.stereoWidthEnabled = false,
+    this.stereoWidth = defaultWidth,
     this.crossfeed = CrossfeedPreset.off,
     this.differentialSurround = false,
     this.differentialStrength = 50,
@@ -68,13 +74,18 @@ class PlaybackAudioSettings extends Equatable {
     this.compressor = false,
     this.compressionAmount = 45,
     this.compressionTimeMs = 220,
+    this.viper = ViperAudioSettings.defaults,
   });
+
+  int get effectiveStereoWidth =>
+      stereoWidthEnabled ? stereoWidth : neutralWidth;
 
   PlaybackAudioSettings copyWith({
     double? speed,
     ReverbPreset? reverb,
     int? reverbMix,
     int? roomSize,
+    bool? stereoWidthEnabled,
     int? stereoWidth,
     CrossfeedPreset? crossfeed,
     bool? differentialSurround,
@@ -84,6 +95,7 @@ class PlaybackAudioSettings extends Equatable {
     bool? compressor,
     int? compressionAmount,
     int? compressionTimeMs,
+    ViperAudioSettings? viper,
   }) =>
       PlaybackAudioSettings._(
         speed: speed == null || !speed.isFinite
@@ -92,6 +104,7 @@ class PlaybackAudioSettings extends Equatable {
         reverb: reverb ?? this.reverb,
         reverbMix: reverbMix?.clamp(0, 100) ?? this.reverbMix,
         roomSize: roomSize?.clamp(0, 100) ?? this.roomSize,
+        stereoWidthEnabled: stereoWidthEnabled ?? this.stereoWidthEnabled,
         stereoWidth: stereoWidth?.clamp(minWidth, maxWidth) ?? this.stereoWidth,
         crossfeed: crossfeed ?? this.crossfeed,
         differentialSurround: differentialSurround ?? this.differentialSurround,
@@ -104,6 +117,7 @@ class PlaybackAudioSettings extends Equatable {
             compressionAmount?.clamp(0, 100) ?? this.compressionAmount,
         compressionTimeMs:
             compressionTimeMs?.clamp(60, 300) ?? this.compressionTimeMs,
+        viper: viper ?? this.viper,
       );
 
   static PlaybackAudioSettings fromJson(String? encoded) {
@@ -123,6 +137,9 @@ class PlaybackAudioSettings extends Equatable {
           ? neutralWidth +
               ((maxWidth - neutralWidth) * legacyStrength / 100).ceil()
           : neutralWidth;
+      final savedWidth =
+          (intValue('stereoWidth') ?? migratedWidth).clamp(minWidth, maxWidth);
+      final widthEnabled = boolValue('stereoWidthEnabled');
       final migratedCrossfeed = legacyMode == 'headphones'
           ? (legacyStrength <= 50
               ? CrossfeedPreset.bs2bWeak
@@ -133,7 +150,11 @@ class PlaybackAudioSettings extends Equatable {
         reverb: ReverbPreset.values.asNameMap()[json['reverb']],
         reverbMix: intValue('reverbMix'),
         roomSize: intValue('roomSize'),
-        stereoWidth: intValue('stereoWidth') ?? migratedWidth,
+        stereoWidthEnabled: widthEnabled ?? (savedWidth != neutralWidth),
+        // Older settings used the neutral value as their off switch.
+        stereoWidth: widthEnabled == null && savedWidth == neutralWidth
+            ? defaultWidth
+            : savedWidth,
         crossfeed: CrossfeedPreset.values.asNameMap()[json['crossfeed']] ??
             migratedCrossfeed,
         differentialSurround: boolValue('differentialSurround'),
@@ -143,6 +164,7 @@ class PlaybackAudioSettings extends Equatable {
         compressor: boolValue('compressor'),
         compressionAmount: intValue('compressionAmount'),
         compressionTimeMs: intValue('compressionTimeMs'),
+        viper: ViperAudioSettings.fromJson(json['viper']),
       );
     } on FormatException {
       return defaults;
@@ -154,6 +176,7 @@ class PlaybackAudioSettings extends Equatable {
         'reverb': reverb.name,
         'reverbMix': reverbMix,
         'roomSize': roomSize,
+        'stereoWidthEnabled': stereoWidthEnabled,
         'stereoWidth': stereoWidth,
         'crossfeed': crossfeed.name,
         'differentialSurround': differentialSurround,
@@ -163,6 +186,7 @@ class PlaybackAudioSettings extends Equatable {
         'compressor': compressor,
         'compressionAmount': compressionAmount,
         'compressionTimeMs': compressionTimeMs,
+        'viper': viper.toJson(),
       });
 
   @override
@@ -171,6 +195,7 @@ class PlaybackAudioSettings extends Equatable {
         reverb,
         reverbMix,
         roomSize,
+        stereoWidthEnabled,
         stereoWidth,
         crossfeed,
         differentialSurround,
@@ -180,5 +205,6 @@ class PlaybackAudioSettings extends Equatable {
         compressor,
         compressionAmount,
         compressionTimeMs,
+        viper,
       ];
 }

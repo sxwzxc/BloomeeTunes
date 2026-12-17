@@ -88,6 +88,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get audioStereoWidth => 'Soundstage Width';
 
   @override
+  String get audioSpatialGroup => 'Spatial Audio';
+
+  @override
+  String get audioDynamicsGroup => 'Dynamics';
+
+  @override
+  String get audioWidthValue => 'Width';
+
+  @override
   String get audioCrossfeed => 'Headphone Crossfeed';
 
   @override
@@ -97,7 +106,130 @@ class AppLocalizationsEn extends AppLocalizations {
   String get audioCrossfeedStrong => 'BS2B Strong';
 
   @override
-  String get audioDifferentialSurround => 'Differential Surround';
+  String get audioDifferentialSurround => 'Side Ambience';
+
+  @override
+  String get viperGroup => 'ViPER Effects';
+
+  @override
+  String get viperReverb => 'ViPER Reverb';
+
+  @override
+  String get viperBass => 'ViPER Bass';
+
+  @override
+  String get viperClarity => 'ViPER Clarity';
+
+  @override
+  String get viperDynamicBass => 'ViPER Dynamic Bass';
+
+  @override
+  String get viperHeadphone => 'Headphone Surround+';
+
+  @override
+  String get viperCure => 'Cure+ Headphone Crossfeed';
+
+  @override
+  String get viperField => 'Field Surround';
+
+  @override
+  String get viperDifferential => 'Differential Surround';
+
+  @override
+  String get viperSpectrum => 'Spectrum Extension';
+
+  @override
+  String get viperAnalog => 'AnalogX Color';
+
+  @override
+  String get viperTube => 'Tube Simulator (6N1J)';
+
+  @override
+  String get viperSpeaker => 'Speaker Optimization';
+
+  @override
+  String get viperMode => 'Mode';
+
+  @override
+  String get viperGain => 'Gain';
+
+  @override
+  String get viperFrequency => 'Frequency';
+
+  @override
+  String get viperDamping => 'Damping';
+
+  @override
+  String get viperPreDelay => 'Pre-delay';
+
+  @override
+  String get viperDecay => 'Decay';
+
+  @override
+  String get viperDiffusion => 'Diffusion';
+
+  @override
+  String get viperModulation => 'Modulation';
+
+  @override
+  String get viperBassDecay => 'Bass Decay';
+
+  @override
+  String get viperReflections => 'Early Reflections';
+
+  @override
+  String get viperWet => 'Wet Level';
+
+  @override
+  String get viperDry => 'Dry Level';
+
+  @override
+  String get viperCenter => 'Center Image';
+
+  @override
+  String get viperLeftDelay => 'Left Delay';
+
+  @override
+  String get viperRightDelay => 'Right Delay';
+
+  @override
+  String get viperDrive => 'Drive';
+
+  @override
+  String get viperSideGain => 'Side Gain';
+
+  @override
+  String get viperStrength => 'Strength';
+
+  @override
+  String get viperClassic => 'Classic';
+
+  @override
+  String get viperPlate => 'Studio Plate';
+
+  @override
+  String get viperRoom => 'Room';
+
+  @override
+  String get viperSmoothHall => 'Smooth Hall';
+
+  @override
+  String get viperSmoothRoom => 'Smooth Room';
+
+  @override
+  String get viperNatural => 'Natural';
+
+  @override
+  String get viperSubwoofer => 'Subwoofer';
+
+  @override
+  String get viperLight => 'Light';
+
+  @override
+  String get viperMedium => 'Medium';
+
+  @override
+  String get viperStrong => 'Strong';
 
   @override
   String get audioSurroundStrength => 'Surround Strength';

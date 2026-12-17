@@ -88,6 +88,15 @@ class AppLocalizationsTr extends AppLocalizations {
   String get audioStereoWidth => 'Ses Sahnesi Genişliği';
 
   @override
+  String get audioSpatialGroup => 'Uzamsal Ses';
+
+  @override
+  String get audioDynamicsGroup => 'Dinamikler';
+
+  @override
+  String get audioWidthValue => 'Genişlik';
+
+  @override
   String get audioCrossfeed => 'Kulaklık Çapraz Beslemesi';
 
   @override
@@ -97,7 +106,130 @@ class AppLocalizationsTr extends AppLocalizations {
   String get audioCrossfeedStrong => 'BS2B Güçlü';
 
   @override
-  String get audioDifferentialSurround => 'Fark Tabanlı Çevresel Ses';
+  String get audioDifferentialSurround => 'Yan ortam etkisi';
+
+  @override
+  String get viperGroup => 'ViPER Efektleri';
+
+  @override
+  String get viperReverb => 'ViPER Yankısı';
+
+  @override
+  String get viperBass => 'ViPER Bası';
+
+  @override
+  String get viperClarity => 'ViPER Netliği';
+
+  @override
+  String get viperDynamicBass => 'ViPER Dinamik Bası';
+
+  @override
+  String get viperHeadphone => 'Kulaklık Surround+';
+
+  @override
+  String get viperCure => 'Cure+ Kulaklık Çapraz Beslemesi';
+
+  @override
+  String get viperField => 'Alan Surround';
+
+  @override
+  String get viperDifferential => 'Fark Tabanlı Çevresel Ses';
+
+  @override
+  String get viperSpectrum => 'Spektrum Genişletme';
+
+  @override
+  String get viperAnalog => 'AnalogX Tonu';
+
+  @override
+  String get viperTube => 'Tüp Simülatörü (6N1J)';
+
+  @override
+  String get viperSpeaker => 'Hoparlör Optimizasyonu';
+
+  @override
+  String get viperMode => 'Mod';
+
+  @override
+  String get viperGain => 'Kazanç';
+
+  @override
+  String get viperFrequency => 'Frekans';
+
+  @override
+  String get viperDamping => 'Sönümleme';
+
+  @override
+  String get viperPreDelay => 'Ön Gecikme';
+
+  @override
+  String get viperDecay => 'Sönme Süresi';
+
+  @override
+  String get viperDiffusion => 'Yayılım';
+
+  @override
+  String get viperModulation => 'Modülasyon';
+
+  @override
+  String get viperBassDecay => 'Bas Sönümü';
+
+  @override
+  String get viperReflections => 'İlk Yansımalar';
+
+  @override
+  String get viperWet => 'Efekt Düzeyi';
+
+  @override
+  String get viperDry => 'Doğrudan Ses Düzeyi';
+
+  @override
+  String get viperCenter => 'Merkez İmgesi';
+
+  @override
+  String get viperLeftDelay => 'Sol Kanal Gecikmesi';
+
+  @override
+  String get viperRightDelay => 'Sağ Kanal Gecikmesi';
+
+  @override
+  String get viperDrive => 'Giriş Kazancı';
+
+  @override
+  String get viperSideGain => 'Yan Kazanç';
+
+  @override
+  String get viperStrength => 'Yoğunluk';
+
+  @override
+  String get viperClassic => 'Klasik';
+
+  @override
+  String get viperPlate => 'Stüdyo Plakası';
+
+  @override
+  String get viperRoom => 'Oda';
+
+  @override
+  String get viperSmoothHall => 'Yumuşak Konser Salonu';
+
+  @override
+  String get viperSmoothRoom => 'Yumuşak Oda';
+
+  @override
+  String get viperNatural => 'Doğal';
+
+  @override
+  String get viperSubwoofer => 'Subwoofer';
+
+  @override
+  String get viperLight => 'Hafif';
+
+  @override
+  String get viperMedium => 'Orta';
+
+  @override
+  String get viperStrong => 'Güçlü';
 
   @override
   String get audioSurroundStrength => 'Çevresel Ses Düzeyi';

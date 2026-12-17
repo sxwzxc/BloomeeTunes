@@ -270,6 +270,24 @@ abstract class AppLocalizations {
   /// **'Soundstage Width'**
   String get audioStereoWidth;
 
+  /// No description provided for @audioSpatialGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Spatial Audio'**
+  String get audioSpatialGroup;
+
+  /// No description provided for @audioDynamicsGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Dynamics'**
+  String get audioDynamicsGroup;
+
+  /// No description provided for @audioWidthValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Width'**
+  String get audioWidthValue;
+
   /// No description provided for @audioCrossfeed.
   ///
   /// In en, this message translates to:
@@ -291,8 +309,254 @@ abstract class AppLocalizations {
   /// No description provided for @audioDifferentialSurround.
   ///
   /// In en, this message translates to:
-  /// **'Differential Surround'**
+  /// **'Side Ambience'**
   String get audioDifferentialSurround;
+
+  /// No description provided for @viperGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'ViPER Effects'**
+  String get viperGroup;
+
+  /// No description provided for @viperReverb.
+  ///
+  /// In en, this message translates to:
+  /// **'ViPER Reverb'**
+  String get viperReverb;
+
+  /// No description provided for @viperBass.
+  ///
+  /// In en, this message translates to:
+  /// **'ViPER Bass'**
+  String get viperBass;
+
+  /// No description provided for @viperClarity.
+  ///
+  /// In en, this message translates to:
+  /// **'ViPER Clarity'**
+  String get viperClarity;
+
+  /// No description provided for @viperDynamicBass.
+  ///
+  /// In en, this message translates to:
+  /// **'ViPER Dynamic Bass'**
+  String get viperDynamicBass;
+
+  /// No description provided for @viperHeadphone.
+  ///
+  /// In en, this message translates to:
+  /// **'Headphone Surround+'**
+  String get viperHeadphone;
+
+  /// No description provided for @viperCure.
+  ///
+  /// In en, this message translates to:
+  /// **'Cure+ Headphone Crossfeed'**
+  String get viperCure;
+
+  /// No description provided for @viperField.
+  ///
+  /// In en, this message translates to:
+  /// **'Field Surround'**
+  String get viperField;
+
+  /// No description provided for @viperDifferential.
+  ///
+  /// In en, this message translates to:
+  /// **'Differential Surround'**
+  String get viperDifferential;
+
+  /// No description provided for @viperSpectrum.
+  ///
+  /// In en, this message translates to:
+  /// **'Spectrum Extension'**
+  String get viperSpectrum;
+
+  /// No description provided for @viperAnalog.
+  ///
+  /// In en, this message translates to:
+  /// **'AnalogX Color'**
+  String get viperAnalog;
+
+  /// No description provided for @viperTube.
+  ///
+  /// In en, this message translates to:
+  /// **'Tube Simulator (6N1J)'**
+  String get viperTube;
+
+  /// No description provided for @viperSpeaker.
+  ///
+  /// In en, this message translates to:
+  /// **'Speaker Optimization'**
+  String get viperSpeaker;
+
+  /// No description provided for @viperMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Mode'**
+  String get viperMode;
+
+  /// No description provided for @viperGain.
+  ///
+  /// In en, this message translates to:
+  /// **'Gain'**
+  String get viperGain;
+
+  /// No description provided for @viperFrequency.
+  ///
+  /// In en, this message translates to:
+  /// **'Frequency'**
+  String get viperFrequency;
+
+  /// No description provided for @viperDamping.
+  ///
+  /// In en, this message translates to:
+  /// **'Damping'**
+  String get viperDamping;
+
+  /// No description provided for @viperPreDelay.
+  ///
+  /// In en, this message translates to:
+  /// **'Pre-delay'**
+  String get viperPreDelay;
+
+  /// No description provided for @viperDecay.
+  ///
+  /// In en, this message translates to:
+  /// **'Decay'**
+  String get viperDecay;
+
+  /// No description provided for @viperDiffusion.
+  ///
+  /// In en, this message translates to:
+  /// **'Diffusion'**
+  String get viperDiffusion;
+
+  /// No description provided for @viperModulation.
+  ///
+  /// In en, this message translates to:
+  /// **'Modulation'**
+  String get viperModulation;
+
+  /// No description provided for @viperBassDecay.
+  ///
+  /// In en, this message translates to:
+  /// **'Bass Decay'**
+  String get viperBassDecay;
+
+  /// No description provided for @viperReflections.
+  ///
+  /// In en, this message translates to:
+  /// **'Early Reflections'**
+  String get viperReflections;
+
+  /// No description provided for @viperWet.
+  ///
+  /// In en, this message translates to:
+  /// **'Wet Level'**
+  String get viperWet;
+
+  /// No description provided for @viperDry.
+  ///
+  /// In en, this message translates to:
+  /// **'Dry Level'**
+  String get viperDry;
+
+  /// No description provided for @viperCenter.
+  ///
+  /// In en, this message translates to:
+  /// **'Center Image'**
+  String get viperCenter;
+
+  /// No description provided for @viperLeftDelay.
+  ///
+  /// In en, this message translates to:
+  /// **'Left Delay'**
+  String get viperLeftDelay;
+
+  /// No description provided for @viperRightDelay.
+  ///
+  /// In en, this message translates to:
+  /// **'Right Delay'**
+  String get viperRightDelay;
+
+  /// No description provided for @viperDrive.
+  ///
+  /// In en, this message translates to:
+  /// **'Drive'**
+  String get viperDrive;
+
+  /// No description provided for @viperSideGain.
+  ///
+  /// In en, this message translates to:
+  /// **'Side Gain'**
+  String get viperSideGain;
+
+  /// No description provided for @viperStrength.
+  ///
+  /// In en, this message translates to:
+  /// **'Strength'**
+  String get viperStrength;
+
+  /// No description provided for @viperClassic.
+  ///
+  /// In en, this message translates to:
+  /// **'Classic'**
+  String get viperClassic;
+
+  /// No description provided for @viperPlate.
+  ///
+  /// In en, this message translates to:
+  /// **'Studio Plate'**
+  String get viperPlate;
+
+  /// No description provided for @viperRoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Room'**
+  String get viperRoom;
+
+  /// No description provided for @viperSmoothHall.
+  ///
+  /// In en, this message translates to:
+  /// **'Smooth Hall'**
+  String get viperSmoothHall;
+
+  /// No description provided for @viperSmoothRoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Smooth Room'**
+  String get viperSmoothRoom;
+
+  /// No description provided for @viperNatural.
+  ///
+  /// In en, this message translates to:
+  /// **'Natural'**
+  String get viperNatural;
+
+  /// No description provided for @viperSubwoofer.
+  ///
+  /// In en, this message translates to:
+  /// **'Subwoofer'**
+  String get viperSubwoofer;
+
+  /// No description provided for @viperLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get viperLight;
+
+  /// No description provided for @viperMedium.
+  ///
+  /// In en, this message translates to:
+  /// **'Medium'**
+  String get viperMedium;
+
+  /// No description provided for @viperStrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Strong'**
+  String get viperStrong;
 
   /// No description provided for @audioSurroundStrength.
   ///

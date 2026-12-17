@@ -87,6 +87,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get audioStereoWidth => '声场宽度';
 
   @override
+  String get audioSpatialGroup => '空间音效';
+
+  @override
+  String get audioDynamicsGroup => '动态处理';
+
+  @override
+  String get audioWidthValue => '宽度';
+
+  @override
   String get audioCrossfeed => '交叉反馈';
 
   @override
@@ -96,7 +105,130 @@ class AppLocalizationsZh extends AppLocalizations {
   String get audioCrossfeedStrong => 'BS2B 强';
 
   @override
-  String get audioDifferentialSurround => '差分环绕';
+  String get audioDifferentialSurround => '侧声扩散';
+
+  @override
+  String get viperGroup => 'ViPER 音效';
+
+  @override
+  String get viperReverb => 'ViPER 混响';
+
+  @override
+  String get viperBass => 'ViPER 低音';
+
+  @override
+  String get viperClarity => 'ViPER 清晰度';
+
+  @override
+  String get viperDynamicBass => 'ViPER 动态低音';
+
+  @override
+  String get viperHeadphone => '耳机环绕+';
+
+  @override
+  String get viperCure => 'Cure+ 耳机舒适串馈';
+
+  @override
+  String get viperField => '声场环绕';
+
+  @override
+  String get viperDifferential => '差分环绕';
+
+  @override
+  String get viperSpectrum => '频谱扩展';
+
+  @override
+  String get viperAnalog => 'AnalogX 音色';
+
+  @override
+  String get viperTube => '电子管模拟（6N1J）';
+
+  @override
+  String get viperSpeaker => '扬声器优化';
+
+  @override
+  String get viperMode => '模式';
+
+  @override
+  String get viperGain => '增益';
+
+  @override
+  String get viperFrequency => '频率';
+
+  @override
+  String get viperDamping => '阻尼';
+
+  @override
+  String get viperPreDelay => '预延时';
+
+  @override
+  String get viperDecay => '衰减时间';
+
+  @override
+  String get viperDiffusion => '扩散';
+
+  @override
+  String get viperModulation => '调制';
+
+  @override
+  String get viperBassDecay => '低频衰减';
+
+  @override
+  String get viperReflections => '早期反射';
+
+  @override
+  String get viperWet => '湿声比例';
+
+  @override
+  String get viperDry => '干声比例';
+
+  @override
+  String get viperCenter => '中心声像';
+
+  @override
+  String get viperLeftDelay => '左声道延时';
+
+  @override
+  String get viperRightDelay => '右声道延时';
+
+  @override
+  String get viperDrive => '驱动增益';
+
+  @override
+  String get viperSideGain => '旁路增益';
+
+  @override
+  String get viperStrength => '强度';
+
+  @override
+  String get viperClassic => '经典';
+
+  @override
+  String get viperPlate => '录音室板式';
+
+  @override
+  String get viperRoom => '房间';
+
+  @override
+  String get viperSmoothHall => '柔和音乐厅';
+
+  @override
+  String get viperSmoothRoom => '柔和房间';
+
+  @override
+  String get viperNatural => '自然';
+
+  @override
+  String get viperSubwoofer => '低音炮';
+
+  @override
+  String get viperLight => '轻度';
+
+  @override
+  String get viperMedium => '中度';
+
+  @override
+  String get viperStrong => '强烈';
 
   @override
   String get audioSurroundStrength => '环绕强度';

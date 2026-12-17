@@ -87,6 +87,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get audioStereoWidth => '음장 너비';
 
   @override
+  String get audioSpatialGroup => '공간 음향';
+
+  @override
+  String get audioDynamicsGroup => '다이내믹스';
+
+  @override
+  String get audioWidthValue => '너비';
+
+  @override
   String get audioCrossfeed => '헤드폰 크로스피드';
 
   @override
@@ -96,7 +105,130 @@ class AppLocalizationsKo extends AppLocalizations {
   String get audioCrossfeedStrong => '강한 BS2B';
 
   @override
-  String get audioDifferentialSurround => '차분 서라운드';
+  String get audioDifferentialSurround => '측면 공간감';
+
+  @override
+  String get viperGroup => 'ViPER 효과';
+
+  @override
+  String get viperReverb => 'ViPER 리버브';
+
+  @override
+  String get viperBass => 'ViPER 베이스';
+
+  @override
+  String get viperClarity => 'ViPER 선명도';
+
+  @override
+  String get viperDynamicBass => 'ViPER 다이내믹 베이스';
+
+  @override
+  String get viperHeadphone => '헤드폰 서라운드+';
+
+  @override
+  String get viperCure => 'Cure+ 헤드폰 크로스피드';
+
+  @override
+  String get viperField => '음장 서라운드';
+
+  @override
+  String get viperDifferential => '차분 서라운드';
+
+  @override
+  String get viperSpectrum => '스펙트럼 확장';
+
+  @override
+  String get viperAnalog => 'AnalogX 음색';
+
+  @override
+  String get viperTube => '진공관 시뮬레이터 (6N1J)';
+
+  @override
+  String get viperSpeaker => '스피커 최적화';
+
+  @override
+  String get viperMode => '모드';
+
+  @override
+  String get viperGain => '게인';
+
+  @override
+  String get viperFrequency => '주파수';
+
+  @override
+  String get viperDamping => '댐핑';
+
+  @override
+  String get viperPreDelay => '프리딜레이';
+
+  @override
+  String get viperDecay => '감쇠';
+
+  @override
+  String get viperDiffusion => '확산';
+
+  @override
+  String get viperModulation => '변조';
+
+  @override
+  String get viperBassDecay => '저음 감쇠';
+
+  @override
+  String get viperReflections => '초기 반사';
+
+  @override
+  String get viperWet => '효과 레벨';
+
+  @override
+  String get viperDry => '원음 레벨';
+
+  @override
+  String get viperCenter => '중앙 음상';
+
+  @override
+  String get viperLeftDelay => '왼쪽 채널 지연';
+
+  @override
+  String get viperRightDelay => '오른쪽 채널 지연';
+
+  @override
+  String get viperDrive => '드라이브';
+
+  @override
+  String get viperSideGain => '사이드 게인';
+
+  @override
+  String get viperStrength => '강도';
+
+  @override
+  String get viperClassic => '클래식';
+
+  @override
+  String get viperPlate => '스튜디오 플레이트';
+
+  @override
+  String get viperRoom => '룸';
+
+  @override
+  String get viperSmoothHall => '부드러운 콘서트홀';
+
+  @override
+  String get viperSmoothRoom => '부드러운 룸';
+
+  @override
+  String get viperNatural => '자연스러움';
+
+  @override
+  String get viperSubwoofer => '서브우퍼';
+
+  @override
+  String get viperLight => '약함';
+
+  @override
+  String get viperMedium => '중간';
+
+  @override
+  String get viperStrong => '강함';
 
   @override
   String get audioSurroundStrength => '서라운드 강도';

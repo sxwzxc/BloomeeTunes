@@ -22,6 +22,7 @@ struct dsp_options {
     int width;
     int crossfeed;
     int differential;
+    char *viper;
 };
 
 struct priv {
@@ -69,7 +70,7 @@ static void update_sample_rate(struct priv *p, int rate)
             .crossfeed = opts->crossfeed,
             .differential = opts->differential / 100.0f,
         };
-        if (bloomee_dsp_configure_v3(p->dsp, &settings) == 0) {
+        if (bloomee_dsp_configure_v4(p->dsp, &settings, opts->viper) == 0) {
             bloomee_dsp_reset(p->dsp);
         } else {
             bloomee_dsp_destroy(p->dsp);
@@ -144,7 +145,7 @@ static struct mp_filter *create(struct mp_filter *parent, void *options)
 
 const struct mp_user_filter_entry af_bloomee_dsp = {
     .desc = {
-        .description = "Bloomee PCM effects (DSP ABI 3)",
+        .description = "Bloomee PCM effects (DSP ABI 4)",
         .name = "bloomee-dsp",
         .priv_size = sizeof(OPT_BASE_STRUCT),
         .priv_defaults = &(const OPT_BASE_STRUCT) {
@@ -163,6 +164,7 @@ const struct mp_user_filter_entry af_bloomee_dsp = {
             {"width", OPT_INT(width), M_RANGE(30, 75)},
             {"crossfeed", OPT_INT(crossfeed), M_RANGE(0, 2)},
             {"differential", OPT_INT(differential), M_RANGE(0, 100)},
+            {"viper", OPT_STRING(viper)},
             {0},
         },
     },

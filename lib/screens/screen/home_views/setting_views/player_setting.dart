@@ -4,6 +4,7 @@ import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/setting_shared_widgets.dart';
+import 'package:Bloomee/screens/screen/home_views/setting_views/setting_slider_tile.dart';
 import 'package:Bloomee/screens/screen/player_views/equalizer_view.dart';
 import 'package:Bloomee/screens/screen/player_views/music_haptics_view.dart';
 import 'package:Bloomee/screens/screen/player_views/playback_audio_view.dart';
@@ -148,163 +149,29 @@ class PlayerSettings extends StatelessWidget {
 
 // ─── Crossfade Slider ────────────────────────────────────────────────────────
 
-class _CrossfadeSlider extends StatefulWidget {
-  final int value;
-  final ValueChanged<int> onChanged;
-
+class _CrossfadeSlider extends StatelessWidget {
   const _CrossfadeSlider({required this.value, required this.onChanged});
 
-  @override
-  State<_CrossfadeSlider> createState() => _CrossfadeSliderState();
-}
-
-class _CrossfadeSliderState extends State<_CrossfadeSlider> {
-  late double _localValue;
-
-  @override
-  void initState() {
-    super.initState();
-    _localValue = widget.value.toDouble();
-  }
-
-  @override
-  void didUpdateWidget(_CrossfadeSlider old) {
-    super.didUpdateWidget(old);
-    if (old.value != widget.value) {
-      _localValue = widget.value.toDouble();
-    }
-  }
+  final int value;
+  final ValueChanged<int> onChanged;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final description = _localValue == 0
-        ? l10n.playerSettingCrossfadeInstant
-        : l10n.playerSettingCrossfadeBlend(_localValue.toInt());
-    final offLabel = l10n.playerSettingCrossfadeOff;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const SettingIconBox(icon: Icons.graphic_eq_rounded),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.playerSettingCrossfade,
-                      style: const TextStyle(
-                        color: Default_Theme.primaryColor2,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: -0.2,
-                      ).merge(Default_Theme.secondoryTextStyleMedium),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      description,
-                      style: TextStyle(
-                        color:
-                            Default_Theme.primaryColor2.withValues(alpha: 0.5),
-                        fontSize: 13,
-                        fontWeight: FontWeight.w400,
-                      ).merge(Default_Theme.secondoryTextStyle),
-                    ),
-                  ],
-                ),
-              ),
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 180),
-                transitionBuilder: (child, anim) =>
-                    FadeTransition(opacity: anim, child: child),
-                child: _localValue == 0
-                    ? Text(
-                        offLabel,
-                        key: const ValueKey('off'),
-                        style: TextStyle(
-                          color: Default_Theme.primaryColor2
-                              .withValues(alpha: 0.4),
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                        ).merge(Default_Theme.secondoryTextStyleMedium),
-                      )
-                    : Text(
-                        '${_localValue.toInt()}s',
-                        key: ValueKey(_localValue.toInt()),
-                        style: const TextStyle(
-                          color: Default_Theme.accentColor2,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                        ).merge(Default_Theme.secondoryTextStyleMedium),
-                      ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          SliderTheme(
-            data: SliderThemeData(
-              trackHeight: 4,
-              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 8),
-              overlayShape: const RoundSliderOverlayShape(overlayRadius: 18),
-              activeTrackColor: Default_Theme.accentColor2,
-              inactiveTrackColor:
-                  Default_Theme.primaryColor2.withValues(alpha: 0.1),
-              thumbColor: Default_Theme.accentColor2,
-              overlayColor: Default_Theme.accentColor2.withValues(alpha: 0.15),
-              tickMarkShape:
-                  const RoundSliderTickMarkShape(tickMarkRadius: 2.5),
-              activeTickMarkColor:
-                  Default_Theme.themeColor.withValues(alpha: 0.5),
-              inactiveTickMarkColor:
-                  Default_Theme.primaryColor2.withValues(alpha: 0.2),
-            ),
-            child: Slider(
-              min: 0,
-              max: 12,
-              divisions: 6,
-              value: _localValue,
-              onChanged: (v) => setState(() => _localValue = v),
-              onChangeEnd: (v) => widget.onChanged(v.toInt()),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final scaledFontSize =
-                    MediaQuery.textScalerOf(context).scale(11);
-                final ticks = constraints.maxWidth < scaledFontSize * 24
-                    ? const [0, 12]
-                    : const [0, 2, 4, 6, 8, 10, 12];
-                return Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: ticks.map((v) {
-                    final active = _localValue.toInt() == v;
-                    return Flexible(
-                      child: Text(
-                        v == 0 ? offLabel : '${v}s',
-                        style: TextStyle(
-                          color: active
-                              ? Default_Theme.accentColor2
-                              : Default_Theme.primaryColor2
-                                  .withValues(alpha: 0.3),
-                          fontSize: 11,
-                          fontWeight:
-                              active ? FontWeight.w700 : FontWeight.w500,
-                        ).merge(Default_Theme.secondoryTextStyle),
-                      ),
-                    );
-                  }).toList(),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
+    return SettingSliderTile(
+      icon: Icons.graphic_eq_rounded,
+      title: l10n.playerSettingCrossfade,
+      value: value.toDouble(),
+      min: 0,
+      max: 12,
+      divisions: 6,
+      ticks: const [0, 2, 4, 6, 8, 10, 12],
+      subtitle: (value) => value == 0
+          ? l10n.playerSettingCrossfadeInstant
+          : l10n.playerSettingCrossfadeBlend(value.round()),
+      format: (value) =>
+          value == 0 ? l10n.playerSettingCrossfadeOff : '${value.round()}s',
+      onChanged: (value) => onChanged(value.round()),
     );
   }
 }

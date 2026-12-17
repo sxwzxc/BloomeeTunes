@@ -87,6 +87,15 @@ class AppLocalizationsHi extends AppLocalizations {
   String get audioStereoWidth => 'स्टीरियो की चौड़ाई';
 
   @override
+  String get audioSpatialGroup => 'स्थानिक ऑडियो';
+
+  @override
+  String get audioDynamicsGroup => 'डायनैमिक्स';
+
+  @override
+  String get audioWidthValue => 'चौड़ाई';
+
+  @override
   String get audioCrossfeed => 'हेडफ़ोन क्रॉसफ़ीड';
 
   @override
@@ -96,7 +105,130 @@ class AppLocalizationsHi extends AppLocalizations {
   String get audioCrossfeedStrong => 'तेज़ BS2B';
 
   @override
-  String get audioDifferentialSurround => 'डिफ़रेंशियल सराउंड';
+  String get audioDifferentialSurround => 'पार्श्व ध्वनि';
+
+  @override
+  String get viperGroup => 'ViPER प्रभाव';
+
+  @override
+  String get viperReverb => 'ViPER रिवर्ब';
+
+  @override
+  String get viperBass => 'ViPER बास';
+
+  @override
+  String get viperClarity => 'ViPER स्पष्टता';
+
+  @override
+  String get viperDynamicBass => 'ViPER डायनामिक बास';
+
+  @override
+  String get viperHeadphone => 'हेडफ़ोन सराउंड+';
+
+  @override
+  String get viperCure => 'Cure+ हेडफ़ोन क्रॉसफ़ीड';
+
+  @override
+  String get viperField => 'फ़ील्ड सराउंड';
+
+  @override
+  String get viperDifferential => 'डिफ़रेंशियल सराउंड';
+
+  @override
+  String get viperSpectrum => 'स्पेक्ट्रम विस्तार';
+
+  @override
+  String get viperAnalog => 'AnalogX टोन';
+
+  @override
+  String get viperTube => 'ट्यूब सिम्युलेटर (6N1J)';
+
+  @override
+  String get viperSpeaker => 'स्पीकर ऑप्टिमाइज़ेशन';
+
+  @override
+  String get viperMode => 'मोड';
+
+  @override
+  String get viperGain => 'गेन';
+
+  @override
+  String get viperFrequency => 'आवृत्ति';
+
+  @override
+  String get viperDamping => 'डैम्पिंग';
+
+  @override
+  String get viperPreDelay => 'पूर्व विलंब';
+
+  @override
+  String get viperDecay => 'क्षय';
+
+  @override
+  String get viperDiffusion => 'विसरण';
+
+  @override
+  String get viperModulation => 'मॉड्यूलेशन';
+
+  @override
+  String get viperBassDecay => 'बास क्षय';
+
+  @override
+  String get viperReflections => 'प्रारंभिक परावर्तन';
+
+  @override
+  String get viperWet => 'इफ़ेक्ट स्तर';
+
+  @override
+  String get viperDry => 'मूल ध्वनि स्तर';
+
+  @override
+  String get viperCenter => 'केंद्रीय ध्वनि';
+
+  @override
+  String get viperLeftDelay => 'बायाँ विलंब';
+
+  @override
+  String get viperRightDelay => 'दायाँ विलंब';
+
+  @override
+  String get viperDrive => 'इनपुट गेन';
+
+  @override
+  String get viperSideGain => 'पार्श्व गेन';
+
+  @override
+  String get viperStrength => 'तीव्रता';
+
+  @override
+  String get viperClassic => 'क्लासिक';
+
+  @override
+  String get viperPlate => 'स्टूडियो प्लेट';
+
+  @override
+  String get viperRoom => 'कमरा';
+
+  @override
+  String get viperSmoothHall => 'मुलायम कॉन्सर्ट हॉल';
+
+  @override
+  String get viperSmoothRoom => 'मुलायम कमरा';
+
+  @override
+  String get viperNatural => 'प्राकृतिक';
+
+  @override
+  String get viperSubwoofer => 'सबवूफ़र';
+
+  @override
+  String get viperLight => 'हल्का';
+
+  @override
+  String get viperMedium => 'मध्यम';
+
+  @override
+  String get viperStrong => 'तेज़';
 
   @override
   String get audioSurroundStrength => 'सराउंड की तीव्रता';

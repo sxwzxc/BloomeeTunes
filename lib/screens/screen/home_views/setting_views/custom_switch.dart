@@ -5,12 +5,14 @@ import 'package:flutter/material.dart';
 
 class BloomeeSwitch extends StatefulWidget {
   final bool value;
-  final VoidCallback onChanged;
+  final VoidCallback? onChanged;
+  final bool optimistic;
 
   const BloomeeSwitch({
     super.key,
     required this.value,
     required this.onChanged,
+    this.optimistic = true,
   });
 
   @override
@@ -36,49 +38,69 @@ class _BloomeeSwitchState extends State<BloomeeSwitch> {
   }
 
   void _handleTap() {
+    final changed = widget.onChanged;
+    if (changed == null) return;
     // Optimistically flip for instant animation.
-    setState(() {
-      _localValue = !_localValue;
-    });
-    widget.onChanged();
+    if (widget.optimistic) setState(() => _localValue = !_localValue);
+    changed();
   }
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: _handleTap,
-      behavior: HitTestBehavior.opaque,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeInOut,
-        width: 48,
-        height: 28,
-        padding: const EdgeInsets.all(3),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(15),
-          color: _localValue
-              ? Default_Theme.accentColor2.withValues(alpha: 0.15)
-              : Default_Theme.primaryColor2.withValues(alpha: 0.05),
-          border: Border.all(
-            color: _localValue
-                ? Default_Theme.accentColor2.withValues(alpha: 0.5)
-                : Default_Theme.primaryColor2.withValues(alpha: 0.15),
-            width: 1.5,
-          ),
-        ),
-        child: AnimatedAlign(
-          duration: const Duration(milliseconds: 250),
-          curve: Curves.easeInOut,
-          alignment: _localValue ? Alignment.centerRight : Alignment.centerLeft,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 250),
-            width: 18,
-            height: 18,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(10),
-              color: _localValue
-                  ? Default_Theme.accentColor2
-                  : Default_Theme.primaryColor2.withValues(alpha: 0.4),
+    final value = widget.optimistic ? _localValue : widget.value;
+    final enabled = widget.onChanged != null;
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 250);
+    return Semantics(
+      enabled: enabled,
+      toggled: value,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: enabled ? _handleTap : null,
+          customBorder: const StadiumBorder(),
+          child: SizedBox.square(
+            dimension: 48,
+            child: Center(
+              child: AnimatedContainer(
+                duration: duration,
+                curve: Curves.easeInOut,
+                width: 48,
+                height: 28,
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(15),
+                  color: value
+                      ? Default_Theme.accentColor2.withValues(alpha: 0.15)
+                      : Default_Theme.primaryColor2.withValues(alpha: 0.05),
+                  border: Border.all(
+                    color: value
+                        ? Default_Theme.accentColor2.withValues(alpha: 0.5)
+                        : Default_Theme.primaryColor2.withValues(alpha: 0.15),
+                    width: 1.5,
+                  ),
+                ),
+                child: AnimatedAlign(
+                  duration: duration,
+                  curve: Curves.easeInOut,
+                  alignment:
+                      value ? Alignment.centerRight : Alignment.centerLeft,
+                  child: AnimatedContainer(
+                    duration: duration,
+                    width: 18,
+                    height: 18,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(10),
+                      color: value
+                          ? Default_Theme.accentColor2
+                              .withValues(alpha: enabled ? 1 : 0.5)
+                          : Default_Theme.primaryColor2
+                              .withValues(alpha: enabled ? 0.4 : 0.25),
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
         ),

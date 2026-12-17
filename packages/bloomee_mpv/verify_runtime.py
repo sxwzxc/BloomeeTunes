@@ -6,9 +6,14 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 
+ARM64_MACHO = b'\xcf\xfa\xed\xfe\x0c\x00\x00\x01'
+LC_LOAD_WEAK_DYLIB = 0x80000018
+DYLIB_COMMANDS = {0xC, LC_LOAD_WEAK_DYLIB, 0x8000001F, 0x80000023, 0x20}
+
+
 def verify(payload, name):
-    for marker in (b'-bloomee-dsp3', b'bloomee-dsp\0', b'Bloomee PCM effects (DSP ABI 3)',
-                   b'crossfeed\0', b'differential\0'):
+    for marker in (b'-bloomee-dsp4', b'bloomee-dsp\0', b'Bloomee PCM effects (DSP ABI 4)',
+                   b'crossfeed\0', b'differential\0', b'viper\0'):
         if marker not in payload:
             raise SystemExit(f'{name}: missing native DSP marker {marker!r}')
 
@@ -45,6 +50,56 @@ def verify_apk(path, abis):
             abi_check(payload, abi, target)
 
 
+def macho_dependencies(payload, name):
+    if len(payload) < 32 or payload[:8] != ARM64_MACHO:
+        raise SystemExit(f'{name}: native library is not arm64 Mach-O')
+    count, length = struct.unpack_from('<II', payload, 16)
+    offset, end = 32, 32 + length
+    if end > len(payload) or count * 8 > length:
+        raise SystemExit(f'{name}: invalid Mach-O load command table')
+    for _ in range(count):
+        if offset + 8 > end:
+            raise SystemExit(f'{name}: truncated Mach-O load command')
+        command, size = struct.unpack_from('<II', payload, offset)
+        if size < 8 or offset + size > end:
+            raise SystemExit(f'{name}: invalid Mach-O load command size')
+        if command in DYLIB_COMMANDS:
+            if size < 24:
+                raise SystemExit(f'{name}: truncated Mach-O dylib command')
+            (path_offset,) = struct.unpack_from('<I', payload, offset + 8)
+            path_end = payload.find(b'\0', offset + path_offset, offset + size)
+            if path_offset < 24 or path_end <= offset + path_offset:
+                raise SystemExit(f'{name}: invalid Mach-O dylib path')
+            dependency = payload[offset + path_offset:path_end].decode('utf-8')
+            yield dependency, command != LC_LOAD_WEAK_DYLIB
+        offset += size
+
+
+def verify_ios_dependencies(ipa, mpv):
+    # The C/Rust playback runtime resolves app-local @rpath loads in Frameworks.
+    # Absolute SDK install names are provided by iOS, not by the bundle.
+    frameworks = PurePosixPath(mpv).parent.parent
+    files = {entry.filename for entry in ipa.infolist() if entry.file_size}
+    pending, visited, missing = [mpv], set(), set()
+    while pending:
+        name = pending.pop()
+        if name in visited:
+            continue
+        visited.add(name)
+        for dependency, required in macho_dependencies(ipa.read(name), name):
+            if not dependency.startswith('@rpath/'):
+                continue
+            target = str(frameworks / dependency.removeprefix('@rpath/'))
+            if target in files:
+                pending.append(target)
+            elif required:
+                missing.add((name, dependency))
+    if missing:
+        details = '\n'.join(f'{name}: Library not loaded: {dependency}'
+                            for name, dependency in sorted(missing))
+        raise SystemExit('Unresolved iOS playback runtime dependencies:\n' + details)
+
+
 def verify_ipa(path):
     with zipfile.ZipFile(path) as ipa:
         mpv = []
@@ -55,11 +110,8 @@ def verify_ipa(path):
                 mpv.append(name)
         if len(mpv) != 1:
             raise SystemExit(f'{path}: expected one embedded Mpv.framework executable, found {mpv}')
-        payload = ipa.read(mpv[0])
-        # Little-endian MH_MAGIC_64 and CPU_TYPE_ARM64.
-        if payload[:8] != b'\xcf\xfa\xed\xfe\x0c\x00\x00\x01':
-            raise SystemExit(f'{mpv[0]}: native library is not arm64 Mach-O')
-        verify(payload, mpv[0])
+        verify(ipa.read(mpv[0]), mpv[0])
+        verify_ios_dependencies(ipa, mpv[0])
 
 
 def main():

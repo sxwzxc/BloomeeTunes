@@ -1,9 +1,13 @@
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
 import 'package:Bloomee/core/models/playback_audio_settings.dart';
+import 'package:Bloomee/core/models/viper_audio_settings.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
+import 'package:Bloomee/screens/screen/home_views/setting_views/custom_switch.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/player_setting.dart';
+import 'package:Bloomee/screens/screen/home_views/setting_views/setting_shared_widgets.dart';
+import 'package:Bloomee/screens/screen/home_views/setting_views/setting_slider_tile.dart';
 import 'package:Bloomee/screens/screen/player_views/playback_audio_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -34,6 +38,7 @@ class _Engine extends TestPlayerEngine {
 
 class _Player extends TestMusicPlayer {
   final audioEngine = _Engine();
+  Duration? crossfade;
 
   _Player() {
     engine = audioEngine;
@@ -42,10 +47,17 @@ class _Player extends TestMusicPlayer {
   @override
   Future<void> setPlaybackAudioSettings(PlaybackAudioSettings settings) async =>
       audioEngine.settings.add(settings);
+
+  @override
+  void setCrossfadeDuration(Duration duration) => crossfade = duration;
 }
 
 class _Settings extends Cubit<SettingsState> implements SettingsCubit {
   _Settings() : super(SettingsInitial());
+
+  @override
+  void setCrossfadeDuration(int seconds) =>
+      emit(state.copyWith(crossfadeDuration: seconds));
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -90,28 +102,45 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(PlayerSettings), findsOneWidget);
       final scrollable = find.byType(Scrollable).first;
+      final l10n = await AppLocalizations.delegate.load(const Locale('zh'));
+      final crossfade = find.descendant(
+        of: find.widgetWithText(SettingSliderTile, l10n.playerSettingCrossfade),
+        matching: find.byType(Slider),
+      );
+      await tester.ensureVisible(crossfade);
+      await tester.pumpAndSettle();
+      await tester.tap(crossfade);
+      await tester.pumpAndSettle();
+      expect(settingsCubit.state.crossfadeDuration, 6);
+      expect(player.crossfade, const Duration(seconds: 6));
       await tester.scrollUntilVisible(
           find.byType(PlaybackAudioSettingsSection), 80,
           scrollable: scrollable);
       expect(find.byType(BottomSheet), findsNothing);
 
-      Future<void> tapChoice(String label) async {
-        final choice = find.widgetWithText(ChoiceChip, label);
-        await tester.scrollUntilVisible(choice, 80);
-        await tester.ensureVisible(choice);
+      Future<void> reveal(Finder finder) async {
+        await tester.scrollUntilVisible(finder, 80, scrollable: scrollable);
+        await tester.ensureVisible(finder);
         await tester.pumpAndSettle();
-        await tester.tap(choice);
+      }
+
+      Future<void> tapToggle(String label) async {
+        final tile = find.widgetWithText(SettingToggleTile, label);
+        final toggle =
+            find.descendant(of: tile, matching: find.byType(BloomeeSwitch));
+        await reveal(toggle);
+        expect(tester.getSize(toggle), const Size.square(48));
+        await tester.tap(toggle);
         await tester.pumpAndSettle();
       }
 
       Future<void> choosePreset(String key, String label) async {
         final picker = find.byKey(Key(key));
-        await tester.scrollUntilVisible(picker, 80);
-        await tester.ensureVisible(picker);
-        await tester.pumpAndSettle();
+        await reveal(picker);
         await tester.tap(picker);
         await tester.pumpAndSettle();
-        final menu = find.byType(Scrollable).last;
+        final menu = find.descendant(
+            of: find.byType(BottomSheet), matching: find.byType(Scrollable));
         final option =
             find.descendant(of: menu, matching: find.text(label)).hitTestable();
         await tester.scrollUntilVisible(option, 65, scrollable: menu);
@@ -120,61 +149,101 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      await tapChoice('1.5\u00d7');
-      expect(player.engine.playbackAudioSettings.speed, 1.5);
+      Finder slider(String key) => find.descendant(
+            of: find.byKey(Key(key)),
+            matching: find.byType(Slider),
+          );
+
+      Future<void> adjust(String key, double fraction) async {
+        final control = slider(key);
+        await reveal(control);
+        final track = tester.getRect(control);
+        await tester.tapAt(
+            Offset(track.left + track.width * fraction, track.center.dy));
+        await tester.pumpAndSettle();
+      }
+
+      expect(find.text('空间音效'), findsOneWidget);
+      expect(find.text('动态处理'), findsOneWidget);
+      await adjust('audio-speed', 0.72);
+      expect(player.engine.playbackAudioSettings.speed, greaterThan(1.4));
       await choosePreset('audio-reverb-preset', '音乐厅');
       expect(player.engine.playbackAudioSettings.reverb, ReverbPreset.hall);
       await choosePreset('audio-reverb-preset', '自定义');
-      await tester.scrollUntilVisible(find.text('混响比例'), 70);
       expect(find.text('混响比例'), findsOneWidget);
-      for (final label in ['动态低音增强', '动态范围压缩']) {
-        final toggle = find.widgetWithText(SwitchListTile, label);
-        await tester.scrollUntilVisible(toggle, 80);
-        await tester.tap(toggle);
-        await tester.pumpAndSettle();
-      }
-      expect(player.engine.playbackAudioSettings.dynamicBass, isTrue);
-      expect(player.engine.playbackAudioSettings.compressor, isTrue);
-      final width = find.descendant(
-        of: find.byKey(const Key('audio-stereo-width')),
-        matching: find.byType(Slider),
-      );
-      await tester.scrollUntilVisible(width, 80, scrollable: scrollable);
-      await tester.ensureVisible(width);
-      await tester.pumpAndSettle();
-      final track = tester.getRect(width);
-      await tester
-          .tapAt(Offset(track.left + track.width * 0.75, track.center.dy));
-      await tester.pumpAndSettle();
+      final width = slider('audio-stereo-width');
+      expect(width, findsNothing);
+      await tapToggle('声场宽度');
+      expect(player.engine.playbackAudioSettings.stereoWidthEnabled, isTrue);
+      await adjust('audio-stereo-width', 0.88);
       final newWidth = player.engine.playbackAudioSettings.stereoWidth;
-      expect(newWidth, greaterThan(PlaybackAudioSettings.neutralWidth));
+      expect(newWidth, greaterThan(PlaybackAudioSettings.defaultWidth));
       await choosePreset('audio-crossfeed-preset', 'BS2B 强');
       expect(player.engine.playbackAudioSettings.crossfeed,
           CrossfeedPreset.bs2bStrong);
-      final differential = find.widgetWithText(SwitchListTile, '差分环绕');
-      await tester.scrollUntilVisible(differential, 80, scrollable: scrollable);
-      await tester.ensureVisible(differential);
-      await tester.pumpAndSettle();
-      await tester.tap(differential);
-      await tester.pumpAndSettle();
+      await tapToggle('声场宽度');
+      expect(width, findsNothing);
+      expect(player.engine.playbackAudioSettings.stereoWidth, newWidth);
+      expect(player.engine.playbackAudioSettings.effectiveStereoWidth,
+          PlaybackAudioSettings.neutralWidth);
+      expect(player.engine.playbackAudioSettings.crossfeed,
+          CrossfeedPreset.bs2bStrong);
+      await tapToggle('声场宽度');
+      expect(tester.widget<Slider>(width).value, newWidth.toDouble());
+      await tapToggle('侧声扩散');
       expect(find.text('环绕强度'), findsOneWidget);
       expect(player.engine.playbackAudioSettings.differentialSurround, isTrue);
+
+      expect(find.text('低音最大增益'), findsNothing);
+      expect(find.text('压缩强度'), findsNothing);
+      await tapToggle('动态低音增强');
+      await tapToggle('动态范围压缩');
+      expect(find.text('低音最大增益'), findsOneWidget);
+      expect(find.text('压缩强度'), findsOneWidget);
+      expect(player.engine.playbackAudioSettings.dynamicBass, isTrue);
+      expect(player.engine.playbackAudioSettings.compressor, isTrue);
+
+      await tapToggle('差分环绕');
+      expect(
+          player.engine.playbackAudioSettings.viper
+              .enabled(ViperEffect.differential),
+          isTrue);
+      expect(
+          tester
+              .widget<Slider>(slider('audio-viper-differential-leftDelay'))
+              .value,
+          0);
+      expect(
+          tester
+              .widget<Slider>(slider('audio-viper-differential-rightDelay'))
+              .value,
+          100);
+      await adjust('audio-viper-differential-rightDelay', 0.58);
+      expect(
+          player.engine.playbackAudioSettings.viper
+              .value(ViperEffect.differential, ViperControl.rightDelay),
+          greaterThan(100));
 
       player.audioEngine.availability.add(false);
       await tester.pumpAndSettle();
       expect(find.text('当前播放路径不支持 DSP 音效。'), findsOneWidget);
       expect(find.byKey(const Key('audio-crossfeed-preset')), findsNothing);
-      expect(differential, findsNothing);
+      expect(find.text('差分环绕'), findsNothing);
       final reset = find.byTooltip('恢复默认音效').hitTestable();
       await tester.scrollUntilVisible(reset, -80, scrollable: scrollable);
       await tester.pumpAndSettle();
       await tester.tap(reset);
       await tester.pumpAndSettle();
       expect(player.engine.playbackAudioSettings.speed, 1);
+      expect(player.engine.playbackAudioSettings.stereoWidthEnabled, isTrue);
       expect(player.engine.playbackAudioSettings.stereoWidth, newWidth);
       expect(player.engine.playbackAudioSettings.crossfeed,
           CrossfeedPreset.bs2bStrong);
       expect(player.engine.playbackAudioSettings.differentialSurround, isTrue);
+      expect(
+          player.engine.playbackAudioSettings.viper
+              .enabled(ViperEffect.differential),
+          isTrue);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     });

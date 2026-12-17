@@ -87,6 +87,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get audioStereoWidth => '音場の広さ';
 
   @override
+  String get audioSpatialGroup => '空間オーディオ';
+
+  @override
+  String get audioDynamicsGroup => 'ダイナミクス';
+
+  @override
+  String get audioWidthValue => '広さ';
+
+  @override
   String get audioCrossfeed => 'ヘッドホン用クロスフィード';
 
   @override
@@ -96,7 +105,130 @@ class AppLocalizationsJa extends AppLocalizations {
   String get audioCrossfeedStrong => 'BS2B（強）';
 
   @override
-  String get audioDifferentialSurround => '差分サラウンド';
+  String get audioDifferentialSurround => 'サイド拡散';
+
+  @override
+  String get viperGroup => 'ViPER エフェクト';
+
+  @override
+  String get viperReverb => 'ViPER リバーブ';
+
+  @override
+  String get viperBass => 'ViPER 低音';
+
+  @override
+  String get viperClarity => 'ViPER 明瞭度';
+
+  @override
+  String get viperDynamicBass => 'ViPER ダイナミック低音';
+
+  @override
+  String get viperHeadphone => 'ヘッドホンサラウンド+';
+
+  @override
+  String get viperCure => 'Cure+ クロスフィード';
+
+  @override
+  String get viperField => '音場サラウンド';
+
+  @override
+  String get viperDifferential => '差分サラウンド';
+
+  @override
+  String get viperSpectrum => 'スペクトル拡張';
+
+  @override
+  String get viperAnalog => 'AnalogX 音色';
+
+  @override
+  String get viperTube => '真空管シミュレーター（6N1J）';
+
+  @override
+  String get viperSpeaker => 'スピーカー最適化';
+
+  @override
+  String get viperMode => 'モード';
+
+  @override
+  String get viperGain => 'ゲイン';
+
+  @override
+  String get viperFrequency => '周波数';
+
+  @override
+  String get viperDamping => 'ダンピング';
+
+  @override
+  String get viperPreDelay => 'プリディレイ';
+
+  @override
+  String get viperDecay => '減衰';
+
+  @override
+  String get viperDiffusion => '拡散';
+
+  @override
+  String get viperModulation => '変調';
+
+  @override
+  String get viperBassDecay => '低音の減衰';
+
+  @override
+  String get viperReflections => '初期反射';
+
+  @override
+  String get viperWet => 'ウェットレベル';
+
+  @override
+  String get viperDry => 'ドライレベル';
+
+  @override
+  String get viperCenter => '中央の音像';
+
+  @override
+  String get viperLeftDelay => '左チャネルの遅延';
+
+  @override
+  String get viperRightDelay => '右チャネルの遅延';
+
+  @override
+  String get viperDrive => 'ドライブ';
+
+  @override
+  String get viperSideGain => 'サイドゲイン';
+
+  @override
+  String get viperStrength => '強さ';
+
+  @override
+  String get viperClassic => 'クラシック';
+
+  @override
+  String get viperPlate => 'スタジオプレート';
+
+  @override
+  String get viperRoom => 'ルーム';
+
+  @override
+  String get viperSmoothHall => 'スムーズホール';
+
+  @override
+  String get viperSmoothRoom => 'スムーズルーム';
+
+  @override
+  String get viperNatural => 'ナチュラル';
+
+  @override
+  String get viperSubwoofer => 'サブウーファー';
+
+  @override
+  String get viperLight => '弱';
+
+  @override
+  String get viperMedium => '中';
+
+  @override
+  String get viperStrong => '強';
 
   @override
   String get audioSurroundStrength => 'サラウンドの強さ';
