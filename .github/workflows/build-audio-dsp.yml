@@ -51,7 +51,7 @@ jobs:
           $env:BLOOMEE_MPV_RUNTIME_DIR = (Resolve-Path build/bloomee-mpv/runtime).Path
           flutter pub get --enforce-lockfile
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          flutter build windows --release --no-pub --build-number $env:GITHUB_RUN_NUMBER
+          flutter build windows --release --build-number $env:GITHUB_RUN_NUMBER
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $app = (Resolve-Path build/windows/x64/runner/Release).Path
           python packages/bloomee_mpv/test_pcm.py $app
@@ -91,7 +91,7 @@ jobs:
         run: |
           export BLOOMEE_MPV_RUNTIME_DIR="$PWD/build/bloomee-mpv/runtime"
           flutter pub get --enforce-lockfile
-          flutter build linux --release --no-pub --build-number "$GITHUB_RUN_NUMBER"
+          flutter build linux --release --build-number "$GITHUB_RUN_NUMBER"
           app=build/linux/x64/release/bundle
           cmp "$BLOOMEE_MPV_RUNTIME_DIR/libmpv.so.2" "$app/lib/libmpv.so.2"
           tar -czf Bloomee-DSP-Linux-x64.tar.gz -C "$app" .
@@ -157,7 +157,8 @@ jobs:
           flutter config --jdk-dir="$JAVA_HOME"
           flutter pub get --enforce-lockfile
           python3 packages/bloomee_mpv/stage_media_kit.py android "$BLOOMEE_ANDROID_MPV_JARS_DIR"
-          flutter build apk --release --no-pub --target-platform "$FLUTTER_TARGET" --build-number "$GITHUB_RUN_NUMBER"
+          # Flutter regenerates the release registrant and drops integration_test.
+          flutter build apk --release --target-platform "$FLUTTER_TARGET" --build-number "$GITHUB_RUN_NUMBER"
           apk=build/app/outputs/flutter-apk/app-release.apk
           python3 packages/bloomee_mpv/verify_runtime.py apk "$apk" "$ABI"
           cp "$apk" "Bloomee-DSP-Android-$ABI.apk"
@@ -217,7 +218,7 @@ jobs:
           flutter pub get --enforce-lockfile
           python3 packages/bloomee_mpv/stage_media_kit.py "$PLATFORM" "$RUNNER_TEMP/bloomee-mpv/runtime"
           if [[ "$PLATFORM" == ios ]]; then
-            flutter build ios --release --no-codesign --no-pub --build-number "$GITHUB_RUN_NUMBER"
+            flutter build ios --release --no-codesign --build-number "$GITHUB_RUN_NUMBER"
             app=build/ios/iphoneos/Runner.app
             python3 packages/bloomee_mpv/verify_runtime.py library "$app/Frameworks/Mpv.framework/Mpv"
             stage=$(mktemp -d "$RUNNER_TEMP/bloomee-ipa.XXXXXXXX")
@@ -225,7 +226,7 @@ jobs:
             ditto "$app" "$stage/Payload/Runner.app"
             ditto -c -k --keepParent "$stage/Payload" Bloomee-DSP-iOS-unsigned.ipa
           else
-            flutter build macos --release --no-pub --build-number "$GITHUB_RUN_NUMBER"
+            flutter build macos --release --build-number "$GITHUB_RUN_NUMBER"
             apps=(build/macos/Build/Products/Release/*.app)
             [[ ${#apps[@]} == 1 && -d "${apps[0]}" ]]
             python3 packages/bloomee_mpv/verify_runtime.py library "${apps[0]}/Contents/Frameworks/Mpv.framework/Mpv"

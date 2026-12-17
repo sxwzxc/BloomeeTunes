@@ -46,6 +46,7 @@ text = make.read_text()
 anchor = 'PATH=${SANDBOX_PATH} \\\n'
 assert anchor in text
 text = text.replace(anchor, 'PATH="${SANDBOX_PATH}:$$PATH" \\\n'
+                    + '\t\tHOME="$$HOME" \\\n'
                     + '\t\tDEVELOPER_DIR="${DEVELOPER_DIR}" \\\n')
 make.write_text(text)
 
@@ -71,6 +72,7 @@ esac
 pkgconfig="build/intermediate/pkg-config_macos-$host"
 mkdir -p "$recipe/$pkgconfig/bin"
 ln -s "$(command -v pkgconf)" "$recipe/$pkgconfig/bin/pkg-config"
+ln -s pkg-config "$recipe/$pkgconfig/bin/pkgconfig"
 (
   cd "$recipe"
   make build/intermediate/links
