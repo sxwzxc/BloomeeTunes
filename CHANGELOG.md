@@ -1,3 +1,10 @@
+## [4.0.0] - 2026-12-17
+
+### Added
+- **Offline AI vocal separation (Android and iOS)**: Generate synchronized vocals and instrumental FLACs from imported music. The embedded MDX-Net model runs locally and never changes the original file.
+- **Three playback modes**: Switch between Original, Vocals, and Instrumental in the player without losing position, pause state, queue, or audio effects. The next song can be prepared after choosing a separated mode, without delaying playback.
+- **Separation cache**: View real progress, cancel or retry jobs, and manage saved audio per song or all at once. In-use files are released safely. iPhone system-library tracks and linked folders remain playback-only.
+
 ## [3.4.1] - 2026-12-17
 
 ### Fixed

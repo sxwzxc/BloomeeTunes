@@ -126,6 +126,7 @@ jobs:
             fi
             "$BUILD_TOOLS/apksigner" verify "$APK"
             python3 packages/bloomee_mpv/verify_runtime.py apk "$APK" "${ABIS[@]}"
+            python3 .github/scripts/verify-stem-assets.py apk "$APK" "${ABIS[@]}"
             cp "$APK" "dist/bloomee_tunes_android_v${VERSION}+${GITHUB_RUN_NUMBER}_${ABI}.apk"
           done
           printf '%s\n' "$GITHUB_RUN_NUMBER" > dist/build-number.txt

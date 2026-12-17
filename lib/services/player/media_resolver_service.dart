@@ -13,8 +13,9 @@ import 'package:Bloomee/services/player/local_playback_uri.dart';
 class ResolvedMediaSource {
   final Uri uri;
   final Uri? analysisUri;
+  final String? sourceRevision;
 
-  const ResolvedMediaSource(this.uri, {this.analysisUri});
+  const ResolvedMediaSource(this.uri, {this.analysisUri, this.sourceRevision});
 }
 
 /// Resolves imported tracks and existing downloads without consulting a source
@@ -42,7 +43,10 @@ class MediaResolverService {
     final record = await _downloadDao.getDownloadRecord(track.id);
     if (record != null) {
       final uri = DownloadStorage.mediaUri(record.filePath, record.fileName);
-      if (isLocalPlaybackUri(uri)) return ResolvedMediaSource(uri);
+      if (isLocalPlaybackUri(uri)) {
+        return ResolvedMediaSource(uri,
+            sourceRevision: record.lastDownloaded?.toIso8601String());
+      }
     }
     throw FileSystemException('No local audio file for "${track.title}"');
   }

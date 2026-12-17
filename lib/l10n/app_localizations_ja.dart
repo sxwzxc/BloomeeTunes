@@ -2893,4 +2893,118 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get hapticsResetDefaults => '初期値に戻す';
+
+  @override
+  String get stemSeparate => 'AIボーカル分離';
+
+  @override
+  String get stemModeOriginal => 'オリジナル';
+
+  @override
+  String get stemModeVocals => 'ボーカル';
+
+  @override
+  String get stemModeInstrumental => '伴奏';
+
+  @override
+  String get stemQueued => '待機中';
+
+  @override
+  String get stemPreparing => '音声を準備中';
+
+  @override
+  String get stemSeparating => 'ボーカルを分離中';
+
+  @override
+  String get stemEncoding => '音声をエンコード・検証中';
+
+  @override
+  String get stemSaving => '分離した音声を保存中';
+
+  @override
+  String get stemCancelling => '分離をキャンセル中';
+
+  @override
+  String get stemCancelled => '分離をキャンセルしました';
+
+  @override
+  String get stemInterrupted => '分離が中断されました';
+
+  @override
+  String get stemReady => 'ボーカルと伴奏の準備ができました';
+
+  @override
+  String stemRemaining(String time) {
+    return '残り約$time';
+  }
+
+  @override
+  String get stemRetry => '分離を再試行';
+
+  @override
+  String get stemAutoLookahead => '次の曲を先に分離';
+
+  @override
+  String get stemSourceError => 'インポートした音声が変更されたか、読み取れなくなりました。';
+
+  @override
+  String get stemModelError => '内蔵の分離モデルを読み込めませんでした。';
+
+  @override
+  String get stemDecodeError => '未対応の形式か、保護または破損した音声です。';
+
+  @override
+  String get stemInferenceError => 'モデルでこの音声を分離できませんでした。';
+
+  @override
+  String get stemEncodingError => '分離した音声を書き込むか検証することができませんでした。';
+
+  @override
+  String get stemStorageError => '分離に必要な空き容量がありません。';
+
+  @override
+  String get stemBatteryError => 'バッテリー節約のため分離を停止しました。';
+
+  @override
+  String get stemThermalError => '端末の温度が高いため分離を停止しました。';
+
+  @override
+  String get stemMemoryError => '分離に必要な空きメモリがありません。';
+
+  @override
+  String get stemSwitchError => '音源を切り替えられませんでした。';
+
+  @override
+  String get stemOtherError => '分離に失敗しました。';
+
+  @override
+  String get stemCacheTitle => 'AI分離キャッシュ';
+
+  @override
+  String stemCacheSummary(int count, String space) {
+    return '分離済み：$count曲 · $space';
+  }
+
+  @override
+  String get stemClearTrack => 'この曲の分離ファイルを削除';
+
+  @override
+  String get stemClearAll => '分離キャッシュを消去';
+
+  @override
+  String get stemClearTrackConfirm =>
+      'この曲のボーカルと伴奏ファイルを削除しますか？オリジナルはライブラリに残ります。';
+
+  @override
+  String get stemClearAllConfirm =>
+      '保存した分離ファイルをすべて削除し、待機中の分離をキャンセルしますか？オリジナルは削除されません。';
+
+  @override
+  String get stemCacheDeferred => '使用中のファイルは再生で使われなくなった時点で削除されます。';
+
+  @override
+  String get stemCacheCleared => '分離キャッシュを消去しました。';
+
+  @override
+  String get stemCacheError => '分離キャッシュにアクセスできませんでした。';
 }

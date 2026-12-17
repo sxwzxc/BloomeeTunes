@@ -6,6 +6,7 @@ import 'package:Bloomee/blocs/player_overlay/player_overlay_cubit.dart';
 import 'package:Bloomee/core/adapters/track_adapter.dart';
 import 'package:Bloomee/core/constants/route_paths.dart';
 import 'package:Bloomee/core/constants/sentinel_values.dart';
+import 'package:Bloomee/core/di/service_locator.dart';
 import 'package:Bloomee/screens/screen/common_views/song_info_screen.dart';
 import 'package:Bloomee/screens/screen/home_views/timer_view.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/player_setting.dart';
@@ -18,6 +19,7 @@ import 'package:Bloomee/screens/widgets/volume_slider.dart';
 import 'package:Bloomee/screens/widgets/media_metadata_links.dart';
 import 'package:Bloomee/screens/screen/player_views/music_haptics_view.dart';
 import 'package:Bloomee/screens/screen/player_views/haptic_monitor_view.dart';
+import 'package:Bloomee/screens/screen/player_views/stem_playback_control.dart';
 import 'package:Bloomee/services/player/music_haptics.dart';
 import 'package:Bloomee/services/bloomee_player.dart';
 import 'package:audio_service/audio_service.dart';
@@ -358,24 +360,36 @@ class _PlayerUI extends StatelessWidget {
       children: [
         SafeArea(
           bottom: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.max,
-            children: [
-              const SizedBox(height: 60),
-              const Expanded(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-                  child: PlayerArtwork(),
-                ),
-              ),
-              const SizedBox(height: 15),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: PlayerCtrlWidgets(musicPlayer: musicPlayer),
-              ),
-              const SizedBox(height: 80),
-            ],
-          ),
+          child: LayoutBuilder(
+              builder: (context, constraints) => Column(
+                    mainAxisSize: MainAxisSize.max,
+                    children: [
+                      const SizedBox(height: 60),
+                      const Expanded(
+                        child: Padding(
+                          padding:
+                              EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+                          child: PlayerArtwork(),
+                        ),
+                      ),
+                      const SizedBox(height: 15),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: ServiceLocator.stemService == null
+                            ? PlayerCtrlWidgets(musicPlayer: musicPlayer)
+                            : ConstrainedBox(
+                                constraints: BoxConstraints(
+                                    maxHeight: (constraints.maxHeight - 207)
+                                        .clamp(0.0, constraints.maxHeight)),
+                                child: SingleChildScrollView(
+                                    primary: false,
+                                    child: PlayerCtrlWidgets(
+                                        musicPlayer: musicPlayer)),
+                              ),
+                      ),
+                      const SizedBox(height: 80),
+                    ],
+                  )),
         ),
       ],
     );
@@ -456,6 +470,11 @@ class PlayerCtrlWidgets extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         const _SongInfoRow(),
+        if (ServiceLocator.stemService case final service?)
+          Align(
+              alignment: AlignmentDirectional.centerStart,
+              child:
+                  StemPlaybackControl(player: musicPlayer, service: service)),
         const SizedBox(height: 15),
         const PlayerProgressBar(),
         const SizedBox(height: 25),

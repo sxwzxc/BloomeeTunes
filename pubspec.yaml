@@ -3,7 +3,7 @@ description: A Cross-Platform Music Player. Bloomee is a music player that suppo
 
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 
-version: 3.4.1+0
+version: 4.0.0+0
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -120,6 +120,10 @@ flutter:
   # To add assets to your application, add an assets section, like this:
   assets:
     - packages/bloomee_dsp/THIRD_PARTY.md
+    - assets/models/mdx/UVR-MDX-NET-Inst_HQ_4.onnx
+    - assets/models/mdx/THIRD_PARTY.md
+    - assets/models/mdx/ONNXRUNTIME-LICENSE.txt
+    - assets/models/mdx/ONNXRUNTIME-THIRD-PARTY.txt
     - assets/icons/bloomee_new_logo_c.png
     - assets/icons/lazy_loading.png
     - assets/icons/BloomeeLogoFG.png

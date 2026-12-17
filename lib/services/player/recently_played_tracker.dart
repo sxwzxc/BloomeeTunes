@@ -53,7 +53,7 @@ class RecentlyPlayedTracker {
       }
     } else if (state == EngineState.idle ||
         state == EngineState.completed ||
-        state == EngineState.error) {
+        (state == EngineState.error && !_engine.usingAlternativeSource)) {
       _trackingMediaId = null;
       _startPositionMs = null;
       _lastPositionMs = null;

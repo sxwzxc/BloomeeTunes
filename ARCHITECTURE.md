@@ -17,6 +17,7 @@
 11. [Keyboard Shortcuts](#11-keyboard-shortcuts)
 12. [Dependency Injection](#12-dependency-injection)
 13. [Navigation](#13-navigation)
+14. [Offline Stem Separation](#14-offline-stem-separation)
 
 ---
 
@@ -417,4 +418,9 @@ ServiceLocator.pluginService  // PluginService
 - **String constants**: `lib/core/constants/global_str_consts.dart`.
 - **Deep links**: handled by GoRouter redirect logic.
 - **Navigator key**: `GlobalKey<NavigatorState>` passed to `GlobalEventListener` for out-of-tree navigation (update dialogs, changelog screen pushed from within a cubit listener).
+
+## 14. Offline Stem Separation
+
+See [Offline AI vocal separation](docs/ai-stem-separation.md) for the
+model, job/cache ownership, source-switching contract and mobile checks.
 

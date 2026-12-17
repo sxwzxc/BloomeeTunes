@@ -1,0 +1,47 @@
+import 'dart:io';
+
+import 'package:Bloomee/core/models/exported.dart' show Track;
+import 'package:Bloomee/services/player/media_resolver_service.dart';
+
+import 'stem_models.dart';
+import 'stem_service.dart';
+
+final class StemPlaybackResolver {
+  final MediaResolverService _original;
+  final StemService? _stems;
+
+  const StemPlaybackResolver(this._original, this._stems);
+
+  Future<PlaybackPlan> original(Track track) async {
+    final resolved = await _original.resolve(track);
+    var revision = resolved.sourceRevision;
+    if (resolved.uri.isScheme('file')) {
+      final stat = await File.fromUri(resolved.uri).stat();
+      if (stat.type != FileSystemEntityType.file) {
+        throw const FileSystemException('Original audio is no longer readable');
+      }
+      revision =
+          '${stat.size}:${stat.modified.microsecondsSinceEpoch}:${stat.changed.microsecondsSinceEpoch}';
+    }
+    return PlaybackPlan((
+      trackId: track.id,
+      mode: StemMode.original,
+      sourceRevision: revision,
+      uri: resolved.uri,
+      bundleId: null
+    ), analysisUri: resolved.analysisUri);
+  }
+
+  Future<PlaybackPlan?> separated(
+      Track track, StemMode mode, PlaybackPlan original) async {
+    final bundle = (await _stems?.availability(track))?.bundle;
+    if (bundle == null || mode == StemMode.original) return null;
+    return PlaybackPlan((
+      trackId: track.id,
+      mode: mode,
+      sourceRevision: bundle.sourceRevision,
+      uri: bundle.file(mode).uri,
+      bundleId: bundle.id
+    ), analysisUri: original.analysisUri ?? original.uri, bundle: bundle);
+  }
+}

@@ -3069,4 +3069,127 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get hapticsResetDefaults => 'Zurücksetzen';
+
+  @override
+  String get stemSeparate => 'KI-Stimmtrennung';
+
+  @override
+  String get stemModeOriginal => 'Original';
+
+  @override
+  String get stemModeVocals => 'Gesang';
+
+  @override
+  String get stemModeInstrumental => 'Instrumental';
+
+  @override
+  String get stemQueued => 'In der Warteschlange';
+
+  @override
+  String get stemPreparing => 'Audio wird vorbereitet';
+
+  @override
+  String get stemSeparating => 'Gesang wird getrennt';
+
+  @override
+  String get stemEncoding => 'Audio wird kodiert und geprüft';
+
+  @override
+  String get stemSaving => 'Spuren werden gespeichert';
+
+  @override
+  String get stemCancelling => 'Trennung wird abgebrochen';
+
+  @override
+  String get stemCancelled => 'Trennung abgebrochen';
+
+  @override
+  String get stemInterrupted => 'Trennung unterbrochen';
+
+  @override
+  String get stemReady => 'Gesang und Instrumental sind bereit';
+
+  @override
+  String stemRemaining(String time) {
+    return 'Noch etwa $time';
+  }
+
+  @override
+  String get stemRetry => 'Trennung erneut versuchen';
+
+  @override
+  String get stemAutoLookahead => 'Nächsten Titel im Voraus trennen';
+
+  @override
+  String get stemSourceError =>
+      'Die importierte Audiodatei wurde geändert oder ist nicht mehr lesbar.';
+
+  @override
+  String get stemModelError =>
+      'Das integrierte Trennmodell konnte nicht geladen werden.';
+
+  @override
+  String get stemDecodeError =>
+      'Das Audioformat wird nicht unterstützt, ist geschützt oder beschädigt.';
+
+  @override
+  String get stemInferenceError =>
+      'Das Modell konnte dieses Audio nicht trennen.';
+
+  @override
+  String get stemEncodingError =>
+      'Die getrennten Spuren konnten nicht geschrieben oder geprüft werden.';
+
+  @override
+  String get stemStorageError => 'Nicht genug Speicherplatz zum Trennen.';
+
+  @override
+  String get stemBatteryError => 'Die Trennung wurde zum Akkusparen gestoppt.';
+
+  @override
+  String get stemThermalError =>
+      'Die Trennung wurde gestoppt, weil das Gerät zu heiß ist.';
+
+  @override
+  String get stemMemoryError =>
+      'Nicht genug freier Arbeitsspeicher zum Trennen.';
+
+  @override
+  String get stemSwitchError =>
+      'Die Audioquelle konnte nicht gewechselt werden.';
+
+  @override
+  String get stemOtherError => 'Trennung fehlgeschlagen.';
+
+  @override
+  String get stemCacheTitle => 'Cache für KI-Stimmtrennung';
+
+  @override
+  String stemCacheSummary(int count, String space) {
+    return 'Getrennte Titel: $count · $space';
+  }
+
+  @override
+  String get stemClearTrack => 'Spuren dieses Titels löschen';
+
+  @override
+  String get stemClearAll => 'Trenncache leeren';
+
+  @override
+  String get stemClearTrackConfirm =>
+      'Gesangs- und Instrumentaldateien dieses Titels löschen? Das Original bleibt in deiner Mediathek.';
+
+  @override
+  String get stemClearAllConfirm =>
+      'Alle gespeicherten Spuren löschen und ausstehende Trennungen abbrechen? Die Originale bleiben erhalten.';
+
+  @override
+  String get stemCacheDeferred =>
+      'Verwendete Dateien werden gelöscht, sobald die Wiedergabe sie freigibt.';
+
+  @override
+  String get stemCacheCleared => 'Trenncache geleert.';
+
+  @override
+  String get stemCacheError => 'Kein Zugriff auf den Trenncache.';
 }

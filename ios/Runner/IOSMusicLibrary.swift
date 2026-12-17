@@ -152,6 +152,10 @@ final class IOSMusicLibrary: NSObject, UIDocumentPickerDelegate {
             if let id = args["id"] as? String { try setFolder(nil, for: id) }
             value = nil
           case "scan": value = scan()
+          case "stemSource":
+            // Unlike playback, separation must never materialize an iCloud item.
+            let lease = try resolve(args["uri"] as? String ?? "", materialize: false, managedOnly: true)
+            value = lease.url.path
           case "importInbox":
             value = try importMusic([inboxRoot()], directory: true, locallyOwned: true, rejected: 0)
           case "acquireMetadata", "acquirePlayback", "acquirePreload":

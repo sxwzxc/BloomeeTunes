@@ -9,6 +9,7 @@ import 'package:Bloomee/core/models/playback_audio_settings.dart';
 import 'package:Bloomee/core/constants/sentinel_values.dart';
 import 'package:Bloomee/core/constants/setting_keys.dart';
 import 'package:Bloomee/screens/widgets/snackbar.dart';
+import 'package:Bloomee/services/backup/serial_executor.dart';
 import 'package:Bloomee/services/db/db_provider.dart';
 import 'package:Bloomee/services/db/dao/settings_dao.dart';
 import 'package:Bloomee/services/player/media_resolver_service.dart';
@@ -17,6 +18,9 @@ import 'package:Bloomee/services/player/player_engine.dart';
 import 'package:Bloomee/services/player/player_error_handler.dart';
 import 'package:Bloomee/services/player/queue_manager.dart';
 import 'package:Bloomee/services/player/recently_played_tracker.dart';
+import 'package:Bloomee/services/stems/stem_models.dart';
+import 'package:Bloomee/services/stems/stem_playback_resolver.dart';
+import 'package:Bloomee/services/stems/stem_service.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
 import 'package:async/async.dart';
@@ -27,6 +31,9 @@ import 'package:rxdart/rxdart.dart';
 /// What a playlist's play button does (see
 /// [BloomeeMusicPlayer.playOrResumePlaylist]).
 enum PlaylistPlayAction { resume, resyncAndResume, load }
+
+typedef _PreparedPlan = ({PlaybackPlan plan, int generation});
+typedef _TrackPlans = ({PlaybackPlan original, PlaybackPlan selected});
 
 /// BloomeeTunes main audio player.
 ///
@@ -58,6 +65,17 @@ class BloomeeMusicPlayer extends BaseAudioHandler
   late QueueManager _queueManager;
   late RecentlyPlayedTracker _recentlyPlayedTracker;
   late MediaResolverService _resolver;
+  late StemPlaybackResolver _stemResolver;
+  final StemService? stemService;
+  final _stemCommands = SerialExecutor();
+  final _stemModes = BehaviorSubject.seeded(StemMode.original);
+  PlaybackPlan? _audibleStem;
+  StemMode _preferredStemMode = StemMode.original;
+  int _stemRequest = 0;
+  bool _replacingStem = false;
+
+  StemMode get stemMode => _stemModes.value;
+  Stream<StemMode> get stemModeStream => _stemModes.stream.distinct();
 
   // Long-lived stream subjects — kept open to prevent downstream StreamBuilder
   // widgets from entering error state when the player is revived.
@@ -76,14 +94,13 @@ class BloomeeMusicPlayer extends BaseAudioHandler
   CancelableCompleter<void>? _playCompleter;
   bool _playRequested = false;
   Duration _retryPosition = Duration.zero;
-  CancelableOperation<ResolvedMediaSource>? _preResolveOp;
-  CancelableOperation<ResolvedMediaSource>? _currentResolveOp;
+  CancelableOperation<_TrackPlans>? _currentResolveOp;
   bool _isAdvancing = false;
 
   // ── Preload identity ───────────────────────────────────────────────────────
-  String? _preloadedTrackId;
-  // The track a preload was last started for (in flight or done).
-  String? _preloadTargetId;
+  _PreparedPlan? _preloadedPlan;
+  ({String id, StemMode mode})? _preloadTarget;
+  int _preloadGeneration = 0;
 
   // ── Stream subscriptions ───────────────────────────────────────────────────
   StreamSubscription? _engineStateSub;
@@ -91,6 +108,8 @@ class BloomeeMusicPlayer extends BaseAudioHandler
   StreamSubscription? _errorSub;
   StreamSubscription? _queueSyncSub;
   StreamSubscription? _positionSuccessSub;
+  StreamSubscription<String?>? _stemBundleSub;
+  StreamSubscription<bool>? _stemLookaheadSub;
   StreamSubscription<AudioInterruptionEvent>? _audioInterruptionSub;
   StreamSubscription<void>? _audioNoisySub;
 
@@ -101,6 +120,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
   // True only when we paused due to an interruption with AudioInterruptionType.pause.
   // Per audio_session docs: only resume automatically on 'pause' end, never on 'unknown'.
   bool _shouldResumeAfterInterruption = false;
+  int _transportRequest = 0;
 
   // ── M-12 ──────────────────────────────────────────────────────────────────
   Duration _savedPositionForRevive = Duration.zero;
@@ -121,7 +141,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
 
   // ─── Constructor ───────────────────────────────────────────────────────────
 
-  BloomeeMusicPlayer() {
+  BloomeeMusicPlayer({this.stemService}) {
     _initEngine();
     _initModules();
     _initSubscriptions();
@@ -213,7 +233,10 @@ class BloomeeMusicPlayer extends BaseAudioHandler
         case AudioInterruptionType.pause:
         case AudioInterruptionType.unknown:
           // Both map to "pause" on begin — the distinction matters only on END.
-          _shouldResumeAfterInterruption = engine.playing;
+          _shouldResumeAfterInterruption =
+              _playRequested || engine.playbackIntent;
+          _playRequested = false;
+          _transportRequest++;
           engine.pause(); // fire-and-forget — engine queues the command
       }
       return;
@@ -244,15 +267,19 @@ class BloomeeMusicPlayer extends BaseAudioHandler
   /// Re-requests audio focus and resumes playback after an interruption ends.
   /// Called fire-and-forget from the synchronous handler.
   void _resumePlaybackAfterInterruption() {
+    final request = ++_transportRequest;
     _activateAudioSession().then((granted) {
-      if (granted && !_isDisposed) engine.play();
+      if (granted && !_isDisposed && request == _transportRequest) {
+        _playRequested = true;
+        engine.play();
+      }
     }).catchError((Object e) {
       log('Resume after interruption failed: $e', name: 'BloomeeMusicPlayer');
     });
   }
 
   void _onHeadphonesUnplugged() {
-    if (!_isDisposed) engine.pause();
+    if (!_isDisposed) unawaited(pause());
   }
 
   // ─── Audio Session Activation ──────────────────────────────────────────────
@@ -368,14 +395,16 @@ class BloomeeMusicPlayer extends BaseAudioHandler
     _errorHandler = PlayerErrorHandler();
     _queueManager = QueueManager();
     _resolver = MediaResolverService.create();
+    _stemResolver = StemPlaybackResolver(_resolver, stemService);
 
     _errorHandler.onSkipToNext = _internalSkipToNext;
     _errorHandler.onRetryCurrentTrack = _retryCurrentTrack;
     _errorHandler.onStopPlayback = () async {
+      _resetAudibleStem();
       _playCompleter?.operation.cancel();
       _playCompleter = null;
       _currentResolveOp?.cancel();
-      _preResolveOp?.cancel();
+      _clearPreloadedMarker();
       playbackState.add(playbackState.value.copyWith(
         processingState: AudioProcessingState.error,
         playing: false,
@@ -419,6 +448,10 @@ class BloomeeMusicPlayer extends BaseAudioHandler
 
     _errorSub = engine.errorStream.listen((error) {
       log('Engine error: $error', name: 'BloomeeMusicPlayer');
+      if (_audibleStem case final failed?) {
+        unawaited(_recoverOriginal(failed, error));
+        return;
+      }
       final track = _queueManager.currentTrack;
       if (track != null) {
         if (engine.recoveryPosition > Duration.zero) {
@@ -433,8 +466,21 @@ class BloomeeMusicPlayer extends BaseAudioHandler
 
     _queueSyncSub = _queueManager.tracksStream.listen((tracks) {
       queue.add(tracks.map(trackToMediaItem).toList());
-      _refreshPreloadIfStale();
+      _refreshPreloadIfStale(force: true);
       _schedulePersist();
+    });
+    _stemBundleSub = stemService?.bundleChanges.listen((trackId) {
+      final next = _queueManager.peekNext(loopMode: loopMode.value);
+      if (trackId == null || (next?.id == trackId && _timeToReplacePreload)) {
+        _refreshPreloadIfStale(force: true);
+      }
+    });
+    _stemLookaheadSub = stemService?.lookahead.distinct().listen((enabled) {
+      if (!enabled) {
+        stemService?.setLookahead(null);
+      } else if (_preferredStemMode != StemMode.original) {
+        _refreshPreloadIfStale(force: true);
+      }
     });
   }
 
@@ -507,12 +553,21 @@ class BloomeeMusicPlayer extends BaseAudioHandler
   @override
   Future<void> play() async {
     if (_isDisposed) return;
+    final request = ++_transportRequest;
     _playRequested = true;
     _errorHandler.resetCircuitBreaker();
     _shouldResumeAfterInterruption = false;
     final granted = await _activateAudioSession();
+    if (_isDisposed || request != _transportRequest) return;
     if (!granted) {
+      _playRequested = false;
       SnackbarService.showMessage('Audio focus denied. Cannot start playback.');
+      return;
+    }
+    if (_isLoadingTrack) return; // The current load uses the latest intent.
+    if (_replacingStem && engine.state == EngineState.idle) {
+      // A restored session may still be opening its first audio source.
+      await engine.play();
       return;
     }
     // Cold resume: engine has nothing loaded, but queue has a track
@@ -533,6 +588,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
   @override
   Future<void> pause() async {
     if (_isDisposed) return;
+    _transportRequest++;
     _playRequested = false;
     _errorHandler.cancelPendingRetry();
     // Manual pause clears any pending auto-resume.
@@ -549,24 +605,158 @@ class BloomeeMusicPlayer extends BaseAudioHandler
   Future<void> seekNSecForward(Duration n) async {
     if (_isDisposed) return;
     final dur = engine.duration;
-    await engine.seek(engine.position + n > dur ? dur : engine.position + n);
+    await seek(engine.position + n > dur ? dur : engine.position + n);
   }
 
   Future<void> seekNSecBackward(Duration n) async {
     if (_isDisposed) return;
     final back = engine.position - n;
-    await engine.seek(back < Duration.zero ? Duration.zero : back);
+    await seek(back < Duration.zero ? Duration.zero : back);
+  }
+
+  Future<EngineResult> selectStemMode(StemMode mode) => _selectStemMode(mode);
+
+  Future<int> clearStemCache({String? trackId}) async {
+    final service = stemService;
+    if (service == null) return 0;
+    if (!_isDisposed &&
+        _audibleStem != null &&
+        (trackId == null || trackId == _currentTrack.id)) {
+      await selectStemMode(StemMode.original);
+    }
+    if (!_isDisposed && (trackId == null || trackId == _preloadTarget?.id)) {
+      _clearPreloadedMarker();
+      await engine.clearPreload();
+    }
+    final deferred = await service.clear(trackId: trackId);
+    if (!_isDisposed) _refreshPreloadIfStale(force: true);
+    return deferred;
+  }
+
+  Future<EngineResult> _selectStemMode(StemMode mode, {Duration? recovery}) {
+    final track = _currentTrack;
+    final epoch = ++_stemRequest;
+    final currentEngine = engine;
+    bool current() =>
+        !_isDisposed &&
+        epoch == _stemRequest &&
+        identical(engine, currentEngine) &&
+        _currentTrack.id == track.id;
+    return _stemCommands.run(() async {
+      if (!current() || (_isLoadingTrack && recovery == null)) {
+        return EngineCanceled();
+      }
+      if (recovery == null && mode == stemMode) {
+        _preferredStemMode = mode;
+        _preferenceChanged();
+        return EngineSuccess();
+      }
+      _replacingStem = true;
+      try {
+        final original = await _stemResolver.original(track);
+        if (!current()) return EngineCanceled();
+        final plan = mode == StemMode.original
+            ? original
+            : await _stemResolver.separated(track, mode, original);
+        if (!current()) return EngineCanceled();
+        final result = plan == null
+            ? EngineFailure('The requested stem is unavailable')
+            : await _handOff(plan, current, recovery: recovery);
+        if (result is EngineSuccess && current()) {
+          if (recovery == null) _preferredStemMode = mode;
+          return result;
+        }
+        if (result is EngineFailure && current() && mode != StemMode.original) {
+          if (plan?.bundle case final failed?) {
+            await stemService?.invalidate(failed);
+          }
+          if (_audibleStem != null && current()) {
+            await _handOff(original, current);
+          }
+        }
+        return result;
+      } catch (error) {
+        return current() ? EngineFailure(error) : EngineCanceled();
+      } finally {
+        _replacingStem = false;
+        if (!_isDisposed && !_isLoadingTrack) _preferenceChanged();
+      }
+    });
+  }
+
+  Future<EngineResult> _handOff(PlaybackPlan plan, bool Function() current,
+      {Duration? recovery}) async {
+    final bundle = plan.bundle;
+    final lease = bundle == null ? null : await stemService?.acquire(bundle);
+    if (!current()) {
+      await lease?.release();
+      return EngineCanceled();
+    }
+    if (bundle != null && lease == null) {
+      return EngineFailure('The stem file is missing or damaged');
+    }
+    return engine.replaceCurrentSource(plan.uri,
+        analysisUri: plan.analysisUri,
+        release: lease?.release,
+        isCurrent: current,
+        recoveryPosition: recovery ??
+            (engine.state == EngineState.idle ? _retryPosition : null),
+        onHandoff: () => _setAudibleStem(plan));
+  }
+
+  void _setAudibleStem(PlaybackPlan? plan) {
+    _audibleStem = plan?.bundle == null ? null : plan;
+    final actual = _audibleStem?.mode ?? StemMode.original;
+    if (stemMode != actual) _stemModes.add(actual);
+  }
+
+  void _resetAudibleStem() {
+    _stemRequest++;
+    _setAudibleStem(null);
+  }
+
+  void _preferenceChanged() {
+    if (_preferredStemMode == StemMode.original) {
+      stemService?.setLookahead(null);
+    }
+    _refreshPreloadIfStale(force: true);
+  }
+
+  Future<void> _recoverOriginal(PlaybackPlan failed, String error) async {
+    if (!identical(_audibleStem, failed)) return;
+    final position = engine.recoveryPosition;
+    final track = _currentTrack;
+    final recovery = _selectStemMode(StemMode.original, recovery: position);
+    try {
+      await stemService?.invalidate(failed.bundle!);
+    } catch (_) {
+      // The original should still be loadable if maintenance is unavailable.
+    }
+    final result = await recovery;
+    if (result is EngineFailure &&
+        !_isDisposed &&
+        _currentTrack.id == track.id) {
+      _retryPosition = position;
+      _setAudibleStem(null);
+      if (_playRequested) {
+        _errorHandler.handleError(
+            _errorHandler.categorizeError(result.error), error, track);
+      }
+    }
   }
 
   @override
   Future<void> stop() async {
+    _transportRequest++;
+    _resetAudibleStem();
+    stemService?.setLookahead(null);
     _playRequested = false;
     _retryPosition = Duration.zero;
     _errorHandler.resetCircuitBreaker();
     _shouldResumeAfterInterruption = false;
     _playCompleter?.operation.cancel();
     _playCompleter = null;
-    _preResolveOp?.cancel();
+    _clearPreloadedMarker();
     _currentResolveOp?.cancel();
     playbackState.add(playbackState.value
         .copyWith(processingState: AudioProcessingState.idle));
@@ -599,7 +789,8 @@ class BloomeeMusicPlayer extends BaseAudioHandler
     loopMode.add(mode);
     final applied = engine.setLoopMode(mode);
     // Loop-all changes what follows the last track.
-    _refreshPreloadIfStale();
+    if (mode == LoopMode.one) stemService?.setLookahead(null);
+    _refreshPreloadIfStale(force: true);
     await applied;
   }
 
@@ -624,8 +815,9 @@ class BloomeeMusicPlayer extends BaseAudioHandler
   // ─── Core Play Dispatch ────────────────────────────────────────────────────
 
   void _clearPreloadedMarker() {
-    _preloadedTrackId = null;
-    _preloadTargetId = null;
+    _preloadGeneration++;
+    _preloadedPlan = null;
+    _preloadTarget = null;
   }
 
   Future<void> _enqueuePlayTrack(
@@ -634,6 +826,8 @@ class BloomeeMusicPlayer extends BaseAudioHandler
     Duration? initialPosition,
   }) {
     if (_isDisposed) return Future.value();
+    _transportRequest++;
+    _resetAudibleStem();
     _playRequested = doPlay;
     _retryPosition = initialPosition ?? Duration.zero;
     // Every track change (skip, auto-advance, jump) funnels through here.
@@ -666,9 +860,8 @@ class BloomeeMusicPlayer extends BaseAudioHandler
 
     if (!alive()) return;
 
-    final canUsePreloaded = engine.isPreloaded &&
-        _preloadedTrackId != null &&
-        _preloadedTrackId == track.id;
+    final prepared = _preloadedPlan;
+    _clearPreloadedMarker();
 
     try {
       _updateCurrentTrack(track);
@@ -687,33 +880,73 @@ class BloomeeMusicPlayer extends BaseAudioHandler
       engine.setLoadingState();
       isResolving.add(true);
 
-      EngineResult result;
-
-      if (canUsePreloaded) {
-        result = engine.crossfadeDuration > Duration.zero && _playRequested
-            ? await engine.crossfadeToPreloaded(engine.crossfadeDuration)
-            : await engine.activatePreloaded(
-                autoPlay: doPlay && _playRequested);
-        _clearPreloadedMarker();
-      } else {
+      _currentResolveOp = CancelableOperation.fromFuture(
+          _resolvePlans(track, _preferredStemMode));
+      final resolved = await _currentResolveOp!.valueOrCancellation();
+      if (resolved == null || !alive()) return;
+      var plan = resolved.selected;
+      if (prepared?.plan.key == resolved.original.key &&
+          !_timeToReplacePreload &&
+          engine.preloadMatches((prepared!.plan.key, prepared.generation))) {
+        plan = resolved.original;
+      }
+      var faded = false;
+      Future<EngineResult> open(PlaybackPlan target) async {
+        if (!alive()) return EngineCanceled();
+        if (prepared?.plan.key == target.key) {
+          final identity = (prepared!.plan.key, prepared.generation);
+          if (engine.preloadMatches(identity)) {
+            faded = engine.crossfadeDuration > Duration.zero &&
+                _playRequested &&
+                (initialPosition ?? Duration.zero) == Duration.zero;
+            final opened = faded
+                ? await engine.crossfadeToPreloaded(engine.crossfadeDuration,
+                    identity: identity)
+                : await engine.activatePreloaded(
+                    autoPlay: false, identity: identity);
+            if (opened is! EngineCanceled || !alive()) {
+              if (opened is EngineSuccess &&
+                  !faded &&
+                  alive() &&
+                  initialPosition != null &&
+                  initialPosition > Duration.zero) {
+                await engine.seek(initialPosition);
+              }
+              return opened;
+            }
+          }
+        }
+        faded = false;
+        final bundle = target.bundle;
+        final lease =
+            bundle == null ? null : await stemService?.acquire(bundle);
+        if (!alive()) {
+          await lease?.release();
+          return EngineCanceled();
+        }
+        if (bundle != null && lease == null) {
+          return EngineFailure('Stem audio is no longer valid');
+        }
         await engine.stop(keepLoadingState: true);
-        if (!alive()) return;
-
-        _currentResolveOp =
-            CancelableOperation.fromFuture(_resolver.resolve(track));
-        final resolved = await _currentResolveOp!.valueOrCancellation();
-        if (resolved == null || !alive()) return;
-
-        result = await engine.openDirect(
-          resolved.uri,
-          analysisUri: resolved.analysisUri,
-          // Complete loading and establish the resume point before deciding
-          // to play. Pause may arrive while the native open is awaiting I/O.
+        if (!alive()) {
+          await lease?.release();
+          return EngineCanceled();
+        }
+        return engine.openDirect(
+          target.uri,
+          analysisUri: target.analysisUri,
           autoPlay: false,
           initialPosition: initialPosition,
+          release: lease?.release,
         );
       }
 
+      var result = await open(plan);
+      if (result is EngineFailure && plan.bundle != null && alive()) {
+        await _invalidateStem(plan.bundle!);
+        plan = resolved.original;
+        if (alive()) result = await open(plan);
+      }
       if (!alive()) return;
 
       if (result is EngineFailure) {
@@ -727,14 +960,13 @@ class BloomeeMusicPlayer extends BaseAudioHandler
         return complete();
       }
 
-      if (canUsePreloaded &&
-          initialPosition != null &&
-          initialPosition > Duration.zero) {
-        await engine.seek(initialPosition);
+      if (result is EngineCanceled) {
+        isResolving.add(false);
+        return complete();
       }
 
-      if (!alive()) return;
-      if (!canUsePreloaded && doPlay && _playRequested) {
+      _setAudibleStem(plan);
+      if (!faded && _playRequested) {
         await engine.play();
       } else if (!_playRequested) {
         await engine.pause();
@@ -745,8 +977,8 @@ class BloomeeMusicPlayer extends BaseAudioHandler
       _preResolveNextTrack();
       complete();
     } catch (e, stack) {
-      isResolving.add(false);
       if (!alive()) return;
+      isResolving.add(false);
       log('Play failed: ${track.title}: $e',
           name: 'BloomeeMusicPlayer', stackTrace: stack);
       _errorHandler.handleError(
@@ -758,55 +990,117 @@ class BloomeeMusicPlayer extends BaseAudioHandler
   // ─── Preload ───────────────────────────────────────────────────────────────
 
   bool get _isLoadingTrack => !(_playCompleter?.isCompleted ?? true);
+  bool get _timeToReplacePreload =>
+      (engine.duration - engine.position).inMilliseconds >
+      (engine.crossfadeDuration.inMilliseconds + 3000) * engine.speed;
+
+  Future<_TrackPlans> _resolvePlans(Track track, StemMode mode) async {
+    final original = await _stemResolver.original(track);
+    if (mode == StemMode.original || stemService?.supports(track) != true) {
+      return (original: original, selected: original);
+    }
+    try {
+      final separated = await _stemResolver.separated(track, mode, original);
+      return (original: original, selected: separated ?? original);
+    } catch (error) {
+      log('Stem cache lookup failed', name: 'BloomeeMusicPlayer', error: error);
+      return (original: original, selected: original);
+    }
+  }
+
+  Future<void> _invalidateStem(StemBundle bundle) async {
+    try {
+      await stemService?.invalidate(bundle);
+    } catch (error) {
+      log('Could not retire a stale stem bundle',
+          name: 'BloomeeMusicPlayer', error: error);
+    }
+  }
 
   /// Re-preloads when a queue edit or loop change altered the next track.
   /// Never while a track is loading.
-  void _refreshPreloadIfStale() {
-    if (_isDisposed || _isLoadingTrack || engine.state == EngineState.idle) {
+  void _refreshPreloadIfStale({bool force = false}) {
+    if (_isDisposed ||
+        _isLoadingTrack ||
+        _replacingStem ||
+        engine.state == EngineState.idle) {
       return;
     }
     final nextId = _queueManager.peekNext(loopMode: loopMode.value)?.id;
-    if (nextId != _preloadTargetId) _preResolveNextTrack();
+    if (force ||
+        nextId != _preloadTarget?.id ||
+        _preferredStemMode != _preloadTarget?.mode) {
+      _preResolveNextTrack();
+    }
   }
 
   void _preResolveNextTrack() {
+    if (_isDisposed) return;
     final next = _queueManager.peekNext(loopMode: loopMode.value);
-    final play = _playCompleter;
-    _preResolveOp?.cancel();
+    final preferred = _preferredStemMode;
+    final generation = ++_preloadGeneration;
+    final targetEngine = engine;
+    _preloadedPlan = null;
     engine.setNextMusicHapticsSource(null);
-    _preloadTargetId = next?.id;
+    _preloadTarget = next == null ? null : (id: next.id, mode: preferred);
     if (next == null) {
-      _clearPreloadedMarker();
-      engine.clearPreload(); // ignore: discarded_futures
+      unawaited(engine.clearPreload());
+      stemService?.setLookahead(null,
+          currentTrackId:
+              loopMode.value == LoopMode.one ? null : _currentTrack.id);
       return;
     }
 
-    final op = CancelableOperation.fromFuture(_resolver.resolve(next));
-    _preResolveOp = op;
     bool isCurrent() =>
         !_isDisposed &&
-        !op.isCanceled &&
-        identical(_preResolveOp, op) &&
-        identical(_playCompleter, play);
-    op.value.then((source) async {
-      if (!isCurrent()) return;
-      if (_queueManager.peekNext(loopMode: loopMode.value)?.id != next.id) {
+        identical(engine, targetEngine) &&
+        generation == _preloadGeneration &&
+        _queueManager.peekNext(loopMode: loopMode.value)?.id == next.id;
+    unawaited(() async {
+      try {
+        final candidates = await _resolvePlans(next, preferred);
+        if (!isCurrent()) return;
+        Future<bool> prepare(PlaybackPlan plan) async {
+          final bundle = plan.bundle;
+          final lease =
+              bundle == null ? null : await stemService?.acquire(bundle);
+          if (!isCurrent()) {
+            await lease?.release();
+            return false;
+          }
+          if (bundle != null && lease == null) return false;
+          engine.setNextMusicHapticsSource(plan.analysisUri ?? plan.uri);
+          final ok = await engine.preloadNext(plan.uri,
+              analysisUri: plan.analysisUri,
+              identity: (plan.key, generation),
+              release: lease?.release);
+          if (ok && isCurrent()) {
+            _preloadedPlan = (plan: plan, generation: generation);
+          }
+          return ok;
+        }
+
+        final ok = await prepare(candidates.selected);
+        var needsSeparation = candidates.selected.bundle == null;
+        if (!ok && isCurrent() && candidates.selected.bundle != null) {
+          await _invalidateStem(candidates.selected.bundle!);
+          if (isCurrent()) await prepare(candidates.original);
+          needsSeparation = true;
+        }
+        if (isCurrent()) {
+          final processNext = preferred != StemMode.original &&
+              needsSeparation &&
+              loopMode.value != LoopMode.one;
+          stemService?.setLookahead(processNext ? next : null,
+              currentTrackId: _currentTrack.id);
+        }
+      } catch (error) {
+        if (!isCurrent()) return;
+        engine.setNextMusicHapticsSource(null);
         _clearPreloadedMarker();
-        engine.clearPreload(); // ignore: discarded_futures
-        return;
+        await engine.clearPreload();
       }
-      engine.setNextMusicHapticsSource(source.analysisUri ?? source.uri);
-      final ok =
-          await engine.preloadNext(source.uri, analysisUri: source.analysisUri);
-      if (ok && isCurrent()) {
-        _preloadedTrackId = next.id;
-      }
-    }).catchError((Object _) {
-      if (!isCurrent()) return;
-      engine.setNextMusicHapticsSource(null);
-      _clearPreloadedMarker();
-      engine.clearPreload(); // ignore: discarded_futures
-    });
+    }());
   }
 
   // ─── Completion / Auto-Next ────────────────────────────────────────────────
@@ -821,6 +1115,8 @@ class BloomeeMusicPlayer extends BaseAudioHandler
           final next = _queueManager.currentTrack;
           if (next != null) await _enqueuePlayTrack(next, doPlay: true);
         } else {
+          _resetAudibleStem();
+          _clearPreloadedMarker();
           await engine.stop();
         }
       } finally {
@@ -841,8 +1137,9 @@ class BloomeeMusicPlayer extends BaseAudioHandler
 
   bool get isPlayerHealthy {
     if (_isDisposed) return false;
-    if (fromPlaylist.isClosed || loopMode.isClosed || isResolving.isClosed)
+    if (fromPlaylist.isClosed || loopMode.isClosed || isResolving.isClosed) {
       return false;
+    }
     try {
       final _ = engine.state;
       return true;
@@ -862,10 +1159,12 @@ class BloomeeMusicPlayer extends BaseAudioHandler
       _savedPositionForRevive = engine.position;
     } catch (_) {}
 
-    if (fromPlaylist.isClosed)
+    if (fromPlaylist.isClosed) {
       fromPlaylist = BehaviorSubject<bool>.seeded(false);
-    if (loopMode.isClosed)
+    }
+    if (loopMode.isClosed) {
       loopMode = BehaviorSubject<LoopMode>.seeded(LoopMode.off);
+    }
     if (isResolving.isClosed) isResolving = BehaviorSubject<bool>.seeded(false);
 
     _shouldResumeAfterInterruption = false;
@@ -1204,10 +1503,12 @@ class BloomeeMusicPlayer extends BaseAudioHandler
   Future<void> _cleanup() async {
     if (_isDisposed) return;
     _isDisposed = true;
+    _resetAudibleStem();
+    stemService?.setLookahead(null);
 
     _playCompleter?.operation.cancel();
     _playCompleter = null;
-    _preResolveOp?.cancel();
+    _clearPreloadedMarker();
     _currentResolveOp?.cancel();
 
     await Future.wait([
@@ -1216,6 +1517,8 @@ class BloomeeMusicPlayer extends BaseAudioHandler
       _errorSub?.cancel() ?? Future.value(),
       _queueSyncSub?.cancel() ?? Future.value(),
       _positionSuccessSub?.cancel() ?? Future.value(),
+      _stemBundleSub?.cancel() ?? Future.value(),
+      _stemLookaheadSub?.cancel() ?? Future.value(),
       _audioInterruptionSub?.cancel() ?? Future.value(),
       _audioNoisySub?.cancel() ?? Future.value(),
     ]);

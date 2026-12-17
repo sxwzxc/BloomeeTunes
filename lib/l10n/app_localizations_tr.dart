@@ -3007,4 +3007,123 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get hapticsResetDefaults => 'Varsayılanlara Sıfırla';
+
+  @override
+  String get stemSeparate => 'Yapay zekâyla vokal ayırma';
+
+  @override
+  String get stemModeOriginal => 'Orijinal';
+
+  @override
+  String get stemModeVocals => 'Vokal';
+
+  @override
+  String get stemModeInstrumental => 'Enstrümantal';
+
+  @override
+  String get stemQueued => 'Sırada';
+
+  @override
+  String get stemPreparing => 'Ses hazırlanıyor';
+
+  @override
+  String get stemSeparating => 'Vokal ayrılıyor';
+
+  @override
+  String get stemEncoding => 'Ses kodlanıyor ve doğrulanıyor';
+
+  @override
+  String get stemSaving => 'Ses parçaları kaydediliyor';
+
+  @override
+  String get stemCancelling => 'Ayırma iptal ediliyor';
+
+  @override
+  String get stemCancelled => 'Ayırma iptal edildi';
+
+  @override
+  String get stemInterrupted => 'Ayırma kesintiye uğradı';
+
+  @override
+  String get stemReady => 'Vokal ve enstrümantal hazır';
+
+  @override
+  String stemRemaining(String time) {
+    return 'Yaklaşık $time kaldı';
+  }
+
+  @override
+  String get stemRetry => 'Ayırmayı yeniden dene';
+
+  @override
+  String get stemAutoLookahead => 'Sıradaki şarkıyı önceden ayır';
+
+  @override
+  String get stemSourceError =>
+      'İçe aktarılan ses değişti veya artık okunamıyor.';
+
+  @override
+  String get stemModelError => 'Yerleşik ayırma modeli yüklenemedi.';
+
+  @override
+  String get stemDecodeError =>
+      'Ses biçimi desteklenmiyor ya da ses korumalı veya bozuk.';
+
+  @override
+  String get stemInferenceError => 'Model bu sesi ayıramadı.';
+
+  @override
+  String get stemEncodingError =>
+      'Ayrılan ses kaydedilemedi veya doğrulanamadı.';
+
+  @override
+  String get stemStorageError => 'Ayırma için yeterli depolama alanı yok.';
+
+  @override
+  String get stemBatteryError => 'Pil tasarrufu için ayırma durduruldu.';
+
+  @override
+  String get stemThermalError =>
+      'Cihaz çok sıcak olduğu için ayırma durduruldu.';
+
+  @override
+  String get stemMemoryError => 'Ayırma için yeterli boş bellek yok.';
+
+  @override
+  String get stemSwitchError => 'Ses kaynağı değiştirilemedi.';
+
+  @override
+  String get stemOtherError => 'Ayırma başarısız oldu.';
+
+  @override
+  String get stemCacheTitle => 'Vokal ayırma önbelleği';
+
+  @override
+  String stemCacheSummary(int count, String space) {
+    return 'Ayrılan şarkı sayısı: $count · $space';
+  }
+
+  @override
+  String get stemClearTrack => 'Bu şarkının ayrılmış seslerini sil';
+
+  @override
+  String get stemClearAll => 'Ayırma önbelleğini temizle';
+
+  @override
+  String get stemClearTrackConfirm =>
+      'Bu şarkının vokal ve enstrümantal dosyaları silinsin mi? Orijinal şarkı kitaplıkta kalır.';
+
+  @override
+  String get stemClearAllConfirm =>
+      'Kaydedilen tüm ayrılmış sesler silinsin ve bekleyen ayırmalar iptal edilsin mi? Orijinaller korunur.';
+
+  @override
+  String get stemCacheDeferred =>
+      'Kullanılan dosyalar oynatıcı bunları bıraktığında silinecek.';
+
+  @override
+  String get stemCacheCleared => 'Ayırma önbelleği temizlendi.';
+
+  @override
+  String get stemCacheError => 'Ayırma önbelleğine erişilemedi.';
 }

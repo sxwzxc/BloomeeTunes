@@ -38,6 +38,29 @@ class EngineFailure extends EngineResult {
 
 class EngineCanceled extends EngineResult {}
 
+typedef ReleasePlaybackSource = Future<void> Function();
+
+class _SourceReplacement {
+  bool frozen = false;
+  Duration? seek;
+  int seekEpoch = 0;
+}
+
+class _PreparedAudio {
+  final Uri uri;
+  final Uri? analysisUri;
+  final Object identity;
+  ReleasePlaybackSource? release;
+
+  _PreparedAudio(this.uri, this.analysisUri, this.identity, this.release);
+
+  ReleasePlaybackSource? takeRelease() {
+    final callback = release;
+    release = null;
+    return callback;
+  }
+}
+
 class EqualizerBand {
   final double centerFrequency;
   double gain;
@@ -112,17 +135,17 @@ class PlayerEngine {
   bool _crossfadeTriggered = false;
   bool _suppressIdleUntilMediaLoads = false;
 
-  Uri? _pendingPreloadUri;
-  Uri? _pendingPreloadAnalysis;
-  Uri? _preloadedNextUri;
-  Uri? _preloadedNextAnalysis;
-  bool _standbyPreloaded = false;
+  _PreparedAudio? _pendingPreload;
+  _PreparedAudio? _preloaded;
 
   LoopMode _loopMode = LoopMode.off;
   double _userVolume = 1.0;
   double _playerAVolume = 100.0;
   double _playerBVolume = 100.0;
   bool _hasMedia = false;
+  bool _playIntent = false;
+  _SourceReplacement? _replacement;
+  final _sourceReleases = <Player, ReleasePlaybackSource>{};
   IosPlayback? _iosPlayback;
   final _iosAccess = <Player, IosMusicFileAccess>{};
   double _iosPlaybackRate = 0;
@@ -267,12 +290,12 @@ class PlayerEngine {
           if (_iosPlayback != null) _triggerEngineFailure(e.toString());
         }),
       _activePlayerSubject.switchMap((p) => p.stream.playing).listen((playing) {
-        if (_iosPlayback != null) return;
+        if (_iosPlayback != null || _replacement?.frozen == true) return;
         _playingSubject.add(playing && state != EngineState.error);
         _deriveState();
       }),
       _activePlayerSubject.switchMap((p) => p.stream.position).listen((pos) {
-        if (_iosPlayback != null) return;
+        if (_iosPlayback != null || _replacement?.frozen == true) return;
         if (pos > Duration.zero && !_switchingTrack) {
           _lastPlaybackPosition = pos;
         }
@@ -281,12 +304,14 @@ class PlayerEngine {
         _syncMusicHaptics();
       }),
       _activePlayerSubject.switchMap((p) => p.stream.duration).listen((d) {
-        if (_iosPlayback != null) return;
+        if (_iosPlayback != null || _replacement?.frozen == true) return;
         _durationSubject.add(d);
         _deriveState();
       }),
       _activePlayerSubject.switchMap((p) => p.stream.buffer).listen((value) {
-        if (_iosPlayback == null) _bufferedSubject.add(value);
+        if (_iosPlayback == null && _replacement?.frozen != true) {
+          _bufferedSubject.add(value);
+        }
       }),
       _activePlayerSubject
           .switchMap((p) => p.stream.buffering)
@@ -294,8 +319,12 @@ class PlayerEngine {
       _activePlayerSubject
           .switchMap((p) => p.stream.completed)
           .listen((completed) {
-        if (_iosPlayback != null) return;
-        if (completed && _hasMedia && !_disposed && !_crossfadeTriggered) {
+        if (_iosPlayback != null || _replacement?.frozen == true) return;
+        if (completed &&
+            _hasMedia &&
+            !_disposed &&
+            !_crossfadeTriggered &&
+            !_switchingTrack) {
           final pos = recoveryPosition;
           final dur = _durationSubject.value;
           final endedEarly =
@@ -383,17 +412,23 @@ class PlayerEngine {
   void _handleNativeIdle(Player player) {
     final diagnostic = _nativeDiagnostics[player];
     if (_disposed || _iosPlayback != null || diagnostic == null) return;
-    if (player == _active && _hasMedia) {
+    if (player == _active &&
+        _hasMedia &&
+        !_switchingTrack &&
+        _replacement?.frozen != true) {
       _triggerEngineFailure(diagnostic);
     } else if (player == _standby) {
-      _standbyPreloaded = false;
+      _preloaded = null;
     }
   }
 
   void _checkCrossfadeTrigger(Duration pos) {
     if (_disposed || !_hasMedia || crossfadeDuration <= Duration.zero) return;
-    if (Platform.isIOS && !_standbyPreloaded) return;
-    if (_crossfadeTriggered || _isTransitioning || _loopMode == LoopMode.one) {
+    if (Platform.isIOS && _preloaded == null) return;
+    if (_crossfadeTriggered ||
+        _isTransitioning ||
+        _replacement != null ||
+        _loopMode == LoopMode.one) {
       return;
     }
     final dur = _durationSubject.value;
@@ -424,12 +459,23 @@ class PlayerEngine {
   Future<void> _stopPlayer(Player player) async {
     _nativeDiagnostics.remove(player);
     final access = _iosAccess.remove(player);
+    final release = _sourceReleases.remove(player);
     try {
       await player.stop();
     } catch (_) {
       // The player may already be closed by the transport.
     } finally {
       await access?.release().catchError((_) {});
+      await _releaseSource(release);
+    }
+  }
+
+  Future<void> _releaseSource(ReleasePlaybackSource? release) async {
+    try {
+      await release?.call();
+    } catch (error) {
+      log('Could not release playback source',
+          name: 'PlayerEngine', error: error);
     }
   }
 
@@ -465,7 +511,9 @@ class PlayerEngine {
   }
 
   void _deriveState() {
-    if (_disposed || _iosPlayback != null) return;
+    if (_disposed || _iosPlayback != null || _replacement?.frozen == true) {
+      return;
+    }
     if (!_hasMedia) {
       if (!_suppressIdleUntilMediaLoads && state != EngineState.error) {
         _stateSubject.add(EngineState.idle);
@@ -545,6 +593,8 @@ class PlayerEngine {
 
   EngineState get state => _stateSubject.value;
   bool get playing => _playingSubject.value;
+  bool get playbackIntent => _playIntent;
+  bool get usingAlternativeSource => _sourceReleases.containsKey(_active);
   Duration get position => _positionSubject.value;
   Duration get duration => _durationSubject.value;
   Duration get buffered => _bufferedSubject.value;
@@ -578,11 +628,14 @@ class PlayerEngine {
   Future<EngineResult> openDirect(Uri uri,
       {Uri? analysisUri,
       bool autoPlay = true,
-      Duration? initialPosition}) async {
-    if (_disposed) return EngineFailure('Engine disposed');
-    if (!isLocalPlaybackUri(uri)) {
+      Duration? initialPosition,
+      ReleasePlaybackSource? release}) async {
+    if (_disposed || !isLocalPlaybackUri(uri)) {
+      await _releaseSource(release);
       return EngineFailure('Only local audio files can be played');
     }
+    _replacement = null;
+    _playIntent = autoPlay;
     _switchingTrack = false;
     _lastPlaybackPosition = initialPosition ?? Duration.zero;
     final gen = ++_generation;
@@ -599,11 +652,15 @@ class PlayerEngine {
 
     setLoadingState();
     IosMusicFileAccess? acquiring;
+    var attached = false;
 
     try {
       await _closeIosPlayback();
       if (_disposed || _generation != gen) return EngineCanceled();
       if (Platform.isIOS && IosPlayback.handles(uri)) {
+        if (release != null) {
+          return EngineFailure('Invalid alternative audio source');
+        }
         final ios = IosPlayback();
         _iosPlayback = ios;
         _updateAudioEffectsAvailability();
@@ -631,7 +688,10 @@ class PlayerEngine {
       await _nativeConfiguration;
       if (_disposed || _generation != gen) return EngineCanceled();
       final player = _active;
-      if (_iosAccess.containsKey(player)) await _stopPlayer(player);
+      if (_iosAccess.containsKey(player) ||
+          _sourceReleases.containsKey(player)) {
+        await _stopPlayer(player);
+      }
       if (Platform.isIOS && uri.scheme == IosMusicReference.scheme) {
         acquiring = await IosMusicLibrary.acquireForPlayback(uri);
       }
@@ -643,8 +703,23 @@ class PlayerEngine {
       }
       await player.setVolume(_userVolume * 100.0);
       if (_disposed || _generation != gen) return EngineCanceled();
+      if (release != null) {
+        _sourceReleases[player] = release;
+        attached = true;
+      }
       await player.open(Media(playbackUri.toString(), start: initialPosition),
           play: autoPlay);
+      if (release != null) {
+        bool current() => !_disposed && _generation == gen;
+        await _waitForSource(player, current);
+        if (current() &&
+            initialPosition != null &&
+            initialPosition > Duration.zero) {
+          final target = _clampSeek(initialPosition, player.state.duration);
+          await player.seek(target);
+          await _waitForSeek(player, target, current);
+        }
+      }
       if (_disposed || _generation != gen) return EngineCanceled();
 
       _hasMedia = true;
@@ -655,25 +730,176 @@ class PlayerEngine {
       if (_generation != gen) return EngineCanceled();
       await _closeIosPlayback();
       if (_generation != gen) return EngineCanceled();
-      _triggerEngineFailure(e.toString());
+      if (release == null) {
+        _triggerEngineFailure(e.toString());
+      } else if (attached) {
+        await _stopPlayer(_active);
+      }
       return EngineFailure(e);
     } finally {
       await acquiring?.release().catchError((_) {});
+      if (!attached) await _releaseSource(release);
     }
   }
 
-  Future<EngineResult> activatePreloaded({bool autoPlay = true}) async {
-    if (_disposed || !_standbyPreloaded || _preloadedNextUri == null) {
-      if (_pendingPreloadUri != null) {
-        final uri = _pendingPreloadUri!;
-        final analysis = _pendingPreloadAnalysis;
-        _pendingPreloadUri = null;
-        _pendingPreloadAnalysis = null;
-        return openDirect(uri, analysisUri: analysis, autoPlay: autoPlay);
+  /// Open a sibling source paused on the standby deck. Until it is seekable,
+  /// the current deck remains authoritative. No song/queue event is emitted.
+  Future<EngineResult> replaceCurrentSource(
+    Uri uri, {
+    Uri? analysisUri,
+    ReleasePlaybackSource? release,
+    Duration? recoveryPosition,
+    void Function()? onHandoff,
+    required bool Function() isCurrent,
+  }) async {
+    if (_disposed ||
+        (!_hasMedia && recoveryPosition == null) ||
+        _iosPlayback != null ||
+        _replacement != null ||
+        !isLocalPlaybackUri(uri) ||
+        (Platform.isIOS && IosPlayback.handles(uri))) {
+      await _releaseSource(release);
+      return EngineFailure('The current playback source cannot be replaced');
+    }
+    final gen = ++_generation;
+    final old = _active;
+    final next = _standby;
+    final transaction = _SourceReplacement();
+    _replacement = transaction;
+    bool active() =>
+        !_disposed &&
+        gen == _generation &&
+        identical(_replacement, transaction);
+    bool wanted() => active() && isCurrent();
+    var attached = false;
+    var swapped = false;
+
+    try {
+      _oldPlayerFader.cancel();
+      _newPlayerFader.cancel();
+      _fadeCleanupTimer?.cancel();
+      _fadeOutCleanupTimer?.cancel();
+      _isTransitioning = false;
+      await clearPreload();
+      await _stopPlayer(next);
+      if (!wanted()) return EngineCanceled();
+      await old.setVolume(_userVolume * 100.0);
+      if (!wanted()) return EngineCanceled();
+      if (release != null) {
+        _sourceReleases[next] = release;
+        attached = true;
       }
-      return EngineFailure('Not preloaded');
+      await next.open(Media(uri.toString()), play: false);
+      await _waitForSource(next, wanted);
+      if (!wanted()) return EngineCanceled();
+
+      transaction.frozen = true;
+      _musicHaptics.suspend();
+      await old.pause();
+      if (!wanted()) return EngineCanceled();
+      final resume = recoveryPosition ?? old.state.position;
+      await next.setVolume(_userVolume * 100.0);
+      while (wanted()) {
+        final epoch = transaction.seekEpoch;
+        final target =
+            _clampSeek(transaction.seek ?? resume, next.state.duration);
+        if (target > Duration.zero || next.state.position > Duration.zero) {
+          await next.seek(target);
+          await _waitForSeek(next, target, wanted);
+        }
+        if (epoch == transaction.seekEpoch) break;
+      }
+      if (!wanted()) return EngineCanceled();
+
+      _replacement = null;
+      _crossfadeTriggered = false;
+      _hasMedia = true;
+      _swapActivePlayer();
+      swapped = true;
+      _setHapticSource(analysisUri ?? uri);
+      onHandoff?.call();
+      unawaited(_stopPlayer(old));
+      if (_playIntent) await next.play();
+      return _disposed || gen != _generation
+          ? EngineCanceled()
+          : EngineSuccess();
+    } catch (error) {
+      return _disposed || gen != _generation
+          ? EngineCanceled()
+          : EngineFailure(error);
+    } finally {
+      if (active()) {
+        await _stopPlayer(next);
+        if (active()) {
+          _replacement = null;
+          if (!swapped && transaction.frozen) {
+            // A superseded request must leave the old deck usable too.
+            try {
+              if (transaction.seek case final seek?) await old.seek(seek);
+              if (_playIntent && gen == _generation && !_disposed) {
+                await old.play();
+              }
+            } catch (error) {
+              log('Could not resume the previous source',
+                  name: 'PlayerEngine', error: error);
+            }
+          }
+        }
+      }
+      if (!attached) await _releaseSource(release);
+    }
+  }
+
+  Future<void> _waitForSource(Player player, bool Function() alive) async {
+    final time = Stopwatch()..start();
+    while (alive()) {
+      if (player.state.duration > Duration.zero) return;
+      final diagnostic = _nativeDiagnostics[player];
+      final native = player.platform;
+      if (diagnostic != null && native is NativePlayer) {
+        if (await native.getProperty('idle-active') == 'yes') {
+          throw StateError(diagnostic);
+        }
+      }
+      if (time.elapsed >= const Duration(seconds: 5)) {
+        throw StateError('Audio source did not open');
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+  }
+
+  Future<void> _waitForSeek(
+      Player player, Duration position, bool Function() alive) async {
+    final time = Stopwatch()..start();
+    while (alive()) {
+      if ((player.state.position - position).abs() <=
+          const Duration(milliseconds: 170)) {
+        return;
+      }
+      if (time.elapsed >= const Duration(seconds: 3)) {
+        throw StateError('Audio source did not seek');
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+  }
+
+  Duration _clampSeek(Duration position, Duration duration) {
+    final end = duration.inMilliseconds;
+    return Duration(
+        milliseconds: position.inMilliseconds.clamp(0, end > 0 ? end - 1 : 0));
+  }
+
+  Future<EngineResult> activatePreloaded(
+      {bool autoPlay = true, Object? identity}) async {
+    final prepared = _preloaded;
+    if (_disposed ||
+        prepared == null ||
+        (identity != null && prepared.identity != identity)) {
+      return EngineCanceled();
     }
 
+    _replacement = null;
+    _playIntent = autoPlay;
     final gen = ++_generation;
     _oldPlayerFader.cancel();
     _newPlayerFader.cancel();
@@ -686,8 +912,11 @@ class PlayerEngine {
     _beginTrackSwitch();
     final oldPlayer = _active;
     final newPlayer = _standby;
-    final nextUri = _preloadedNextUri!;
-    final nextAnalysis = _preloadedNextAnalysis;
+    final nextUri = prepared.uri;
+    final nextAnalysis = prepared.analysisUri;
+    final alternative = _sourceReleases.containsKey(newPlayer);
+    _preloaded = null;
+    ++_preloadGeneration;
 
     try {
       // Not awaited: the new track starts without waiting for the old one to
@@ -698,7 +927,7 @@ class PlayerEngine {
       await newPlayer.setVolume(_userVolume * 100.0);
       if (_generation != gen || _disposed) return EngineCanceled();
 
-      if (autoPlay) {
+      if (_playIntent) {
         try {
           await newPlayer.play();
         } catch (e) {
@@ -711,8 +940,6 @@ class PlayerEngine {
 
       if (_generation != gen || _disposed) return EngineCanceled();
 
-      _standbyPreloaded = false;
-      _preloadedNextUri = null;
       _hasMedia = true;
 
       _swapActivePlayer();
@@ -723,24 +950,18 @@ class PlayerEngine {
       if (_generation != gen) return EngineCanceled();
       _switchingTrack = false;
       _stopPlayer(newPlayer);
-      _standbyPreloaded = false;
-      _triggerEngineFailure(e.toString());
+      if (!alternative) _triggerEngineFailure(e.toString());
       return EngineFailure(e);
     }
   }
 
-  Future<EngineResult> crossfadeToPreloaded(Duration duration) async {
-    if (_disposed) return EngineFailure('Engine disposed');
-
-    if (!_standbyPreloaded) {
-      if (_pendingPreloadUri != null) {
-        final uri = _pendingPreloadUri!;
-        final analysis = _pendingPreloadAnalysis;
-        _pendingPreloadUri = null;
-        _pendingPreloadAnalysis = null;
-        return openDirect(uri, analysisUri: analysis);
-      }
-      return EngineFailure('Not preloaded');
+  Future<EngineResult> crossfadeToPreloaded(Duration duration,
+      {Object? identity}) async {
+    final prepared = _preloaded;
+    if (_disposed ||
+        prepared == null ||
+        (identity != null && prepared.identity != identity)) {
+      return EngineCanceled();
     }
 
     _oldPlayerFader.cancel();
@@ -748,6 +969,8 @@ class PlayerEngine {
     _fadeCleanupTimer?.cancel();
     _fadeOutCleanupTimer?.cancel();
 
+    _replacement = null;
+    _playIntent = true;
     final gen = ++_generation;
     _isTransitioning = true;
     _crossfadeTriggered = false;
@@ -758,18 +981,21 @@ class PlayerEngine {
     final oldPlayer = _active;
     final newPlayer = _standby;
     final oldStartVol = _aIsActive ? _playerAVolume : _playerBVolume;
-    final nextUri = _preloadedNextUri!;
-    final nextAnalysis = _preloadedNextAnalysis;
+    final nextUri = prepared.uri;
+    final nextAnalysis = prepared.analysisUri;
+    final alternative = _sourceReleases.containsKey(newPlayer);
+    _preloaded = null;
+    ++_preloadGeneration;
 
     try {
       await newPlayer.setVolume(0.0);
       try {
-        await newPlayer.play();
+        if (_playIntent) await newPlayer.play();
       } catch (e) {
         log('Standby file closed. Reopening it.', name: 'PlayerEngine');
         await newPlayer.open(
             Media((_iosAccess[newPlayer]?.uri ?? nextUri).toString()),
-            play: true);
+            play: _playIntent);
       }
 
       if (_generation != gen || _disposed) {
@@ -777,8 +1003,6 @@ class PlayerEngine {
         return EngineCanceled();
       }
 
-      _standbyPreloaded = false;
-      _preloadedNextUri = null;
       _hasMedia = true;
 
       _swapActivePlayer();
@@ -788,20 +1012,22 @@ class PlayerEngine {
       _newPlayerFader.fade(newPlayer, 0.0, _userVolume * 100.0, duration);
 
       _fadeCleanupTimer = Timer(duration, () async {
-        if (!_disposed) {
+        if (!_disposed && gen == _generation) {
           _oldPlayerFader.cancel();
           _newPlayerFader.cancel();
           await _stopPlayer(oldPlayer);
+          if (_disposed || gen != _generation) return;
           await oldPlayer.setVolume(_userVolume * 100.0).catchError((_) {});
           await newPlayer.setVolume(_userVolume * 100.0).catchError((_) {});
+          if (_disposed || gen != _generation) return;
           _isTransitioning = false;
 
-          if (_pendingPreloadUri != null) {
-            final uri = _pendingPreloadUri!;
-            final analysis = _pendingPreloadAnalysis;
-            _pendingPreloadUri = null;
-            _pendingPreloadAnalysis = null;
-            preloadNext(uri, analysisUri: analysis);
+          if (_pendingPreload case final pending?) {
+            _pendingPreload = null;
+            unawaited(preloadNext(pending.uri,
+                analysisUri: pending.analysisUri,
+                identity: pending.identity,
+                release: pending.takeRelease()));
           }
         }
       });
@@ -815,7 +1041,7 @@ class PlayerEngine {
       _fadeCleanupTimer?.cancel();
       _isTransitioning = false;
       _active.setVolume(_userVolume * 100.0).catchError((_) {});
-      _triggerEngineFailure(e.toString());
+      if (!alternative) _triggerEngineFailure(e.toString());
       return EngineFailure(e);
     }
   }
@@ -853,6 +1079,8 @@ class PlayerEngine {
     setNextMusicHapticsSource(null);
     _musicHaptics.setSource(null);
     _switchingTrack = false;
+    _replacement = null;
+    _playIntent = false;
     _lastPlaybackPosition = Duration.zero;
     ++_generation;
     ++_preloadGeneration;
@@ -866,11 +1094,9 @@ class PlayerEngine {
     _isTransitioning = false;
     _crossfadeTriggered = false;
     _hasMedia = false;
-    _standbyPreloaded = false;
-    _preloadedNextUri = null;
-    _preloadedNextAnalysis = null;
-    _pendingPreloadUri = null;
-    _pendingPreloadAnalysis = null;
+    _preloaded = null;
+    final pending = _pendingPreload;
+    _pendingPreload = null;
 
     if (!keepLoadingState) _suppressIdleUntilMediaLoads = false;
 
@@ -881,7 +1107,11 @@ class PlayerEngine {
 
     try {
       await _closeIosPlayback();
-      await Future.wait([_stopPlayer(_playerA), _stopPlayer(_playerB)]);
+      await Future.wait([
+        _stopPlayer(_playerA),
+        _stopPlayer(_playerB),
+        _releaseSource(pending?.takeRelease())
+      ]);
       final vol = _userVolume * 100.0;
       await Future.wait([_playerA.setVolume(vol), _playerB.setVolume(vol)]);
     } catch (e) {
@@ -893,7 +1123,9 @@ class PlayerEngine {
 
   Future<void> play() async {
     if (_disposed) return;
+    _playIntent = true;
     _hapticsPauseRequested = false;
+    if (_replacement?.frozen == true) return;
     final ios = _iosPlayback;
     if (ios == null) {
       await _active.play();
@@ -904,11 +1136,17 @@ class PlayerEngine {
 
   Future<void> pause() async {
     if (_disposed) return;
+    _playIntent = false;
     _hapticsPauseRequested = true;
     _musicHaptics.suspend();
     final ios = _iosPlayback;
     if (ios == null) {
-      await _active.pause();
+      if (_replacement?.frozen == true) {
+        _playingSubject.add(false);
+        return;
+      }
+      await Future.wait(
+          [_active.pause(), if (_isTransitioning) _standby.pause()]);
     } else {
       await ios.send('pause');
     }
@@ -922,6 +1160,15 @@ class PlayerEngine {
     final clamped = Duration(
         milliseconds:
             position.inMilliseconds.clamp(0, actualDuration.inMilliseconds));
+    final swap = _replacement;
+    if (swap != null) {
+      swap.seekEpoch++;
+      swap.seek = clamped;
+      if (swap.frozen) {
+        _positionSubject.add(clamped);
+        return;
+      }
+    }
     _lastPlaybackPosition = clamped;
     final epoch = ++_hapticsSeekEpoch;
     _hapticsSeeking = true;
@@ -1007,42 +1254,54 @@ class PlayerEngine {
         [_playerA.setPlaylistMode(mpvMode), _playerB.setPlaylistMode(mpvMode)]);
   }
 
-  Future<bool> preloadNext(Uri uri, {Uri? analysisUri}) async {
-    if (_disposed || !isLocalPlaybackUri(uri)) return false;
+  Future<bool> preloadNext(Uri uri,
+      {Uri? analysisUri,
+      Object? identity,
+      ReleasePlaybackSource? release}) async {
+    if (_disposed || _replacement != null || !isLocalPlaybackUri(uri)) {
+      await _releaseSource(release);
+      return false;
+    }
     if (Platform.isIOS && (_iosPlayback != null || IosPlayback.handles(uri))) {
+      await _releaseSource(release);
       await clearPreload();
       return false;
     }
-    final preload = ++_preloadGeneration;
-    if (_standbyPreloaded &&
-        _preloadedNextUri == uri &&
-        _preloadedNextAnalysis == analysisUri) {
+    final key = identity ?? (uri, analysisUri);
+    if (_preloaded?.identity == key || _pendingPreload?.identity == key) {
+      await _releaseSource(release);
       return true;
     }
+    final preload = ++_preloadGeneration;
+    final descriptor = _PreparedAudio(uri, analysisUri, key, release);
+    final oldPending = _pendingPreload;
+    _pendingPreload = null;
+    unawaited(_releaseSource(oldPending?.takeRelease()));
 
     if (_isTransitioning) {
-      _pendingPreloadUri = uri;
-      _pendingPreloadAnalysis = analysisUri;
-      _preloadedNextUri = uri;
-      _preloadedNextAnalysis = analysisUri;
+      _preloaded = null;
+      _pendingPreload = descriptor;
       return true;
     }
 
     IosMusicFileAccess? acquiring;
     final player = _standby;
-    _standbyPreloaded = false;
+    _preloaded = null;
+    bool current() =>
+        !_disposed && preload == _preloadGeneration && player == _standby;
     try {
       await _nativeConfiguration;
-      if (_disposed || preload != _preloadGeneration) return false;
-      if (_iosAccess.containsKey(player)) await _stopPlayer(player);
-      if (_disposed || preload != _preloadGeneration) return false;
+      if (!current()) return false;
+      if (_iosAccess.containsKey(player) ||
+          _sourceReleases.containsKey(player)) {
+        await _stopPlayer(player);
+      }
+      if (!current()) return false;
       if (Platform.isIOS && uri.scheme == IosMusicReference.scheme) {
         acquiring =
             await IosMusicLibrary.acquireForPlayback(uri, preloading: true);
       }
-      if (_disposed || preload != _preloadGeneration || player != _standby) {
-        return false;
-      }
+      if (!current()) return false;
       final playbackUri = acquiring?.uri ?? uri;
       if (acquiring != null) {
         _iosAccess[player] = acquiring;
@@ -1050,40 +1309,42 @@ class PlayerEngine {
       }
       _nativeDiagnostics.remove(player);
       await player.setVolume(0);
-      if (_disposed || preload != _preloadGeneration) return false;
+      if (!current()) return false;
+      if (descriptor.takeRelease() case final attached?) {
+        _sourceReleases[player] = attached;
+      }
       await player.open(Media(playbackUri.toString()), play: false);
-      if (_disposed || preload != _preloadGeneration) return false;
-      _preloadedNextUri = uri;
-      _preloadedNextAnalysis = analysisUri;
-      _standbyPreloaded = true;
-      _pendingPreloadUri = null;
-      _pendingPreloadAnalysis = null;
+      if (release != null) await _waitForSource(player, current);
+      if (!current()) return false;
+      _preloaded = descriptor;
       log('Preloaded next track: $uri', name: 'PlayerEngine');
       return true;
     } catch (e) {
-      if (_disposed || preload != _preloadGeneration) return false;
+      if (!current()) return false;
       log('Preload failed: $e', name: 'PlayerEngine');
-      _preloadedNextUri = null;
-      _preloadedNextAnalysis = null;
-      _standbyPreloaded = false;
-      if (_iosAccess.containsKey(player)) await _stopPlayer(player);
+      _preloaded = null;
+      await _stopPlayer(player);
       return false;
     } finally {
       await acquiring?.release().catchError((_) {});
+      await _releaseSource(descriptor.takeRelease());
     }
   }
 
   Future<void> clearPreload() async {
     ++_preloadGeneration;
-    _preloadedNextUri = null;
-    _preloadedNextAnalysis = null;
-    _standbyPreloaded = false;
-    _pendingPreloadUri = null;
-    _pendingPreloadAnalysis = null;
-    if (!_isTransitioning) await _stopPlayer(_standby);
+    _preloaded = null;
+    final pending = _pendingPreload;
+    _pendingPreload = null;
+    await Future.wait([
+      _releaseSource(pending?.takeRelease()),
+      if (!_isTransitioning && !_switchingTrack && _replacement == null)
+        _stopPlayer(_standby),
+    ]);
   }
 
-  bool get isPreloaded => _standbyPreloaded || _pendingPreloadUri != null;
+  bool get isPreloaded => _preloaded != null || _pendingPreload != null;
+  bool preloadMatches(Object identity) => _preloaded?.identity == identity;
 
   // ── Equalizer ──────────────────────────────────────────────────────────────
 
@@ -1195,6 +1456,9 @@ class PlayerEngine {
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
+    ++_preloadGeneration;
+    final pending = _pendingPreload;
+    _pendingPreload = null;
     _musicHaptics.setEnabled(false);
     _musicHaptics.setSource(null);
     ++_generation;
@@ -1215,6 +1479,12 @@ class PlayerEngine {
     await _audioUpdate;
     await _activePlayerSubject.close();
     await Future.wait([_playerA.dispose(), _playerB.dispose()]);
+    final releases = _sourceReleases.values.toList();
+    _sourceReleases.clear();
+    await _releaseSource(pending?.takeRelease());
+    for (final release in releases) {
+      await _releaseSource(release);
+    }
     for (final access in _iosAccess.values) {
       await access.release().catchError((_) {});
     }

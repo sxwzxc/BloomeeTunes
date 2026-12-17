@@ -3079,4 +3079,126 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get hapticsResetDefaults => 'Restaurar padrões';
+
+  @override
+  String get stemSeparate => 'Separação de voz com IA';
+
+  @override
+  String get stemModeOriginal => 'Original';
+
+  @override
+  String get stemModeVocals => 'Voz';
+
+  @override
+  String get stemModeInstrumental => 'Instrumental';
+
+  @override
+  String get stemQueued => 'Na fila';
+
+  @override
+  String get stemPreparing => 'Preparando o áudio';
+
+  @override
+  String get stemSeparating => 'Separando a voz';
+
+  @override
+  String get stemEncoding => 'Codificando e verificando o áudio';
+
+  @override
+  String get stemSaving => 'Salvando as faixas';
+
+  @override
+  String get stemCancelling => 'Cancelando a separação';
+
+  @override
+  String get stemCancelled => 'Separação cancelada';
+
+  @override
+  String get stemInterrupted => 'A separação foi interrompida';
+
+  @override
+  String get stemReady => 'A voz e o instrumental estão prontos';
+
+  @override
+  String stemRemaining(String time) {
+    return 'Cerca de $time restantes';
+  }
+
+  @override
+  String get stemRetry => 'Tentar separar novamente';
+
+  @override
+  String get stemAutoLookahead => 'Separar a próxima música com antecedência';
+
+  @override
+  String get stemSourceError =>
+      'O áudio importado mudou ou não pode mais ser lido.';
+
+  @override
+  String get stemModelError =>
+      'Não foi possível carregar o modelo de separação incluído.';
+
+  @override
+  String get stemDecodeError =>
+      'O áudio tem um formato incompatível, está protegido ou danificado.';
+
+  @override
+  String get stemInferenceError => 'O modelo não conseguiu separar este áudio.';
+
+  @override
+  String get stemEncodingError =>
+      'Não foi possível gravar ou verificar o áudio separado.';
+
+  @override
+  String get stemStorageError => 'Não há espaço suficiente para a separação.';
+
+  @override
+  String get stemBatteryError =>
+      'A separação foi interrompida para poupar bateria.';
+
+  @override
+  String get stemThermalError =>
+      'A separação foi interrompida porque o dispositivo está muito quente.';
+
+  @override
+  String get stemMemoryError =>
+      'Não há memória livre suficiente para a separação.';
+
+  @override
+  String get stemSwitchError => 'Não foi possível trocar a fonte de áudio.';
+
+  @override
+  String get stemOtherError => 'Falha na separação.';
+
+  @override
+  String get stemCacheTitle => 'Cache da separação com IA';
+
+  @override
+  String stemCacheSummary(int count, String space) {
+    return 'Músicas separadas: $count · $space';
+  }
+
+  @override
+  String get stemClearTrack => 'Excluir as faixas desta música';
+
+  @override
+  String get stemClearAll => 'Limpar cache da separação';
+
+  @override
+  String get stemClearTrackConfirm =>
+      'Excluir os arquivos de voz e instrumental desta música? O original permanece na sua biblioteca.';
+
+  @override
+  String get stemClearAllConfirm =>
+      'Excluir todas as faixas salvas e cancelar as separações pendentes? Os originais serão mantidos.';
+
+  @override
+  String get stemCacheDeferred =>
+      'Arquivos em uso serão excluídos quando o player os liberar.';
+
+  @override
+  String get stemCacheCleared => 'Cache da separação limpo.';
+
+  @override
+  String get stemCacheError => 'Não foi possível acessar o cache da separação.';
 }

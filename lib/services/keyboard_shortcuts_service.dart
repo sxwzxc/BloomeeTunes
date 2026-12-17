@@ -250,9 +250,9 @@ class _KeyboardShortcutsHandlerState extends State<KeyboardShortcutsHandler> {
 
   void _togglePlayPause(BloomeeMusicPlayer player) {
     if (player.engine.playing) {
-      player.engine.pause();
+      player.pause();
     } else {
-      player.engine.play();
+      player.play();
     }
   }
 

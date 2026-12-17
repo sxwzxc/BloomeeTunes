@@ -6,3 +6,4 @@ pub mod local_music;
 pub mod matching;
 pub mod plugin;
 pub mod runtime;
+pub mod stem;

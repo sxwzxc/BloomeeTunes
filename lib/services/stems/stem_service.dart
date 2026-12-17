@@ -1,0 +1,583 @@
+import 'dart:async';
+import 'dart:developer';
+import 'dart:io';
+import 'dart:math' show Random, max;
+
+import 'package:Bloomee/core/constants/setting_keys.dart';
+import 'package:Bloomee/core/models/exported.dart' show Track;
+import 'package:Bloomee/services/db/dao/settings_dao.dart';
+import 'package:flutter/widgets.dart';
+import 'package:rxdart/rxdart.dart';
+
+import 'stem_model.dart';
+import 'stem_models.dart';
+import 'stem_platform_policy.dart';
+import 'stem_store.dart';
+
+/// The only owner of the job queue. Neither the player nor a widget owns a
+/// Rust job. Song preload and lookahead may be unavailable independently.
+final class StemService with WidgetsBindingObserver implements StemScheduler {
+  final StemSourceAccess _sources;
+  final StemRunner _runner;
+  final StemModel _model;
+  final StemStore _store;
+  final SettingsDAO? _settings;
+  final StemPlatformPolicy? _policy;
+  final _random = Random.secure();
+  final _queue = <String, _Job>{};
+  final _jobs = <String, StemJob>{};
+  final _autoBlocked = <String>{};
+  final _updates = StreamController<StemJob>.broadcast();
+  final _bundles = StreamController<String?>.broadcast();
+  final _auto = BehaviorSubject.seeded(true);
+  Future<void>? _initializing;
+  Timer? _sessionTimer;
+  _Job? _active;
+  String? _desiredLookahead;
+  Track? _desiredTrack;
+  StreamSubscription<String>? _expirySub;
+  int _clearing = 0;
+  bool _foreground = true;
+  bool _disposed = false;
+  bool _observing = false;
+
+  StemService(
+      {required StemSourceAccess sources,
+      required StemRunner runner,
+      required StemModel model,
+      required StemStore store,
+      SettingsDAO? settings,
+      StemPlatformPolicy? policy})
+      : _sources = sources,
+        _runner = runner,
+        _model = model,
+        _store = store,
+        _settings = settings,
+        _policy = policy {
+    _expirySub = policy?.expirations.listen((id) {
+      final job = _active;
+      if (job?.id != id) return;
+      _autoBlocked.add(job!.track.id);
+      unawaited(_stop(job, reason: StemIssue.background));
+    });
+  }
+
+  bool supports(Track track) => _sources.supports(track);
+  Stream<StemJob> get updates => _updates.stream;
+  Stream<String?> get bundleChanges => _bundles.stream;
+  Stream<void> get cacheChanges => _store.changes;
+  ValueStream<bool> get lookahead => _auto.stream;
+
+  @override
+  StemJob? jobFor(String trackId) => _jobs[trackId];
+
+  void observe() {
+    if (_observing) return;
+    final binding = WidgetsBinding.instance;
+    _observing = true;
+    binding.addObserver(this);
+    final state = binding.lifecycleState;
+    if (state != null) didChangeAppLifecycleState(state);
+    unawaited(initialize());
+  }
+
+  Future<void> initialize() => _initializing ??= _initialize();
+
+  Future<void> _initialize() async {
+    try {
+      final enabled =
+          await _settings?.getSettingBool(SettingKeys.stemAutoLookahead);
+      if (!_disposed && enabled != null) _auto.add(enabled);
+      for (final job in await _store.recover()) {
+        if (!_disposed) _record(job);
+      }
+    } catch (e, stack) {
+      log('Stem recovery failed',
+          name: 'StemService', error: e, stackTrace: stack);
+    }
+  }
+
+  Future<StemAvailability> availability(Track track) async {
+    if (!supports(track)) return (eligible: false, bundle: null);
+    await initialize();
+    final source = await _sources.lookup(track);
+    return (
+      eligible: source != null,
+      bundle: source == null ? null : await _store.lookup(source)
+    );
+  }
+
+  Future<StemLease?> acquire(StemBundle bundle) => _store.acquire(bundle);
+
+  Future<void> invalidate(StemBundle bundle) async {
+    await _store.invalidate(bundle);
+    if (!_disposed) _bundles.add(bundle.trackId);
+  }
+
+  Future<StemCacheStats> stats() async {
+    await initialize();
+    return _store.stats();
+  }
+
+  Future<void> setLookaheadEnabled(bool enabled) async {
+    await initialize();
+    if (_disposed || enabled == _auto.value) return;
+    _auto.add(enabled);
+    if (!enabled) setLookahead(null);
+    await _settings?.putSettingBool(SettingKeys.stemAutoLookahead, enabled);
+  }
+
+  void setLookahead(Track? next, {String? currentTrackId}) {
+    final desired = _auto.value && next != null && supports(next) ? next : null;
+    if (desired != null && desired.id == _desiredLookahead) return;
+    _desiredLookahead = desired?.id;
+    _desiredTrack = desired;
+    for (final job in _queue.values.toList()) {
+      if (job.priority == StemPriority.lookahead &&
+          job.track.id != _desiredLookahead) {
+        unawaited(_stop(job, reason: StemIssue.background));
+      }
+    }
+    final active = _active;
+    if (active?.priority == StemPriority.lookahead &&
+        active!.track.id != _desiredLookahead &&
+        active.track.id != currentTrackId) {
+      unawaited(_stop(active, reason: StemIssue.background));
+    }
+    if (desired != null) unawaited(request(desired, StemPriority.lookahead));
+  }
+
+  @override
+  Future<void> request(Track track, StemPriority priority,
+      {StemNotice? notice}) async {
+    await initialize();
+    if (_disposed || _clearing > 0 || !supports(track)) return;
+    if (priority == StemPriority.lookahead &&
+        (!_auto.value ||
+            !_foreground ||
+            _autoBlocked.contains(track.id) ||
+            track.id != _desiredLookahead)) {
+      return;
+    }
+
+    final existing = _running(track.id) ?? _queue[track.id];
+    if (existing != null) {
+      if (priority == StemPriority.manual &&
+          existing.priority != priority &&
+          !existing.token.cancelled) {
+        existing.priority = priority;
+        existing.notice = notice;
+        _record(existing.snapshot);
+        if (existing == _active && existing.reserved) {
+          unawaited(_retainBackground(existing));
+        }
+      }
+      return;
+    }
+
+    if (priority == StemPriority.manual) _autoBlocked.remove(track.id);
+    final id = List.generate(
+            16, (_) => _random.nextInt(256).toRadixString(16).padLeft(2, '0'))
+        .join();
+    final job = _Job(id, track, priority, notice);
+    _queue[track.id] = job;
+    _record(job.snapshot);
+    if (priority == StemPriority.manual &&
+        _active?.priority == StemPriority.lookahead) {
+      unawaited(_stop(_active!, reason: StemIssue.background));
+    }
+    _drain();
+  }
+
+  void _drain() {
+    if (_disposed ||
+        !_foreground ||
+        _active != null ||
+        _clearing > 0 ||
+        _queue.isEmpty) {
+      return;
+    }
+    final job = _queue.values.firstWhere(
+        (e) => e.priority == StemPriority.manual,
+        orElse: () => _queue.values.first);
+    _queue.remove(job.track.id);
+    _sessionTimer?.cancel();
+    _active = job;
+    job.time.start();
+    unawaited(_run(job));
+  }
+
+  Future<void> _run(_Job job) async {
+    Directory? work;
+    Timer? monitor;
+    try {
+      _phase(job, StemPhase.preparing, 0, determinate: false);
+      final source = await _sources.lookup(job.track);
+      if (source == null) {
+        throw const StemException(StemIssue.sourceUnavailable);
+      }
+      job.token.check();
+      final cached = await _store.lookup(source);
+      final lease = cached == null ? null : await _store.acquire(cached);
+      if (lease != null) {
+        await lease.release();
+        job.token.check();
+        _result(job);
+        return;
+      }
+      final milliseconds = job.track.durationMs?.toInt() ?? 0;
+      final frames = milliseconds.clamp(0, 1000000000) * 441 ~/ 10;
+      final required = 32 * 1024 * 1024 +
+          frames * 25 +
+          (source.uri.isScheme('content') ? source.bytes : 0);
+      final denied = await _policy?.check(job.priority, required);
+      job.token.check();
+      if (denied != null) throw StemException(denied);
+      _runner.begin(job.id);
+      job.reserved = true;
+      job.token.nativeCancelled = () => _runner.wasCancelled(job.id);
+      await _retainBackground(job);
+      job.token.check();
+      if (_policy != null) {
+        monitor = Timer.periodic(
+            const Duration(seconds: 6), (_) => unawaited(_checkPressure(job)));
+      }
+      work = await _store.createWork(job.id, job: job.snapshot);
+      final input = await _sources.prepare(
+          source,
+          work,
+          job.id,
+          job.token,
+          (_, done, total) =>
+              _progress(job, StemPhase.preparing, done, total, 0, 0.025));
+      final digest = await _runner.fingerprint(
+          job.id,
+          input,
+          job.token,
+          (_, done, total) =>
+              _progress(job, StemPhase.preparing, done, total, 0.025, 0.05));
+      await _checkSource(job, source);
+      final reused = await _store.reuse(source, digest, job.token);
+      if (reused == null) {
+        final model = await _model.prepare(work, job.id, job.token);
+        final output = await _runner.run(
+            jobId: job.id,
+            model: model,
+            input: input,
+            work: work,
+            cancellation: job.token,
+            progress: (phase, done, total) {
+              if (phase == StemPhase.separating) {
+                _progress(job, phase, done, total, 0.05, 0.90);
+              } else if (phase == StemPhase.encoding) {
+                _progress(job, phase, done, total, 0.90, 0.99);
+              }
+            });
+        _phase(job, StemPhase.committing, 0.99, determinate: false);
+        await _checkSource(job, source);
+        await _store.commit(
+            jobId: job.id,
+            source: source,
+            sourceSha256: digest,
+            work: work,
+            output: output,
+            cancellation: job.token);
+      }
+      // After the pointer rename, publication wins if cancellation races it.
+      _result(job);
+    } catch (error, stack) {
+      final issue = switch (error) {
+        StemException e => e.issue,
+        FileSystemException _ => StemIssue.storage,
+        _ => StemIssue.unexpected,
+      };
+      final interrupted = job.interruption ??
+          (issue == StemIssue.cancelled && !job.token.cancelled
+              ? StemIssue.background
+              : null);
+      if (interrupted != null) {
+        _phase(job, StemPhase.interrupted, job.progress, issue: interrupted);
+      } else if (issue == StemIssue.cancelled || job.token.cancelled) {
+        _phase(job, StemPhase.cancelled, job.progress);
+      } else {
+        log('Separation job failed',
+            name: 'StemService', error: error, stackTrace: stack);
+        _phase(job, StemPhase.failed, job.progress, issue: issue);
+      }
+    } finally {
+      monitor?.cancel();
+      job.token.nativeCancelled = null;
+      if (job.reserved) await _ignore(() => _runner.finish(job.id));
+      if (job.backgroundRequest != null) {
+        await job.backgroundRequest;
+        await _ignore(
+            () async => _policy?.end(job.id, job.phase == StemPhase.succeeded));
+      }
+      if (work != null) await _ignore(() => _store.discardWork(work!));
+      _active = null;
+      job.done.complete();
+      if (!_disposed) {
+        _sessionTimer = Timer(const Duration(minutes: 2),
+            () => unawaited(_ignore(_runner.releaseIdleSession)));
+        _drain();
+      }
+    }
+  }
+
+  Future<void> _retainBackground(_Job job) async {
+    final policy = _policy;
+    final notice = job.notice;
+    if (policy == null ||
+        notice == null ||
+        job.priority != StemPriority.manual ||
+        !_foreground ||
+        job.token.cancelled) {
+      return;
+    }
+    job.backgroundRequest ??= () async {
+      try {
+        return await policy.begin(job.id, job.track.title, notice);
+      } catch (e) {
+        log('Background protection unavailable', name: 'StemService', error: e);
+        return false;
+      }
+    }();
+    job.background = await job.backgroundRequest!;
+  }
+
+  Future<void> _checkPressure(_Job job) async {
+    if (job.checkingPressure || job.token.cancelled || job.phase.terminal) {
+      return;
+    }
+    job.checkingPressure = true;
+    try {
+      final denied = await _policy!.check(job.priority, 32 * 1024 * 1024);
+      if (_active == job && denied != null) await _stop(job, reason: denied);
+    } catch (e) {
+      log('Device resource check failed', name: 'StemService', error: e);
+    } finally {
+      job.checkingPressure = false;
+    }
+  }
+
+  Future<void> _checkSource(_Job job, StemSource source) async {
+    job.token.check();
+    final fresh = await _sources.lookup(job.track);
+    job.token.check();
+    if (source.revision != fresh?.revision) {
+      throw const StemException(StemIssue.sourceChanged);
+    }
+  }
+
+  void _result(_Job job) {
+    _phase(job, StemPhase.succeeded, 1);
+    if (!_disposed) _bundles.add(job.track.id);
+  }
+
+  void _progress(
+      _Job job, StemPhase phase, int done, int? total, double from, double to) {
+    if (job.token.cancelled) return;
+    final known = total != null && total > 0;
+    final progress =
+        known ? from + (to - from) * (done / total).clamp(0, 1) : from;
+    final processed = progress - 0.05;
+    final micros = job.time.elapsedMicroseconds;
+    final eta =
+        known && micros > 1000000 && processed > 0.025 && progress < 0.99
+            ? Duration(
+                microseconds: (micros * (1 - progress) / processed)
+                    .clamp(0, 86400000000)
+                    .round())
+            : null;
+    _phase(job, phase, progress, determinate: known, remaining: eta);
+  }
+
+  void _phase(_Job job, StemPhase phase, double progress,
+      {bool determinate = true, StemIssue? issue, Duration? remaining}) {
+    job.phase = phase;
+    job.progress = max(job.progress, progress);
+    job.determinate = determinate;
+    job.issue = issue;
+    job.remaining = remaining;
+    if (!_disposed) _record(job.snapshot);
+    final units = determinate ? (job.progress * 1000).floor() : -1;
+    if (job.background &&
+        !phase.terminal &&
+        (units < 0 ||
+            job.lastPlatformUnits < 0 ||
+            (units - job.lastPlatformUnits).abs() >= 10)) {
+      if (job.lastPlatformUnits != units) {
+        job.lastPlatformUnits = units;
+        unawaited(_ignore(() => _policy!.progress(job.id, units)));
+      }
+    }
+  }
+
+  void _record(StemJob job) {
+    _jobs.remove(job.trackId);
+    _jobs[job.trackId] = job;
+    if (_jobs.length > 128) {
+      for (final id in _jobs.keys.toList()) {
+        if (_jobs[id]!.phase.terminal && id != job.trackId) {
+          _jobs.remove(id);
+          break;
+        }
+      }
+    }
+    _updates.add(job);
+  }
+
+  @override
+  Future<void> cancel(String trackId) async {
+    _autoBlocked.add(trackId);
+    final job = _running(trackId) ?? _queue[trackId];
+    if (job != null) await _stop(job);
+  }
+
+  _Job? _running(String trackId) {
+    final active = _active;
+    return active != null &&
+            active.track.id == trackId &&
+            !active.phase.terminal
+        ? active
+        : null;
+  }
+
+  Future<void> _stop(_Job job, {StemIssue? reason}) async {
+    if (job.phase.terminal) return;
+    if (job.token.cancelled) return job.done.future;
+    job.token.cancel();
+    job.interruption = reason;
+    if (job != _active) {
+      _queue.remove(job.track.id);
+      _phase(job, reason == null ? StemPhase.cancelled : StemPhase.interrupted,
+          job.progress,
+          issue: reason);
+      job.done.complete();
+      return;
+    }
+    _phase(job, StemPhase.cancelling, job.progress, determinate: false);
+    await Future.wait([
+      _ignore(() => _sources.cancel(job.id)),
+      _ignore(() => _runner.cancel(job.id))
+    ]);
+    await job.done.future;
+  }
+
+  Future<int> clear({String? trackId}) async {
+    await initialize();
+    _clearing++;
+    try {
+      final jobs = [..._queue.values, if (_active != null) _active!]
+          .where((j) => trackId == null || j.track.id == trackId)
+          .toList();
+      if (trackId != null) _autoBlocked.add(trackId);
+      if (_desiredLookahead != null && trackId == null) {
+        _autoBlocked.add(_desiredLookahead!);
+      }
+      await Future.wait(jobs.map(_stop));
+      final result = await _store.clear(trackId: trackId);
+      if (!_disposed) _bundles.add(trackId);
+      return result;
+    } finally {
+      _clearing--;
+      _drain();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final before = _foreground;
+    _foreground = state == AppLifecycleState.resumed ||
+        state == AppLifecycleState.inactive;
+    if (_foreground == before) return;
+    if (_foreground) {
+      _drain();
+      final desired = _desiredTrack;
+      if (desired != null &&
+          (jobFor(desired.id) == null ||
+              jobFor(desired.id)?.phase == StemPhase.interrupted)) {
+        unawaited(request(desired, StemPriority.lookahead));
+      }
+    } else {
+      if (_active case final job?) {
+        unawaited(() async {
+          final allowed =
+              job.background || (await job.backgroundRequest ?? false);
+          if (!_foreground && _active == job && !allowed) {
+            await _stop(job, reason: StemIssue.background);
+          }
+        }());
+      }
+      unawaited(_ignore(_runner.releaseIdleSession));
+    }
+  }
+
+  @override
+  void didHaveMemoryPressure() {
+    if (_active case final job?) {
+      unawaited(_stop(job, reason: StemIssue.memory));
+    }
+    unawaited(_ignore(_runner.releaseIdleSession));
+  }
+
+  Future<void> _ignore(Future<void> Function() action) async {
+    try {
+      await action();
+    } catch (e) {
+      log('Stem worker cleanup failed', name: 'StemService', error: e);
+    }
+  }
+
+  Future<void> dispose() async {
+    if (_disposed) return;
+    _disposed = true;
+    _sessionTimer?.cancel();
+    if (_observing) WidgetsBinding.instance.removeObserver(this);
+    _queue.clear();
+    if (_active case final job?) {
+      await _stop(job);
+      await job.done.future;
+    }
+    await _ignore(_runner.releaseIdleSession);
+    await _expirySub?.cancel();
+    await _policy?.dispose();
+    await _store.dispose();
+    await _updates.close();
+    await _bundles.close();
+    await _auto.close();
+  }
+}
+
+class _Job {
+  final String id;
+  final Track track;
+  final token = StemCancellation();
+  final time = Stopwatch();
+  final done = Completer<void>();
+  StemPriority priority;
+  StemPhase phase = StemPhase.queued;
+  StemIssue? issue;
+  StemIssue? interruption;
+  Duration? remaining;
+  double progress = 0;
+  bool determinate = false;
+  StemNotice? notice;
+  bool reserved = false;
+  bool background = false;
+  bool checkingPressure = false;
+  int lastPlatformUnits = -2;
+  Future<bool>? backgroundRequest;
+
+  _Job(this.id, this.track, this.priority, this.notice);
+
+  StemJob get snapshot => StemJob(
+      id: id,
+      trackId: track.id,
+      priority: priority,
+      phase: phase,
+      progress: progress,
+      remaining: remaining,
+      issue: issue,
+      determinate: determinate);
+}

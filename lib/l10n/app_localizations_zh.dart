@@ -2870,4 +2870,116 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get hapticsResetDefaults => '恢复默认';
+
+  @override
+  String get stemSeparate => 'AI 人声分离';
+
+  @override
+  String get stemModeOriginal => '原曲';
+
+  @override
+  String get stemModeVocals => '人声';
+
+  @override
+  String get stemModeInstrumental => '伴奏';
+
+  @override
+  String get stemQueued => '等待分离';
+
+  @override
+  String get stemPreparing => '正在准备音频';
+
+  @override
+  String get stemSeparating => '正在分离人声';
+
+  @override
+  String get stemEncoding => '正在编码并校验音频';
+
+  @override
+  String get stemSaving => '正在保存分轨';
+
+  @override
+  String get stemCancelling => '正在取消分离';
+
+  @override
+  String get stemCancelled => '分离已取消';
+
+  @override
+  String get stemInterrupted => '分离已中断';
+
+  @override
+  String get stemReady => '人声和伴奏已就绪';
+
+  @override
+  String stemRemaining(String time) {
+    return '约剩 $time';
+  }
+
+  @override
+  String get stemRetry => '重试分离';
+
+  @override
+  String get stemAutoLookahead => '提前分离下一首';
+
+  @override
+  String get stemSourceError => '已导入的音频已更改或无法读取。';
+
+  @override
+  String get stemModelError => '无法加载内置分离模型。';
+
+  @override
+  String get stemDecodeError => '音频格式不受支持、受保护或已损坏。';
+
+  @override
+  String get stemInferenceError => '模型无法分离这段音频。';
+
+  @override
+  String get stemEncodingError => '无法写入或验证分离后的音频。';
+
+  @override
+  String get stemStorageError => '可用存储空间不足，无法分离。';
+
+  @override
+  String get stemBatteryError => '为节省电量，分离已停止。';
+
+  @override
+  String get stemThermalError => '设备温度过高，分离已停止。';
+
+  @override
+  String get stemMemoryError => '可用内存不足，无法分离。';
+
+  @override
+  String get stemSwitchError => '无法切换音源。';
+
+  @override
+  String get stemOtherError => '分离失败。';
+
+  @override
+  String get stemCacheTitle => 'AI 分离缓存';
+
+  @override
+  String stemCacheSummary(int count, String space) {
+    return '已分离 $count 首 · $space';
+  }
+
+  @override
+  String get stemClearTrack => '删除本曲分轨';
+
+  @override
+  String get stemClearAll => '清理全部分离缓存';
+
+  @override
+  String get stemClearTrackConfirm => '删除本曲的人声和伴奏文件？原曲仍保留在曲库中。';
+
+  @override
+  String get stemClearAllConfirm => '删除所有已保存的人声和伴奏文件，并取消待处理的分离任务？原曲不会删除。';
+
+  @override
+  String get stemCacheDeferred => '正在使用的分轨会在播放器释放后删除。';
+
+  @override
+  String get stemCacheCleared => '分离缓存已清理。';
+
+  @override
+  String get stemCacheError => '无法访问分离缓存。';
 }

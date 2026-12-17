@@ -2896,4 +2896,118 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get hapticsResetDefaults => '기본값 복원';
+
+  @override
+  String get stemSeparate => 'AI 보컬 분리';
+
+  @override
+  String get stemModeOriginal => '원곡';
+
+  @override
+  String get stemModeVocals => '보컬';
+
+  @override
+  String get stemModeInstrumental => '반주';
+
+  @override
+  String get stemQueued => '대기 중';
+
+  @override
+  String get stemPreparing => '오디오 준비 중';
+
+  @override
+  String get stemSeparating => '보컬 분리 중';
+
+  @override
+  String get stemEncoding => '오디오 인코딩 및 확인 중';
+
+  @override
+  String get stemSaving => '분리된 트랙 저장 중';
+
+  @override
+  String get stemCancelling => '분리 취소 중';
+
+  @override
+  String get stemCancelled => '분리 취소됨';
+
+  @override
+  String get stemInterrupted => '분리가 중단되었습니다';
+
+  @override
+  String get stemReady => '보컬과 반주가 준비되었습니다';
+
+  @override
+  String stemRemaining(String time) {
+    return '약 $time 남음';
+  }
+
+  @override
+  String get stemRetry => '분리 다시 시도';
+
+  @override
+  String get stemAutoLookahead => '다음 곡 미리 분리';
+
+  @override
+  String get stemSourceError => '가져온 오디오가 변경되었거나 더 이상 읽을 수 없습니다.';
+
+  @override
+  String get stemModelError => '내장 분리 모델을 불러올 수 없습니다.';
+
+  @override
+  String get stemDecodeError => '지원하지 않거나 보호되었거나 손상된 오디오입니다.';
+
+  @override
+  String get stemInferenceError => '모델이 이 오디오를 분리하지 못했습니다.';
+
+  @override
+  String get stemEncodingError => '분리된 오디오를 저장하거나 확인하지 못했습니다.';
+
+  @override
+  String get stemStorageError => '분리에 필요한 저장 공간이 부족합니다.';
+
+  @override
+  String get stemBatteryError => '배터리 절약을 위해 분리를 중지했습니다.';
+
+  @override
+  String get stemThermalError => '기기 온도가 너무 높아 분리를 중지했습니다.';
+
+  @override
+  String get stemMemoryError => '분리에 필요한 여유 메모리가 부족합니다.';
+
+  @override
+  String get stemSwitchError => '오디오 소스를 바꿀 수 없습니다.';
+
+  @override
+  String get stemOtherError => '분리하지 못했습니다.';
+
+  @override
+  String get stemCacheTitle => 'AI 분리 캐시';
+
+  @override
+  String stemCacheSummary(int count, String space) {
+    return '분리한 곡 $count개 · $space';
+  }
+
+  @override
+  String get stemClearTrack => '이 곡의 분리 파일 삭제';
+
+  @override
+  String get stemClearAll => '분리 캐시 지우기';
+
+  @override
+  String get stemClearTrackConfirm =>
+      '이 곡의 보컬 및 반주 파일을 삭제할까요? 원곡은 라이브러리에 남습니다.';
+
+  @override
+  String get stemClearAllConfirm =>
+      '저장한 분리 파일을 모두 삭제하고 대기 중인 분리를 취소할까요? 원곡은 보존됩니다.';
+
+  @override
+  String get stemCacheDeferred => '사용 중인 파일은 재생에서 사용이 끝나면 삭제됩니다.';
+
+  @override
+  String get stemCacheCleared => '분리 캐시를 지웠습니다.';
+
+  @override
+  String get stemCacheError => '분리 캐시에 접근할 수 없습니다.';
 }

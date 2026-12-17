@@ -7,6 +7,8 @@
 /// before [runApp] so that registered services are available at widget-tree build time.
 library service_locator;
 
+import 'dart:io';
+
 import 'package:Bloomee/repository/backup/backup_repository.dart';
 import 'package:Bloomee/services/backup/backup_files.dart';
 import 'package:Bloomee/services/db/dao/backup_dao.dart';
@@ -21,6 +23,15 @@ import 'package:Bloomee/services/plugin/plugin_service.dart';
 import 'package:Bloomee/services/plugin/plugin_storage_service.dart';
 import 'package:Bloomee/plugins/services/plugin_repository_service.dart';
 import 'package:Bloomee/services/db/dao/settings_dao.dart';
+import 'package:Bloomee/services/db/dao/download_dao.dart';
+import 'package:Bloomee/services/db/dao/playlist_dao.dart';
+import 'package:Bloomee/services/db/dao/track_dao.dart';
+import 'package:Bloomee/services/stems/frb_stem_runner.dart';
+import 'package:Bloomee/services/stems/local_stem_source.dart';
+import 'package:Bloomee/services/stems/stem_model.dart';
+import 'package:Bloomee/services/stems/stem_platform_policy.dart';
+import 'package:Bloomee/services/stems/stem_service.dart';
+import 'package:Bloomee/services/stems/stem_store.dart';
 
 /// Service locator — static singleton registry.
 ///
@@ -36,6 +47,7 @@ class ServiceLocator {
   static bool _pluginsWired = false;
   static late final BackupRepository backupRepository;
   static final BackupFiles backupFiles = BackupFiles();
+  static StemService? stemService;
 
   // ── Plugin System Singletons ─────────────────────────────────────────────
 
@@ -58,6 +70,20 @@ class ServiceLocator {
         database: DBProvider.db,
         supportPath: DBProvider.appSuppDir,
         documentsPath: DBProvider.appDocDir);
+    if (Platform.isAndroid || Platform.isIOS) {
+      final tracks = TrackDAO(DBProvider.db);
+      final downloads = DownloadDAO(
+          DBProvider.db, tracks, PlaylistDAO(DBProvider.db, tracks));
+      final store = StemStore(DBProvider.appSuppDir);
+      stemService = StemService(
+          sources: LocalStemSource(downloads),
+          runner: FrbStemRunner(),
+          model: EmbeddedStemModel(store.root),
+          store: store,
+          settings: SettingsDAO(DBProvider.db),
+          policy: StemPlatformPolicy());
+      stemService!.observe();
+    }
   }
 
   static void _wirePluginDependencies() {

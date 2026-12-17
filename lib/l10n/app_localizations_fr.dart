@@ -3095,4 +3095,127 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get hapticsResetDefaults => 'Réinitialiser';
+
+  @override
+  String get stemSeparate => 'Séparation de la voix par IA';
+
+  @override
+  String get stemModeOriginal => 'Original';
+
+  @override
+  String get stemModeVocals => 'Voix';
+
+  @override
+  String get stemModeInstrumental => 'Instrumental';
+
+  @override
+  String get stemQueued => 'En attente';
+
+  @override
+  String get stemPreparing => 'Préparation de l’audio';
+
+  @override
+  String get stemSeparating => 'Séparation de la voix';
+
+  @override
+  String get stemEncoding => 'Encodage et vérification de l’audio';
+
+  @override
+  String get stemSaving => 'Enregistrement des pistes';
+
+  @override
+  String get stemCancelling => 'Annulation de la séparation';
+
+  @override
+  String get stemCancelled => 'Séparation annulée';
+
+  @override
+  String get stemInterrupted => 'Séparation interrompue';
+
+  @override
+  String get stemReady => 'La voix et l’instrumental sont prêts';
+
+  @override
+  String stemRemaining(String time) {
+    return 'Environ $time restantes';
+  }
+
+  @override
+  String get stemRetry => 'Réessayer la séparation';
+
+  @override
+  String get stemAutoLookahead => 'Séparer à l’avance le morceau suivant';
+
+  @override
+  String get stemSourceError =>
+      'Le fichier importé a changé ou n’est plus lisible.';
+
+  @override
+  String get stemModelError =>
+      'Impossible de charger le modèle de séparation intégré.';
+
+  @override
+  String get stemDecodeError =>
+      'Le format audio est incompatible, protégé ou endommagé.';
+
+  @override
+  String get stemInferenceError => 'Le modèle n’a pas pu séparer cet audio.';
+
+  @override
+  String get stemEncodingError =>
+      'Impossible d’écrire ou de vérifier l’audio séparé.';
+
+  @override
+  String get stemStorageError =>
+      'Espace de stockage insuffisant pour la séparation.';
+
+  @override
+  String get stemBatteryError =>
+      'La séparation a été arrêtée pour économiser la batterie.';
+
+  @override
+  String get stemThermalError =>
+      'La séparation a été arrêtée car l’appareil est trop chaud.';
+
+  @override
+  String get stemMemoryError =>
+      'Mémoire libre insuffisante pour la séparation.';
+
+  @override
+  String get stemSwitchError => 'Impossible de changer la source audio.';
+
+  @override
+  String get stemOtherError => 'Échec de la séparation.';
+
+  @override
+  String get stemCacheTitle => 'Cache de séparation par IA';
+
+  @override
+  String stemCacheSummary(int count, String space) {
+    return 'Morceaux séparés : $count · $space';
+  }
+
+  @override
+  String get stemClearTrack => 'Supprimer les pistes de ce morceau';
+
+  @override
+  String get stemClearAll => 'Vider le cache de séparation';
+
+  @override
+  String get stemClearTrackConfirm =>
+      'Supprimer les fichiers voix et instrumental de ce morceau ? L’original reste dans votre bibliothèque.';
+
+  @override
+  String get stemClearAllConfirm =>
+      'Supprimer toutes les pistes enregistrées et annuler les séparations en attente ? Les originaux seront conservés.';
+
+  @override
+  String get stemCacheDeferred =>
+      'Les fichiers utilisés seront supprimés lorsque le lecteur les libérera.';
+
+  @override
+  String get stemCacheCleared => 'Cache de séparation vidé.';
+
+  @override
+  String get stemCacheError => 'Impossible d’accéder au cache de séparation.';
 }

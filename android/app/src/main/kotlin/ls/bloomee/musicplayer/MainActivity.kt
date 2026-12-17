@@ -30,6 +30,8 @@ class MainActivity : AudioServiceActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ls.bloomee/music_haptics")
             .setMethodCallHandler(musicHaptics::handle)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+        StemLocalSource.register(applicationContext, messenger)
+        StemProcessingService.register(applicationContext, messenger)
         MethodChannel(
             messenger,
             "ls.bloomee/local_music",

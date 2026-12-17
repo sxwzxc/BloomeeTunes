@@ -103,3 +103,8 @@ android {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // Supplies the native C API that the Rust worker opens on demand.
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.24.3")
+}

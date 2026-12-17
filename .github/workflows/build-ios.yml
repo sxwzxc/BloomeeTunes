@@ -113,6 +113,7 @@ jobs:
           ditto -c -k --norsrc --keepParent "$stage/Payload" "$ipa"
           python3 .github/scripts/ios-unsigned.py verify "$ipa"
           python3 packages/bloomee_mpv/verify_runtime.py ipa "$ipa"
+          python3 .github/scripts/verify-stem-assets.py ipa "$ipa"
           mv -f -- "$ipa" "$GITHUB_WORKSPACE/Bloomee-iOS-unsigned.ipa"
       - name: Upload unsigned IPA
         if: env.IOS_EXPORT_METHOD == 'none'
@@ -154,6 +155,7 @@ jobs:
           bash .github/scripts/verify-ios-rust-exports.sh "${apps[0]}/$executable"
           codesign --verify --deep --strict "${apps[0]}"
           python3 packages/bloomee_mpv/verify_runtime.py ipa "${packages[0]}"
+          python3 .github/scripts/verify-stem-assets.py ipa "${packages[0]}"
           mv -f -- "${packages[0]}" "$GITHUB_WORKSPACE/Bloomee-iOS-${IOS_EXPORT_METHOD}.ipa"
       - name: Clean up signing credentials
         if: ${{ always() && env.IOS_EXPORT_METHOD != 'none' }}

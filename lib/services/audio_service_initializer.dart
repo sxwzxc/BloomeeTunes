@@ -1,4 +1,5 @@
 import 'package:Bloomee/services/bloomee_player.dart';
+import 'package:Bloomee/core/di/service_locator.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
@@ -75,7 +76,8 @@ class PlayerInitializer {
 
   Future<BloomeeMusicPlayer> _initializeInternal() async {
     final player = await AudioService.init(
-      builder: () => BloomeeMusicPlayer(),
+      builder: () =>
+          BloomeeMusicPlayer(stemService: ServiceLocator.stemService),
       config: const AudioServiceConfig(
         androidNotificationChannelId: 'com.BloomeePlayer.notification.status',
         androidNotificationChannelName: 'BloomeTunes',

@@ -5497,6 +5497,222 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reset Defaults'**
   String get hapticsResetDefaults;
+
+  /// No description provided for @stemSeparate.
+  ///
+  /// In en, this message translates to:
+  /// **'AI vocal separation'**
+  String get stemSeparate;
+
+  /// No description provided for @stemModeOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'Original'**
+  String get stemModeOriginal;
+
+  /// No description provided for @stemModeVocals.
+  ///
+  /// In en, this message translates to:
+  /// **'Vocals'**
+  String get stemModeVocals;
+
+  /// No description provided for @stemModeInstrumental.
+  ///
+  /// In en, this message translates to:
+  /// **'Instrumental'**
+  String get stemModeInstrumental;
+
+  /// No description provided for @stemQueued.
+  ///
+  /// In en, this message translates to:
+  /// **'Queued'**
+  String get stemQueued;
+
+  /// No description provided for @stemPreparing.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing audio'**
+  String get stemPreparing;
+
+  /// No description provided for @stemSeparating.
+  ///
+  /// In en, this message translates to:
+  /// **'Separating vocals'**
+  String get stemSeparating;
+
+  /// No description provided for @stemEncoding.
+  ///
+  /// In en, this message translates to:
+  /// **'Encoding and checking audio'**
+  String get stemEncoding;
+
+  /// No description provided for @stemSaving.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving stems'**
+  String get stemSaving;
+
+  /// No description provided for @stemCancelling.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelling separation'**
+  String get stemCancelling;
+
+  /// No description provided for @stemCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Separation cancelled'**
+  String get stemCancelled;
+
+  /// No description provided for @stemInterrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'Separation was interrupted'**
+  String get stemInterrupted;
+
+  /// No description provided for @stemReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Vocals and instrumental are ready'**
+  String get stemReady;
+
+  /// No description provided for @stemRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'About {time} left'**
+  String stemRemaining(String time);
+
+  /// No description provided for @stemRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry separation'**
+  String get stemRetry;
+
+  /// No description provided for @stemAutoLookahead.
+  ///
+  /// In en, this message translates to:
+  /// **'Separate next song in advance'**
+  String get stemAutoLookahead;
+
+  /// No description provided for @stemSourceError.
+  ///
+  /// In en, this message translates to:
+  /// **'The imported audio changed or is no longer readable.'**
+  String get stemSourceError;
+
+  /// No description provided for @stemModelError.
+  ///
+  /// In en, this message translates to:
+  /// **'The bundled separation model could not be loaded.'**
+  String get stemModelError;
+
+  /// No description provided for @stemDecodeError.
+  ///
+  /// In en, this message translates to:
+  /// **'This audio format is unsupported, protected, or damaged.'**
+  String get stemDecodeError;
+
+  /// No description provided for @stemInferenceError.
+  ///
+  /// In en, this message translates to:
+  /// **'The model could not separate this audio.'**
+  String get stemInferenceError;
+
+  /// No description provided for @stemEncodingError.
+  ///
+  /// In en, this message translates to:
+  /// **'The separated audio could not be written or verified.'**
+  String get stemEncodingError;
+
+  /// No description provided for @stemStorageError.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough space for separation.'**
+  String get stemStorageError;
+
+  /// No description provided for @stemBatteryError.
+  ///
+  /// In en, this message translates to:
+  /// **'Separation stopped to save battery.'**
+  String get stemBatteryError;
+
+  /// No description provided for @stemThermalError.
+  ///
+  /// In en, this message translates to:
+  /// **'Separation stopped because the device is too hot.'**
+  String get stemThermalError;
+
+  /// No description provided for @stemMemoryError.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough free memory for separation.'**
+  String get stemMemoryError;
+
+  /// No description provided for @stemSwitchError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not switch the audio source.'**
+  String get stemSwitchError;
+
+  /// No description provided for @stemOtherError.
+  ///
+  /// In en, this message translates to:
+  /// **'Separation failed.'**
+  String get stemOtherError;
+
+  /// No description provided for @stemCacheTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AI separation cache'**
+  String get stemCacheTitle;
+
+  /// No description provided for @stemCacheSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No separated songs} one{1 separated song} other{{count} separated songs}} · {space}'**
+  String stemCacheSummary(int count, String space);
+
+  /// No description provided for @stemClearTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this song’s stems'**
+  String get stemClearTrack;
+
+  /// No description provided for @stemClearAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear separation cache'**
+  String get stemClearAll;
+
+  /// No description provided for @stemClearTrackConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the vocals and instrumental files for this song? The original stays in your library.'**
+  String get stemClearTrackConfirm;
+
+  /// No description provided for @stemClearAllConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete all saved vocal and instrumental tracks and cancel pending separation? Original songs are kept.'**
+  String get stemClearAllConfirm;
+
+  /// No description provided for @stemCacheDeferred.
+  ///
+  /// In en, this message translates to:
+  /// **'Files in use will be deleted when playback releases them.'**
+  String get stemCacheDeferred;
+
+  /// No description provided for @stemCacheCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Separation cache cleared.'**
+  String get stemCacheCleared;
+
+  /// No description provided for @stemCacheError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not access the separation cache.'**
+  String get stemCacheError;
 }
 
 class _AppLocalizationsDelegate

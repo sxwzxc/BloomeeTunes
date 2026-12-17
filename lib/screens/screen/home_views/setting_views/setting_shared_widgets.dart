@@ -534,13 +534,13 @@ class SettingQualityChipRow extends StatelessWidget {
 class SettingDestructiveTile extends StatelessWidget {
   final IconData icon;
   final String title;
-  final String subtitle;
-  final VoidCallback onTap;
+  final String? subtitle;
+  final VoidCallback? onTap;
 
   const SettingDestructiveTile({
     required this.icon,
     required this.title,
-    required this.subtitle,
+    this.subtitle,
     required this.onTap,
     super.key,
   });
@@ -585,18 +585,20 @@ class SettingDestructiveTile extends StatelessWidget {
                         color: Colors.red.withValues(alpha: 0.85),
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
-                        letterSpacing: -0.2,
+                        letterSpacing: 0,
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle,
-                      style: Default_Theme.secondoryTextStyle.copyWith(
-                        color: Colors.red.withValues(alpha: 0.45),
-                        fontSize: 13,
-                        fontWeight: FontWeight.w400,
+                    if (subtitle case final details?) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        details,
+                        style: Default_Theme.secondoryTextStyle.copyWith(
+                          color: Colors.red.withValues(alpha: 0.45),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w400,
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),

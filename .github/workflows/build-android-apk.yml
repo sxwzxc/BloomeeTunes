@@ -163,6 +163,7 @@ jobs:
           test -s "$APK"
           "$BUILD_TOOLS/apksigner" verify --print-certs "$APK"
           python3 packages/bloomee_mpv/verify_runtime.py apk "$APK" arm64-v8a
+          python3 .github/scripts/verify-stem-assets.py apk "$APK" arm64-v8a
           mkdir -p dist
           cp "$APK" "dist/BloomeeTunes-arm64-release.apk"
           ls -lh dist/

@@ -18,6 +18,7 @@ class SettingKeys {
   static const String musicHapticsEnabled = "musicHapticsEnabled";
   static const String musicHapticsConfig = "musicHapticsConfig";
   static const String playbackAudioSettings = "playbackAudioSettings";
+  static const String stemAutoLookahead = 'stemAutoLookahead';
 
   // ── Crossfade ───────────────────────────────────────────────────────────────
   /// Crossfade duration in seconds (0 = disabled). Stored as String.

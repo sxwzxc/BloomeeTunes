@@ -18,6 +18,7 @@ import 'api/plugin/plugin.dart';
 import 'api/plugin/plugin_info.dart';
 import 'api/plugin/traits.dart';
 import 'api/plugin/types.dart';
+import 'api/stem.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:ffi' as ffi;
@@ -112,6 +113,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   RustStreamSink<DownloadManagerEvent>
       dco_decode_StreamSink_download_manager_event_Sse(dynamic raw);
+
+  @protected
+  RustStreamSink<NativeStemEvent> dco_decode_StreamSink_native_stem_event_Sse(
+      dynamic raw);
 
   @protected
   RustStreamSink<PluginManagerEvent>
@@ -215,6 +220,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   MatchTrack dco_decode_box_autoadd_match_track(dynamic raw);
+
+  @protected
+  NativeStemFault dco_decode_box_autoadd_native_stem_fault(dynamic raw);
+
+  @protected
+  NativeStemOutput dco_decode_box_autoadd_native_stem_output(dynamic raw);
 
   @protected
   PagedAlbums dco_decode_box_autoadd_paged_albums(dynamic raw);
@@ -463,6 +474,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   MetadataResult dco_decode_metadata_result(dynamic raw);
 
   @protected
+  NativeStemEvent dco_decode_native_stem_event(dynamic raw);
+
+  @protected
+  NativeStemFault dco_decode_native_stem_fault(dynamic raw);
+
+  @protected
+  NativeStemOutput dco_decode_native_stem_output(dynamic raw);
+
+  @protected
+  NativeStemPhase dco_decode_native_stem_phase(dynamic raw);
+
+  @protected
   String? dco_decode_opt_String(dynamic raw);
 
   @protected
@@ -487,6 +510,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Lyrics? dco_decode_opt_box_autoadd_lyrics(dynamic raw);
+
+  @protected
+  NativeStemFault? dco_decode_opt_box_autoadd_native_stem_fault(dynamic raw);
+
+  @protected
+  NativeStemOutput? dco_decode_opt_box_autoadd_native_stem_output(dynamic raw);
 
   @protected
   PluginType? dco_decode_opt_box_autoadd_plugin_type(dynamic raw);
@@ -687,6 +716,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
           SseDeserializer deserializer);
 
   @protected
+  RustStreamSink<NativeStemEvent> sse_decode_StreamSink_native_stem_event_Sse(
+      SseDeserializer deserializer);
+
+  @protected
   RustStreamSink<PluginManagerEvent>
       sse_decode_StreamSink_plugin_manager_event_Sse(
           SseDeserializer deserializer);
@@ -792,6 +825,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   MatchTrack sse_decode_box_autoadd_match_track(SseDeserializer deserializer);
+
+  @protected
+  NativeStemFault sse_decode_box_autoadd_native_stem_fault(
+      SseDeserializer deserializer);
+
+  @protected
+  NativeStemOutput sse_decode_box_autoadd_native_stem_output(
+      SseDeserializer deserializer);
 
   @protected
   PagedAlbums sse_decode_box_autoadd_paged_albums(SseDeserializer deserializer);
@@ -1071,6 +1112,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   MetadataResult sse_decode_metadata_result(SseDeserializer deserializer);
 
   @protected
+  NativeStemEvent sse_decode_native_stem_event(SseDeserializer deserializer);
+
+  @protected
+  NativeStemFault sse_decode_native_stem_fault(SseDeserializer deserializer);
+
+  @protected
+  NativeStemOutput sse_decode_native_stem_output(SseDeserializer deserializer);
+
+  @protected
+  NativeStemPhase sse_decode_native_stem_phase(SseDeserializer deserializer);
+
+  @protected
   String? sse_decode_opt_String(SseDeserializer deserializer);
 
   @protected
@@ -1099,6 +1152,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Lyrics? sse_decode_opt_box_autoadd_lyrics(SseDeserializer deserializer);
+
+  @protected
+  NativeStemFault? sse_decode_opt_box_autoadd_native_stem_fault(
+      SseDeserializer deserializer);
+
+  @protected
+  NativeStemOutput? sse_decode_opt_box_autoadd_native_stem_output(
+      SseDeserializer deserializer);
 
   @protected
   PluginType? sse_decode_opt_box_autoadd_plugin_type(
@@ -1310,6 +1371,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
       RustStreamSink<DownloadManagerEvent> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_StreamSink_native_stem_event_Sse(
+      RustStreamSink<NativeStemEvent> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_StreamSink_plugin_manager_event_Sse(
       RustStreamSink<PluginManagerEvent> self, SseSerializer serializer);
 
@@ -1416,6 +1481,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_match_track(
       MatchTrack self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_native_stem_fault(
+      NativeStemFault self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_native_stem_output(
+      NativeStemOutput self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_paged_albums(
@@ -1715,6 +1788,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
       MetadataResult self, SseSerializer serializer);
 
   @protected
+  void sse_encode_native_stem_event(
+      NativeStemEvent self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_native_stem_fault(
+      NativeStemFault self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_native_stem_output(
+      NativeStemOutput self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_native_stem_phase(
+      NativeStemPhase self, SseSerializer serializer);
+
+  @protected
   void sse_encode_opt_String(String? self, SseSerializer serializer);
 
   @protected
@@ -1745,6 +1834,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_lyrics(
       Lyrics? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_native_stem_fault(
+      NativeStemFault? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_native_stem_output(
+      NativeStemOutput? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_box_autoadd_plugin_type(

@@ -110,6 +110,112 @@ void main() {
       skip: libmpv == null
           ? 'Set BLOOMEE_TEST_LIBMPV to a local mpv library'
           : false);
+
+  test(
+      'same-track handoff takes the latest seek and pause and holds its file lease',
+      () async {
+    MediaKit.ensureInitialized(libmpv: libmpv);
+    final dir = await Directory.systemTemp.createTemp('bloomee_replace_audio_');
+    addTearDown(() => dir.delete(recursive: true));
+    final original = await File.fromUri(dir.uri.resolve('original.wav'))
+        .writeAsBytes(_wave(220));
+    final stem = await File.fromUri(dir.uri.resolve('alternative.wav'))
+        .writeAsBytes(_wave(330));
+    final a = Player();
+    final b = Player();
+    final engine = PlayerEngine(playerA: a, playerB: b);
+    addTearDown(engine.dispose);
+    final first = a.platform as NativePlayer;
+    final second = b.platform as NativePlayer;
+    for (final native in [first, second]) {
+      await native.setProperty('ao', 'null');
+    }
+    await engine.setSpeed(0.8);
+    await engine.setLoopMode(LoopMode.one);
+    expect(await engine.openDirect(original.uri), isA<EngineSuccess>());
+    await _waitForAudio(first);
+
+    var releases = 0;
+    var completions = 0;
+    var handoffs = 0;
+    final subscription = engine.completionStream.listen((_) => completions++);
+    addTearDown(subscription.cancel);
+    final switchSource = engine.replaceCurrentSource(
+      stem.uri,
+      isCurrent: () => true,
+      release: () async {
+        releases++;
+      },
+      onHandoff: () => handoffs++,
+    );
+    await engine.seek(const Duration(milliseconds: 3180));
+    await engine.pause();
+    expect(await switchSource, isA<EngineSuccess>());
+    expect(handoffs, 1);
+    expect((engine.position.inMilliseconds - 3180).abs(), lessThan(175));
+    expect(await second.getProperty('pause'), 'yes');
+    expect(engine.playing, isFalse);
+    expect(engine.loopMode, LoopMode.one);
+    expect(double.parse(await second.getProperty('speed')), 0.8);
+    expect(completions, 0);
+    expect(releases, 0);
+
+    final wrong = engine.replaceCurrentSource(
+      original.uri,
+      isCurrent: () => false,
+      onHandoff: () => handoffs++,
+    );
+    expect(await wrong, isA<EngineCanceled>());
+    expect(handoffs, 1);
+    expect(releases, 0);
+    expect(
+        await engine.replaceCurrentSource(original.uri, isCurrent: () => true),
+        isA<EngineSuccess>());
+    expect((engine.position.inMilliseconds - 3180).abs(), lessThan(175));
+    await engine.stop();
+    expect(releases, 1);
+    expect(
+        await engine.replaceCurrentSource(stem.uri,
+            isCurrent: () => true,
+            recoveryPosition: const Duration(seconds: 2)),
+        isA<EngineSuccess>());
+    expect(engine.playing, isFalse);
+    expect((engine.position.inMilliseconds - 2000).abs(), lessThan(175));
+  },
+      skip: libmpv == null
+          ? 'Set BLOOMEE_TEST_LIBMPV to a local mpv library'
+          : false);
+
+  test('standby is not activated by an obsolete source identity', () async {
+    MediaKit.ensureInitialized(libmpv: libmpv);
+    final dir = await Directory.systemTemp.createTemp('bloomee_preload_key_');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = await File.fromUri(dir.uri.resolve('standby.wav'))
+        .writeAsBytes(_wave(440));
+    final engine = PlayerEngine();
+    addTearDown(engine.dispose);
+    const fresh = ('track', 'instrumental', 'revision2', 17);
+    var releases = 0;
+    expect(
+        await engine.preloadNext(file.uri, identity: fresh, release: () async {
+          releases++;
+        }),
+        isTrue);
+    expect(engine.preloadMatches(fresh), isTrue);
+    expect(
+        await engine.activatePreloaded(
+            autoPlay: false,
+            identity: ('track', 'instrumental', 'revision1', 16)),
+        isA<EngineCanceled>());
+    expect(releases, 0);
+    expect(await engine.activatePreloaded(autoPlay: false, identity: fresh),
+        isA<EngineSuccess>());
+    await engine.stop();
+    expect(releases, 1);
+  },
+      skip: libmpv == null
+          ? 'Set BLOOMEE_TEST_LIBMPV to a local mpv library'
+          : false);
 }
 
 Future<void> _waitForAudio(NativePlayer player) async {

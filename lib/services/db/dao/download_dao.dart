@@ -133,6 +133,13 @@ class DownloadDAO {
     return _resolveRecord(isar, record);
   }
 
+  /// Native readers can reopen a registered MediaStore row even after the
+  /// photo_manager copy used for playback has expired.
+  Future<bool> hasDownloadRegistration(String mediaId) async {
+    final isar = await _db;
+    return await isar.downloadDBs.filter().mediaIdEqualTo(mediaId).count() > 0;
+  }
+
   Future<DownloadDB?> _resolveRecord(Isar isar, DownloadDB record) async {
     final resolved = await _files.resolve(record.filePath, record.fileName);
     if (resolved == null) return null;

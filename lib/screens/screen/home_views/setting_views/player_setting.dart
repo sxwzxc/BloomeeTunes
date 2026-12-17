@@ -2,6 +2,7 @@ import 'package:Bloomee/l10n/equalizer_labels.dart';
 // ignore_for_file: public_member_api_docs, sort_constructors_first
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
+import 'package:Bloomee/core/di/service_locator.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/setting_shared_widgets.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/setting_slider_tile.dart';
@@ -134,6 +135,22 @@ class PlayerSettings extends StatelessWidget {
                 ],
               ),
 
+              if (ServiceLocator.stemService case final service?) ...[
+                const SizedBox(height: 20),
+                SettingSectionHeader(label: l10n.stemSeparate),
+                SettingCard(children: [
+                  StreamBuilder<bool>(
+                    stream: service.lookahead,
+                    initialData: service.lookahead.value,
+                    builder: (context, snapshot) => SettingToggleTile(
+                      icon: Icons.graphic_eq_rounded,
+                      title: l10n.stemAutoLookahead,
+                      value: snapshot.data ?? true,
+                      onChanged: service.setLookaheadEnabled,
+                    ),
+                  ),
+                ]),
+              ],
               const SizedBox(height: 20),
               PlaybackAudioSettingsSection(
                 player: context.read<BloomeePlayerCubit>().bloomeePlayer,

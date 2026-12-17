@@ -1,0 +1,97 @@
+import 'dart:io';
+
+import 'package:Bloomee/src/rust/api/stem.dart' as rust;
+
+import 'stem_models.dart';
+
+final class FrbStemRunner implements StemRunner {
+  @override
+  void begin(String jobId) {
+    if (!rust.reserveStemJob(jobId: jobId)) {
+      throw const StemException(StemIssue.unexpected, 'Stem worker is busy');
+    }
+  }
+
+  @override
+  bool wasCancelled(String jobId) => rust.stemJobCancelled(jobId: jobId);
+
+  @override
+  Future<String> fingerprint(String jobId, File input,
+      StemCancellation cancellation, StemProgress progress) async {
+    cancellation.check();
+    final result = await _collect(
+        rust.fingerprintStemSource(jobId: jobId, inputPath: input.path),
+        cancellation,
+        progress);
+    return result.sourceSha256 ??
+        (throw const StemException(StemIssue.sourceUnavailable));
+  }
+
+  @override
+  Future<StemOutput> run({
+    required String jobId,
+    required File model,
+    required File input,
+    required Directory work,
+    required StemCancellation cancellation,
+    required StemProgress progress,
+  }) async {
+    cancellation.check();
+    final result = await _collect(
+        rust.separateStemAudio(
+            jobId: jobId,
+            inputPath: input.path,
+            modelPath: model.path,
+            workspace: work.path),
+        cancellation,
+        progress);
+    final output = result.output ??
+        (throw const StemException(
+            StemIssue.unexpected, 'Missing stem result'));
+    return StemOutput(
+        output.frames.toInt(), output.vocalsSha256, output.instrumentalSha256);
+  }
+
+  Future<rust.NativeStemEvent> _collect(Stream<rust.NativeStemEvent> stream,
+      StemCancellation cancellation, StemProgress progress) async {
+    await for (final event in stream) {
+      if (event.phase == rust.NativeStemPhase.error) {
+        final issue = switch (event.fault) {
+          rust.NativeStemFault.source => StemIssue.sourceUnavailable,
+          rust.NativeStemFault.model => StemIssue.model,
+          rust.NativeStemFault.decode => StemIssue.decode,
+          rust.NativeStemFault.inference => StemIssue.inference,
+          rust.NativeStemFault.encoding => StemIssue.encoding,
+          rust.NativeStemFault.storage => StemIssue.storage,
+          rust.NativeStemFault.cancelled => StemIssue.cancelled,
+          _ => StemIssue.unexpected,
+        };
+        throw StemException(issue, event.detail);
+      }
+      if (event.phase == rust.NativeStemPhase.finished) {
+        cancellation.check();
+        return event;
+      }
+      // Keep listening until the native worker acknowledges cancellation.
+      if (!cancellation.cancelled) {
+        final phase = switch (event.phase) {
+          rust.NativeStemPhase.preparing => StemPhase.preparing,
+          rust.NativeStemPhase.separating => StemPhase.separating,
+          _ => StemPhase.encoding,
+        };
+        progress(phase, event.done.toInt(), event.total?.toInt());
+      }
+    }
+    throw const StemException(
+        StemIssue.unexpected, 'Rust worker closed without a result');
+  }
+
+  @override
+  Future<void> cancel(String jobId) => rust.cancelStemJob(jobId: jobId);
+
+  @override
+  Future<void> finish(String jobId) => rust.finishStemJob(jobId: jobId);
+
+  @override
+  Future<void> releaseIdleSession() => rust.releaseStemSession();
+}

@@ -3055,4 +3055,123 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get hapticsResetDefaults => 'डिफ़ॉल्ट रीसेट करें';
+
+  @override
+  String get stemSeparate => 'AI से स्वर अलग करें';
+
+  @override
+  String get stemModeOriginal => 'मूल';
+
+  @override
+  String get stemModeVocals => 'स्वर';
+
+  @override
+  String get stemModeInstrumental => 'वाद्य संगीत';
+
+  @override
+  String get stemQueued => 'कतार में';
+
+  @override
+  String get stemPreparing => 'ऑडियो तैयार हो रहा है';
+
+  @override
+  String get stemSeparating => 'स्वर अलग किए जा रहे हैं';
+
+  @override
+  String get stemEncoding => 'ऑडियो एन्कोड और जाँचा जा रहा है';
+
+  @override
+  String get stemSaving => 'अलग ट्रैक सहेजे जा रहे हैं';
+
+  @override
+  String get stemCancelling => 'अलग करना रद्द हो रहा है';
+
+  @override
+  String get stemCancelled => 'अलग करना रद्द हुआ';
+
+  @override
+  String get stemInterrupted => 'अलग करने की प्रक्रिया रुक गई';
+
+  @override
+  String get stemReady => 'स्वर और वाद्य संगीत तैयार हैं';
+
+  @override
+  String stemRemaining(String time) {
+    return 'लगभग $time बाकी';
+  }
+
+  @override
+  String get stemRetry => 'फिर से अलग करें';
+
+  @override
+  String get stemAutoLookahead => 'अगले गाने के स्वर पहले से अलग करें';
+
+  @override
+  String get stemSourceError =>
+      'आयातित ऑडियो बदल गया है या अब पढ़ा नहीं जा सकता।';
+
+  @override
+  String get stemModelError => 'ऐप में शामिल मॉडल लोड नहीं हो सका।';
+
+  @override
+  String get stemDecodeError =>
+      'ऑडियो फ़ॉर्मैट समर्थित नहीं है, सुरक्षित है या क्षतिग्रस्त है।';
+
+  @override
+  String get stemInferenceError => 'मॉडल इस ऑडियो को अलग नहीं कर सका।';
+
+  @override
+  String get stemEncodingError =>
+      'अलग किए गए ऑडियो को सहेजा या जाँचा नहीं जा सका।';
+
+  @override
+  String get stemStorageError => 'अलग करने के लिए पर्याप्त स्टोरेज नहीं है।';
+
+  @override
+  String get stemBatteryError => 'बैटरी बचाने के लिए प्रक्रिया रोक दी गई।';
+
+  @override
+  String get stemThermalError =>
+      'डिवाइस ज़्यादा गर्म होने के कारण प्रक्रिया रोक दी गई।';
+
+  @override
+  String get stemMemoryError => 'अलग करने के लिए पर्याप्त खाली मेमोरी नहीं है।';
+
+  @override
+  String get stemSwitchError => 'ऑडियो स्रोत नहीं बदला जा सका।';
+
+  @override
+  String get stemOtherError => 'स्वर अलग नहीं हो सके।';
+
+  @override
+  String get stemCacheTitle => 'AI स्वर पृथक्करण कैश';
+
+  @override
+  String stemCacheSummary(int count, String space) {
+    return 'अलग किए गए गाने: $count · $space';
+  }
+
+  @override
+  String get stemClearTrack => 'इस गाने के अलग ट्रैक हटाएँ';
+
+  @override
+  String get stemClearAll => 'पृथक्करण कैश साफ़ करें';
+
+  @override
+  String get stemClearTrackConfirm =>
+      'इस गाने के स्वर और वाद्य संगीत की फ़ाइलें हटाएँ? मूल गाना लाइब्रेरी में रहेगा।';
+
+  @override
+  String get stemClearAllConfirm =>
+      'सभी सहेजे गए अलग ट्रैक हटाएँ और बाकी काम रद्द करें? मूल गाने नहीं हटेंगे।';
+
+  @override
+  String get stemCacheDeferred =>
+      'इस्तेमाल हो रही फ़ाइलें प्लेबैक खत्म होने पर हटेंगी।';
+
+  @override
+  String get stemCacheCleared => 'पृथक्करण कैश साफ़ हुआ।';
+
+  @override
+  String get stemCacheError => 'पृथक्करण कैश नहीं खोला जा सका।';
 }
