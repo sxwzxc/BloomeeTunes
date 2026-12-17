@@ -35,9 +35,9 @@ flutter build windows --debug --no-pub
 
 The app's Windows install step uses the staged DLLs when
 `BLOOMEE_MPV_RUNTIME_DIR` is set. Otherwise it keeps the standard media_kit
-runtime. Only a runtime reporting the `-bloomee-dsp2` build marker is eligible
+runtime. Only a runtime reporting the `-bloomee-dsp3` build marker is eligible
 for the additional effects. The playback speed and EQ do not require it.
-Use a fresh build directory when upgrading from ABI 1.
+Use a fresh build directory when upgrading from ABI 1 or 2.
 
 ## Mobile release builds
 

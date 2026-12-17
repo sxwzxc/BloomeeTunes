@@ -65,6 +65,11 @@ class _PlaybackAudioSettingsSectionState
           ReverbPreset.longReverb2 => l10n.audioLongReverb2,
           ReverbPreset.custom => l10n.eqPresetCustom,
         };
+    String crossfeedLabel(CrossfeedPreset preset) => switch (preset) {
+          CrossfeedPreset.off => l10n.audioOff,
+          CrossfeedPreset.bs2bWeak => l10n.audioCrossfeedWeak,
+          CrossfeedPreset.bs2bStrong => l10n.audioCrossfeedStrong,
+        };
 
     return StreamBuilder<PlaybackAudioSettings>(
       stream: engine.playbackAudioSettingsStream,
@@ -278,42 +283,72 @@ class _PlaybackAudioSettingsSectionState
                               const SizedBox(height: 12),
                               const Divider(),
                               const SizedBox(height: 12),
-                              Text(l10n.audioSurround,
+                              _AudioSlider(
+                                key: const Key('audio-stereo-width'),
+                                label: l10n.audioStereoWidth,
+                                value: settings.stereoWidth.toDouble(),
+                                min: PlaybackAudioSettings.minWidth.toDouble(),
+                                max: PlaybackAudioSettings.maxWidth.toDouble(),
+                                divisions: PlaybackAudioSettings.maxWidth -
+                                    PlaybackAudioSettings.minWidth,
+                                format: decimals.format,
+                                onChanged: _saving
+                                    ? null
+                                    : (value) => _apply(settings.copyWith(
+                                        stereoWidth: value.round())),
+                              ),
+                              const Divider(),
+                              Text(l10n.audioCrossfeed,
                                   style: theme.textTheme.titleMedium),
                               const SizedBox(height: 4),
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 4,
-                                children: [
-                                  for (final mode in SurroundMode.values)
-                                    _AudioChoice(
-                                      label: switch (mode) {
-                                        SurroundMode.off => l10n.audioOff,
-                                        SurroundMode.wide =>
-                                          l10n.audioStereoWide,
-                                        SurroundMode.headphones =>
-                                          l10n.audioHeadphones,
-                                      },
-                                      selected: settings.surround == mode,
-                                      onSelected: _saving
-                                          ? null
-                                          : () => _apply(settings.copyWith(
-                                              surround: mode)),
-                                    ),
-                                ],
+                              Semantics(
+                                label: l10n.audioCrossfeed,
+                                child: DropdownButton<CrossfeedPreset>(
+                                  key: const Key('audio-crossfeed-preset'),
+                                  isExpanded: true,
+                                  value: settings.crossfeed,
+                                  items: [
+                                    for (final preset in CrossfeedPreset.values)
+                                      DropdownMenuItem(
+                                          value: preset,
+                                          child: Text(crossfeedLabel(preset))),
+                                  ],
+                                  onChanged: _saving
+                                      ? null
+                                      : (preset) {
+                                          if (preset != null) {
+                                            _apply(settings.copyWith(
+                                                crossfeed: preset));
+                                          }
+                                        },
+                                ),
                               ),
-                              if (settings.surround != SurroundMode.off) ...[
-                                const SizedBox(height: 8),
+                              const Divider(),
+                              Material(
+                                type: MaterialType.transparency,
+                                child: SwitchListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  secondary: const SettingIconBox(
+                                      icon: Icons.surround_sound_rounded),
+                                  title: Text(l10n.audioDifferentialSurround),
+                                  value: settings.differentialSurround,
+                                  onChanged: _saving
+                                      ? null
+                                      : (value) => _apply(settings.copyWith(
+                                          differentialSurround: value)),
+                                ),
+                              ),
+                              if (settings.differentialSurround)
                                 _AudioSlider(
                                   label: l10n.audioSurroundStrength,
-                                  value: settings.surroundStrength.toDouble(),
+                                  value:
+                                      settings.differentialStrength.toDouble(),
                                   format: percentage,
                                   onChanged: _saving
                                       ? null
                                       : (value) => _apply(settings.copyWith(
-                                          surroundStrength: value.round())),
+                                          differentialStrength: value.round())),
                                 ),
-                              ],
                             ],
                           ],
                         ),
@@ -356,6 +391,7 @@ class _AudioChoice extends StatelessWidget {
 
 class _AudioSlider extends StatefulWidget {
   const _AudioSlider({
+    super.key,
     required this.label,
     required this.value,
     required this.format,

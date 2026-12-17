@@ -84,13 +84,19 @@ class AppLocalizationsJa extends AppLocalizations {
   String get audioRoomSize => '部屋の広さ';
 
   @override
-  String get audioSurround => 'バーチャルサラウンド';
+  String get audioStereoWidth => '音場の広さ';
 
   @override
-  String get audioStereoWide => 'ワイドステレオ';
+  String get audioCrossfeed => 'ヘッドホン用クロスフィード';
 
   @override
-  String get audioHeadphones => 'ヘッドホン空間';
+  String get audioCrossfeedWeak => 'BS2B（弱）';
+
+  @override
+  String get audioCrossfeedStrong => 'BS2B（強）';
+
+  @override
+  String get audioDifferentialSurround => '差分サラウンド';
 
   @override
   String get audioSurroundStrength => 'サラウンドの強さ';

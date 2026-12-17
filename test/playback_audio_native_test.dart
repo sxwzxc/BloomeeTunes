@@ -35,7 +35,9 @@ void main() {
     final configs = PlaybackAudioSettings.defaults.copyWith(
       speed: 1.5,
       reverb: ReverbPreset.cathedral,
-      surround: SurroundMode.headphones,
+      stereoWidth: 65,
+      crossfeed: CrossfeedPreset.bs2bStrong,
+      differentialSurround: true,
       dynamicBass: true,
       bassGainDb: 7,
       compressor: true,
@@ -59,7 +61,7 @@ void main() {
               ? allOf(
                   contains('scaletempo2,bloomee-dsp='),
                   contains('equalizer='),
-                  contains('surround=2'),
+                  contains('width=65:crossfeed=2:differential=50'),
                   contains('bassdb=7:compress=45:response=220'))
               : isEmpty);
     }
@@ -87,9 +89,10 @@ void main() {
     final afterEqToggle = await bNative.getProperty('af');
     expect(afterEqToggle, contains('bloomee-dsp='));
     expect(afterEqToggle, isNot(contains('equalizer=')));
-    await engine.setPlaybackAudioSettings(configs.copyWith(
-        speed: 0.75, reverb: ReverbPreset.off, surround: SurroundMode.wide));
-    expect(await bNative.getProperty('af'), contains('surround=1'));
+    await engine.setPlaybackAudioSettings(
+        PlaybackAudioSettings.defaults.copyWith(speed: 0.75, stereoWidth: 45));
+    expect(await bNative.getProperty('af'),
+        contains('width=45:crossfeed=0:differential=0'));
     await _waitForAudio(bNative);
     await engine.setPlaybackAudioSettings(PlaybackAudioSettings.defaults);
     expect(await aNative.getProperty('af'), isEmpty);

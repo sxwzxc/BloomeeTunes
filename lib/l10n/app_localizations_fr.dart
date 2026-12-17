@@ -85,13 +85,19 @@ class AppLocalizationsFr extends AppLocalizations {
   String get audioRoomSize => 'Taille de la pièce';
 
   @override
-  String get audioSurround => 'Son surround virtuel';
+  String get audioStereoWidth => 'Largeur stéréo';
 
   @override
-  String get audioStereoWide => 'Stéréo élargie';
+  String get audioCrossfeed => 'Mélange croisé pour casque';
 
   @override
-  String get audioHeadphones => 'Spatialisation au casque';
+  String get audioCrossfeedWeak => 'BS2B léger';
+
+  @override
+  String get audioCrossfeedStrong => 'BS2B prononcé';
+
+  @override
+  String get audioDifferentialSurround => 'Son surround différentiel';
 
   @override
   String get audioSurroundStrength => 'Intensité du surround';

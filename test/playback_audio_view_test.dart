@@ -104,8 +104,8 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      Future<void> chooseRoom(String label) async {
-        final picker = find.byKey(const Key('audio-reverb-preset'));
+      Future<void> choosePreset(String key, String label) async {
+        final picker = find.byKey(Key(key));
         await tester.scrollUntilVisible(picker, 80);
         await tester.ensureVisible(picker);
         await tester.pumpAndSettle();
@@ -122,9 +122,9 @@ void main() {
 
       await tapChoice('1.5\u00d7');
       expect(player.engine.playbackAudioSettings.speed, 1.5);
-      await chooseRoom('音乐厅');
+      await choosePreset('audio-reverb-preset', '音乐厅');
       expect(player.engine.playbackAudioSettings.reverb, ReverbPreset.hall);
-      await chooseRoom('自定义');
+      await choosePreset('audio-reverb-preset', '自定义');
       await tester.scrollUntilVisible(find.text('混响比例'), 70);
       expect(find.text('混响比例'), findsOneWidget);
       for (final label in ['动态低音增强', '动态范围压缩']) {
@@ -135,23 +135,46 @@ void main() {
       }
       expect(player.engine.playbackAudioSettings.dynamicBass, isTrue);
       expect(player.engine.playbackAudioSettings.compressor, isTrue);
-      await tapChoice('耳机空间');
-      expect(player.engine.playbackAudioSettings.surround,
-          SurroundMode.headphones);
+      final width = find.descendant(
+        of: find.byKey(const Key('audio-stereo-width')),
+        matching: find.byType(Slider),
+      );
+      await tester.scrollUntilVisible(width, 80, scrollable: scrollable);
+      await tester.ensureVisible(width);
+      await tester.pumpAndSettle();
+      final track = tester.getRect(width);
+      await tester
+          .tapAt(Offset(track.left + track.width * 0.75, track.center.dy));
+      await tester.pumpAndSettle();
+      final newWidth = player.engine.playbackAudioSettings.stereoWidth;
+      expect(newWidth, greaterThan(PlaybackAudioSettings.neutralWidth));
+      await choosePreset('audio-crossfeed-preset', 'BS2B 强');
+      expect(player.engine.playbackAudioSettings.crossfeed,
+          CrossfeedPreset.bs2bStrong);
+      final differential = find.widgetWithText(SwitchListTile, '差分环绕');
+      await tester.scrollUntilVisible(differential, 80, scrollable: scrollable);
+      await tester.ensureVisible(differential);
+      await tester.pumpAndSettle();
+      await tester.tap(differential);
+      await tester.pumpAndSettle();
+      expect(find.text('环绕强度'), findsOneWidget);
+      expect(player.engine.playbackAudioSettings.differentialSurround, isTrue);
 
       player.audioEngine.availability.add(false);
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.text('当前播放路径不支持 DSP 音效。'), 60);
       expect(find.text('当前播放路径不支持 DSP 音效。'), findsOneWidget);
-      expect(find.widgetWithText(ChoiceChip, '耳机空间'), findsNothing);
+      expect(find.byKey(const Key('audio-crossfeed-preset')), findsNothing);
+      expect(differential, findsNothing);
       final reset = find.byTooltip('恢复默认音效').hitTestable();
       await tester.scrollUntilVisible(reset, -80, scrollable: scrollable);
       await tester.pumpAndSettle();
       await tester.tap(reset);
       await tester.pumpAndSettle();
       expect(player.engine.playbackAudioSettings.speed, 1);
-      expect(player.engine.playbackAudioSettings.surround,
-          SurroundMode.headphones);
+      expect(player.engine.playbackAudioSettings.stereoWidth, newWidth);
+      expect(player.engine.playbackAudioSettings.crossfeed,
+          CrossfeedPreset.bs2bStrong);
+      expect(player.engine.playbackAudioSettings.differentialSurround, isTrue);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     });

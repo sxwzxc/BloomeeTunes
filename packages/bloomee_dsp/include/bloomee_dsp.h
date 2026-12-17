@@ -12,6 +12,11 @@ typedef struct BloomeeDsp BloomeeDsp;
 
 enum { BLOOMEE_DSP_OFF = 0, BLOOMEE_DSP_WIDE = 1, BLOOMEE_DSP_HEADPHONES = 2 };
 enum { BLOOMEE_DSP_ROOM_CUSTOM = 19 };
+enum {
+    BLOOMEE_DSP_CROSSFEED_OFF = 0,
+    BLOOMEE_DSP_CROSSFEED_BS2B_WEAK = 1,
+    BLOOMEE_DSP_CROSSFEED_BS2B_STRONG = 2,
+};
 
 typedef struct {
     uint32_t preset; /* JamesDSP preset 0..18, or custom (19). */
@@ -23,6 +28,13 @@ typedef struct {
     float compression;
     uint32_t response_ms; /* 60..300 ms. */
 } BloomeeDspSettingsV2;
+
+typedef struct {
+    BloomeeDspSettingsV2 base;
+    float width; /* 0.30..0.75; 0.50 is neutral. */
+    uint32_t crossfeed; /* One of the crossfeed constants above. */
+    float differential; /* Strength in [0, 1]. */
+} BloomeeDspSettingsV3;
 
 uint32_t bloomee_dsp_abi_version(void);
 /* One instance per stereo stream. Returns NULL outside 8000..192000 Hz. */
@@ -37,6 +49,8 @@ int32_t bloomee_dsp_configure(BloomeeDsp *dsp, float mix, float room,
                               uint32_t surround, float strength);
 /* V2 adds preset selection and dynamics. Compression is normalized to [0, 1]. */
 int32_t bloomee_dsp_configure_v2(BloomeeDsp *dsp, const BloomeeDspSettingsV2 *settings);
+/* V3 adds independently selectable soundstage, crossfeed and differential surround. */
+int32_t bloomee_dsp_configure_v3(BloomeeDsp *dsp, const BloomeeDspSettingsV3 *settings);
 /* Interleaved finite float PCM: L,R,L,R,... in [-1, 1]. No allocation.
  * 'frames' counts stereo frames, not floats. The buffer is modified in place. */
 int32_t bloomee_dsp_process(BloomeeDsp *dsp, float *pcm, size_t frames);

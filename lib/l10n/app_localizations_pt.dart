@@ -85,13 +85,19 @@ class AppLocalizationsPt extends AppLocalizations {
   String get audioRoomSize => 'Tamanho da sala';
 
   @override
-  String get audioSurround => 'Surround virtual';
+  String get audioStereoWidth => 'Largura estéreo';
 
   @override
-  String get audioStereoWide => 'Estéreo amplo';
+  String get audioCrossfeed => 'Mistura cruzada para fones de ouvido';
 
   @override
-  String get audioHeadphones => 'Espaço para fones de ouvido';
+  String get audioCrossfeedWeak => 'BS2B suave';
+
+  @override
+  String get audioCrossfeedStrong => 'BS2B forte';
+
+  @override
+  String get audioDifferentialSurround => 'Surround diferencial';
 
   @override
   String get audioSurroundStrength => 'Intensidade do surround';

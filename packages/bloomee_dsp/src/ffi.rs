@@ -1,9 +1,9 @@
-use crate::{RoomPreset, Settings, StereoDsp, Surround};
+use crate::{CrossfeedPreset, RoomPreset, Settings, StereoDsp, Surround};
 use std::{mem, ptr, slice};
 
 #[no_mangle]
 pub extern "C" fn bloomee_dsp_abi_version() -> u32 {
-    2
+    3
 }
 
 #[no_mangle]
@@ -53,6 +53,28 @@ pub struct NativeSettings {
     response_ms: u32,
 }
 
+impl NativeSettings {
+    fn to_settings(&self) -> Option<Settings> {
+        let mode = match self.surround {
+            0 => Surround::Off,
+            1 => Surround::Wide,
+            2 => Surround::Headphones,
+            _ => return None,
+        };
+        Some(Settings {
+            reverb_preset: RoomPreset::from_id(self.preset)?,
+            reverb_mix: self.mix,
+            room: self.room,
+            surround: mode,
+            surround_strength: self.strength,
+            bass_gain_db: self.bass_db,
+            compression: self.compression,
+            compression_time_ms: self.response_ms,
+            ..Settings::default()
+        })
+    }
+}
+
 #[no_mangle]
 pub unsafe extern "C" fn bloomee_dsp_configure_v2(
     dsp: *mut StereoDsp,
@@ -65,26 +87,42 @@ pub unsafe extern "C" fn bloomee_dsp_configure_v2(
     let Some(options) = options.as_ref() else {
         return -1;
     };
-    let Some(reverb_preset) = RoomPreset::from_id(options.preset) else {
+    let Some(settings) = options.to_settings() else {
         return -1;
     };
-    let mode = match options.surround {
-        0 => Surround::Off,
-        1 => Surround::Wide,
-        2 => Surround::Headphones,
-        _ => return -1,
+    dsp.configure(settings).map_or(-1, |()| 0)
+}
+
+#[repr(C)]
+pub struct NativeSettingsV3 {
+    base: NativeSettings,
+    width: f32,
+    crossfeed: u32,
+    differential: f32,
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn bloomee_dsp_configure_v3(
+    dsp: *mut StereoDsp,
+    options: *const NativeSettingsV3,
+) -> i32 {
+    let Some(dsp) = dsp.as_mut() else { return -1 };
+    if !options.is_aligned() {
+        return -1;
+    }
+    let Some(options) = options.as_ref() else {
+        return -1;
     };
-    dsp.configure(Settings {
-        reverb_preset,
-        reverb_mix: options.mix,
-        room: options.room,
-        surround: mode,
-        surround_strength: options.strength,
-        bass_gain_db: options.bass_db,
-        compression: options.compression,
-        compression_time_ms: options.response_ms,
-    })
-    .map_or(-1, |()| 0)
+    let Some(crossfeed) = CrossfeedPreset::from_id(options.crossfeed) else {
+        return -1;
+    };
+    let Some(mut settings) = options.base.to_settings() else {
+        return -1;
+    };
+    settings.stereo_width = options.width;
+    settings.crossfeed = crossfeed;
+    settings.differential_strength = options.differential;
+    dsp.configure(settings).map_or(-1, |()| 0)
 }
 
 #[no_mangle]

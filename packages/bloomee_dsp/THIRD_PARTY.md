@@ -19,10 +19,21 @@ are not included.
   a uniform compression curve and does not carry the STFT, wavelet modes or
   the original seven-point curve editor. `src/lib.rs` adapts the stereo-linked
   output limiter from `jdspController.c`.
+- `src/spatial.rs` ports `Effects/stereoEnhancement.c` and the five-band warped
+  filter bank in `Effects/eel2/numericSys/FilterDesign/polyphaseFilterbank.c`.
+  The fixed prototype comes from the upstream `cos_fib_paraunitary.c` solver
+  with the original five-band design parameters. Width 50 bypasses the bank.
+- `src/spatial.rs` also ports `Effects/bs2b.c` and the BS2B weak and strong
+  presets selected by `Effects/crossfeed.c` (700 Hz / 4.5 dB and 650 Hz /
+  9.5 dB). BS2B is by Boris Mikhaylov. No HRTF/impulse-response data or FFT
+  convolution from the other presets is included. Differential surround is a
+  separate Bloomee effect, not a JamesDSP preset.
 
-## MIT notice for the reverb implementation
+## MIT notices for reverb and BS2B
 
 Copyright (c) 2016 Sean Connelly (@voidqk)
+
+Copyright (c) 2005 Boris Mikhaylov
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

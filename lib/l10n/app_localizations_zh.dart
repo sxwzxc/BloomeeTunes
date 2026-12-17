@@ -84,13 +84,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get audioRoomSize => '空间大小';
 
   @override
-  String get audioSurround => '虚拟环绕';
+  String get audioStereoWidth => '声场宽度';
 
   @override
-  String get audioStereoWide => '立体声扩展';
+  String get audioCrossfeed => '交叉反馈';
 
   @override
-  String get audioHeadphones => '耳机空间';
+  String get audioCrossfeedWeak => 'BS2B 弱';
+
+  @override
+  String get audioCrossfeedStrong => 'BS2B 强';
+
+  @override
+  String get audioDifferentialSurround => '差分环绕';
 
   @override
   String get audioSurroundStrength => '环绕强度';

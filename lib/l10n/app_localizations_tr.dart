@@ -85,13 +85,19 @@ class AppLocalizationsTr extends AppLocalizations {
   String get audioRoomSize => 'Oda Boyutu';
 
   @override
-  String get audioSurround => 'Sanal Çevresel Ses';
+  String get audioStereoWidth => 'Ses Sahnesi Genişliği';
 
   @override
-  String get audioStereoWide => 'Geniş Stereo';
+  String get audioCrossfeed => 'Kulaklık Çapraz Beslemesi';
 
   @override
-  String get audioHeadphones => 'Kulaklık Alanı';
+  String get audioCrossfeedWeak => 'BS2B Zayıf';
+
+  @override
+  String get audioCrossfeedStrong => 'BS2B Güçlü';
+
+  @override
+  String get audioDifferentialSurround => 'Fark Tabanlı Çevresel Ses';
 
   @override
   String get audioSurroundStrength => 'Çevresel Ses Düzeyi';

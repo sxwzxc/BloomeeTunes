@@ -84,13 +84,19 @@ class AppLocalizationsHi extends AppLocalizations {
   String get audioRoomSize => 'कमरे का आकार';
 
   @override
-  String get audioSurround => 'वर्चुअल सराउंड';
+  String get audioStereoWidth => 'स्टीरियो की चौड़ाई';
 
   @override
-  String get audioStereoWide => 'वाइड स्टीरियो';
+  String get audioCrossfeed => 'हेडफ़ोन क्रॉसफ़ीड';
 
   @override
-  String get audioHeadphones => 'हेडफ़ोन स्पेस';
+  String get audioCrossfeedWeak => 'हल्का BS2B';
+
+  @override
+  String get audioCrossfeedStrong => 'तेज़ BS2B';
+
+  @override
+  String get audioDifferentialSurround => 'डिफ़रेंशियल सराउंड';
 
   @override
   String get audioSurroundStrength => 'सराउंड की तीव्रता';

@@ -56,7 +56,7 @@ def inject(source, archive, backend):
     # These releases can derive VERSION from git rather than the VERSION file.
     # Put the capability suffix on the actual public property in either case.
     replace_once(source / 'common/version.c', '"mpv " VERSION;',
-                 '"mpv " VERSION "-bloomee-dsp2";')
+                 '"mpv " VERSION "-bloomee-dsp3";')
 
 
 if __name__ == '__main__':

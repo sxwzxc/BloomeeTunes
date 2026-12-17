@@ -84,13 +84,19 @@ class AppLocalizationsKo extends AppLocalizations {
   String get audioRoomSize => '공간 크기';
 
   @override
-  String get audioSurround => '가상 서라운드';
+  String get audioStereoWidth => '음장 너비';
 
   @override
-  String get audioStereoWide => '와이드 스테레오';
+  String get audioCrossfeed => '헤드폰 크로스피드';
 
   @override
-  String get audioHeadphones => '헤드폰 공간감';
+  String get audioCrossfeedWeak => '약한 BS2B';
+
+  @override
+  String get audioCrossfeedStrong => '강한 BS2B';
+
+  @override
+  String get audioDifferentialSurround => '차분 서라운드';
 
   @override
   String get audioSurroundStrength => '서라운드 강도';

@@ -23,19 +23,31 @@ enum ReverbPreset {
   final int nativeId;
 }
 
-enum SurroundMode { off, wide, headphones }
+enum CrossfeedPreset {
+  off(0),
+  bs2bWeak(1),
+  bs2bStrong(2);
+
+  const CrossfeedPreset(this.nativeId);
+  final int nativeId;
+}
 
 class PlaybackAudioSettings extends Equatable {
   static const defaults = PlaybackAudioSettings._();
   static const minSpeed = 0.5;
   static const maxSpeed = 2.0;
+  static const minWidth = 30;
+  static const maxWidth = 75;
+  static const neutralWidth = 50;
 
   final double speed;
   final ReverbPreset reverb;
   final int reverbMix;
   final int roomSize;
-  final SurroundMode surround;
-  final int surroundStrength;
+  final int stereoWidth;
+  final CrossfeedPreset crossfeed;
+  final bool differentialSurround;
+  final int differentialStrength;
   final bool dynamicBass;
   final int bassGainDb;
   final bool compressor;
@@ -47,8 +59,10 @@ class PlaybackAudioSettings extends Equatable {
     this.reverb = ReverbPreset.off,
     this.reverbMix = 25,
     this.roomSize = 45,
-    this.surround = SurroundMode.off,
-    this.surroundStrength = 50,
+    this.stereoWidth = neutralWidth,
+    this.crossfeed = CrossfeedPreset.off,
+    this.differentialSurround = false,
+    this.differentialStrength = 50,
     this.dynamicBass = false,
     this.bassGainDb = 5,
     this.compressor = false,
@@ -61,8 +75,10 @@ class PlaybackAudioSettings extends Equatable {
     ReverbPreset? reverb,
     int? reverbMix,
     int? roomSize,
-    SurroundMode? surround,
-    int? surroundStrength,
+    int? stereoWidth,
+    CrossfeedPreset? crossfeed,
+    bool? differentialSurround,
+    int? differentialStrength,
     bool? dynamicBass,
     int? bassGainDb,
     bool? compressor,
@@ -76,9 +92,11 @@ class PlaybackAudioSettings extends Equatable {
         reverb: reverb ?? this.reverb,
         reverbMix: reverbMix?.clamp(0, 100) ?? this.reverbMix,
         roomSize: roomSize?.clamp(0, 100) ?? this.roomSize,
-        surround: surround ?? this.surround,
-        surroundStrength:
-            surroundStrength?.clamp(0, 100) ?? this.surroundStrength,
+        stereoWidth: stereoWidth?.clamp(minWidth, maxWidth) ?? this.stereoWidth,
+        crossfeed: crossfeed ?? this.crossfeed,
+        differentialSurround: differentialSurround ?? this.differentialSurround,
+        differentialStrength:
+            differentialStrength?.clamp(0, 100) ?? this.differentialStrength,
         dynamicBass: dynamicBass ?? this.dynamicBass,
         bassGainDb: bassGainDb?.clamp(3, 15) ?? this.bassGainDb,
         compressor: compressor ?? this.compressor,
@@ -93,27 +111,38 @@ class PlaybackAudioSettings extends Equatable {
     try {
       final json = jsonDecode(encoded);
       if (json is! Map<String, dynamic>) return defaults;
+      int? intValue(String key) => json[key] is int ? json[key] as int : null;
+      bool? boolValue(String key) =>
+          json[key] is bool ? json[key] as bool : null;
+
+      // Upgrade the old mutually exclusive modes without turning on a mode
+      // that was saved with zero strength.
+      final legacyStrength = (intValue('surroundStrength') ?? 50).clamp(0, 100);
+      final legacyMode = legacyStrength > 0 ? json['surround'] : null;
+      final migratedWidth = legacyMode == 'wide'
+          ? neutralWidth +
+              ((maxWidth - neutralWidth) * legacyStrength / 100).ceil()
+          : neutralWidth;
+      final migratedCrossfeed = legacyMode == 'headphones'
+          ? (legacyStrength <= 50
+              ? CrossfeedPreset.bs2bWeak
+              : CrossfeedPreset.bs2bStrong)
+          : CrossfeedPreset.off;
       return defaults.copyWith(
         speed: json['speed'] is num ? (json['speed'] as num).toDouble() : null,
         reverb: ReverbPreset.values.asNameMap()[json['reverb']],
-        reverbMix: json['reverbMix'] is int ? json['reverbMix'] as int : null,
-        roomSize: json['roomSize'] is int ? json['roomSize'] as int : null,
-        surround: SurroundMode.values.asNameMap()[json['surround']],
-        surroundStrength: json['surroundStrength'] is int
-            ? json['surroundStrength'] as int
-            : null,
-        dynamicBass:
-            json['dynamicBass'] is bool ? json['dynamicBass'] as bool : null,
-        bassGainDb:
-            json['bassGainDb'] is int ? json['bassGainDb'] as int : null,
-        compressor:
-            json['compressor'] is bool ? json['compressor'] as bool : null,
-        compressionAmount: json['compressionAmount'] is int
-            ? json['compressionAmount'] as int
-            : null,
-        compressionTimeMs: json['compressionTimeMs'] is int
-            ? json['compressionTimeMs'] as int
-            : null,
+        reverbMix: intValue('reverbMix'),
+        roomSize: intValue('roomSize'),
+        stereoWidth: intValue('stereoWidth') ?? migratedWidth,
+        crossfeed: CrossfeedPreset.values.asNameMap()[json['crossfeed']] ??
+            migratedCrossfeed,
+        differentialSurround: boolValue('differentialSurround'),
+        differentialStrength: intValue('differentialStrength'),
+        dynamicBass: boolValue('dynamicBass'),
+        bassGainDb: intValue('bassGainDb'),
+        compressor: boolValue('compressor'),
+        compressionAmount: intValue('compressionAmount'),
+        compressionTimeMs: intValue('compressionTimeMs'),
       );
     } on FormatException {
       return defaults;
@@ -125,8 +154,10 @@ class PlaybackAudioSettings extends Equatable {
         'reverb': reverb.name,
         'reverbMix': reverbMix,
         'roomSize': roomSize,
-        'surround': surround.name,
-        'surroundStrength': surroundStrength,
+        'stereoWidth': stereoWidth,
+        'crossfeed': crossfeed.name,
+        'differentialSurround': differentialSurround,
+        'differentialStrength': differentialStrength,
         'dynamicBass': dynamicBass,
         'bassGainDb': bassGainDb,
         'compressor': compressor,
@@ -140,8 +171,10 @@ class PlaybackAudioSettings extends Equatable {
         reverb,
         reverbMix,
         roomSize,
-        surround,
-        surroundStrength,
+        stereoWidth,
+        crossfeed,
+        differentialSurround,
+        differentialStrength,
         dynamicBass,
         bassGainDb,
         compressor,

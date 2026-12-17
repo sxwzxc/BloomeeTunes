@@ -14,15 +14,20 @@ import wave
 
 
 RATE = 48_000
-DSP = ('scaletempo2,bloomee-dsp=preset=4:mix=85:room=0:surround=2:strength=60:'
-       'bassdb=5:compress=45:response=220')
+DSP = ('scaletempo2,bloomee-dsp=preset=4:mix=85:room=0:width=65:crossfeed=2:'
+       'differential=60:bassdb=5:compress=45:response=220')
 HALL = 'scaletempo2,bloomee-dsp=preset=4:mix=100'
 
 
-class DspSettings(c.Structure):
+class DspSettingsV2(c.Structure):
     _fields_ = [('preset', c.c_uint32), ('mix', c.c_float), ('room', c.c_float),
                 ('surround', c.c_uint32), ('strength', c.c_float), ('bass_db', c.c_float),
                 ('compression', c.c_float), ('response_ms', c.c_uint32)]
+
+
+class DspSettingsV3(c.Structure):
+    _fields_ = [('base', DspSettingsV2), ('width', c.c_float),
+                ('crossfeed', c.c_uint32), ('differential', c.c_float)]
 
 
 class Event(c.Structure):
@@ -105,17 +110,18 @@ def write_fixture(path, pcm):
 def direct_dsp(library, dry):
     lib = c.CDLL(str(library))
     create = bind(lib, 'bloomee_dsp_create', c.c_void_p, c.c_uint32)
-    configure = bind(lib, 'bloomee_dsp_configure_v2', c.c_int32, c.c_void_p,
-                     c.POINTER(DspSettings))
+    configure = bind(lib, 'bloomee_dsp_configure_v3', c.c_int32, c.c_void_p,
+                     c.POINTER(DspSettingsV3))
     version = bind(lib, 'bloomee_dsp_abi_version', c.c_uint32)
     reset = bind(lib, 'bloomee_dsp_reset', c.c_int32, c.c_void_p)
     process = bind(lib, 'bloomee_dsp_process', c.c_int32, c.c_void_p,
                    c.POINTER(c.c_float), c.c_size_t)
     destroy = bind(lib, 'bloomee_dsp_destroy', None, c.c_void_p)
     handle = create(RATE)
-    assert handle and version() == 2
+    assert handle and version() == 3
     try:
-        settings = DspSettings(4, 0.85, 0, 2, 0.60, 5, 0.45, 220)
+        settings = DspSettingsV3(DspSettingsV2(4, 0.85, 0, 0, 0, 5, 0.45, 220),
+                                 0.65, 2, 0.60)
         assert configure(handle, c.byref(settings)) == 0
         assert reset(handle) == 0
         samples = (c.c_float * len(dry)).from_buffer_copy(dry)

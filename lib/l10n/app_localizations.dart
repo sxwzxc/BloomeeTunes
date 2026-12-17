@@ -264,23 +264,35 @@ abstract class AppLocalizations {
   /// **'Room Size'**
   String get audioRoomSize;
 
-  /// No description provided for @audioSurround.
+  /// No description provided for @audioStereoWidth.
   ///
   /// In en, this message translates to:
-  /// **'Virtual Surround'**
-  String get audioSurround;
+  /// **'Soundstage Width'**
+  String get audioStereoWidth;
 
-  /// No description provided for @audioStereoWide.
+  /// No description provided for @audioCrossfeed.
   ///
   /// In en, this message translates to:
-  /// **'Wide Stereo'**
-  String get audioStereoWide;
+  /// **'Headphone Crossfeed'**
+  String get audioCrossfeed;
 
-  /// No description provided for @audioHeadphones.
+  /// No description provided for @audioCrossfeedWeak.
   ///
   /// In en, this message translates to:
-  /// **'Headphone Space'**
-  String get audioHeadphones;
+  /// **'BS2B Weak'**
+  String get audioCrossfeedWeak;
+
+  /// No description provided for @audioCrossfeedStrong.
+  ///
+  /// In en, this message translates to:
+  /// **'BS2B Strong'**
+  String get audioCrossfeedStrong;
+
+  /// No description provided for @audioDifferentialSurround.
+  ///
+  /// In en, this message translates to:
+  /// **'Differential Surround'**
+  String get audioDifferentialSurround;
 
   /// No description provided for @audioSurroundStrength.
   ///

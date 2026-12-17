@@ -1,4 +1,4 @@
-use bloomee_dsp::{Error, RoomPreset, Settings, StereoDsp, Surround};
+use bloomee_dsp::{CrossfeedPreset, Error, RoomPreset, Settings, StereoDsp, Surround};
 
 const RATE: u32 = 48_000;
 
@@ -122,10 +122,103 @@ fn widening_boosts_side_without_moving_center_and_headphones_add_delay() {
 }
 
 #[test]
+fn soundstage_controls_side_energy_and_preserves_channel_symmetry() {
+    for rate in [8_000, 44_100, 48_000, 96_000, 192_000] {
+        let mut processor = StereoDsp::new(rate).unwrap();
+        let dry = (0..2048)
+            .flat_map(|i| {
+                let x = 0.2 * (std::f32::consts::TAU * 440.0 * i as f32 / rate as f32).sin();
+                [x, -x]
+            })
+            .collect::<Vec<_>>();
+        let mut render = |width| {
+            processor
+                .configure(Settings {
+                    stereo_width: width,
+                    ..Settings::default()
+                })
+                .unwrap();
+            processor.reset();
+            let mut pcm = dry.clone();
+            processor.process(&mut pcm).unwrap();
+            assert!(pcm
+                .chunks_exact(2)
+                .all(|f| f[0].is_finite() && f[0] == -f[1]));
+            pcm
+        };
+        assert!(
+            energy(&render(0.75)) > 2.0 * energy(&render(0.30)),
+            "rate={rate}"
+        );
+        assert_eq!(render(0.50), dry);
+    }
+}
+
+#[test]
+fn bs2b_presets_feed_the_other_channel_and_have_distinct_responses() {
+    let render = |preset| {
+        let mut processor = StereoDsp::new(RATE).unwrap();
+        processor
+            .configure(Settings {
+                crossfeed: preset,
+                ..Settings::default()
+            })
+            .unwrap();
+        let mut pcm = impulse(256);
+        pcm[1] = 0.0;
+        processor.process(&mut pcm).unwrap();
+        assert!(pcm[1] > pcm[3] && pcm[3] > 0.0);
+        processor.reset();
+        let mut mirrored = impulse(256);
+        mirrored[0] = 0.0;
+        processor.process(&mut mirrored).unwrap();
+        for (left, right) in pcm.chunks_exact(2).zip(mirrored.chunks_exact(2)) {
+            assert_eq!(left, &[right[1], right[0]]);
+        }
+        pcm
+    };
+    let weak = render(CrossfeedPreset::Bs2bWeak);
+    let strong = render(CrossfeedPreset::Bs2bStrong);
+    assert!((weak[1] - strong[1]).abs() > 0.001);
+}
+
+#[test]
+fn differential_surround_delays_only_the_side_and_clears_it_on_reset() {
+    let mut processor = StereoDsp::new(RATE).unwrap();
+    processor
+        .configure(Settings {
+            differential_strength: 1.0,
+            ..Settings::default()
+        })
+        .unwrap();
+    let delay = 576;
+    let dry = impulse(2 * delay);
+    let mut centered = dry.clone();
+    processor.process(&mut centered).unwrap();
+    assert_eq!(centered, dry);
+
+    let mut pcm = vec![0.0; 4 * delay];
+    pcm[0] = 0.5;
+    processor.process(&mut pcm).unwrap();
+    assert_eq!(&pcm[..2], &[0.5, 0.0]);
+    assert!(pcm[2..2 * delay].iter().all(|&x| x == 0.0));
+    assert!(pcm[2 * delay] > 0.02);
+    assert!(pcm[2 * delay..].chunks_exact(2).all(|f| f[0] == -f[1]));
+
+    let mut pending = [0.2, -0.2];
+    processor.process(&mut pending).unwrap();
+    processor.reset();
+    pcm.fill(0.0);
+    processor.process(&mut pcm).unwrap();
+    assert!(pcm.iter().all(|&x| x == 0.0));
+}
+
+#[test]
 fn rendering_is_independent_of_block_size_and_deck_state() {
     let settings = Settings {
-        surround: Surround::Headphones,
-        surround_strength: 1.0,
+        stereo_width: 0.65,
+        crossfeed: CrossfeedPreset::Bs2bWeak,
+        differential_strength: 0.6,
         bass_gain_db: 8.0,
         compression: 0.4,
         ..reverb(0.8)
