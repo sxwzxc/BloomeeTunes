@@ -1,3 +1,15 @@
+## [3.3.4] - 2026-12-17
+
+### Added
+- **Audio effects**: A tune button on the player opens playback speed, reverb, and virtual surround. Reverb can be Off, Studio, Concert Hall, or Cathedral, with mix and room size. Surround can be Off, Wide Stereo, or Headphone Space, with a strength control. The choices are saved, and Reset restores the defaults. Reverb and surround are unavailable for some sources, including protected iPhone Music library items. Speed remains available when that source supports it.
+
+### Changed
+- **Volume gesture**: Dragging on the player artwork changes the volume.
+- **Languages**: The audio effect labels are translated.
+
+### Developer Notes
+- Reverb and surround run in `packages/bloomee_dsp`. Without the packaged Rust filter runtime, those effects stay off. Speed, the existing equalizer, and playback continue.
+
 ## [3.3.3] - 2026-12-17
 
 ### Added

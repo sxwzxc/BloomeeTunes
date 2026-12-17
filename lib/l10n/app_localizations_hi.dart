@@ -9,6 +9,58 @@ class AppLocalizationsHi extends AppLocalizations {
   AppLocalizationsHi([String locale = 'hi']) : super(locale);
 
   @override
+  String get audioEffectsTitle => 'ऑडियो प्रभाव';
+
+  @override
+  String get audioEffectsSubtitle => 'प्लेबैक गति, रिवर्ब और वर्चुअल सराउंड।';
+
+  @override
+  String get audioSpeed => 'प्लेबैक गति';
+
+  @override
+  String get audioReverb => 'रिवर्ब';
+
+  @override
+  String get audioOff => 'बंद';
+
+  @override
+  String get audioStudio => 'स्टूडियो';
+
+  @override
+  String get audioHall => 'संगीत हॉल';
+
+  @override
+  String get audioCathedral => 'गिरजाघर';
+
+  @override
+  String get audioReverbMix => 'रिवर्ब मिश्रण';
+
+  @override
+  String get audioRoomSize => 'कमरे का आकार';
+
+  @override
+  String get audioSurround => 'वर्चुअल सराउंड';
+
+  @override
+  String get audioStereoWide => 'वाइड स्टीरियो';
+
+  @override
+  String get audioHeadphones => 'हेडफ़ोन स्पेस';
+
+  @override
+  String get audioSurroundStrength => 'सराउंड की तीव्रता';
+
+  @override
+  String get audioReset => 'ऑडियो सेटिंग रीसेट करें';
+
+  @override
+  String get audioEffectsUnavailable =>
+      'इस ऑडियो स्रोत के लिए रिवर्ब और वर्चुअल सराउंड उपलब्ध नहीं हैं।';
+
+  @override
+  String get audioApplyFailed => 'ऑडियो सेटिंग लागू या सेव नहीं हो सकीं।';
+
+  @override
   String get onboardingTitle => 'Bloomee में आपका स्वागत है';
 
   @override
@@ -2701,9 +2753,6 @@ class AppLocalizationsHi extends AppLocalizations {
   String get hapticsBackendRust => 'Rust (प्रायोगिक)';
 
   @override
-  String get hapticsBackendReaccent => 'Rust: बीट का विराम';
-
-  @override
   String get hapticsBackendCrisp => 'Rust: छोटे तीखे झटके';
 
   @override
@@ -2716,10 +2765,6 @@ class AppLocalizationsHi extends AppLocalizations {
   @override
   String get hapticsBackendEnhancedHint =>
       'स्मार्ट अनुकूलन: सटीक शुरुआत, कम सुरों की धुन और ताल के ज़ोर। बीट मोड में विराम भी शामिल है।';
-
-  @override
-  String get hapticsBackendReaccentHint =>
-      'बीट मोड: पास-पास आने वाली तेज़ बीट के बीच छोटे विराम।';
 
   @override
   String get hapticsBackendFallback =>

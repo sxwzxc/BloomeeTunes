@@ -49,17 +49,25 @@ void main() {
           old);
     });
 
-    test('keeps the Rust reaccent variant separate through serialization', () {
-      const reaccent = MusicHapticsConfig(
-        analysisBackend: MusicHapticsAnalysisBackend.rustReaccent,
-        analysisMode: MusicHapticsAnalysisMode.bass,
+    test(
+        'migrates standalone Rust Reaccent to Enhanced without resetting settings',
+        () {
+      final migrated = MusicHapticsConfig.fromJson(
+        '{"analysisBackend":"RUST_REACCENT","enabled":true,'
+        '"analysisMode":"BASS","strengthPercent":145,"timingMs":-40}',
       );
-      expect(reaccent.toMap()['analysisBackend'], 'RUST_REACCENT');
-      expect(MusicHapticsConfig.fromJson(reaccent.toJson()), reaccent);
       expect(
-        reaccent.copyWith(analysisBackend: MusicHapticsAnalysisBackend.rust),
-        isNot(reaccent),
+        migrated,
+        const MusicHapticsConfig(
+          analysisBackend: MusicHapticsAnalysisBackend.rustEnhanced,
+          enabled: true,
+          analysisMode: MusicHapticsAnalysisMode.bass,
+          strengthPercent: 145,
+          timingMs: -40,
+        ),
       );
+      expect(migrated.toMap()['analysisBackend'], 'RUST_ENHANCED');
+      expect(MusicHapticsConfig.fromJson(migrated.toJson()), migrated);
     });
 
     test('migrates the former iOS Crisp Hits backend to shared Rust', () {
@@ -71,7 +79,7 @@ void main() {
       expect(config.toMap()['analysisBackend'], 'RUST');
     });
 
-    test('saves Rust Enhanced separately from the other Rust options', () {
+    test('saves Rust Enhanced separately from standard Rust', () {
       const enhanced = MusicHapticsConfig(
         analysisBackend: MusicHapticsAnalysisBackend.rustEnhanced,
       );
@@ -80,7 +88,7 @@ void main() {
       expect(
           enhanced,
           isNot(enhanced.copyWith(
-            analysisBackend: MusicHapticsAnalysisBackend.rustReaccent,
+            analysisBackend: MusicHapticsAnalysisBackend.rust,
           )));
     });
 

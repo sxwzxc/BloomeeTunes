@@ -9,6 +9,60 @@ class AppLocalizationsEs extends AppLocalizations {
   AppLocalizationsEs([String locale = 'es']) : super(locale);
 
   @override
+  String get audioEffectsTitle => 'Efectos de audio';
+
+  @override
+  String get audioEffectsSubtitle =>
+      'Velocidad de reproducción, reverberación y sonido envolvente virtual.';
+
+  @override
+  String get audioSpeed => 'Velocidad de reproducción';
+
+  @override
+  String get audioReverb => 'Reverberación';
+
+  @override
+  String get audioOff => 'Desactivado';
+
+  @override
+  String get audioStudio => 'Estudio';
+
+  @override
+  String get audioHall => 'Sala de conciertos';
+
+  @override
+  String get audioCathedral => 'Catedral';
+
+  @override
+  String get audioReverbMix => 'Mezcla de reverberación';
+
+  @override
+  String get audioRoomSize => 'Tamaño de la sala';
+
+  @override
+  String get audioSurround => 'Sonido envolvente virtual';
+
+  @override
+  String get audioStereoWide => 'Estéreo ancho';
+
+  @override
+  String get audioHeadphones => 'Espacio para auriculares';
+
+  @override
+  String get audioSurroundStrength => 'Intensidad envolvente';
+
+  @override
+  String get audioReset => 'Restablecer ajustes de audio';
+
+  @override
+  String get audioEffectsUnavailable =>
+      'La reverberación y el sonido envolvente virtual no están disponibles para esta fuente de audio.';
+
+  @override
+  String get audioApplyFailed =>
+      'No se pudieron aplicar o guardar los ajustes de audio.';
+
+  @override
   String get onboardingTitle => 'Bienvenido a Bloomee';
 
   @override
@@ -2719,9 +2773,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get hapticsBackendRust => 'Rust (experimental)';
 
   @override
-  String get hapticsBackendReaccent => 'Rust: Pausa rítmica';
-
-  @override
   String get hapticsBackendCrisp => 'Rust: Golpes nítidos';
 
   @override
@@ -2734,10 +2785,6 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get hapticsBackendEnhancedHint =>
       'Adaptación inteligente: ataques más precisos, melodías graves y acentos de compás. Incluye pausas en modo ritmo.';
-
-  @override
-  String get hapticsBackendReaccentHint =>
-      'Modo ritmo: pausas breves entre golpes fuertes muy próximos.';
 
   @override
   String get hapticsBackendFallback =>

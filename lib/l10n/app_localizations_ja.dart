@@ -9,6 +9,57 @@ class AppLocalizationsJa extends AppLocalizations {
   AppLocalizationsJa([String locale = 'ja']) : super(locale);
 
   @override
+  String get audioEffectsTitle => 'オーディオ効果';
+
+  @override
+  String get audioEffectsSubtitle => '再生速度、リバーブ、バーチャルサラウンド。';
+
+  @override
+  String get audioSpeed => '再生速度';
+
+  @override
+  String get audioReverb => 'リバーブ';
+
+  @override
+  String get audioOff => 'オフ';
+
+  @override
+  String get audioStudio => 'スタジオ';
+
+  @override
+  String get audioHall => 'コンサートホール';
+
+  @override
+  String get audioCathedral => '大聖堂';
+
+  @override
+  String get audioReverbMix => 'リバーブの割合';
+
+  @override
+  String get audioRoomSize => '部屋の広さ';
+
+  @override
+  String get audioSurround => 'バーチャルサラウンド';
+
+  @override
+  String get audioStereoWide => 'ワイドステレオ';
+
+  @override
+  String get audioHeadphones => 'ヘッドホン空間';
+
+  @override
+  String get audioSurroundStrength => 'サラウンドの強さ';
+
+  @override
+  String get audioReset => 'オーディオ設定をリセット';
+
+  @override
+  String get audioEffectsUnavailable => 'この音源ではリバーブとバーチャルサラウンドは使用できません。';
+
+  @override
+  String get audioApplyFailed => 'オーディオ設定を適用または保存できませんでした。';
+
+  @override
   String get onboardingTitle => 'Bloomeeへようこそ';
 
   @override
@@ -2546,9 +2597,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get hapticsBackendRust => 'Rust（試験版）';
 
   @override
-  String get hapticsBackendReaccent => 'Rust：強拍前の間';
-
-  @override
   String get hapticsBackendCrisp => 'Rust：鋭い瞬間振動';
 
   @override
@@ -2561,9 +2609,6 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get hapticsBackendEnhancedHint =>
       '自動適応：立ち上がりを細かく補正し、低音の旋律と小節の強弱を反映します。ビートモードでは強拍前に間を入れます。';
-
-  @override
-  String get hapticsBackendReaccentHint => 'ビートモード：強拍が続くときは拍の間に短い間隔を入れます。';
 
   @override
   String get hapticsBackendFallback => 'Rustでこの曲を解析できなかったため、Kotlinを使用しています。';

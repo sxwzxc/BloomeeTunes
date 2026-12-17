@@ -54,7 +54,6 @@ enum MusicHapticsResponseCurve {
 enum MusicHapticsAnalysisBackend {
   kotlin('KOTLIN'),
   rust('RUST'),
-  rustReaccent('RUST_REACCENT'),
   rustEnhanced('RUST_ENHANCED');
 
   final String wireName;
@@ -62,6 +61,7 @@ enum MusicHapticsAnalysisBackend {
 
   static MusicHapticsAnalysisBackend fromWire(Object? raw) {
     if (raw == 'RUST_CRISP') return rust;
+    if (raw == 'RUST_REACCENT') return rustEnhanced;
     for (final value in values) {
       if (raw == value.wireName) return value;
     }

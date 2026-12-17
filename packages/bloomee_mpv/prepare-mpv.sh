@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $# -ne 1 ]]; then
+  echo "Usage: bash $0 BUILD_DIRECTORY" >&2
+  exit 2
+fi
+
+here=$(cd -- "$(dirname -- "$0")" && pwd)
+mkdir -p -- "$1"
+stage=$(cd -- "$1" && pwd)
+version=0.42.0
+source_archive="$stage/mpv-v$version.tar.gz"
+source_dir="$stage/mpv-$version"
+
+if [[ ! -f "$source_archive" ]]; then
+  curl --fail --location --retry 2 --output "$source_archive.download" \
+    "https://codeload.github.com/mpv-player/mpv/tar.gz/refs/tags/v$version"
+  mv -- "$source_archive.download" "$source_archive"
+fi
+checksum=(sha256sum)
+if ! command -v sha256sum >/dev/null 2>&1; then
+  checksum=(shasum -a 256)
+fi
+printf '%s  %s\n' bcfebbfa2b65a6d88dc97ea18117831072373e38b5785a2afb874ed4df5070dd "$source_archive" | \
+  "${checksum[@]}" --check >&2
+if [[ ! -d "$source_dir" ]]; then
+  tar -xf "$source_archive" -C "$stage"
+fi
+if [[ ! -d "$source_dir/.git" ]]; then
+  git -C "$source_dir" init -q
+fi
+
+patch="$here/mpv-v$version.patch"
+if ! git -C "$source_dir" apply --reverse --check "$patch" 2>/dev/null; then
+  git -C "$source_dir" apply "$patch"
+fi
+cp -- "$here/af_bloomee_dsp.c" "$here/../bloomee_dsp/include/bloomee_dsp.h" \
+  "$source_dir/audio/filter/"
+printf '%s\n' "$source_dir"

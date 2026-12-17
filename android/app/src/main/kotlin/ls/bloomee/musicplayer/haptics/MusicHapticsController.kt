@@ -20,8 +20,8 @@ import java.util.concurrent.atomic.AtomicReference
  * active rhythm-synchronized vibration.
  */
 class MusicHapticsController private constructor(context: Context) {
-    private enum class AnalysisBackend(val reaccent: Boolean = false) {
-        KOTLIN, RUST, RUST_REACCENT(true), RUST_ENHANCED(true),
+    private enum class AnalysisBackend {
+        KOTLIN, RUST, RUST_ENHANCED,
     }
 
     private data class PlaybackClock(
@@ -133,8 +133,7 @@ class MusicHapticsController private constructor(context: Context) {
         )
         val nextBackend = when (map["analysisBackend"]) {
             "RUST" -> AnalysisBackend.RUST
-            "RUST_REACCENT" -> AnalysisBackend.RUST_REACCENT
-            "RUST_ENHANCED" -> AnalysisBackend.RUST_ENHANCED
+            "RUST_REACCENT", "RUST_ENHANCED" -> AnalysisBackend.RUST_ENHANCED
             else -> AnalysisBackend.KOTLIN
         }
 
@@ -144,7 +143,7 @@ class MusicHapticsController private constructor(context: Context) {
             val prevAnalysis = analysisProfile
             val backendChanged = analysisBackend != nextBackend
             if (prevVibration == nextVibration && prevAnalysis == nextAnalysis && !backendChanged) return
-            val reaccentChanged = nextBackend.reaccent &&
+            val reaccentChanged = nextBackend == AnalysisBackend.RUST_ENHANCED &&
                 nextVibration.feelMode == HapticFeelMode.BEAT && (
                     prevVibration.lengthPercent != nextVibration.lengthPercent ||
                     prevVibration.sensitivityPercent != nextVibration.sensitivityPercent ||
@@ -370,7 +369,7 @@ class MusicHapticsController private constructor(context: Context) {
     ) {
         if (cancelled()) return
         if (backend != AnalysisBackend.KOTLIN) {
-            val shared = sharedAnalyzer.analyze(uri, profile, vibration, backend.reaccent,
+            val shared = sharedAnalyzer.analyze(uri, profile, vibration,
                 backend == AnalysisBackend.RUST_ENHANCED, cancelled)
             if (cancelled()) return
             if (shared != null) {

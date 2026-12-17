@@ -362,8 +362,6 @@ class _MusicHapticsViewState extends State<MusicHapticsView> {
                           : switch (backend) {
                               MusicHapticsAnalysisBackend.rustEnhanced =>
                                 l10n.hapticsBackendEnhancedHint,
-                              MusicHapticsAnalysisBackend.rustReaccent =>
-                                l10n.hapticsBackendReaccentHint,
                               MusicHapticsAnalysisBackend.rust =>
                                 l10n.hapticsBackendCrispHint,
                               _ => l10n.hapticsBackendDescription,
@@ -378,11 +376,6 @@ class _MusicHapticsViewState extends State<MusicHapticsView> {
                         SettingDropdownItem(
                           value: MusicHapticsAnalysisBackend.rust,
                           label: isAndroid ? l10n.hapticsBackendRust : 'Rust',
-                        ),
-                        SettingDropdownItem(
-                          value: MusicHapticsAnalysisBackend.rustReaccent,
-                          label: l10n.hapticsBackendReaccent,
-                          description: l10n.hapticsBackendReaccentHint,
                         ),
                         SettingDropdownItem(
                           value: MusicHapticsAnalysisBackend.rustEnhanced,

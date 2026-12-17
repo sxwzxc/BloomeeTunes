@@ -3,6 +3,11 @@ import CoreHaptics
 import Flutter
 import UIKit
 
+private func usesEnhancedHaptics(_ args: [String: Any]) -> Bool {
+  let backend = args["analysisBackend"] as? String
+  return backend == "RUST_ENHANCED" || backend == "RUST_REACCENT"
+}
+
 private struct HapticBand: Equatable {
   let mode: UInt32
   let low: UInt32
@@ -14,7 +19,7 @@ private struct HapticBand: Equatable {
       .map { UInt32($0) } ?? 0
     low = mode == 4 ? UInt32(clamping: args["customLowHz"] as? Int ?? 80) : 0
     high = mode == 4 ? UInt32(clamping: args["customHighHz"] as? Int ?? 1000) : 0
-    enhanced = mode == 0 && args["analysisBackend"] as? String == "RUST_ENHANCED"
+    enhanced = mode == 0 && usesEnhancedHaptics(args)
   }
 }
 
@@ -244,8 +249,7 @@ final class IOSMusicHaptics {
         state = "idle"
       }
       profile = hapticProfile(args)
-      let backend = args["analysisBackend"] as? String
-      reaccent = backend == "RUST_REACCENT" || backend == "RUST_ENHANCED"
+      reaccent = usesEnhancedHaptics(args)
       enabled = args["enabled"] as? Bool ?? false
       revision += 1
       resetWindow()

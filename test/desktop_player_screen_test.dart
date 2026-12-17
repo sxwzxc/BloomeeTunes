@@ -57,7 +57,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
 
-    final art = tester.getRect(find.byType(CoverImageVolSlider));
+    final art = tester.getRect(find.byType(PlayerArtwork));
     final controls = tester.getRect(find.byType(PlayerCtrlWidgets));
     expect(art.width, greaterThan(450));
     expect(controls.left, greaterThan(art.right));
@@ -98,7 +98,7 @@ void main() {
     await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(tester.getSize(find.byType(CoverImageVolSlider)).width,
+    expect(tester.getSize(find.byType(PlayerArtwork)).width,
         greaterThan(art.width));
     await tester.tap(find.byTooltip('Up Next'));
     await tester.pumpAndSettle();

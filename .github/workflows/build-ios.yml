@@ -1,6 +1,7 @@
 name: Build iOS
 
 on:
+  workflow_call:
   workflow_dispatch:
     inputs:
       runner:
@@ -33,10 +34,10 @@ env:
 
 jobs:
   build-ios:
-    runs-on: ${{ inputs.runner }}
+    runs-on: ${{ inputs.runner || 'xcode-27' }}
     timeout-minutes: 60
     env:
-      IOS_EXPORT_METHOD: ${{ inputs.ipa_export }}
+      IOS_EXPORT_METHOD: ${{ inputs.ipa_export || 'none' }}
       IOS_BUNDLE_ID: ${{ inputs.bundle_id }}
     steps:
       - uses: actions/checkout@v4
@@ -75,10 +76,10 @@ jobs:
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
       - name: Build unsigned device app
-        if: inputs.ipa_export == 'none'
+        if: env.IOS_EXPORT_METHOD == 'none'
         run: flutter build ios --release --no-codesign --build-number "$GITHUB_RUN_NUMBER"
       - name: Package and verify unsigned IPA
-        if: inputs.ipa_export == 'none'
+        if: env.IOS_EXPORT_METHOD == 'none'
         run: |
           set -euo pipefail
           bash .github/scripts/verify-ios-rust-exports.sh build/ios/iphoneos/Runner.app/Runner
@@ -108,21 +109,23 @@ jobs:
           PY
           mv -f -- "$ipa" "$GITHUB_WORKSPACE/Bloomee-iOS-unsigned.ipa"
       - name: Upload unsigned IPA
-        if: inputs.ipa_export == 'none'
+        if: env.IOS_EXPORT_METHOD == 'none'
         uses: actions/upload-artifact@v7.0.2
         with:
+          name: Bloomee-iOS-unsigned.ipa
           path: Bloomee-iOS-unsigned.ipa
           if-no-files-found: error
           archive: false
+          overwrite: true
       - name: Prepare IPA signing
-        if: inputs.ipa_export != 'none'
+        if: env.IOS_EXPORT_METHOD != 'none'
         env:
           IOS_CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
           IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
           IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
         run: bash .github/scripts/ios-signing.sh prepare
       - name: Build and verify signed IPA
-        if: inputs.ipa_export != 'none'
+        if: env.IOS_EXPORT_METHOD != 'none'
         run: |
           set -euo pipefail
           shopt -s nullglob
@@ -146,12 +149,12 @@ jobs:
           codesign --verify --deep --strict "${apps[0]}"
           mv -f -- "${packages[0]}" "$GITHUB_WORKSPACE/Bloomee-iOS-${IOS_EXPORT_METHOD}.ipa"
       - name: Clean up signing credentials
-        if: ${{ always() && inputs.ipa_export != 'none' }}
+        if: ${{ always() && env.IOS_EXPORT_METHOD != 'none' }}
         run: bash .github/scripts/ios-signing.sh cleanup
       - name: Upload signed IPA
-        if: inputs.ipa_export != 'none'
+        if: env.IOS_EXPORT_METHOD != 'none'
         uses: actions/upload-artifact@v7.0.2
         with:
-          path: Bloomee-iOS-${{ inputs.ipa_export }}.ipa
+          path: Bloomee-iOS-${{ env.IOS_EXPORT_METHOD }}.ipa
           if-no-files-found: error
           archive: false

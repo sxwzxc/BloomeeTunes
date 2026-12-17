@@ -2,7 +2,13 @@
 
 ## Cloud build
 
-Run **Build iOS** in GitHub Actions once the workflow is on the default branch.
+**Build Android & iOS** runs on eligible pushes to `main` and pushes of `v*`
+tags. Both builds must pass before the workflow publishes the signed Android
+APK and `Bloomee-iOS-unsigned.ipa` to the same GitHub Release. The unsigned
+iOS build needs no Apple signing secrets. For a manual build without a
+release, run **Build Android & iOS** with `publish_release` off.
+
+For an iOS-only artifact, run **Build iOS** manually in GitHub Actions.
 The workflow defaults to the `xcode-27` runner label. For a different cloud
 runner, override `runner` and, if needed, `developer_dir`. The job refuses to
 build with a different Xcode or iOS SDK major version.
@@ -102,8 +108,8 @@ back to Kotlin on the same local track to compare; keep the band, feel mode,
 and output settings unchanged. Switching restarts haptic analysis without
 stopping playback. The setting is saved locally. If Rust cannot analyze a
 track, the sheet shows that Kotlin was used instead; do not count that result
-as a Rust comparison. To build an artifact without publishing a release, run
-**Build Android APK** manually with `publish_release` off.
+as a Rust comparison. To build artifacts without publishing a release, run
+**Build Android & iOS** manually with `publish_release` off.
 
 Rust runs through JNI, with MediaCodec PCM fallback and the same Android
 renderer and MiHaptic strategy as Kotlin. The two analyzers use separate

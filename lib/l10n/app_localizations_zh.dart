@@ -9,6 +9,57 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get audioEffectsTitle => '播放音效';
+
+  @override
+  String get audioEffectsSubtitle => '播放倍速、混响和虚拟环绕。';
+
+  @override
+  String get audioSpeed => '播放倍速';
+
+  @override
+  String get audioReverb => '混响';
+
+  @override
+  String get audioOff => '关闭';
+
+  @override
+  String get audioStudio => '录音室';
+
+  @override
+  String get audioHall => '音乐厅';
+
+  @override
+  String get audioCathedral => '大教堂';
+
+  @override
+  String get audioReverbMix => '混响比例';
+
+  @override
+  String get audioRoomSize => '空间大小';
+
+  @override
+  String get audioSurround => '虚拟环绕';
+
+  @override
+  String get audioStereoWide => '立体声扩展';
+
+  @override
+  String get audioHeadphones => '耳机空间';
+
+  @override
+  String get audioSurroundStrength => '环绕强度';
+
+  @override
+  String get audioReset => '恢复默认音效';
+
+  @override
+  String get audioEffectsUnavailable => '当前音源不支持混响和虚拟环绕。';
+
+  @override
+  String get audioApplyFailed => '无法应用或保存音效设置。';
+
+  @override
   String get onboardingTitle => '欢迎使用 Bloomee';
 
   @override
@@ -2525,9 +2576,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get hapticsBackendRust => 'Rust（实验）';
 
   @override
-  String get hapticsBackendReaccent => 'Rust：断点重拍';
-
-  @override
   String get hapticsBackendCrisp => 'Rust：清脆瞬击';
 
   @override
@@ -2538,9 +2586,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get hapticsBackendEnhancedHint => '智能自适应：精修起音、增强低音旋律和小节重音。节拍模式包含断点重拍。';
-
-  @override
-  String get hapticsBackendReaccentHint => '仅节拍模式：相邻强拍间隙太短时，提前收掉上一拍的震尾。';
 
   @override
   String get hapticsBackendFallback => 'Rust 无法分析当前曲目，已改用 Kotlin。';

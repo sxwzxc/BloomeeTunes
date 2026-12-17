@@ -9,6 +9,59 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get audioEffectsTitle => 'Audio Effects';
+
+  @override
+  String get audioEffectsSubtitle =>
+      'Playback speed, reverb, and virtual surround.';
+
+  @override
+  String get audioSpeed => 'Playback Speed';
+
+  @override
+  String get audioReverb => 'Reverb';
+
+  @override
+  String get audioOff => 'Off';
+
+  @override
+  String get audioStudio => 'Studio';
+
+  @override
+  String get audioHall => 'Concert Hall';
+
+  @override
+  String get audioCathedral => 'Cathedral';
+
+  @override
+  String get audioReverbMix => 'Reverb Mix';
+
+  @override
+  String get audioRoomSize => 'Room Size';
+
+  @override
+  String get audioSurround => 'Virtual Surround';
+
+  @override
+  String get audioStereoWide => 'Wide Stereo';
+
+  @override
+  String get audioHeadphones => 'Headphone Space';
+
+  @override
+  String get audioSurroundStrength => 'Surround Strength';
+
+  @override
+  String get audioReset => 'Reset audio settings';
+
+  @override
+  String get audioEffectsUnavailable =>
+      'Reverb and virtual surround are unavailable for this audio source.';
+
+  @override
+  String get audioApplyFailed => 'Could not apply or save the audio settings.';
+
+  @override
   String get onboardingTitle => 'Welcome to Bloomee';
 
   @override
@@ -2688,9 +2741,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hapticsBackendRust => 'Rust (experimental)';
 
   @override
-  String get hapticsBackendReaccent => 'Rust: Reaccent';
-
-  @override
   String get hapticsBackendCrisp => 'Rust: Crisp Hits';
 
   @override
@@ -2703,10 +2753,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get hapticsBackendEnhancedHint =>
       'Smart Adaptive: finer attacks, low melodies and bar accents. Includes Reaccent in Beat mode.';
-
-  @override
-  String get hapticsBackendReaccentHint =>
-      'Beat mode: short pauses between closely spaced strong beats.';
 
   @override
   String get hapticsBackendFallback =>

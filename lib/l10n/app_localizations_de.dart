@@ -9,6 +9,60 @@ class AppLocalizationsDe extends AppLocalizations {
   AppLocalizationsDe([String locale = 'de']) : super(locale);
 
   @override
+  String get audioEffectsTitle => 'Audioeffekte';
+
+  @override
+  String get audioEffectsSubtitle =>
+      'Wiedergabetempo, Hall und virtueller Raumklang.';
+
+  @override
+  String get audioSpeed => 'Wiedergabetempo';
+
+  @override
+  String get audioReverb => 'Hall';
+
+  @override
+  String get audioOff => 'Aus';
+
+  @override
+  String get audioStudio => 'Studio';
+
+  @override
+  String get audioHall => 'Konzertsaal';
+
+  @override
+  String get audioCathedral => 'Kathedrale';
+
+  @override
+  String get audioReverbMix => 'Hallanteil';
+
+  @override
+  String get audioRoomSize => 'Raumgröße';
+
+  @override
+  String get audioSurround => 'Virtueller Raumklang';
+
+  @override
+  String get audioStereoWide => 'Breites Stereo';
+
+  @override
+  String get audioHeadphones => 'Kopfhörer-Raumklang';
+
+  @override
+  String get audioSurroundStrength => 'Raumklangstärke';
+
+  @override
+  String get audioReset => 'Audioeinstellungen zurücksetzen';
+
+  @override
+  String get audioEffectsUnavailable =>
+      'Hall und virtueller Raumklang sind für diese Audioquelle nicht verfügbar.';
+
+  @override
+  String get audioApplyFailed =>
+      'Die Audioeinstellungen konnten nicht angewendet oder gespeichert werden.';
+
+  @override
   String get onboardingTitle => 'Willkommen bei Bloomee';
 
   @override
@@ -2713,9 +2767,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get hapticsBackendRust => 'Rust (experimentell)';
 
   @override
-  String get hapticsBackendReaccent => 'Rust: Taktpause';
-
-  @override
   String get hapticsBackendCrisp => 'Rust: Knackige Impulse';
 
   @override
@@ -2728,10 +2779,6 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get hapticsBackendEnhancedHint =>
       'Intelligente Anpassung: präzisere Einsätze, tiefe Melodien und Taktakzente. Im Beat-Modus mit Taktpause.';
-
-  @override
-  String get hapticsBackendReaccentHint =>
-      'Beat-Modus: kurze Pausen zwischen dicht aufeinanderfolgenden starken Schlägen.';
 
   @override
   String get hapticsBackendFallback =>

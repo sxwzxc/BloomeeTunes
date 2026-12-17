@@ -6,6 +6,7 @@ import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/setting_shared_widgets.dart';
 import 'package:Bloomee/screens/screen/player_views/equalizer_view.dart';
 import 'package:Bloomee/screens/screen/player_views/music_haptics_view.dart';
+import 'package:Bloomee/screens/screen/player_views/playback_audio_view.dart';
 import 'package:Bloomee/services/player/music_haptics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -112,6 +113,14 @@ class PlayerSettings extends StatelessWidget {
                         );
                       },
                     ),
+                  const SettingDivider(),
+                  SettingNavTile(
+                    icon: Icons.tune_rounded,
+                    title: l10n.audioEffectsTitle,
+                    subtitle: l10n.audioEffectsSubtitle,
+                    onTap: () => showPlaybackAudioControls(context,
+                        context.read<BloomeePlayerCubit>().bloomeePlayer),
+                  ),
                   const SettingDivider(),
                   SettingNavTile(
                     icon: Icons.equalizer_rounded,

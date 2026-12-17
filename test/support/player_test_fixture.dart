@@ -10,6 +10,7 @@ import 'package:rxdart/rxdart.dart';
 class TestPlayerEngine implements PlayerEngine {
   final positions =
       BehaviorSubject<Duration>.seeded(const Duration(seconds: 31));
+  final _volumes = BehaviorSubject<double>.seeded(0.7);
   @override
   Duration get position => positions.value;
   @override
@@ -25,7 +26,11 @@ class TestPlayerEngine implements PlayerEngine {
   @override
   Stream<EngineState> get stateStream => Stream.value(EngineState.ready);
   @override
-  Stream<double> get volumeStream => Stream.value(0.7);
+  double get volume => _volumes.value;
+  @override
+  Stream<double> get volumeStream => _volumes.stream;
+  @override
+  Future<void> setVolume(double value) async => _volumes.add(value);
   @override
   MusicHapticsConfig get musicHapticsConfig => MusicHapticsConfig.defaults;
   @override
@@ -33,6 +38,10 @@ class TestPlayerEngine implements PlayerEngine {
       Stream.value(MusicHapticsConfig.defaults);
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+
+  Future<void> closeStreams() async {
+    await Future.wait([positions.close(), _volumes.close()]);
+  }
 }
 
 class TestMusicPlayer implements BloomeeMusicPlayer {
@@ -104,7 +113,7 @@ class TestMusicPlayer implements BloomeeMusicPlayer {
 
   Future<void> closeStreams() async {
     if (engine is TestPlayerEngine) {
-      await (engine as TestPlayerEngine).positions.close();
+      await (engine as TestPlayerEngine).closeStreams();
     }
     await Future.wait([
       mediaItem.close(),

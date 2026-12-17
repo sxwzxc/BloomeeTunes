@@ -19,13 +19,13 @@ internal class RustHapticAnalyzer(
     private var last: Pair<String, CachedScore>? = null
 
     fun analyze(uri: String, profile: HapticAnalysisProfile, vibration: VibrationProfile,
-                reaccent: Boolean, enhanced: Boolean, cancelled: () -> Boolean): TrackHapticsAnalysis? {
+                enhanced: Boolean, cancelled: () -> Boolean): TrackHapticsAnalysis? {
         if (!loaded || cancelled()) return null
         return try {
             val score = analyzeWithRust(uri, profile, vibration.feelMode, enhanced && profile.isAdaptive, cancelled)
                 ?: return null
             if (cancelled()) return null
-            if (reaccent && vibration.feelMode == HapticFeelMode.BEAT) {
+            if (enhanced && vibration.feelMode == HapticFeelMode.BEAT) {
                 val bytes = nativeReaccent(score.bytes, vibration.lengthPercent, vibration.sensitivityPercent,
                     vibration.strengthPercent, vibration.timingMs,
                     vibration.outputMode == HapticOutputMode.CONTINUOUS_ENVELOPE) ?: return null

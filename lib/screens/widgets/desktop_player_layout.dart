@@ -7,22 +7,28 @@ import 'package:flutter/material.dart';
 class DesktopPlayerLayout extends StatelessWidget {
   final Widget artwork;
   final Widget controls;
+  final bool compactLandscape;
 
   const DesktopPlayerLayout({
     super.key,
     required this.artwork,
     required this.controls,
+    this.compactLandscape = false,
   });
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, constraints) {
-      final gap = constraints.maxWidth >= 900 ? 48.0 : 32.0;
+      final gap = compactLandscape
+          ? 20.0
+          : constraints.maxWidth >= 900
+              ? 48.0
+              : 32.0;
       final controlArea = ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
         child: controls,
       );
-      if (constraints.maxWidth >= 680) {
+      if (constraints.maxWidth >= (compactLandscape ? 550 : 680)) {
         final artSize = math.min(
           constraints.maxHeight * 0.86,
           math.min(constraints.maxWidth * 0.48, 640.0),

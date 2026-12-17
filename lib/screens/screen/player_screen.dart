@@ -18,6 +18,7 @@ import 'package:Bloomee/screens/screen/player_views/haptic_monitor_view.dart';
 import 'package:Bloomee/services/player/music_haptics.dart';
 import 'package:Bloomee/services/bloomee_player.dart';
 import 'package:audio_service/audio_service.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
@@ -31,6 +32,14 @@ import 'package:Bloomee/utils/load_image.dart';
 import '../../blocs/media_player/bloomee_player_cubit.dart';
 import '../../blocs/mini_player/mini_player_cubit.dart';
 import 'player_views/fullscreen_lyrics_view.dart';
+import 'player_views/playback_audio_view.dart';
+
+void _openLyrics(BuildContext context) {
+  if (ModalRoute.of(context)?.isCurrent == false) return;
+  Navigator.of(context).push(MaterialPageRoute<void>(
+    builder: (_) => const FullscreenLyricsView(),
+  ));
+}
 
 class AudioPlayerView extends StatefulWidget {
   const AudioPlayerView({super.key});
@@ -69,6 +78,7 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
     final bloomeePlayerCubit = context.read<BloomeePlayerCubit>();
     final musicPlayer = bloomeePlayerCubit.bloomeePlayer;
     final isMobile = MediaQuery.sizeOf(context).width <= 800;
+    final insets = MediaQuery.viewPaddingOf(context);
 
     return Stack(
       fit: StackFit.expand,
@@ -186,6 +196,7 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
           body: isMobile
               ? LayoutBuilder(
                   builder: (context, constraints) {
+                    const peekHeight = 60.0;
                     return Stack(
                       alignment: Alignment.bottomCenter,
                       children: [
@@ -194,8 +205,13 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
                             musicPlayer: musicPlayer,
                           ),
                         ),
+                        Positioned.fill(
+                          top: insets.top + kToolbarHeight,
+                          bottom: insets.bottom + peekHeight,
+                          child: const PlayerVolumeEdge(),
+                        ),
                         UpNextPanel(
-                          peekHeight: 60.0,
+                          peekHeight: peekHeight,
                           parentHeight: constraints.maxHeight,
                           controller: _upNextPanelController,
                         ),
@@ -221,7 +237,7 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
                             children: [
                               Expanded(
                                 child: DesktopPlayerLayout(
-                                  artwork: const CoverImageVolSlider(),
+                                  artwork: const PlayerArtwork(),
                                   controls: PlayerCtrlWidgets(
                                       musicPlayer: musicPlayer),
                                 ),
@@ -269,6 +285,12 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
                   ),
                 ),
         ),
+        if (!isMobile)
+          Positioned.fill(
+            top: insets.top + kToolbarHeight,
+            bottom: insets.bottom,
+            child: const PlayerVolumeEdge(),
+          ),
       ],
     );
   }
@@ -283,6 +305,20 @@ class _PlayerUI extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (MediaQuery.orientationOf(context) == Orientation.landscape) {
+      return SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 68),
+          child: DesktopPlayerLayout(
+            compactLandscape: true,
+            artwork: const PlayerArtwork(),
+            controls: PlayerCtrlWidgets(musicPlayer: musicPlayer),
+          ),
+        ),
+      );
+    }
+
     return Stack(
       alignment: Alignment.center,
       children: [
@@ -295,7 +331,7 @@ class _PlayerUI extends StatelessWidget {
               const Expanded(
                 child: Padding(
                   padding: EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-                  child: CoverImageVolSlider(),
+                  child: PlayerArtwork(),
                 ),
               ),
               const SizedBox(height: 15),
@@ -312,41 +348,66 @@ class _PlayerUI extends StatelessWidget {
   }
 }
 
-class CoverImageVolSlider extends StatelessWidget {
-  const CoverImageVolSlider({super.key});
+class PlayerArtwork extends StatefulWidget {
+  const PlayerArtwork({super.key});
+
+  @override
+  State<PlayerArtwork> createState() => _PlayerArtworkState();
+}
+
+class _PlayerArtworkState extends State<PlayerArtwork> {
+  static const _lyricsSwipeDistance = 36.0;
+  double _horizontalDistance = 0;
 
   @override
   Widget build(BuildContext context) {
     final bloomeePlayerCubit = context.read<BloomeePlayerCubit>();
 
-    return VolumeDragController(
-      child: StreamBuilder<MediaItem?>(
-        stream: bloomeePlayerCubit.bloomeePlayer.mediaItem,
-        builder: (context, snapshot) {
-          final currentTrack =
-              bloomeePlayerCubit.bloomeePlayer.currentTrackInfo;
-          final highResUrl =
-              currentTrack.thumbnail.urlHigh ?? currentTrack.thumbnail.url;
-          final lowResUrl =
-              currentTrack.thumbnail.urlLow ?? currentTrack.thumbnail.url;
+    return StreamBuilder<MediaItem?>(
+      stream: bloomeePlayerCubit.bloomeePlayer.mediaItem,
+      builder: (context, snapshot) {
+        final currentTrack = bloomeePlayerCubit.bloomeePlayer.currentTrackInfo;
+        final highResUrl =
+            currentTrack.thumbnail.urlHigh ?? currentTrack.thumbnail.url;
+        final lowResUrl =
+            currentTrack.thumbnail.urlLow ?? currentTrack.thumbnail.url;
 
-          return SizedBox.expand(
-            child: Center(
-              child: AspectRatio(
-                aspectRatio: 1.0,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(20),
-                  child: LoadImageCached(
-                    imageUrl: highResUrl,
-                    fallbackUrl: lowResUrl,
-                    fit: BoxFit.contain,
+        return SizedBox.expand(
+          child: Center(
+            child: AspectRatio(
+              aspectRatio: 1.0,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(20),
+                child: Semantics(
+                  button: true,
+                  label: AppLocalizations.of(context)!.lyricsTitle,
+                  child: MouseRegion(
+                    cursor: SystemMouseCursors.click,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      dragStartBehavior: DragStartBehavior.down,
+                      onTap: () => _openLyrics(context),
+                      onHorizontalDragStart: (_) => _horizontalDistance = 0,
+                      onHorizontalDragUpdate: (details) =>
+                          _horizontalDistance += details.delta.dx,
+                      onHorizontalDragEnd: (_) {
+                        if (_horizontalDistance.abs() >= _lyricsSwipeDistance) {
+                          _openLyrics(context);
+                        }
+                      },
+                      child: LoadImageCached(
+                        imageUrl: highResUrl,
+                        fallbackUrl: lowResUrl,
+                        fit: BoxFit.contain,
+                      ),
+                    ),
                   ),
                 ),
               ),
             ),
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 }
@@ -602,6 +663,7 @@ class _PlayerControlsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -624,16 +686,17 @@ class _PlayerControlsRow extends StatelessWidget {
           bottom: IconButton(
             icon: const Icon(MingCute.align_center_line,
                 color: Default_Theme.primaryColor1, size: 24),
-            onPressed: () {
-              Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => const FullscreenLyricsView(),
-              ));
-            },
+            onPressed: () => _openLyrics(context),
           ),
         ),
         _buildControlColumn(
           top: const _PlayPauseButton(),
-          bottom: const SizedBox(height: 40),
+          bottom: IconButton(
+            tooltip: l10n.audioEffectsTitle,
+            icon: const Icon(Icons.tune_rounded,
+                color: Default_Theme.primaryColor1, size: 24),
+            onPressed: () => showPlaybackAudioControls(context, musicPlayer),
+          ),
         ),
         _buildControlColumn(
           top: IconButton(
