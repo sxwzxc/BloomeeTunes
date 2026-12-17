@@ -28,10 +28,12 @@ for arch in "${arches[@]}"; do
   cp "$out/rust/$target/release/libbloomee_dsp.a" "$recipe/bloomee/archives/$platform-$arch.a"
 done
 
-python3 - "$recipe" "$(command -v python3)" <<'PY'
+python3 - "$recipe" "$(command -v python3)" "$(command -v cmake)" "$platform" <<'PY'
+import re
+import subprocess
 import sys
 from pathlib import Path
-recipe, interpreter = Path(sys.argv[1]), sys.argv[2]
+recipe, interpreter, cmake, platform = Path(sys.argv[1]), *sys.argv[2:]
 build = recipe / 'scripts/mpv/build.sh'
 text = build.read_text()
 anchor = 'DISABLE_ALL_OPTIONS=('  # after both upstream source patches
@@ -46,6 +48,17 @@ assert anchor in text
 text = text.replace(anchor, 'PATH="${SANDBOX_PATH}:$$PATH" \\\n'
                     + '\t\tDEVELOPER_DIR="${DEVELOPER_DIR}" \\\n')
 make.write_text(text)
+
+# Meson does not search PATH for host binaries in a cross build. Also select
+# the actual SDK from DEVELOPER_DIR, not upstream's assumed Xcode.app.
+sdk = 'iphoneos' if platform == 'ios' else 'macosx'
+sysroot = subprocess.check_output(['xcrun', '--sdk', sdk, '--show-sdk-path'], text=True).strip()
+for cross in (recipe / 'cross-files').glob(f'{platform}-*.ini'):
+    text = cross.read_text()
+    assert text.count('[binaries]\n') == 1
+    text = text.replace('[binaries]\n', f'[binaries]\ncmake = {cmake!r}\n', 1)
+    text = re.sub(r'/Applications/Xcode\.app/[^\']+\.sdk(?=\')', sysroot, text)
+    cross.write_text(text)
 PY
 
 # Upstream's pkg-config 0.29.2 includes a GLib that fails to compile on
