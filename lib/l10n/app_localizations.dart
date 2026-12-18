@@ -120,6 +120,108 @@ abstract class AppLocalizations {
   /// **'Audio Effects'**
   String get audioEffectsTitle;
 
+  /// No description provided for @audioSettingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio effects'**
+  String get audioSettingsTitle;
+
+  /// No description provided for @audioBuiltInEffects.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in effects'**
+  String get audioBuiltInEffects;
+
+  /// No description provided for @audioEffectLibraries.
+  ///
+  /// In en, this message translates to:
+  /// **'Effect libraries'**
+  String get audioEffectLibraries;
+
+  /// No description provided for @audioDaisyEffects.
+  ///
+  /// In en, this message translates to:
+  /// **'DaisySP effects'**
+  String get audioDaisyEffects;
+
+  /// No description provided for @audioAirwindowsEffects.
+  ///
+  /// In en, this message translates to:
+  /// **'Airwindows effects'**
+  String get audioAirwindowsEffects;
+
+  /// No description provided for @audioEffectSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search effects'**
+  String get audioEffectSearch;
+
+  /// No description provided for @audioEffectNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching effects'**
+  String get audioEffectNoResults;
+
+  /// No description provided for @audioEffectCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Category'**
+  String get audioEffectCategory;
+
+  /// No description provided for @audioEffectAllCategories.
+  ///
+  /// In en, this message translates to:
+  /// **'All categories'**
+  String get audioEffectAllCategories;
+
+  /// No description provided for @audioEffectRack.
+  ///
+  /// In en, this message translates to:
+  /// **'Active library effects'**
+  String get audioEffectRack;
+
+  /// No description provided for @audioEffectEnable.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable effect'**
+  String get audioEffectEnable;
+
+  /// No description provided for @audioEffectEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Enabled'**
+  String get audioEffectEnabled;
+
+  /// No description provided for @audioEffectParameters.
+  ///
+  /// In en, this message translates to:
+  /// **'Parameters'**
+  String get audioEffectParameters;
+
+  /// No description provided for @audioEffectResetParameters.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset parameters'**
+  String get audioEffectResetParameters;
+
+  /// No description provided for @audioEffectRackFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to 8 library effects can be active at once.'**
+  String get audioEffectRackFull;
+
+  /// No description provided for @audioEffectCatalogUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This playback runtime does not support library effects.'**
+  String get audioEffectCatalogUnavailable;
+
+  /// No description provided for @audioEffectCatalogLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the effect library.'**
+  String get audioEffectCatalogLoadFailed;
+
   /// No description provided for @audioEffectsSubtitle.
   ///
   /// In en, this message translates to:

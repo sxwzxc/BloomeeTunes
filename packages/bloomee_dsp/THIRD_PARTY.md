@@ -1,3 +1,21 @@
+# DaisySP and Airwindows
+
+- `native/catalog/vendor/daisysp` is the MIT `Source/` directory from
+  Electrosmith DaisySP, revision `2c72eaf9eac5fc0dca1919d65d606da907832618`.
+  `DAISYSP-LICENSE.txt` contains the Electrosmith, Plaits, and Soundpipe notices.
+  The import makes the pitch shifter's random seed thread-local, initializes its
+  state, and drops a compiler-specific optimization annotation from the ladder
+  filter. The separate, unpopulated DaisySP-LGPL submodule is not bundled.
+- `native/catalog/vendor/airwindows` imports the 540 Linux VST DSP kernels and
+  27 distinct Mac AU-only kernels from Chris Johnson's Airwindows, revision
+  `6d87013e5091dbc907af7d62ab9451c0afb44b6e`. See `AIRWINDOWS-LICENSE.txt` and
+  the preserved notices in each source group. The equivalent Windows and Mac
+  versions are not duplicated. `host.hpp` is an independent stereo PCM host;
+  no VST SDK, Apple Audio Unit host code, or platform effect binaries are
+  linked. The unused double-precision buffer entry points are not built.
+- The app's effect metadata is generated from the compiled factories, with
+  categories and summaries from Airwindopedia and `what.txt`.
+
 # JamesDSP effect provenance
 
 The algorithm reference is `ThePBone/JamesDSPManager` at

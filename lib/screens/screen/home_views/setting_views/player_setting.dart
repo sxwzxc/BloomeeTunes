@@ -1,4 +1,3 @@
-import 'package:Bloomee/l10n/equalizer_labels.dart';
 // ignore_for_file: public_member_api_docs, sort_constructors_first
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
@@ -7,9 +6,7 @@ import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/setting_shared_widgets.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/setting_slider_tile.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/stem_expert_setting.dart';
-import 'package:Bloomee/screens/screen/player_views/equalizer_view.dart';
 import 'package:Bloomee/screens/screen/player_views/music_haptics_view.dart';
-import 'package:Bloomee/screens/screen/player_views/playback_audio_view.dart';
 import 'package:Bloomee/screens/screen/player_views/stem_benchmark_view.dart';
 import 'package:Bloomee/screens/screen/player_views/stem_queue_view.dart';
 import 'package:Bloomee/services/player/music_haptics.dart';
@@ -58,9 +55,7 @@ class PlayerSettings extends StatelessWidget {
         buildWhen: (prev, curr) =>
             prev.crossfadeDuration != curr.crossfadeDuration ||
             prev.musicHapticsEnabled != curr.musicHapticsEnabled ||
-            prev.musicHapticsConfig != curr.musicHapticsConfig ||
-            prev.eqEnabled != curr.eqEnabled ||
-            prev.eqPreset != curr.eqPreset,
+            prev.musicHapticsConfig != curr.musicHapticsConfig,
         builder: (context, state) {
           return ListView(
             physics: const BouncingScrollPhysics(),
@@ -118,23 +113,6 @@ class PlayerSettings extends StatelessWidget {
                         );
                       },
                     ),
-                  const SettingDivider(),
-                  SettingNavTile(
-                    icon: Icons.equalizer_rounded,
-                    title: l10n.playerSettingEqualizer,
-                    subtitle: state.eqEnabled
-                        ? l10n.playerSettingEqualizerActivePreset(
-                            equalizerPresetLabel(l10n, state.eqPreset))
-                        : l10n.playerSettingEqualizerSubtitle,
-                    badge: state.eqEnabled
-                        ? l10n.playerSettingEqualizerActive
-                        : null,
-                    roundBottom: true,
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const EqualizerView()),
-                    ),
-                  ),
                 ],
               ),
 
@@ -193,10 +171,6 @@ class PlayerSettings extends StatelessWidget {
                   ),
                 ]),
               ],
-              const SizedBox(height: 20),
-              PlaybackAudioSettingsSection(
-                player: context.read<BloomeePlayerCubit>().bloomeePlayer,
-              ),
               const SizedBox(height: 40),
             ],
           );

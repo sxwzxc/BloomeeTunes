@@ -151,6 +151,23 @@ pub unsafe extern "C" fn bloomee_dsp_configure_v4(
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn bloomee_dsp_configure_catalog(
+    dsp: *mut StereoDsp,
+    settings: *const c_char,
+) -> i32 {
+    let Some(dsp) = dsp.as_mut() else { return -1 };
+    let text = if settings.is_null() {
+        ""
+    } else {
+        let Ok(text) = CStr::from_ptr(settings).to_str() else {
+            return -1;
+        };
+        text
+    };
+    dsp.configure_catalog(text).map_or(-1, |()| 0)
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn bloomee_dsp_process(
     dsp: *mut StereoDsp,
     pcm: *mut f32,

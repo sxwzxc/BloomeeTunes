@@ -128,6 +128,7 @@ class _PlaybackAudioSettingsSectionState
             ? PlaybackAudioSettings.defaults
             : settings.copyWith(speed: 1))
         .copyWith(
+      catalog: settings.catalog,
       preGainDb: preGainAvailable ? 0 : settings.preGainDb,
       floatProcessing: !floatProcessingAvailable && settings.floatProcessing,
       oversampling:

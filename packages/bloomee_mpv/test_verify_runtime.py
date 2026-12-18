@@ -26,6 +26,17 @@ PHONON_SYMBOLS = b'iplHRTFCreate\0iplBinauralEffectApply\0'
 
 
 class RuntimeMarkerTest(unittest.TestCase):
+    def test_catalog_advertisement_requires_the_option_and_both_libraries(self):
+        partial = STEAM_MARKERS.replace(b'-viper3-steam', b'-viper3-catalog1-steam')
+        with self.assertRaisesRegex(SystemExit, 'incomplete native effect catalog'):
+            verify_runtime.verify(partial, 'partial catalog', require_expanded=True)
+        complete = partial + b'catalog\0airwindows.purestconsole4\0daisysp.autowah\0'
+        self.assertTrue(verify_runtime.verify(complete, 'catalog with Steam Audio',
+                                             require_expanded=True, require_steam_audio=True))
+        self.assertTrue(verify_runtime.verify(
+            partial + b'catalog\0', 'external DSP library', require_expanded=True,
+            catalog_library=b'airwindows.purestconsole4\0daisysp.autowah\0'))
+
     def test_packaging_requires_viper_oversampling_support(self):
         v2 = DSP_MARKERS.replace(b'-bloomee-dsp4\0', b'-bloomee-dsp4-viper2\0')
         verify_runtime.verify(v2, 'older runtime')

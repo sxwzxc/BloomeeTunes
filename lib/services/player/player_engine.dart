@@ -205,7 +205,9 @@ class PlayerEngine {
   bool get expandedViperAvailable =>
       _dspSupport.index >= PlaybackDspSupport.expanded.index;
   bool get _supportsOversampling =>
-      _dspSupport == PlaybackDspSupport.oversampling;
+      _dspSupport.index >= PlaybackDspSupport.oversampling.index;
+  bool get catalogEffectsAvailable =>
+      _iosPlayback == null && _dspSupport == PlaybackDspSupport.catalog;
   bool get oversamplingAvailable =>
       _iosPlayback == null && _supportsOversampling;
   bool get preGainAvailable => _iosPlayback == null && _nativePreGainAvailable;
@@ -1590,6 +1592,7 @@ class PlayerEngine {
         expandedViper: expandedViperAvailable,
         preGainAvailable: _nativePreGainAvailable,
         oversamplingAvailable: _supportsOversampling,
+        catalogAvailable: _dspSupport == PlaybackDspSupport.catalog,
         steamAudioAvailable: _nativeSteamAudioAvailable == true,
         steamAudioPreview: preview,
         liveSteamAudioPreview: livePreview,

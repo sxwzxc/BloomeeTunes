@@ -12,6 +12,57 @@ class AppLocalizationsZh extends AppLocalizations {
   String get audioEffectsTitle => '播放音效';
 
   @override
+  String get audioSettingsTitle => '音效设置';
+
+  @override
+  String get audioBuiltInEffects => '内置音效';
+
+  @override
+  String get audioEffectLibraries => '音效库';
+
+  @override
+  String get audioDaisyEffects => 'DaisySP 音效';
+
+  @override
+  String get audioAirwindowsEffects => 'Airwindows 音效';
+
+  @override
+  String get audioEffectSearch => '搜索音效';
+
+  @override
+  String get audioEffectNoResults => '未找到匹配的音效';
+
+  @override
+  String get audioEffectCategory => '音效类别';
+
+  @override
+  String get audioEffectAllCategories => '全部类别';
+
+  @override
+  String get audioEffectRack => '已启用的扩展音效';
+
+  @override
+  String get audioEffectEnable => '启用音效';
+
+  @override
+  String get audioEffectEnabled => '已启用';
+
+  @override
+  String get audioEffectParameters => '效果参数';
+
+  @override
+  String get audioEffectResetParameters => '恢复默认参数';
+
+  @override
+  String get audioEffectRackFull => '最多同时启用 8 个扩展音效。';
+
+  @override
+  String get audioEffectCatalogUnavailable => '当前播放运行库不支持扩展音效。';
+
+  @override
+  String get audioEffectCatalogLoadFailed => '无法读取音效库。';
+
+  @override
   String get audioEffectsSubtitle => '播放倍速、混响和虚拟环绕。';
 
   @override

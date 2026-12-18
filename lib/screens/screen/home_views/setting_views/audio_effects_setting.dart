@@ -1,0 +1,511 @@
+import 'package:Bloomee/core/models/catalog_effect_settings.dart';
+import 'package:Bloomee/core/models/effect_catalog.dart';
+import 'package:Bloomee/core/models/playback_audio_settings.dart';
+import 'package:Bloomee/core/theme/app_theme.dart';
+import 'package:Bloomee/l10n/app_localizations.dart';
+import 'package:Bloomee/screens/screen/player_views/equalizer_view.dart';
+import 'package:Bloomee/screens/screen/player_views/playback_audio_view.dart';
+import 'package:Bloomee/services/bloomee_player.dart';
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+import 'setting_shared_widgets.dart';
+import 'setting_slider_tile.dart';
+
+class AudioEffectsSettings extends StatefulWidget {
+  final BloomeeMusicPlayer player;
+  final EffectLibrary? library;
+
+  const AudioEffectsSettings({super.key, required this.player, this.library});
+
+  @override
+  State<AudioEffectsSettings> createState() => _AudioEffectsSettingsState();
+}
+
+class _AudioEffectsSettingsState extends State<AudioEffectsSettings> {
+  final _search = TextEditingController();
+  final _scroll = ScrollController();
+  late var _catalog = CatalogEffect.load();
+  String? _category;
+  bool _saving = false;
+  bool _failed = false;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  Future<void> _apply(CatalogEffectRack rack) async {
+    if (_saving) return;
+    setState(() {
+      _saving = true;
+      _failed = false;
+    });
+    try {
+      final current = widget.player.engine.playbackAudioSettings;
+      await widget.player
+          .setPlaybackAudioSettings(current.copyWith(catalog: rack));
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  void _open(Widget page) => Navigator.of(context).push<void>(
+        MaterialPageRoute(builder: (_) => page),
+      );
+
+  void _edit(CatalogEffect effect) => _open(_EffectSettings(
+        player: widget.player,
+        effect: effect,
+      ));
+
+  void _refresh() {
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final engine = widget.player.engine;
+    final library = widget.library;
+    final chinese = Localizations.localeOf(context).languageCode == 'zh';
+    final query = _search.text.trim();
+    final browsing = library != null || query.isNotEmpty;
+    return _EffectsScaffold(
+      title: library == null
+          ? l10n.audioSettingsTitle
+          : _libraryTitle(l10n, library),
+      body: StreamBuilder<PlaybackAudioSettings>(
+        stream: engine.playbackAudioSettingsStream,
+        initialData: engine.playbackAudioSettings,
+        builder: (context, settings) => FutureBuilder<List<CatalogEffect>>(
+          future: _catalog,
+          builder: (context, snapshot) {
+            final rack = settings.requireData.catalog;
+            final effects = snapshot.data ?? const <CatalogEffect>[];
+            final all = effects.where(
+                (effect) => library == null || effect.library == library);
+            final matches = browsing
+                ? all
+                    .where((effect) =>
+                        (_category == null || effect.category == _category) &&
+                        effect.matches(query))
+                    .toList()
+                : const <CatalogEffect>[];
+            final categories = {
+              for (final effect in all)
+                effect.category: effect.categoryLabel(chinese)
+            };
+            final names = categories.keys.toList()
+              ..sort((a, b) => categories[a]!.compareTo(categories[b]!));
+            final equalizer = l10n.playerSettingEqualizer;
+            final builtIn = l10n.audioBuiltInEffects;
+            final showBuiltIn = library == null &&
+                _matchesEntry(query, [
+                  builtIn,
+                  'JamesDSP',
+                  'ViPER',
+                  'Steam Audio',
+                  l10n.audioReverb,
+                  l10n.audioSpeed,
+                  l10n.audioPreGain,
+                  l10n.audioFloatProcessing,
+                  l10n.audioOversampling,
+                  l10n.audioSteamAudio,
+                  l10n.audioSpatialGroup,
+                  l10n.audioStereoWidth,
+                  l10n.audioCrossfeed,
+                  l10n.audioDynamicBass,
+                  l10n.audioCompressor,
+                  l10n.viperLimiter,
+                  l10n.viperEcho,
+                  l10n.viperDistortion,
+                  l10n.viperImaging,
+                  l10n.viperDynamicEq,
+                ]);
+            final showEq =
+                library == null && _matchesEntry(query, [equalizer, 'EQ']);
+            final padding = settingsPagePadding(context);
+            return CustomScrollView(
+              controller: _scroll,
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              slivers: [
+                SliverPadding(
+                  padding: padding.copyWith(bottom: 0),
+                  sliver: SliverToBoxAdapter(
+                      child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _searchField(l10n),
+                      const SizedBox(height: 16),
+                      if (library != null && names.isNotEmpty) ...[
+                        SettingCard(children: [
+                          SettingDropdownTile<String>(
+                            icon: Icons.filter_list_rounded,
+                            title: l10n.audioEffectCategory,
+                            value: _category ?? '',
+                            items: [
+                              SettingDropdownItem(
+                                  value: '',
+                                  label: l10n.audioEffectAllCategories),
+                              for (final name in names)
+                                SettingDropdownItem(
+                                    value: name, label: categories[name]!),
+                            ],
+                            onChanged: (value) {
+                              _category = value == '' ? null : value;
+                              _refresh();
+                            },
+                          )
+                        ]),
+                        const SizedBox(height: 12),
+                      ],
+                      if (showBuiltIn || showEq || !browsing) ...[
+                        SettingSectionHeader(label: l10n.audioEffectLibraries),
+                        SettingCard(children: [
+                          if (showBuiltIn)
+                            SettingNavTile(
+                              icon: Icons.tune_rounded,
+                              title: builtIn,
+                              subtitle: 'JamesDSP / ViPER / Steam Audio',
+                              onTap: () =>
+                                  _open(_BuiltInEffects(player: widget.player)),
+                            ),
+                          if (showBuiltIn && showEq) const SettingDivider(),
+                          if (showEq)
+                            SettingNavTile(
+                              icon: Icons.equalizer_rounded,
+                              title: equalizer,
+                              subtitle: l10n.playerSettingEqualizerSubtitle,
+                              onTap: () => _open(const EqualizerView()),
+                            ),
+                          if (!browsing)
+                            for (final pack in EffectLibrary.values) ...[
+                              const SettingDivider(),
+                              SettingNavTile(
+                                icon: pack == EffectLibrary.daisysp
+                                    ? Icons.multiline_chart_rounded
+                                    : Icons.graphic_eq_rounded,
+                                title: _libraryTitle(l10n, pack),
+                                subtitle:
+                                    '${effects.where((effect) => effect.library == pack).length}',
+                                onTap: () => _open(AudioEffectsSettings(
+                                    player: widget.player, library: pack)),
+                              ),
+                            ],
+                        ]),
+                        const SizedBox(height: 16),
+                      ],
+                      if (_failed)
+                        SettingInfoText(
+                            text: l10n.audioApplyFailed,
+                            color: Theme.of(context).colorScheme.error),
+                      if (!browsing && rack.active.isNotEmpty)
+                        _activeEffects(l10n, rack, effects, chinese),
+                      if (snapshot.hasError)
+                        TextButton.icon(
+                          onPressed: () =>
+                              setState(() => _catalog = CatalogEffect.load()),
+                          icon: const Icon(Icons.refresh_rounded),
+                          label: Text(l10n.audioEffectCatalogLoadFailed),
+                        )
+                      else if (!snapshot.hasData && browsing)
+                        const LinearProgressIndicator()
+                      else if (browsing &&
+                          matches.isEmpty &&
+                          !showBuiltIn &&
+                          !showEq)
+                        SettingInfoText(text: l10n.audioEffectNoResults),
+                    ],
+                  )),
+                ),
+                SliverPadding(
+                  padding: padding.copyWith(top: 0),
+                  sliver: SliverList.builder(
+                    itemCount: matches.length,
+                    itemBuilder: (context, index) {
+                      final effect = matches[index];
+                      return ListTile(
+                        key: ValueKey(effect.id),
+                        leading: const SettingIconBox(
+                            icon: Icons.graphic_eq_rounded),
+                        title: Text(effect.displayName(chinese)),
+                        subtitle: Text(library == null
+                            ? '${effect.library.label} / ${effect.categoryLabel(chinese)}'
+                            : effect.categoryLabel(chinese)),
+                        trailing: rack[effect.id].enabled
+                            ? Icon(Icons.check_circle_outline_rounded,
+                                color: AppTheme.accentColor2,
+                                semanticLabel: l10n.audioEffectEnabled)
+                            : const Icon(Icons.chevron_right_rounded),
+                        onTap: () => _edit(effect),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _searchField(AppLocalizations l10n) => TextField(
+        key: const ValueKey('audio-effect-search'),
+        controller: _search,
+        textInputAction: TextInputAction.search,
+        onChanged: (_) => _refresh(),
+        decoration: InputDecoration(
+          labelText: l10n.audioEffectSearch,
+          prefixIcon: const Icon(Icons.search_rounded),
+          suffixIcon: _search.text.isEmpty
+              ? null
+              : IconButton(
+                  icon: const Icon(Icons.close_rounded),
+                  tooltip:
+                      MaterialLocalizations.of(context).deleteButtonTooltip,
+                  onPressed: () {
+                    _search.clear();
+                    _refresh();
+                  },
+                ),
+          filled: true,
+          fillColor: AppTheme.primaryColor2.withValues(alpha: .06),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+        ),
+      );
+
+  Widget _activeEffects(AppLocalizations l10n, CatalogEffectRack rack,
+      List<CatalogEffect> effects, bool chinese) {
+    final slots = rack.active.toList();
+    final byId = {for (final effect in effects) effect.id: effect};
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SettingSectionHeader(label: l10n.audioEffectRack),
+        for (var i = 0; i < slots.length; i++) ...[
+          if (i != 0) const SettingDivider(),
+          ListTile(
+            key: ValueKey('active-${slots[i].id}'),
+            leading: const SettingIconBox(icon: Icons.graphic_eq_rounded),
+            title: Text(byId[slots[i].id]?.displayName(chinese) ?? slots[i].id),
+            subtitle: Text(byId[slots[i].id]?.library.label ?? ''),
+            onTap: byId[slots[i].id] == null
+                ? null
+                : () => _edit(byId[slots[i].id]!),
+            trailing: PopupMenuButton<int>(
+              enabled: !_saving,
+              icon: const Icon(Icons.more_vert_rounded),
+              itemBuilder: (context) => [
+                if (i > 0)
+                  PopupMenuItem(value: -1, child: Text(l10n.stemQueueMoveUp)),
+                if (i < slots.length - 1)
+                  PopupMenuItem(value: 1, child: Text(l10n.stemQueueMoveDown)),
+                PopupMenuItem(value: 0, child: Text(l10n.audioOff)),
+              ],
+              onSelected: (action) {
+                final id = slots[i].id;
+                final current =
+                    widget.player.engine.playbackAudioSettings.catalog;
+                _apply(action == 0
+                    ? current.update(id, enabled: false)
+                    : current.move(id, action));
+              },
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+bool _matchesEntry(String query, List<String> labels) => labels.any((label) =>
+    CatalogEffect.normalize(label).contains(CatalogEffect.normalize(query)));
+
+String _libraryTitle(AppLocalizations l10n, EffectLibrary library) =>
+    switch (library) {
+      EffectLibrary.daisysp => l10n.audioDaisyEffects,
+      EffectLibrary.airwindows => l10n.audioAirwindowsEffects,
+    };
+
+class _EffectSettings extends StatefulWidget {
+  final BloomeeMusicPlayer player;
+  final CatalogEffect effect;
+  const _EffectSettings({required this.player, required this.effect});
+
+  @override
+  State<_EffectSettings> createState() => _EffectSettingsState();
+}
+
+class _EffectSettingsState extends State<_EffectSettings> {
+  bool _saving = false;
+  bool _failed = false;
+
+  Future<void> _save({bool? enabled, List<double>? values}) async {
+    if (_saving) return;
+    setState(() {
+      _saving = true;
+      _failed = false;
+    });
+    try {
+      final settings = widget.player.engine.playbackAudioSettings;
+      await widget.player.setPlaybackAudioSettings(settings.copyWith(
+          catalog: settings.catalog
+              .update(widget.effect.id, enabled: enabled, values: values)));
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final chinese = Localizations.localeOf(context).languageCode == 'zh';
+    final effect = widget.effect;
+    final engine = widget.player.engine;
+    final percent = NumberFormat.percentPattern(l10n.localeName);
+    return StreamBuilder<PlaybackAudioSettings>(
+      stream: engine.playbackAudioSettingsStream,
+      initialData: engine.playbackAudioSettings,
+      builder: (context, snapshot) => StreamBuilder<bool>(
+        stream: engine.audioEffectsAvailableStream,
+        initialData: engine.audioEffectsAvailable,
+        builder: (context, _) {
+          final rack = snapshot.requireData.catalog;
+          final slot = rack[effect.id];
+          final available = engine.catalogEffectsAvailable;
+          final full = !slot.enabled &&
+              rack.active.length >= CatalogEffectRack.maxEnabled;
+          final parameters = effect.parameters;
+          final values = slot.values.length == parameters.length
+              ? slot.values
+              : [for (final param in parameters) param.initial];
+          return _EffectsScaffold(
+            title: effect.displayName(chinese),
+            actions: [
+              IconButton(
+                tooltip: l10n.audioEffectResetParameters,
+                icon: const Icon(Icons.restart_alt_rounded),
+                onPressed: _saving || slot.values.isEmpty
+                    ? null
+                    : () => _save(values: const []),
+              )
+            ],
+            body: ListView(
+              padding: settingsPagePadding(context),
+              children: [
+                SettingSectionHeader(
+                    label:
+                        '${effect.library.label} / ${effect.categoryLabel(chinese)}'),
+                SettingCard(children: [
+                  SettingToggleTile(
+                    key: const ValueKey('audio-effect-enable'),
+                    icon: Icons.graphic_eq_rounded,
+                    title: l10n.audioEffectEnable,
+                    value: slot.enabled,
+                    optimistic: false,
+                    onChanged:
+                        _saving || (!slot.enabled && (!available || full))
+                            ? null
+                            : (value) => _save(enabled: value),
+                  ),
+                  if (!available)
+                    SettingInfoText(
+                        text: engine.audioEffectsAvailable
+                            ? l10n.audioEffectCatalogUnavailable
+                            : l10n.audioEffectsUnavailable),
+                  if (full) SettingInfoText(text: l10n.audioEffectRackFull),
+                ]),
+                if (effect.summary.isNotEmpty)
+                  SettingInfoText(text: effect.summary),
+                if (_failed)
+                  Semantics(
+                      liveRegion: true,
+                      child: SettingInfoText(
+                          text: l10n.audioApplyFailed,
+                          color: Theme.of(context).colorScheme.error)),
+                if (parameters.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  SettingSectionHeader(label: l10n.audioEffectParameters),
+                  SettingCard(children: [
+                    for (var i = 0; i < parameters.length; i++) ...[
+                      if (i != 0) const SettingDivider(),
+                      SettingSliderTile(
+                        key: ValueKey('effect-parameter-$i'),
+                        title: parameters[i].label,
+                        value: values[i],
+                        min: 0,
+                        max: 1,
+                        divisions: 100,
+                        format: percent.format,
+                        onChanged: _saving
+                            ? null
+                            : (value) {
+                                final edited = values.toList()..[i] = value;
+                                _save(values: edited);
+                              },
+                      ),
+                    ],
+                  ]),
+                ],
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _BuiltInEffects extends StatelessWidget {
+  final BloomeeMusicPlayer player;
+  const _BuiltInEffects({required this.player});
+
+  @override
+  Widget build(BuildContext context) => _EffectsScaffold(
+        title: AppLocalizations.of(context)!.audioBuiltInEffects,
+        body: ListView(padding: settingsPagePadding(context), children: [
+          PlaybackAudioSettingsSection(player: player),
+        ]),
+      );
+}
+
+class _EffectsScaffold extends StatelessWidget {
+  final String title;
+  final Widget body;
+  final List<Widget> actions;
+  const _EffectsScaffold(
+      {required this.title, required this.body, this.actions = const []});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: AppTheme.themeColor,
+        appBar: AppBar(
+          backgroundColor: AppTheme.themeColor,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          leadingWidth: 64,
+          leading: const Padding(
+              padding: EdgeInsets.only(left: 12), child: BackButton()),
+          title: Text(title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTheme.secondoryTextStyleMedium.copyWith(
+                color: AppTheme.primaryColor1,
+                fontSize: 22,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0,
+              )),
+          actions: actions,
+        ),
+        body: SafeArea(top: false, child: body),
+      );
+}

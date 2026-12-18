@@ -56,6 +56,9 @@ int32_t bloomee_dsp_configure_v3(BloomeeDsp *dsp, const BloomeeDspSettingsV3 *se
  * A NULL or empty string leaves all ViPER stages off. See the crate's README. */
 int32_t bloomee_dsp_configure_v4(BloomeeDsp *dsp, const BloomeeDspSettingsV3 *settings,
                                const char *viper);
+/* Ordered catalog stages: library.id=value/value;library.id=. An empty value
+ * list selects the upstream defaults. Invalid input leaves the rack unchanged. */
+int32_t bloomee_dsp_configure_catalog(BloomeeDsp *dsp, const char *settings);
 /* Interleaved finite float PCM: L,R,L,R,... in [-1, 1]. No allocation.
  * 'frames' counts stereo frames, not floats. The buffer is modified in place. */
 int32_t bloomee_dsp_process(BloomeeDsp *dsp, float *pcm, size_t frames);

@@ -35,8 +35,8 @@ fi
 patch="$here/mpv-v$version.patch"
 # Existing build directories can already contain the same patch with the old marker.
 case "$(cat "$source_dir/MPV_VERSION")" in
-  "$version-bloomee-dsp4"|"$version-bloomee-dsp4-viper2")
-    printf '%s\n' "$version-bloomee-dsp4-viper3" > "$source_dir/MPV_VERSION" ;;
+  "$version-bloomee-dsp4"|"$version-bloomee-dsp4-viper2"|"$version-bloomee-dsp4-viper3")
+    printf '%s\n' "$version-bloomee-dsp4-viper3-catalog1" > "$source_dir/MPV_VERSION" ;;
 esac
 if ! git -C "$source_dir" apply --reverse --check "$patch" 2>/dev/null; then
   git -C "$source_dir" apply "$patch"

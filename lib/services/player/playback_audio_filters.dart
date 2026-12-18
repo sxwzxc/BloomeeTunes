@@ -1,10 +1,10 @@
 import 'package:Bloomee/core/models/playback_audio_settings.dart';
 import 'package:Bloomee/core/models/steam_audio_settings.dart';
 
-enum PlaybackDspSupport { none, original, expanded, oversampling }
+enum PlaybackDspSupport { none, original, expanded, oversampling, catalog }
 
-final _dspMarker =
-    RegExp(r'-bloomee-dsp4(?:-viper([23]))?(?:-steam-audio1)?(?:$|\s)');
+final _dspMarker = RegExp(
+    r'-bloomee-dsp4(?:-viper([23]))?(-catalog1)?(?:-steam-audio1)?(?:$|\s)');
 
 const steamAudioFilterName = 'bloomee-steam-audio';
 const steamAudioPreviewLabel = 'bloomee-steam-preview';
@@ -12,6 +12,9 @@ const steamAudioPreviewLabel = 'bloomee-steam-preview';
 PlaybackDspSupport detectPlaybackDspSupport(String version) {
   final marker = _dspMarker.firstMatch(version);
   if (marker == null) return PlaybackDspSupport.none;
+  if (marker.group(1) == '3' && marker.group(2) != null) {
+    return PlaybackDspSupport.catalog;
+  }
   return switch (marker.group(1)) {
     '3' => PlaybackDspSupport.oversampling,
     '2' => PlaybackDspSupport.expanded,
@@ -26,6 +29,7 @@ String buildPlaybackAudioFilter(
   bool expandedViper = true,
   bool preGainAvailable = true,
   bool oversamplingAvailable = true,
+  bool catalogAvailable = false,
   bool steamAudioAvailable = false,
   SteamAudioPoint? steamAudioPreview,
   bool liveSteamAudioPreview = false,
@@ -64,12 +68,14 @@ String buildPlaybackAudioFilter(
   final bass = settings.dynamicBass ? settings.bassGainDb : 0;
   final compression = settings.compressor ? settings.compressionAmount : 0;
   final viper = settings.viper.toNative(expanded: expandedViper);
+  final catalog = catalogAvailable ? settings.catalog.toNative() : '';
   final renderDsp = dspAvailable &&
       (mix != 0 ||
           spatial ||
           bass != 0 ||
           compression != 0 ||
-          viper.isNotEmpty);
+          viper.isNotEmpty ||
+          catalog.isNotEmpty);
   // mpv gives tempo control to an explicit user filter before falling back
   // to its automatic post-filter. Keep motion at a fixed audible rate.
   if (renderDsp || renderSteam) filters.add('scaletempo2');
@@ -87,7 +93,8 @@ String buildPlaybackAudioFilter(
         'width=$width:crossfeed=$crossfeed:'
         'bassdb=$bass:compress=$compression:'
         'response=${compression == 0 ? 220 : settings.compressionTimeMs}'
-        '${options.isEmpty ? '' : ':viper=%${options.length}%$options'}');
+        '${options.isEmpty ? '' : ':viper=%${options.length}%$options'}'
+        '${catalog.isEmpty ? '' : ':catalog=%${catalog.length}%$catalog'}');
   }
   if (renderSteam) {
     final points = steam.activePoints

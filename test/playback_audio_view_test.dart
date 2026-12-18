@@ -1,10 +1,13 @@
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
 import 'package:Bloomee/core/models/playback_audio_settings.dart';
+import 'package:Bloomee/core/models/effect_catalog.dart';
 import 'package:Bloomee/core/models/steam_audio_settings.dart';
 import 'package:Bloomee/core/models/viper_audio_settings.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
+import 'package:Bloomee/screens/screen/home_views/setting_view.dart';
+import 'package:Bloomee/screens/screen/home_views/setting_views/audio_effects_setting.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/custom_switch.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/player_setting.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/setting_shared_widgets.dart';
@@ -34,6 +37,8 @@ class _Engine extends TestPlayerEngine {
   bool floatProcessingAvailable = true;
   @override
   bool oversamplingAvailable = true;
+  @override
+  bool catalogEffectsAvailable = true;
   @override
   SteamAudioAvailability get steamAudioAvailability => steamAvailability.value;
   @override
@@ -90,6 +95,75 @@ class _Settings extends Cubit<SettingsState> implements SettingsCubit {
 }
 
 void main() {
+  for (final size in [
+    const Size(375, 667),
+    const Size(740, 400),
+    const Size(1280, 800)
+  ]) {
+    testWidgets('library effects can be searched, enabled, and edited at $size',
+        (tester) async {
+      final player = _Player();
+      addTearDown(player.closeStreams);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      addTearDown(tester.view.reset);
+      await tester.runAsync(CatalogEffect.load);
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme().defaultThemeData,
+        locale: const Locale('zh'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+              textScaler: const TextScaler.linear(1.8),
+              disableAnimations: true),
+          child: child!,
+        ),
+        home: AudioEffectsSettings(player: player),
+      ));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
+      final l10n = await AppLocalizations.delegate.load(const Locale('zh'));
+      expect(find.text(l10n.audioDaisyEffects), findsOneWidget);
+      expect(find.text(l10n.audioAirwindowsEffects), findsOneWidget);
+      final search = find.byKey(const ValueKey('audio-effect-search'));
+      await tester.enterText(search, 'DaisySP 自动哇音');
+      await tester.pumpAndSettle();
+      final result = find.byKey(const ValueKey('daisysp.autowah'));
+      expect(result, findsOneWidget);
+      await tester.ensureVisible(result);
+      await tester.tap(result);
+      await tester.pumpAndSettle();
+      final toggle = find.descendant(
+        of: find.byKey(const ValueKey('audio-effect-enable')),
+        matching: find.byType(BloomeeSwitch),
+      );
+      await tester.ensureVisible(toggle);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(
+          player
+              .engine.playbackAudioSettings.catalog['daisysp.autowah'].enabled,
+          isTrue);
+
+      final slider = find.descendant(
+          of: find.byKey(const ValueKey('effect-parameter-0')),
+          matching: find.byType(Slider));
+      await tester.ensureVisible(slider);
+      await tester.pumpAndSettle();
+      final track = tester.getRect(slider);
+      await tester
+          .tapAt(Offset(track.left + track.width * .8, track.center.dy));
+      await tester.pumpAndSettle();
+      expect(
+          player.engine.playbackAudioSettings.catalog['daisysp.autowah'].values
+              .first,
+          greaterThan(.65));
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
   testWidgets('Steam Audio controls stay visible without native support',
       (tester) async {
     final player = _Player();
@@ -308,13 +382,16 @@ void main() {
             ),
             child: child!,
           ),
-          home: const PlayerSettings(),
+          home: const SettingsView(),
         ),
       ));
       await tester.pumpAndSettle();
-      expect(find.byType(PlayerSettings), findsOneWidget);
-      final scrollable = find.byType(Scrollable).first;
       final l10n = await AppLocalizations.delegate.load(const Locale('zh'));
+      await tester.tap(find.text(l10n.settingsPlayer));
+      await tester.pumpAndSettle();
+      expect(find.byType(PlayerSettings), findsOneWidget);
+      expect(find.byType(PlaybackAudioSettingsSection), findsNothing);
+      expect(find.text(l10n.playerSettingEqualizer), findsNothing);
       final crossfade = find.descendant(
         of: find.widgetWithText(SettingSliderTile, l10n.playerSettingCrossfade),
         matching: find.byType(Slider),
@@ -325,9 +402,16 @@ void main() {
       await tester.pumpAndSettle();
       expect(settingsCubit.state.crossfadeDuration, 6);
       expect(player.crossfade, const Duration(seconds: 6));
-      await tester.scrollUntilVisible(
-          find.byType(PlaybackAudioSettingsSection), 80,
-          scrollable: scrollable);
+      await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text(l10n.audioSettingsTitle));
+      await tester.tap(find.text(l10n.audioSettingsTitle));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text(l10n.audioBuiltInEffects));
+      await tester.tap(find.text(l10n.audioBuiltInEffects));
+      await tester.pumpAndSettle();
+      expect(find.byType(PlaybackAudioSettingsSection), findsOneWidget);
+      final scrollable = find.byType(Scrollable).first;
       expect(find.byType(BottomSheet), findsNothing);
 
       Future<void> reveal(Finder finder) async {

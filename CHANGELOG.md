@@ -1,3 +1,12 @@
+## [5.0.0] - 2026-12-18
+
+### Added
+- **DaisySP and Airwindows effects**: Browse 24 DaisySP and 567 Airwindows processors in builds with the new playback runtime. The effects process the player's own audio and do not require system plugins.
+- **Effect chain**: Enable and reorder up to eight library effects. Adjust and save their parameters independently, even when an effect is turned off.
+
+### Changed
+- **Audio Effects settings**: Effects and the equalizer now live in a separate Settings page. Browse DaisySP and Airwindows by category or search both libraries from the same page. Existing audio settings are kept.
+
 ## [4.3.0] - 2026-12-18
 
 ### Added

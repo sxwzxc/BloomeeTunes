@@ -73,6 +73,7 @@ if [[ -n "$steam_dll" ]]; then
 fi
 cp -- "$source_dir/LICENSE.GPL" "$runtime/mpv-LICENSE.GPL"
 cp -- "$dsp/THIRD_PARTY.md" "$runtime/bloomee-dsp-THIRD_PARTY.md"
+cp -- "$dsp/native/catalog/vendor/"{AIRWINDOWS,DAISYSP}-LICENSE.txt "$runtime/"
 {
   cat "$source_dir/MPV_VERSION"
   rustc -V

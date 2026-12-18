@@ -119,7 +119,7 @@ def write_fixture(path, pcm):
         output.writeframes(pcm.tobytes())
 
 
-def direct_dsp(library, dry, *, viper=VIPER, active=True):
+def direct_dsp(library, dry, *, viper=VIPER, active=True, catalog=None):
     lib = c.CDLL(str(library))
     create = bind(lib, 'bloomee_dsp_create', c.c_void_p, c.c_uint32)
     configure = bind(lib, 'bloomee_dsp_configure_v4', c.c_int32, c.c_void_p,
@@ -140,6 +140,9 @@ def direct_dsp(library, dry, *, viper=VIPER, active=True):
                                      0.5, 0, 0)
         assert configure(handle, c.byref(settings), viper.encode('ascii')) == 0
         assert reset(handle) == 0
+        if catalog is not None:
+            rack = bind(lib, 'bloomee_dsp_configure_catalog', c.c_int32, c.c_void_p, c.c_char_p)
+            assert rack(handle, catalog.encode('ascii')) == 0
         samples = (c.c_float * len(dry)).from_buffer_copy(dry)
         assert process(handle, samples, len(samples) // 2) == 0
         return samples
@@ -192,6 +195,17 @@ def verify(runtime):
         assert max(abs(a - b) for a, b in zip(bandlimited, expected)) < 1e-6
         assert max(abs(a - b) for a, b in zip(baseline, expected)) > 1e-3
         print('4x tube/analog PCM matches the independent Rust processor.')
+
+        dsp_library = runtime / 'bloomee_dsp.dll'
+        if hasattr(c.CDLL(str(dsp_library)), 'bloomee_dsp_configure_catalog'):
+            rack = 'airwindows.bitshiftgain=0.46875;daisysp.delayline=0/0/1'
+            options = f'bloomee-dsp=catalog=%{len(rack)}%{rack}'
+            effects = mpv.render(impulse, work / 'catalog.raw', af=options)
+            expected = direct_dsp(dsp_library, dry, viper='', active=False, catalog=rack)
+            assert len(effects) == len(dry)
+            assert max(abs(a - b) for a, b in zip(effects, expected)) < 1e-6
+            assert effects[2400] == 0 and 0.05 < max(effects) < 0.5
+            print('An Airwindows + DaisySP rack matches the native PCM output.')
 
         eq_source = work / 'near-full-scale.wav'
         signal = array.array('h', (round(23593 * math.sin(math.tau * 1000 * (n // 2) / RATE))

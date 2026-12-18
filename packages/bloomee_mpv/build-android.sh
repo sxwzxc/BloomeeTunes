@@ -54,11 +54,16 @@ ln -s "$sdk" "$recipe/sdk/android-sdk-linux"
   done
 )
 
-CC="$ndk/${clang}21-clang" AR="$ndk/llvm-ar" RUSTFLAGS='-C panic=abort' \
+cxx="$ndk/${clang}21-clang++"
+static_cxx=$("$cxx" -print-file-name=libc++_static.a)
+cxx_abi=$("$cxx" -print-file-name=libc++abi.a)
+test -f "$static_cxx"
+test -f "$cxx_abi"
+CC="$ndk/${clang}21-clang" CXX="$cxx" AR="$ndk/llvm-ar" RUSTFLAGS='-C panic=abort' \
   cargo rustc --locked --release --lib --crate-type staticlib \
   --target "$target" --manifest-path "$here/../bloomee_dsp/Cargo.toml" --target-dir "$out/rust"
 python3 "$here/inject_legacy_filter.py" waf "$recipe/deps/mpv" \
-  "$out/rust/$target/release/libbloomee_dsp.a" "${steam_args[@]}"
+  "$out/rust/$target/release/libbloomee_dsp.a" --android-cxx "$static_cxx" "$cxx_abi" "${steam_args[@]}"
 (cd "$recipe" && bash build.sh --arch "$arch")
 library="$recipe/prefix/$abi/lib/libmpv.so"
 "$ndk/llvm-strip" --strip-all "$library"

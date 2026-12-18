@@ -1,0 +1,3404 @@
+{
+  "airwindows.acceleration": {
+    "name": "Acceleration",
+    "category": "Brightness",
+    "summary": "is an acceleration limiter that tames edge, leaves brightness.",
+    "source": "vst"
+  },
+  "airwindows.acceleration2": {
+    "name": "Acceleration2",
+    "category": "Brightness",
+    "summary": "is Acceleration, better! Updated for high sample rate and more extreme effect.",
+    "source": "vst"
+  },
+  "airwindows.adclip7": {
+    "name": "ADClip7",
+    "category": "Clipping",
+    "summary": "is the original Airwindows loudness maximizer/ peak control.",
+    "source": "vst"
+  },
+  "airwindows.adclip8": {
+    "name": "ADClip8",
+    "category": "Clipping",
+    "summary": "is a stacked-up Airwindows loudenator based on ClipOnly2.",
+    "source": "vst"
+  },
+  "airwindows.adclip9": {
+    "name": "ADClip9",
+    "category": "Clipping",
+    "summary": "is the ClipOnly3 version of a loudenator/biggenator.",
+    "source": "vst"
+  },
+  "airwindows.adt": {
+    "name": "ADT",
+    "category": "Ambience",
+    "summary": "is a double short delay tap with saturation.",
+    "source": "vst"
+  },
+  "airwindows.air": {
+    "name": "Air",
+    "category": "Brightness",
+    "summary": "is a different bright EQ from any other. Requires 44.1K.",
+    "source": "vst"
+  },
+  "airwindows.air2": {
+    "name": "Air2",
+    "category": "Brightness",
+    "summary": "is a different bright EQ with silk tone and high sample rate support.",
+    "source": "vst"
+  },
+  "airwindows.air3": {
+    "name": "Air3",
+    "category": "Brightness",
+    "summary": "creates a new form of air-band EQ based on Kalman filtering.",
+    "source": "vst"
+  },
+  "airwindows.air4": {
+    "name": "Air4",
+    "category": "Brightness",
+    "summary": "extends Air3 with controllable high frequency limiting.",
+    "source": "vst"
+  },
+  "airwindows.angleeq": {
+    "name": "AngleEQ",
+    "category": "Filter",
+    "summary": "is a strange and colorful EQ.",
+    "source": "vst"
+  },
+  "airwindows.anglefilter": {
+    "name": "AngleFilter",
+    "category": "Filter",
+    "summary": "is the synth-style extension of AngleEQ.",
+    "source": "vst"
+  },
+  "airwindows.apicolypse": {
+    "name": "Apicolypse",
+    "category": "Tone Color",
+    "summary": "is a re-release of my old API-style color adder, exacly as it was.",
+    "source": "vst"
+  },
+  "airwindows.aquickvoiceclip": {
+    "name": "AQuickVoiceClip",
+    "category": "Clipping",
+    "summary": "softens headset mic recordings that have been super hard clipped on capture.",
+    "source": "vst"
+  },
+  "airwindows.atmospherebuss": {
+    "name": "AtmosphereBuss",
+    "category": "Consoles",
+    "summary": "is Console5 processing with powerful new acoustic distance effects.",
+    "source": "vst"
+  },
+  "airwindows.atmospherechannel": {
+    "name": "AtmosphereChannel",
+    "category": "Consoles",
+    "summary": "is Console5 processing with powerful new acoustic distance effects.",
+    "source": "vst"
+  },
+  "airwindows.aura": {
+    "name": "Aura",
+    "category": "Effects",
+    "summary": "is a new kind of resonant lowpass EQ.",
+    "source": "vst"
+  },
+  "airwindows.autopan": {
+    "name": "AutoPan",
+    "category": "Stereo",
+    "summary": "is for getting some organic stereo movement into your mix.",
+    "source": "vst"
+  },
+  "airwindows.average": {
+    "name": "Average",
+    "category": "Filter",
+    "summary": "is a distinctive sort of lowpass filter.",
+    "source": "vst"
+  },
+  "airwindows.avermatrix": {
+    "name": "AverMatrix",
+    "category": "Filter",
+    "summary": "turns averaging into a full-featured EQ.",
+    "source": "vst"
+  },
+  "airwindows.balanced": {
+    "name": "Balanced",
+    "category": "Utility",
+    "summary": "lets you run an XLR input into a stereo input, sum it to mono, and use it.",
+    "source": "vst"
+  },
+  "airwindows.bassamp": {
+    "name": "BassAmp",
+    "category": "Amp Sims",
+    "summary": "is an old plugin with new tweaks, that gives some bass guitar tones.",
+    "source": "vst"
+  },
+  "airwindows.bassdrive": {
+    "name": "BassDrive",
+    "category": "Amp Sims",
+    "summary": "is an old secret weapon, like a kind of bass amp.",
+    "source": "vst"
+  },
+  "airwindows.basskit": {
+    "name": "BassKit",
+    "category": "Bass",
+    "summary": "is centered bass reinforcement with subs fill. Clean and controllable.",
+    "source": "vst"
+  },
+  "airwindows.baxandall": {
+    "name": "Baxandall",
+    "category": "Filter",
+    "summary": "is a killer general-purpose EQ.",
+    "source": "vst"
+  },
+  "airwindows.baxandall2": {
+    "name": "Baxandall2",
+    "category": "Filter",
+    "summary": "is Baxandall, extended and made more powerful.",
+    "source": "vst"
+  },
+  "airwindows.baxandall3": {
+    "name": "Baxandall3",
+    "category": "Filter",
+    "summary": "is for new tone colors.",
+    "source": "vst"
+  },
+  "airwindows.beam": {
+    "name": "Beam",
+    "category": "Dithers",
+    "summary": "is a wordlength reducer that tries to heighten sonority.",
+    "source": "vst"
+  },
+  "airwindows.bezeq": {
+    "name": "BezEQ",
+    "category": "Filter",
+    "summary": "is a strange, alien three-band shelving EQ.",
+    "source": "vst"
+  },
+  "airwindows.bezeq2": {
+    "name": "BezEQ2",
+    "category": "Filter",
+    "summary": "is a unique, subtle three-band shelving EQ.",
+    "source": "vst"
+  },
+  "airwindows.bezeq3": {
+    "name": "BezEQ3",
+    "category": "Filter",
+    "summary": "refines the concept into four vivid, unified bands.",
+    "source": "vst"
+  },
+  "airwindows.bezeq4": {
+    "name": "BezEQ4",
+    "category": "Filter",
+    "summary": "is the EQ out of ConsoleX3 as standalone.",
+    "source": "vst"
+  },
+  "airwindows.bezicomp": {
+    "name": "BeziComp",
+    "category": "Dynamics",
+    "summary": "is a radical compressor that eliminates aliasing!",
+    "source": "vst"
+  },
+  "airwindows.bigamp": {
+    "name": "BigAmp",
+    "category": "Amp Sims",
+    "summary": "is a very flexible amplike thing with a taste for the bizarre.",
+    "source": "vst"
+  },
+  "airwindows.biquad": {
+    "name": "Biquad",
+    "category": "Biquads",
+    "summary": "is the Airwindows implementation of a biquad filter.",
+    "source": "vst"
+  },
+  "airwindows.biquad2": {
+    "name": "Biquad2",
+    "category": "Biquads",
+    "summary": "is the Airwindows biquad filter that's more sweepable and synthy.",
+    "source": "vst"
+  },
+  "airwindows.biquaddouble": {
+    "name": "BiquadDouble",
+    "category": "Biquads",
+    "summary": "is a handy Airwindows cascaded biquad filter: steeper roll-off before resonance.",
+    "source": "vst"
+  },
+  "airwindows.biquadhilo": {
+    "name": "BiquadHiLo",
+    "category": "Biquads",
+    "summary": "is the highpass and lowpass filter in ConsoleX.",
+    "source": "vst"
+  },
+  "airwindows.biquadnonlin": {
+    "name": "BiquadNonLin",
+    "category": "Biquads",
+    "summary": "is Capacitor2, but for biquad filtering.",
+    "source": "vst"
+  },
+  "airwindows.biquadonehalf": {
+    "name": "BiquadOneHalf",
+    "category": "Biquads",
+    "summary": "is an interleaved biquad filter like Biquad.",
+    "source": "vst"
+  },
+  "airwindows.biquadplus": {
+    "name": "BiquadPlus",
+    "category": "Biquads",
+    "summary": "is Biquad plus zipper noise suppression! For twiddling the controls.",
+    "source": "vst"
+  },
+  "airwindows.biquadstack": {
+    "name": "BiquadStack",
+    "category": "Biquads",
+    "summary": "is a way of making a parametric EQ out of stacked biquad filters.",
+    "source": "vst"
+  },
+  "airwindows.biquadtriple": {
+    "name": "BiquadTriple",
+    "category": "Biquads",
+    "summary": "is a handy Airwindows cascaded biquad filter: steeper roll-off before resonance.",
+    "source": "vst"
+  },
+  "airwindows.bitdualpan": {
+    "name": "BitDualPan",
+    "category": "Utility",
+    "summary": "is dual pan that's almost BitShiftGain.",
+    "source": "vst"
+  },
+  "airwindows.bite": {
+    "name": "Bite",
+    "category": "Lo-Fi",
+    "summary": "is an unusual edge-maker.",
+    "source": "vst"
+  },
+  "airwindows.bitglitter": {
+    "name": "BitGlitter",
+    "category": "Lo-Fi",
+    "summary": "is an old-sampler style digital lo-fi plugin.",
+    "source": "vst"
+  },
+  "airwindows.bitshiftgain": {
+    "name": "BitShiftGain",
+    "category": "Utility",
+    "summary": "is the \u2018One Weird Trick\u2019 perfect boost/pad, but in 6db increments ONLY.",
+    "source": "vst"
+  },
+  "airwindows.bitshiftpan": {
+    "name": "BitShiftPan",
+    "category": "Utility",
+    "summary": "gives you a gain and a pan control that are ONLY done using bit shifts.",
+    "source": "vst"
+  },
+  "airwindows.blockparty": {
+    "name": "BlockParty",
+    "category": "Dynamics",
+    "summary": "is like a moderately saturated analog limiter.",
+    "source": "vst"
+  },
+  "airwindows.brassrider": {
+    "name": "BrassRider",
+    "category": "Dynamics",
+    "summary": "is One Weird Trick for drum overheads in metal!",
+    "source": "vst"
+  },
+  "airwindows.brightambience": {
+    "name": "BrightAmbience",
+    "category": "Ambience",
+    "summary": "is a plugin for very bright gated reverbs.",
+    "source": "vst"
+  },
+  "airwindows.brightambience2": {
+    "name": "BrightAmbience2",
+    "category": "Ambience",
+    "summary": "is more BrightAmbience with better tone and more slapbacky effects.",
+    "source": "vst"
+  },
+  "airwindows.brightambience3": {
+    "name": "BrightAmbience3",
+    "category": "Ambience",
+    "summary": "adds undersampling for high sample rates, and better feedback.",
+    "source": "vst"
+  },
+  "airwindows.buildatpdf": {
+    "name": "BuildATPDF",
+    "category": "Dithers",
+    "summary": "is a dither-making toolkit.",
+    "source": "vst"
+  },
+  "airwindows.busscolors4": {
+    "name": "BussColors4",
+    "category": "Tone Color",
+    "summary": "is the Airwindows console emulations, now working up to 192K correctly.",
+    "source": "vst"
+  },
+  "airwindows.buttercomp": {
+    "name": "ButterComp",
+    "category": "Dynamics",
+    "summary": "is my softest, smoothest compressor.",
+    "source": "vst"
+  },
+  "airwindows.buttercomp2": {
+    "name": "ButterComp2",
+    "category": "Dynamics",
+    "summary": "is improved ButterComp with an output control and sound upgrades.",
+    "source": "vst"
+  },
+  "airwindows.c5rawbuss": {
+    "name": "C5RawBuss",
+    "category": "Consoles",
+    "summary": "is the original Console5 algorithm, with optional very gentle DC suppression.",
+    "source": "vst"
+  },
+  "airwindows.c5rawchannel": {
+    "name": "C5RawChannel",
+    "category": "Consoles",
+    "summary": "is the original Console5 algorithm, with optional very gentle DC suppression.",
+    "source": "vst"
+  },
+  "airwindows.cabs": {
+    "name": "Cabs",
+    "category": "Amp Sims",
+    "summary": "is an Airwindows guitar speaker cabinet simulator.",
+    "source": "vst"
+  },
+  "airwindows.cabs2": {
+    "name": "Cabs2",
+    "category": "Amp Sims",
+    "summary": "uses really phasey filters to be a speaker cabinet simulator.",
+    "source": "vst"
+  },
+  "airwindows.calibre": {
+    "name": "Calibre",
+    "category": "Tone Color",
+    "summary": "is a re-release of another old Character plugin.",
+    "source": "vst"
+  },
+  "airwindows.cans": {
+    "name": "Cans",
+    "category": "Utility",
+    "summary": "is a room simulator for headphone mixers.",
+    "source": "vst"
+  },
+  "airwindows.cansaw": {
+    "name": "CansAW",
+    "category": "Utility",
+    "summary": "is Chris's Airwindows room, in a plugin, for headphone mixers.",
+    "source": "vst"
+  },
+  "airwindows.capacitor": {
+    "name": "Capacitor",
+    "category": "Filter",
+    "summary": "is a lowpass/highpass filter of a new type.",
+    "source": "vst"
+  },
+  "airwindows.capacitor2": {
+    "name": "Capacitor2",
+    "category": "Filter",
+    "summary": "is Capacitor with extra analog modeling and mojo.",
+    "source": "vst"
+  },
+  "airwindows.chamber": {
+    "name": "Chamber",
+    "category": "Reverb",
+    "summary": "is a feedforward reverb based on the golden ratio.",
+    "source": "vst"
+  },
+  "airwindows.chamber2": {
+    "name": "Chamber2",
+    "category": "Reverb",
+    "summary": "is a feedforward reverb, a blur delay, and a glitch topping!",
+    "source": "vst"
+  },
+  "airwindows.channel4": {
+    "name": "Channel4",
+    "category": "Tone Color",
+    "summary": "is a tone coloring plugin that gives more of an analog feel.",
+    "source": "vst"
+  },
+  "airwindows.channel5": {
+    "name": "Channel5",
+    "category": "Tone Color",
+    "summary": "is Channel for 2018, with new subtleties.",
+    "source": "vst"
+  },
+  "airwindows.channel6": {
+    "name": "Channel6",
+    "category": "Tone Color",
+    "summary": "uses the Spiral algorithm.",
+    "source": "vst"
+  },
+  "airwindows.channel7": {
+    "name": "Channel7",
+    "category": "Tone Color",
+    "summary": "improves slew clipping and lets you blend Channel 6 and 5.",
+    "source": "vst"
+  },
+  "airwindows.channel8": {
+    "name": "Channel8",
+    "category": "Tone Color",
+    "summary": "is Channel7 with updates from Capacitor2 and Slew3. More and better of what Channel is.",
+    "source": "vst"
+  },
+  "airwindows.channel9": {
+    "name": "Channel9",
+    "category": "Tone Color",
+    "summary": "is Channel8 with ultrasonic filtering, and new Teac and Mackie 'low end' settings.",
+    "source": "vst"
+  },
+  "airwindows.channelx": {
+    "name": "ChannelX",
+    "category": "Tone Color",
+    "summary": "translates Channel9 into a profusion of wild experiments.",
+    "source": "vst"
+  },
+  "airwindows.chimeydeluxe": {
+    "name": "ChimeyDeluxe",
+    "category": "Amp Sims",
+    "summary": "is a very flexible compressed DI conditioner.",
+    "source": "vst"
+  },
+  "airwindows.chimeyguitar": {
+    "name": "ChimeyGuitar",
+    "category": "Amp Sims",
+    "summary": "is a supremely compressible instrument amp.",
+    "source": "vst"
+  },
+  "airwindows.chimeyguitar2": {
+    "name": "ChimeyGuitar2",
+    "category": "Amp Sims",
+    "summary": "is a wilder ChimeyGuitar.",
+    "source": "vst"
+  },
+  "airwindows.chorus": {
+    "name": "Chorus",
+    "category": "Ambience",
+    "summary": "is a mono chorus, also works as a vibrato.",
+    "source": "vst"
+  },
+  "airwindows.chorusensemble": {
+    "name": "ChorusEnsemble",
+    "category": "Ambience",
+    "summary": "is a more complex, multi-tap mono chorus.",
+    "source": "vst"
+  },
+  "airwindows.chromeoxide": {
+    "name": "ChromeOxide",
+    "category": "Lo-Fi",
+    "summary": "is an alternate path to vibey old tape sonics.",
+    "source": "vst"
+  },
+  "airwindows.cider": {
+    "name": "Cider",
+    "category": "Tone Color",
+    "summary": "is a re-release of another old Character plugin.",
+    "source": "vst"
+  },
+  "airwindows.clearcoat": {
+    "name": "ClearCoat",
+    "category": "Ambience",
+    "summary": "is an array of bright ambience reverbs.",
+    "source": "vst"
+  },
+  "airwindows.cliponly": {
+    "name": "ClipOnly",
+    "category": "Clipping",
+    "summary": "is a clipper plugin that suppresses the brightness of digital clipping without affecting unclipped samples.",
+    "source": "vst"
+  },
+  "airwindows.cliponly2": {
+    "name": "ClipOnly2",
+    "category": "Clipping",
+    "summary": "suppresses the brightness of digital clipping without affecting unclipped samples, at any sample rate.",
+    "source": "vst"
+  },
+  "airwindows.cliponly3": {
+    "name": "ClipOnly3",
+    "category": "Clipping",
+    "summary": "is just plain stinkin' loud.",
+    "source": "vst"
+  },
+  "airwindows.clipsoftly": {
+    "name": "ClipSoftly",
+    "category": "Clipping",
+    "summary": "is ClipOnly2 but as a softclipper: a very handy building block.",
+    "source": "vst"
+  },
+  "airwindows.cloudcoat": {
+    "name": "CloudCoat",
+    "category": "Effects",
+    "summary": "is an array of blur effects with a taste for evil.",
+    "source": "vst"
+  },
+  "airwindows.coils": {
+    "name": "Coils",
+    "category": "Subtlety",
+    "summary": "models the types of distortion you'll find in transformers.",
+    "source": "vst"
+  },
+  "airwindows.coils2": {
+    "name": "Coils2",
+    "category": "Subtlety",
+    "summary": "is a transformer overdrive emulator.",
+    "source": "vst"
+  },
+  "airwindows.cojones": {
+    "name": "Cojones",
+    "category": "Lo-Fi",
+    "summary": "is a new kind of distorty.",
+    "source": "vst"
+  },
+  "airwindows.compresaturator": {
+    "name": "Compresaturator",
+    "category": "Dynamics",
+    "summary": "fades between compressing and soft clipping.",
+    "source": "vst"
+  },
+  "airwindows.console0buss": {
+    "name": "Console0Buss",
+    "category": "Consoles",
+    "summary": "is a radical, minimalist Console system.",
+    "source": "vst"
+  },
+  "airwindows.console0channel": {
+    "name": "Console0Channel",
+    "category": "Consoles",
+    "summary": "is a radical, minimalist Console system.",
+    "source": "vst"
+  },
+  "airwindows.console4buss": {
+    "name": "Console4Buss",
+    "category": "Consoles",
+    "summary": "is the original Airwindows ITB mixing system, a two-plugin mix buss replacement for DAWs.",
+    "source": "vst"
+  },
+  "airwindows.console4channel": {
+    "name": "Console4Channel",
+    "category": "Consoles",
+    "summary": "is the original Airwindows ITB mixing system, a two-plugin mix buss replacement for DAWs.",
+    "source": "vst"
+  },
+  "airwindows.console5buss": {
+    "name": "Console5Buss",
+    "category": "Consoles",
+    "summary": "is a richer, warmer Console system.",
+    "source": "vst"
+  },
+  "airwindows.console5channel": {
+    "name": "Console5Channel",
+    "category": "Consoles",
+    "summary": "is a richer, warmer Console system.",
+    "source": "vst"
+  },
+  "airwindows.console5darkch": {
+    "name": "Console5DarkCh",
+    "category": "Consoles",
+    "summary": "is a richer, warmer Console system.",
+    "source": "vst"
+  },
+  "airwindows.console6buss": {
+    "name": "Console6Buss",
+    "category": "Consoles",
+    "summary": "is a new more intense Console that peaks at lower dB.",
+    "source": "vst"
+  },
+  "airwindows.console6channel": {
+    "name": "Console6Channel",
+    "category": "Consoles",
+    "summary": "is a new more intense Console that peaks at lower dB.",
+    "source": "vst"
+  },
+  "airwindows.console7buss": {
+    "name": "Console7Buss",
+    "category": "Consoles",
+    "summary": "adds anti-alias filtering and special saturation curves.",
+    "source": "vst"
+  },
+  "airwindows.console7cascade": {
+    "name": "Console7Cascade",
+    "category": "Consoles",
+    "summary": "is a drop-in replacement for Console7Channel that allows for MUCH higher gain.",
+    "source": "vst"
+  },
+  "airwindows.console7channel": {
+    "name": "Console7Channel",
+    "category": "Consoles",
+    "summary": "adds anti-alias filtering and special saturation curves.",
+    "source": "vst"
+  },
+  "airwindows.console7crunch": {
+    "name": "Console7Crunch",
+    "category": "Consoles",
+    "summary": "shows you Cascade but with its EQ weighted for more edge and grit.",
+    "source": "vst"
+  },
+  "airwindows.console8busshype": {
+    "name": "Console8BussHype",
+    "category": "Consoles",
+    "summary": "swaps out just the In section of Console8BussIn, for a brighter sparklier circuit.",
+    "source": "vst"
+  },
+  "airwindows.console8bussin": {
+    "name": "Console8BussIn",
+    "category": "Consoles",
+    "summary": "moves to a channel/submix/buss topology and adds analog simulation.",
+    "source": "vst"
+  },
+  "airwindows.console8bussout": {
+    "name": "Console8BussOut",
+    "category": "Consoles",
+    "summary": "moves to a channel/submix/buss topology and adds analog simulation.",
+    "source": "vst"
+  },
+  "airwindows.console8channelhype": {
+    "name": "Console8ChannelHype",
+    "category": "Consoles",
+    "summary": "swaps out just the In section of Console8ChannelIn, for a brighter sparklier circuit.",
+    "source": "vst"
+  },
+  "airwindows.console8channelin": {
+    "name": "Console8ChannelIn",
+    "category": "Consoles",
+    "summary": "moves to a channel/submix/buss topology and adds analog simulation.",
+    "source": "vst"
+  },
+  "airwindows.console8channelout": {
+    "name": "Console8ChannelOut",
+    "category": "Consoles",
+    "summary": "moves to a channel/submix/buss topology and adds analog simulation.",
+    "source": "vst"
+  },
+  "airwindows.console8litebuss": {
+    "name": "Console8LiteBuss",
+    "category": "Consoles",
+    "summary": "is simplified Console8, working with just a single mix buss.",
+    "source": "vst"
+  },
+  "airwindows.console8litechannel": {
+    "name": "Console8LiteChannel",
+    "category": "Consoles",
+    "summary": "is simplified Console8, working with just a single mix buss.",
+    "source": "vst"
+  },
+  "airwindows.console8subhype": {
+    "name": "Console8SubHype",
+    "category": "Consoles",
+    "summary": "swaps out just the In section of Console8SubIn, for a brighter sparklier circuit.",
+    "source": "vst"
+  },
+  "airwindows.console8subin": {
+    "name": "Console8SubIn",
+    "category": "Consoles",
+    "summary": "moves to a channel/submix/buss topology and adds analog simulation.",
+    "source": "vst"
+  },
+  "airwindows.console8subout": {
+    "name": "Console8SubOut",
+    "category": "Consoles",
+    "summary": "moves to a channel/submix/buss topology and adds analog simulation.",
+    "source": "vst"
+  },
+  "airwindows.console9buss": {
+    "name": "Console9Buss",
+    "category": "Consoles",
+    "summary": "is just the summing from ConsoleX.",
+    "source": "vst"
+  },
+  "airwindows.console9channel": {
+    "name": "Console9Channel",
+    "category": "Consoles",
+    "summary": "is just the summing from ConsoleX.",
+    "source": "vst"
+  },
+  "airwindows.consolehbuss": {
+    "name": "ConsoleHBuss",
+    "category": "Other",
+    "summary": "",
+    "source": "vst"
+  },
+  "airwindows.consolehchannel": {
+    "name": "ConsoleHChannel",
+    "category": "Other",
+    "summary": "",
+    "source": "vst"
+  },
+  "airwindows.consolehpre": {
+    "name": "ConsoleHPre",
+    "category": "Other",
+    "summary": "",
+    "source": "vst"
+  },
+  "airwindows.consolelabuss": {
+    "name": "ConsoleLABuss",
+    "category": "Consoles",
+    "summary": "is the Airwindows take on the Quad Eight console.",
+    "source": "vst"
+  },
+  "airwindows.consolelachannel": {
+    "name": "ConsoleLAChannel",
+    "category": "Consoles",
+    "summary": "is the Airwindows take on the Quad Eight console.",
+    "source": "vst"
+  },
+  "airwindows.consolemcbuss": {
+    "name": "ConsoleMCBuss",
+    "category": "Consoles",
+    "summary": "is the initial, bright take on the MCI console.",
+    "source": "vst"
+  },
+  "airwindows.consolemcchannel": {
+    "name": "ConsoleMCChannel",
+    "category": "Consoles",
+    "summary": "is the initial, bright take on the MCI console.",
+    "source": "vst"
+  },
+  "airwindows.consolemdbuss": {
+    "name": "ConsoleMDBuss",
+    "category": "Consoles",
+    "summary": "goes for the tone shaping of the classic MCI console!",
+    "source": "vst"
+  },
+  "airwindows.consolemdchannel": {
+    "name": "ConsoleMDChannel",
+    "category": "Consoles",
+    "summary": "goes for the tone shaping of the classic MCI console!",
+    "source": "vst"
+  },
+  "airwindows.consoler": {
+    "name": "ConsoleR",
+    "category": "Other",
+    "summary": "",
+    "source": "vst"
+  },
+  "airwindows.consolex2buss": {
+    "name": "ConsoleX2Buss",
+    "category": "Other",
+    "summary": "",
+    "source": "vst"
+  },
+  "airwindows.consolex2channel": {
+    "name": "ConsoleX2Channel",
+    "category": "Other",
+    "summary": "",
+    "source": "vst"
+  },
+  "airwindows.consolex2pre": {
+    "name": "ConsoleX2Pre",
+    "category": "Other",
+    "summary": "",
+    "source": "vst"
+  },
+  "airwindows.consolex3": {
+    "name": "ConsoleX3",
+    "category": "Other",
+    "summary": "",
+    "source": "vst"
+  },
+  "airwindows.consolexbuss": {
+    "name": "ConsoleXBuss",
+    "category": "Other",
+    "summary": "",
+    "source": "vst"
+  },
+  "airwindows.consolexchannel": {
+    "name": "ConsoleXChannel",
+    "category": "Other",
+    "summary": "",
+    "source": "vst"
+  },
+  "airwindows.consolexpre": {
+    "name": "ConsoleXPre",
+    "category": "Other",
+    "summary": "",
+    "source": "vst"
+  },
+  "airwindows.contenthided": {
+    "name": "ContentHideD",
+    "category": "Utility",
+    "summary": "mutes audio except for brief glimpses.",
+    "source": "vst"
+  },
+  "airwindows.creamcoat": {
+    "name": "CreamCoat",
+    "category": "Reverb",
+    "summary": "is a swiss army knife reverb with soft undersampling.",
+    "source": "vst"
+  },
+  "airwindows.creature": {
+    "name": "Creature",
+    "category": "Saturation",
+    "summary": "is a soft slew saturator, a new class of noisechanger.",
+    "source": "vst"
+  },
+  "airwindows.crickbass": {
+    "name": "CrickBass",
+    "category": "Amp Sims",
+    "summary": "is a flexible but aggressive bass tone for dual pickups.",
+    "source": "vst"
+  },
+  "airwindows.crunchcoat": {
+    "name": "CrunchCoat",
+    "category": "Reverb",
+    "summary": "is a cursed retro digital reverb!",
+    "source": "vst"
+  },
+  "airwindows.crunchygroovewear": {
+    "name": "CrunchyGrooveWear",
+    "category": "Lo-Fi",
+    "summary": "is a version of GrooveWear for more edge and distortion.",
+    "source": "vst"
+  },
+  "airwindows.crystal": {
+    "name": "Crystal",
+    "category": "Tone Color",
+    "summary": "is a tone shaper and buss soft-clipper.",
+    "source": "vst"
+  },
+  "airwindows.cstrip": {
+    "name": "CStrip",
+    "category": "Other",
+    "summary": "is an Airwindows channel strip.",
+    "source": "vst"
+  },
+  "airwindows.cstrip2": {
+    "name": "CStrip2",
+    "category": "Filter",
+    "summary": "refines and optimizes CStrip, by request!",
+    "source": "vst"
+  },
+  "airwindows.curve": {
+    "name": "curve",
+    "category": "Dynamics",
+    "summary": "is the simplest, purest form of Recurve with no extra boosts.",
+    "source": "vst"
+  },
+  "airwindows.dark": {
+    "name": "Dark",
+    "category": "Dithers",
+    "summary": "is a wordlength reducer that gives your music a blacker backdrop.",
+    "source": "vst"
+  },
+  "airwindows.darknoise": {
+    "name": "DarkNoise",
+    "category": "Noise",
+    "summary": "is an alternative method for producing bassier noise directly. Sound design stuff.",
+    "source": "vst"
+  },
+  "airwindows.dattorro": {
+    "name": "Dattorro",
+    "category": "Filter",
+    "summary": "is the resonant lowpass filter out of Donut.",
+    "source": "vst"
+  },
+  "airwindows.dcvoltage": {
+    "name": "DCVoltage",
+    "category": "Utility",
+    "summary": "is literally a DC control voltage, in a plugin.",
+    "source": "vst"
+  },
+  "airwindows.debess": {
+    "name": "DeBess",
+    "category": "Brightness",
+    "summary": "is an improved DeEss, with perfect rejection of non-ess audio.",
+    "source": "vst"
+  },
+  "airwindows.debez": {
+    "name": "DeBez",
+    "category": "Lo-Fi",
+    "summary": "gives you retro sampley textures!",
+    "source": "vst"
+  },
+  "airwindows.deckwrecka": {
+    "name": "Deckwrecka",
+    "category": "Lo-Fi",
+    "summary": "fattens and dirties up beats.",
+    "source": "vst"
+  },
+  "airwindows.decrackle": {
+    "name": "DeCrackle",
+    "category": "Utility",
+    "summary": "isolates clicks and vinyl crackles to remove them.",
+    "source": "vst"
+  },
+  "airwindows.deess": {
+    "name": "DeEss",
+    "category": "Brightness",
+    "summary": "is the best de-essing solution there is. A go-to utility plugin.",
+    "source": "vst"
+  },
+  "airwindows.dehiss": {
+    "name": "DeHiss",
+    "category": "Brightness",
+    "summary": "tries to suppress background hiss, like a hiss gate.",
+    "source": "vst"
+  },
+  "airwindows.denoise": {
+    "name": "DeNoise",
+    "category": "Noise",
+    "summary": "can work as a multiband gate and as a wild effect.",
+    "source": "vst"
+  },
+  "airwindows.density": {
+    "name": "Density",
+    "category": "Distortion",
+    "summary": "is a Swiss Army Knife of saturation/antisaturation.",
+    "source": "vst"
+  },
+  "airwindows.density2": {
+    "name": "Density2",
+    "category": "Distortion",
+    "summary": "is a different color for Density, some old code I had that people wanted.",
+    "source": "vst"
+  },
+  "airwindows.density3": {
+    "name": "Density3",
+    "category": "Distortion",
+    "summary": "refines Density to keep up with recent developments.",
+    "source": "vst"
+  },
+  "airwindows.derez": {
+    "name": "DeRez",
+    "category": "Lo-Fi",
+    "summary": "is an analog-style bit and sample rate crusher with continuous adjustments.",
+    "source": "vst"
+  },
+  "airwindows.derez2": {
+    "name": "DeRez2",
+    "category": "Lo-Fi",
+    "summary": "brings more authentic retro-digital hardware tones.",
+    "source": "vst"
+  },
+  "airwindows.derez3": {
+    "name": "DeRez3",
+    "category": "Lo-Fi",
+    "summary": "reinvents retro digital tones.",
+    "source": "vst"
+  },
+  "airwindows.derez4": {
+    "name": "DeRez4",
+    "category": "Lo-Fi",
+    "summary": "perfects retro digital tones.",
+    "source": "vst"
+  },
+  "airwindows.derez5": {
+    "name": "DeRez5",
+    "category": "Lo-Fi",
+    "summary": "adds new forms of derezzing.",
+    "source": "vst"
+  },
+  "airwindows.desk": {
+    "name": "Desk",
+    "category": "Subtlety",
+    "summary": "is classic Airwindows subtle analog modeling.",
+    "source": "vst"
+  },
+  "airwindows.desk4": {
+    "name": "Desk4",
+    "category": "Saturation",
+    "summary": "is distinctive analog coloration (a tuneable version of the control-less Desk plugins)",
+    "source": "vst"
+  },
+  "airwindows.digitalblack": {
+    "name": "DigitalBlack",
+    "category": "Dynamics",
+    "summary": "is a quick, staccato gate.",
+    "source": "vst"
+  },
+  "airwindows.dirt": {
+    "name": "Dirt",
+    "category": "Distortion",
+    "summary": "is a soft-clip distortion in the spirit of Edge.",
+    "source": "vst"
+  },
+  "airwindows.discontapeity": {
+    "name": "Discontapeity",
+    "category": "Subtlety",
+    "summary": "combines air modeling with tape-style overdrive.",
+    "source": "vst"
+  },
+  "airwindows.discontinuity": {
+    "name": "Discontinuity",
+    "category": "Subtlety",
+    "summary": "models air under intense loudness.",
+    "source": "vst"
+  },
+  "airwindows.disintegrate": {
+    "name": "Disintegrate",
+    "category": "Effects",
+    "summary": "is Discontinuity on steroids.",
+    "source": "vst"
+  },
+  "airwindows.distance": {
+    "name": "Distance",
+    "category": "Filter",
+    "summary": "is a sound design or reverb far-away-izer.",
+    "source": "vst"
+  },
+  "airwindows.distance2": {
+    "name": "Distance2",
+    "category": "Filter",
+    "summary": "is a versatile space shaper for creating depth.",
+    "source": "vst"
+  },
+  "airwindows.distance3": {
+    "name": "Distance3",
+    "category": "Filter",
+    "summary": "combines the best parts of Distance and Discontinuity.",
+    "source": "vst"
+  },
+  "airwindows.distortion": {
+    "name": "Distortion",
+    "category": "Distortion",
+    "summary": "is a slightly dark analog-style distortion with several presets, like Focus.",
+    "source": "vst"
+  },
+  "airwindows.ditherbox": {
+    "name": "Ditherbox",
+    "category": "Dithers",
+    "summary": "is a switchable selection of dithers in 16 and 24 bit, plus monitoring tools.",
+    "source": "vst"
+  },
+  "airwindows.ditherfloat": {
+    "name": "DitherFloat",
+    "category": "Dithers",
+    "summary": "is a demo of floating point truncation: can also dither to 32 bit float output.",
+    "source": "vst"
+  },
+  "airwindows.dithermediskers": {
+    "name": "DitherMeDiskers",
+    "category": "Dithers",
+    "summary": "is dark deep 'dither' in a 16 bit version.",
+    "source": "vst"
+  },
+  "airwindows.dithermetimbers": {
+    "name": "DitherMeTimbers",
+    "category": "Dithers",
+    "summary": "is dark deep 'dither' in a 24 bit version.",
+    "source": "vst"
+  },
+  "airwindows.donut": {
+    "name": "Donut",
+    "category": "Filter",
+    "summary": "is in memory of Dilla.",
+    "source": "vst"
+  },
+  "airwindows.doublelay": {
+    "name": "Doublelay",
+    "category": "Ambience",
+    "summary": "is StereoDoubler with independent delays and feedback.",
+    "source": "vst"
+  },
+  "airwindows.doublepaul": {
+    "name": "DoublePaul",
+    "category": "Dithers",
+    "summary": "is like PaulDither but more so.",
+    "source": "vst"
+  },
+  "airwindows.drive": {
+    "name": "Drive",
+    "category": "Distortion",
+    "summary": "is the angry distortion!",
+    "source": "vst"
+  },
+  "airwindows.drumslam": {
+    "name": "DrumSlam",
+    "category": "Dynamics",
+    "summary": "is a heavy-processing tape modeler.",
+    "source": "vst"
+  },
+  "airwindows.dubcenter": {
+    "name": "DubCenter",
+    "category": "Bass",
+    "summary": "is a version of DubSub where the bass reinforcement is purely mono.",
+    "source": "vst"
+  },
+  "airwindows.dubly": {
+    "name": "Dubly",
+    "category": "Effects",
+    "summary": "is a retro vibe and atmosphere maker.",
+    "source": "vst"
+  },
+  "airwindows.dubly2": {
+    "name": "Dubly2",
+    "category": "Effects",
+    "summary": "is a key part of seventies sonics!",
+    "source": "vst"
+  },
+  "airwindows.dubly3": {
+    "name": "Dubly3",
+    "category": "Effects",
+    "summary": "refines and transforms the Dubly sound.",
+    "source": "vst"
+  },
+  "airwindows.dubplate": {
+    "name": "DubPlate",
+    "category": "Utility",
+    "summary": "is ruthless dubplate mastering for electronic music.",
+    "source": "vst"
+  },
+  "airwindows.dubplate2": {
+    "name": "DubPlate2",
+    "category": "Utility",
+    "summary": "is like an ITB mastering house for electronic music.",
+    "source": "vst"
+  },
+  "airwindows.dubsub": {
+    "name": "DubSub",
+    "category": "Bass",
+    "summary": "is a fully featured bass doctor.",
+    "source": "vst"
+  },
+  "airwindows.dubsub2": {
+    "name": "DubSub2",
+    "category": "Bass",
+    "summary": "is the essence of the Airwindows head bump.",
+    "source": "vst"
+  },
+  "airwindows.dustbunny": {
+    "name": "DustBunny",
+    "category": "Lo-Fi",
+    "summary": "is unpredictable distorty noise, like dust wedged under your turntable needle.",
+    "source": "vst"
+  },
+  "airwindows.dynamics": {
+    "name": "Dynamics",
+    "category": "Dynamics",
+    "summary": "is a combination compressor gate.",
+    "source": "vst"
+  },
+  "airwindows.dynamics2": {
+    "name": "Dynamics2",
+    "category": "Dynamics",
+    "summary": "is the compressor gate for new Console plugins!",
+    "source": "vst"
+  },
+  "airwindows.dynamics3": {
+    "name": "Dynamics3",
+    "category": "Dynamics",
+    "summary": "morphs between vari-mu and expander!",
+    "source": "vst"
+  },
+  "airwindows.dynamics4": {
+    "name": "Dynamics4",
+    "category": "Other",
+    "summary": "",
+    "source": "vst"
+  },
+  "airwindows.dyno": {
+    "name": "Dyno",
+    "category": "Saturation",
+    "summary": "is a lot like Mojo, but for intensity instead of loudness.",
+    "source": "vst"
+  },
+  "airwindows.echojam": {
+    "name": "Echojam",
+    "category": "Ambience",
+    "summary": "is an echo effect that is secretly a reverb.",
+    "source": "vst"
+  },
+  "airwindows.edge": {
+    "name": "Edge",
+    "category": "Distortion",
+    "summary": "is a seven-stage distortion with Hypersonic filtering and tone shaping controls.",
+    "source": "vst"
+  },
+  "airwindows.edisdim": {
+    "name": "EdIsDim",
+    "category": "Utility",
+    "summary": "is mid/side conversion utility plugins.",
+    "source": "vst"
+  },
+  "airwindows.elation": {
+    "name": "Elation",
+    "category": "Tone Color",
+    "summary": "is a re-release of another old Character plugin.",
+    "source": "vst"
+  },
+  "airwindows.electrohat": {
+    "name": "ElectroHat",
+    "category": "Noise",
+    "summary": "is a hi-hat tone generator that uses the original sound as a control voltage.",
+    "source": "vst"
+  },
+  "airwindows.elliptical": {
+    "name": "Elliptical",
+    "category": "Bass",
+    "summary": "highpasses the side channel.",
+    "source": "vst"
+  },
+  "airwindows.energy": {
+    "name": "Energy",
+    "category": "Effects",
+    "summary": "is electrifying fixed-frequency treble boosts.",
+    "source": "vst"
+  },
+  "airwindows.energy2": {
+    "name": "Energy2",
+    "category": "Effects",
+    "summary": "is electrifying fixed-frequency treble boosts for high sample rate.",
+    "source": "vst"
+  },
+  "airwindows.ensemble": {
+    "name": "Ensemble",
+    "category": "Ambience",
+    "summary": "is a weird flangey little modulation effect.",
+    "source": "vst"
+  },
+  "airwindows.eq": {
+    "name": "EQ",
+    "category": "Filter",
+    "summary": "is just the EQ parts of CStrip.",
+    "source": "vst"
+  },
+  "airwindows.everyconsole": {
+    "name": "EveryConsole",
+    "category": "Consoles",
+    "summary": "is mix-and-match Airwindows Console.",
+    "source": "vst"
+  },
+  "airwindows.everyslew": {
+    "name": "EverySlew",
+    "category": "Brightness",
+    "summary": "is a wide variety of unique sound processing tools.",
+    "source": "vst"
+  },
+  "airwindows.everytrim": {
+    "name": "EveryTrim",
+    "category": "Utility",
+    "summary": "is Left/Right, Mid/Side, and Master in one plugin.",
+    "source": "vst"
+  },
+  "airwindows.exciter": {
+    "name": "Exciter",
+    "category": "Effects",
+    "summary": "is an Aural Exciter plugin that can be both subtle and extreme.",
+    "source": "vst"
+  },
+  "airwindows.facet": {
+    "name": "Facet",
+    "category": "Effects",
+    "summary": "is a new kind of hard clip that adds two sharp corners into the wave.",
+    "source": "vst"
+  },
+  "airwindows.fastdistance": {
+    "name": "FastDistance",
+    "category": "Filter",
+    "summary": "is a sort of ultra-efficient lowpass filter.",
+    "source": "vst"
+  },
+  "airwindows.fastdistance2": {
+    "name": "FastDistance2",
+    "category": "Other",
+    "summary": "",
+    "source": "vst"
+  },
+  "airwindows.fateq": {
+    "name": "FatEQ",
+    "category": "Filter",
+    "summary": "balances bands only with density.",
+    "source": "vst"
+  },
+  "airwindows.fathomfive": {
+    "name": "FathomFive",
+    "category": "Bass",
+    "summary": "is a way of supplementing extreme bass that\u2019s not just EQ.",
+    "source": "vst"
+  },
+  "airwindows.finalclip": {
+    "name": "FinalClip",
+    "category": "Clipping",
+    "summary": "is one stage of ADClip8 set up to clip +6dB for Final Cut Pro.",
+    "source": "vst"
+  },
+  "airwindows.fireamp": {
+    "name": "FireAmp",
+    "category": "Amp Sims",
+    "summary": "is a bright, loud, tubey amp sim for leads and dirt guitar.",
+    "source": "vst"
+  },
+  "airwindows.flipity": {
+    "name": "Flipity",
+    "category": "Utility",
+    "summary": "is a channel phase flipper/swapper utility.",
+    "source": "vst"
+  },
+  "airwindows.floor": {
+    "name": "Floor",
+    "category": "Bass",
+    "summary": "is fake bottom octave for fun and profit!",
+    "source": "vst"
+  },
+  "airwindows.flutter": {
+    "name": "Flutter",
+    "category": "Lo-Fi",
+    "summary": "is the flutter from ToTape6, standalone.",
+    "source": "vst"
+  },
+  "airwindows.flutter2": {
+    "name": "Flutter2",
+    "category": "Lo-Fi",
+    "summary": "is the flutter from ToTape7, standalone.",
+    "source": "vst"
+  },
+  "airwindows.focus": {
+    "name": "Focus",
+    "category": "Saturation",
+    "summary": "brings out clarity by distorting. Aggressive, subtle, flexible.",
+    "source": "vst"
+  },
+  "airwindows.fracture": {
+    "name": "Fracture",
+    "category": "Effects",
+    "summary": "is a frequency multiplier/waveshaper with a soft disruption to the sound.",
+    "source": "vst"
+  },
+  "airwindows.fracture2": {
+    "name": "Fracture2",
+    "category": "Effects",
+    "summary": "is a wavefolder that allows more extreme disruption.",
+    "source": "vst"
+  },
+  "airwindows.fromtape": {
+    "name": "FromTape",
+    "category": "Tape",
+    "summary": "is a minimalist, cleaner analog tape emulation.",
+    "source": "vst"
+  },
+  "airwindows.galactic": {
+    "name": "Galactic",
+    "category": "Reverb",
+    "summary": "is a super-reverb designed specially for pads and space ambient.",
+    "source": "vst"
+  },
+  "airwindows.galactic2": {
+    "name": "Galactic2",
+    "category": "Reverb",
+    "summary": "is a super-reverb REdesigned specially for pads and space ambient.",
+    "source": "vst"
+  },
+  "airwindows.galactic3": {
+    "name": "Galactic3",
+    "category": "Reverb",
+    "summary": "is exactly Galactic again, but with better undersampling.",
+    "source": "vst"
+  },
+  "airwindows.galacticvibe": {
+    "name": "GalacticVibe",
+    "category": "Effects",
+    "summary": "is the stereo vibrato from the original Galactic reverb.",
+    "source": "vst"
+  },
+  "airwindows.gatelope": {
+    "name": "Gatelope",
+    "category": "Dynamics",
+    "summary": "is a special gate that applies filters.",
+    "source": "vst"
+  },
+  "airwindows.glitchshifter": {
+    "name": "GlitchShifter",
+    "category": "Effects",
+    "summary": "is a really gnarly, raw-sounding pitch shifter with a dose of insanity!",
+    "source": "vst"
+  },
+  "airwindows.goldenslew": {
+    "name": "GoldenSlew",
+    "category": "Brightness",
+    "summary": "is a multistage slew clipper based on the Golden Ratio.",
+    "source": "vst"
+  },
+  "airwindows.golem": {
+    "name": "Golem",
+    "category": "Utility",
+    "summary": "lets you blend a stereo track of two mics on an amp.",
+    "source": "vst"
+  },
+  "airwindows.grindamp": {
+    "name": "GrindAmp",
+    "category": "Amp Sims",
+    "summary": "is a heavier amp sim for many purposes.",
+    "source": "vst"
+  },
+  "airwindows.gringer": {
+    "name": "Gringer",
+    "category": "Effects",
+    "summary": "is a full-wave rectifier plugin, like a Green Ringer guitar effect.",
+    "source": "vst"
+  },
+  "airwindows.groovewear": {
+    "name": "GrooveWear",
+    "category": "Lo-Fi",
+    "summary": "is for scrubbing highs off mechanically like a stylus would.",
+    "source": "vst"
+  },
+  "airwindows.guitarconditioner": {
+    "name": "GuitarConditioner",
+    "category": "Effects",
+    "summary": "is like a Tube Screamer voicing without the squishiness and indistinctness.",
+    "source": "vst"
+  },
+  "airwindows.hardvacuum": {
+    "name": "HardVacuum",
+    "category": "Distortion",
+    "summary": "is tube style saturation effects.",
+    "source": "vst"
+  },
+  "airwindows.hermepass": {
+    "name": "Hermepass",
+    "category": "Bass",
+    "summary": "is a mastering highpass to set by ear only.",
+    "source": "vst"
+  },
+  "airwindows.hermetrim": {
+    "name": "HermeTrim",
+    "category": "Utility",
+    "summary": "is Very Fine Adjustments, otherwise just like EveryTrim.",
+    "source": "vst"
+  },
+  "airwindows.highglossdither": {
+    "name": "HighGlossDither",
+    "category": "Dithers",
+    "summary": "is a hybrid between shiny dither and truncation! Unnatural science experiment.",
+    "source": "vst"
+  },
+  "airwindows.highimpact": {
+    "name": "HighImpact",
+    "category": "Distortion",
+    "summary": "is distorted grit and punch without fatness.",
+    "source": "vst"
+  },
+  "airwindows.highpass": {
+    "name": "Highpass",
+    "category": "Filter",
+    "summary": "is a time warp, for retro midrangey sounds.",
+    "source": "vst"
+  },
+  "airwindows.highpass2": {
+    "name": "Highpass2",
+    "category": "Filter",
+    "summary": "is an unusual-sounding variable-slope highpass filter.",
+    "source": "vst"
+  },
+  "airwindows.hipcrush": {
+    "name": "HipCrush",
+    "category": "Lo-Fi",
+    "summary": "is the de-rez section for ConsoleH.",
+    "source": "vst"
+  },
+  "airwindows.holt": {
+    "name": "Holt",
+    "category": "Filter",
+    "summary": "is a synth-like resonant lowpass filter focussed on bass frequencies.",
+    "source": "vst"
+  },
+  "airwindows.holt2": {
+    "name": "Holt2",
+    "category": "Filter",
+    "summary": "is a bass-cab-like resonant lowpass filter.",
+    "source": "vst"
+  },
+  "airwindows.hombre": {
+    "name": "Hombre",
+    "category": "Ambience",
+    "summary": "is atmosphere and texture (through very short delays).",
+    "source": "vst"
+  },
+  "airwindows.huge": {
+    "name": "Huge",
+    "category": "Saturation",
+    "summary": "is a dirty, dirty loudenator.",
+    "source": "vst"
+  },
+  "airwindows.hull": {
+    "name": "Hull",
+    "category": "Filter",
+    "summary": "is an alternate form of highpass/lowpass filter.",
+    "source": "vst"
+  },
+  "airwindows.hull2": {
+    "name": "Hull2",
+    "category": "Filter",
+    "summary": "is a very clear three-band EQ.",
+    "source": "vst"
+  },
+  "airwindows.hype": {
+    "name": "Hype",
+    "category": "Subtlety",
+    "summary": "is a treble softening experiment gone strangely awry :)",
+    "source": "vst"
+  },
+  "airwindows.hypersoft": {
+    "name": "Hypersoft",
+    "category": "Saturation",
+    "summary": "is a more extreme form of soft-clipper.",
+    "source": "vst"
+  },
+  "airwindows.hypersonic": {
+    "name": "Hypersonic",
+    "category": "Brightness",
+    "summary": "is Ultrasonic, but steeper and higher cutoff.",
+    "source": "vst"
+  },
+  "airwindows.hypersonx": {
+    "name": "HypersonX",
+    "category": "Brightness",
+    "summary": "is like UltrasonX but with seven stages instead of five.",
+    "source": "vst"
+  },
+  "airwindows.infinity": {
+    "name": "Infinity",
+    "category": "Reverb",
+    "summary": "is a MatrixVerb specifically designed to sustain and layer sounds forever.",
+    "source": "vst"
+  },
+  "airwindows.infinity2": {
+    "name": "Infinity2",
+    "category": "Reverb",
+    "summary": "expands Infinity with more tone shaping and a much-requested kill-switch!",
+    "source": "vst"
+  },
+  "airwindows.inflamer": {
+    "name": "Inflamer",
+    "category": "Subtlety",
+    "summary": "is an Airwindowsized take on the waveshapers in Oxford Inflator.",
+    "source": "vst"
+  },
+  "airwindows.infrasonic": {
+    "name": "Infrasonic",
+    "category": "Bass",
+    "summary": "is a very steep subsonic filter, built like Ultrasonic.",
+    "source": "vst"
+  },
+  "airwindows.interstage": {
+    "name": "Interstage",
+    "category": "Subtlety",
+    "summary": "is a subtle and sophisticated analogifier.",
+    "source": "vst"
+  },
+  "airwindows.ironoxide5": {
+    "name": "IronOxide5",
+    "category": "Tape",
+    "summary": "is the old school, heavily colored Airwindows tape emulation.",
+    "source": "vst"
+  },
+  "airwindows.ironoxideclassic": {
+    "name": "IronOxideClassic",
+    "category": "Tape",
+    "summary": "is the purer, simpler, early form of Iron Oxide before all the features.",
+    "source": "vst"
+  },
+  "airwindows.ironoxideclassic2": {
+    "name": "IronOxideClassic2",
+    "category": "Tape",
+    "summary": "is my bandpassy tape sim, updated for high sample rate and aliasing control.",
+    "source": "vst"
+  },
+  "airwindows.isolator": {
+    "name": "Isolator",
+    "category": "Filter",
+    "summary": "is a steep highpass or lowpass filter, like you might find in a speaker crossover.",
+    "source": "vst"
+  },
+  "airwindows.isolator2": {
+    "name": "Isolator2",
+    "category": "Filter",
+    "summary": "is Isolator, but with control smoothing and a new resonance booster.",
+    "source": "vst"
+  },
+  "airwindows.isolator3": {
+    "name": "Isolator3",
+    "category": "Filter",
+    "summary": "is Isolator2, but on one slider, with a band-narrower control.",
+    "source": "vst"
+  },
+  "airwindows.kalienspaceship": {
+    "name": "kAlienSpaceship",
+    "category": "Reverb",
+    "summary": "is an unreal realistic reverb.",
+    "source": "vst"
+  },
+  "airwindows.kalman": {
+    "name": "Kalman",
+    "category": "Filter",
+    "summary": "is not a real filter!",
+    "source": "vst"
+  },
+  "airwindows.kbeyond": {
+    "name": "kBeyond",
+    "category": "Reverb",
+    "summary": "is a recital hall.",
+    "source": "vst"
+  },
+  "airwindows.kcathedral": {
+    "name": "kCathedral",
+    "category": "Reverb",
+    "summary": "is a giant reverby space.",
+    "source": "vst"
+  },
+  "airwindows.kcathedral2": {
+    "name": "kCathedral2",
+    "category": "Reverb",
+    "summary": "is a giant reverby space modeled after the Bricasti Cathedral.",
+    "source": "vst"
+  },
+  "airwindows.kcathedral3": {
+    "name": "kCathedral3",
+    "category": "Reverb",
+    "summary": "is a giant cathedral-like space using Bezier undersampling.",
+    "source": "vst"
+  },
+  "airwindows.kcathedral4": {
+    "name": "kCathedral4",
+    "category": "Reverb",
+    "summary": "is the Cathedral sound expressed as distant space.",
+    "source": "vst"
+  },
+  "airwindows.kcathedral5": {
+    "name": "kCathedral5",
+    "category": "Reverb",
+    "summary": "lets you place yourself anywhere you like in the space.",
+    "source": "vst"
+  },
+  "airwindows.kchamberar": {
+    "name": "kChamberAR",
+    "category": "Ambience",
+    "summary": "is a take on tape echo into chamber echo.",
+    "source": "vst"
+  },
+  "airwindows.kcosmos": {
+    "name": "kCosmos",
+    "category": "Reverb",
+    "summary": "is infinite space ambient, or titanic hall.",
+    "source": "vst"
+  },
+  "airwindows.kcybercity": {
+    "name": "kCyberCity",
+    "category": "Reverb",
+    "summary": "brings live atmosphere to deep reverb.",
+    "source": "vst"
+  },
+  "airwindows.kguitarhall": {
+    "name": "kGuitarHall",
+    "category": "Reverb",
+    "summary": "accentuates loud midrange skronk!",
+    "source": "vst"
+  },
+  "airwindows.kguitarhall2": {
+    "name": "kGuitarHall2",
+    "category": "Reverb",
+    "summary": "puts things in a Loud Room.",
+    "source": "vst"
+  },
+  "airwindows.kplate140": {
+    "name": "kPlate140",
+    "category": "Reverb",
+    "summary": "is a next-generation Airwindows plate reverb.",
+    "source": "vst"
+  },
+  "airwindows.kplate240": {
+    "name": "kPlate240",
+    "category": "Reverb",
+    "summary": "is for the texture of smaller, gold foil reverb.",
+    "source": "vst"
+  },
+  "airwindows.kplatea": {
+    "name": "kPlateA",
+    "category": "Reverb",
+    "summary": "is a plate reverb, not unlike its namesake atop Abbey Road.",
+    "source": "vst"
+  },
+  "airwindows.kplateb": {
+    "name": "kPlateB",
+    "category": "Reverb",
+    "summary": "is a plate reverb, not unlike its namesake atop Abbey Road.",
+    "source": "vst"
+  },
+  "airwindows.kplatec": {
+    "name": "kPlateC",
+    "category": "Reverb",
+    "summary": "is a plate reverb, not unlike its namesake atop Abbey Road.",
+    "source": "vst"
+  },
+  "airwindows.kplated": {
+    "name": "kPlateD",
+    "category": "Reverb",
+    "summary": "is a plate reverb, not unlike its namesake atop Abbey Road.",
+    "source": "vst"
+  },
+  "airwindows.krockstar": {
+    "name": "kRockstar",
+    "category": "Reverb",
+    "summary": "is a realistic hall reverb that blends very well.",
+    "source": "vst"
+  },
+  "airwindows.krockstar2": {
+    "name": "kRockstar2",
+    "category": "Reverb",
+    "summary": "is a realistic hall reverb using a new matrix!",
+    "source": "vst"
+  },
+  "airwindows.kstation": {
+    "name": "kStation",
+    "category": "Reverb",
+    "summary": "is a realistic small room modeled after David Bowie's vocal reverb.",
+    "source": "vst"
+  },
+  "airwindows.kwoodroom": {
+    "name": "kWoodRoom",
+    "category": "Reverb",
+    "summary": "is a small wooden performing space.",
+    "source": "vst"
+  },
+  "airwindows.leadamp": {
+    "name": "LeadAmp",
+    "category": "Amp Sims",
+    "summary": "is an amp sim with a clear, penetrating, vocal tone.",
+    "source": "vst"
+  },
+  "airwindows.leftomono": {
+    "name": "LeftoMono",
+    "category": "Utility",
+    "summary": "copies one channel to both, losslessly.",
+    "source": "vst"
+  },
+  "airwindows.lilamp": {
+    "name": "LilAmp",
+    "category": "Amp Sims",
+    "summary": "is a tiny amp sim, like a little bitty practice amp without that much gain.",
+    "source": "vst"
+  },
+  "airwindows.logical4": {
+    "name": "Logical4",
+    "category": "Dynamics",
+    "summary": "is a classic 2-buss compressor.",
+    "source": "vst"
+  },
+  "airwindows.longhand": {
+    "name": "Longhand",
+    "category": "Saturation",
+    "summary": "is an experiment in softclipping.",
+    "source": "vst"
+  },
+  "airwindows.loud": {
+    "name": "Loud",
+    "category": "Distortion",
+    "summary": "is distortion and demolition of air molecules, modeled.",
+    "source": "vst"
+  },
+  "airwindows.lowpass": {
+    "name": "Lowpass",
+    "category": "Filter",
+    "summary": "deepens the tone, leaves a gloss and textural modifications.",
+    "source": "vst"
+  },
+  "airwindows.lowpass2": {
+    "name": "Lowpass2",
+    "category": "Filter",
+    "summary": "is an unusual-sounding variable-slope lowpass filter.",
+    "source": "vst"
+  },
+  "airwindows.lrconvolve": {
+    "name": "LRConvolve",
+    "category": "Utility",
+    "summary": "multiplies each channel by the other!",
+    "source": "vst"
+  },
+  "airwindows.lrconvolve2": {
+    "name": "LRConvolve2",
+    "category": "Utility",
+    "summary": "multiplies each channel by the other, plus Soar!",
+    "source": "vst"
+  },
+  "airwindows.lrconvolve3": {
+    "name": "LRConvolve3",
+    "category": "Utility",
+    "summary": "gates one channel by the other, roughly or cleanly.",
+    "source": "vst"
+  },
+  "airwindows.lrfliptimer": {
+    "name": "LRFlipTimer",
+    "category": "Stereo",
+    "summary": "is a utility that swaps Left with Right every few (1-10) minutes.",
+    "source": "vst"
+  },
+  "airwindows.luxor": {
+    "name": "Luxor",
+    "category": "Tone Color",
+    "summary": "is a re-release of another old Character plugin.",
+    "source": "vst"
+  },
+  "airwindows.mackeq": {
+    "name": "MackEQ",
+    "category": "Filter",
+    "summary": "is the Mackie distortion but with treble and bass controls added.",
+    "source": "vst"
+  },
+  "airwindows.mackity": {
+    "name": "Mackity",
+    "category": "Distortion",
+    "summary": "is an emulation of the input stage of a vintage Mackie 1202!",
+    "source": "vst"
+  },
+  "airwindows.mastering": {
+    "name": "Mastering",
+    "category": "Subtlety",
+    "summary": "is Airwindows style, and can do things nothing else can!",
+    "source": "vst"
+  },
+  "airwindows.mastering2": {
+    "name": "Mastering2",
+    "category": "Subtlety",
+    "summary": "is Airwindows style, and can do elliptical EQ now!",
+    "source": "vst"
+  },
+  "airwindows.matrixverb": {
+    "name": "MatrixVerb",
+    "category": "Reverb",
+    "summary": "is a wildly adjustable, strangely colorful reverb for deep and flexible spaces.",
+    "source": "vst"
+  },
+  "airwindows.melt": {
+    "name": "Melt",
+    "category": "Ambience",
+    "summary": "is a wobbly chorusy weird diffuse effect.",
+    "source": "vst"
+  },
+  "airwindows.meltdown": {
+    "name": "Meltdown",
+    "category": "Dynamics",
+    "summary": "is a tech demo of an insane limiter idea.",
+    "source": "vst"
+  },
+  "airwindows.midamp": {
+    "name": "MidAmp",
+    "category": "Amp Sims",
+    "summary": "is a clean amp sim meant to work like a loud Twin or something of that nature.",
+    "source": "vst"
+  },
+  "airwindows.midbump": {
+    "name": "MidBump",
+    "category": "Other",
+    "summary": "",
+    "source": "vst"
+  },
+  "airwindows.midside": {
+    "name": "MidSide",
+    "category": "Utility",
+    "summary": "is the other side of the EdIsDim mid/side conversion utility plugin.",
+    "source": "vst"
+  },
+  "airwindows.mojo": {
+    "name": "Mojo",
+    "category": "Saturation",
+    "summary": "is a biggenator that also works as a loudenator.",
+    "source": "vst"
+  },
+  "airwindows.monitoring": {
+    "name": "Monitoring",
+    "category": "Utility",
+    "summary": "is your one-stop shop for final 2-buss work!",
+    "source": "vst"
+  },
+  "airwindows.monitoring2": {
+    "name": "Monitoring2",
+    "category": "Utility",
+    "summary": "is Monitoring, but with Dark as the wordlength reducer.",
+    "source": "vst"
+  },
+  "airwindows.monitoring3": {
+    "name": "Monitoring3",
+    "category": "Utility",
+    "summary": "is Monitoring, but with Ten Nines into Dark as the wordlength reducer.",
+    "source": "vst"
+  },
+  "airwindows.monoam": {
+    "name": "MoNoam",
+    "category": "Utility",
+    "summary": "gives you variations on mono, mid, and side in different channels.",
+    "source": "vst"
+  },
+  "airwindows.msfliptimer": {
+    "name": "MSFlipTimer",
+    "category": "Stereo",
+    "summary": "is a utility that swaps stereo with mono every few (1-10) minutes.",
+    "source": "vst"
+  },
+  "airwindows.multibanddistortion": {
+    "name": "MultiBandDistortion",
+    "category": "Distortion",
+    "summary": "is an old weird gnarly sound wrecker :)",
+    "source": "vst"
+  },
+  "airwindows.mv": {
+    "name": "MV",
+    "category": "Ambience",
+    "summary": "is a dual-mono reverb based on BitShiftGain and the old Midiverbs.",
+    "source": "vst"
+  },
+  "airwindows.mv2": {
+    "name": "MV2",
+    "category": "Ambience",
+    "summary": "is a dual-mono reverb based on BitShiftGain and the old Midiverbs, adapted to high sample rates.",
+    "source": "vst"
+  },
+  "airwindows.naturalizedither": {
+    "name": "NaturalizeDither",
+    "category": "Dithers",
+    "summary": "is deterministic dither that uses Benford Realness calculations for each sample.",
+    "source": "vst"
+  },
+  "airwindows.ncseventeen": {
+    "name": "NCSeventeen",
+    "category": "Saturation",
+    "summary": "is Dirty Loud!",
+    "source": "vst"
+  },
+  "airwindows.neverland": {
+    "name": "Neverland",
+    "category": "Tone Color",
+    "summary": "is a re-release of my old Neve-style color adder, exacly as it was.",
+    "source": "vst"
+  },
+  "airwindows.nikola": {
+    "name": "Nikola",
+    "category": "Effects",
+    "summary": "is an Audio Tesla Coil plugin! Note: audio tesla coils don't sound nice.",
+    "source": "vst"
+  },
+  "airwindows.nodedither": {
+    "name": "NodeDither",
+    "category": "Dithers",
+    "summary": "is adjusta-TPDF-dither, like a dither flanger. Can do Paul and Tape settings.",
+    "source": "vst"
+  },
+  "airwindows.noise": {
+    "name": "Noise",
+    "category": "Noise",
+    "summary": "is the Airwindows deep noise oscillator, as a sound reinforcer.",
+    "source": "vst"
+  },
+  "airwindows.nonlinearspace": {
+    "name": "NonlinearSpace",
+    "category": "Reverb",
+    "summary": "is a flexible reverb plugin.",
+    "source": "vst"
+  },
+  "airwindows.notjustanothercd": {
+    "name": "NotJustAnotherCD",
+    "category": "Dithers",
+    "summary": "is a next-gen wordlength reducers for 16 bit with DeRez.",
+    "source": "vst"
+  },
+  "airwindows.notjustanotherdither": {
+    "name": "NotJustAnotherDither",
+    "category": "Dithers",
+    "summary": "is a next-gen wordlength reducers for 24 bit with DeRez.",
+    "source": "vst"
+  },
+  "airwindows.onecornerclip": {
+    "name": "OneCornerClip",
+    "category": "Clipping",
+    "summary": "is an ultimate full-bandwidth clipper.",
+    "source": "vst"
+  },
+  "airwindows.orbitkick": {
+    "name": "OrbitKick",
+    "category": "Bass",
+    "summary": "is a bass generator and kick drum reinforcer.",
+    "source": "vst"
+  },
+  "airwindows.overheads": {
+    "name": "Overheads",
+    "category": "Dynamics",
+    "summary": "is for compressing only part of the sound, strangely!",
+    "source": "vst"
+  },
+  "airwindows.pafnuty": {
+    "name": "Pafnuty",
+    "category": "Other",
+    "summary": "is a Chebyshev filter, that adds harmonics.",
+    "source": "vst"
+  },
+  "airwindows.pafnuty2": {
+    "name": "Pafnuty2",
+    "category": "Effects",
+    "summary": "is a Chebyshev filter, that adds harmonics, and fits in the VCV Rack port.",
+    "source": "vst"
+  },
+  "airwindows.parametric": {
+    "name": "Parametric",
+    "category": "Filter",
+    "summary": "is three bands of ConsoleX EQ in advance.",
+    "source": "vst"
+  },
+  "airwindows.pauldither": {
+    "name": "PaulDither",
+    "category": "Dithers",
+    "summary": "is a highpassed TPDF dither. (quieter, airier)",
+    "source": "vst"
+  },
+  "airwindows.paulwide": {
+    "name": "PaulWide",
+    "category": "Dithers",
+    "summary": "is a highpassed TPDF wide dither. (quieter, airier AND wider)",
+    "source": "vst"
+  },
+  "airwindows.pdbuss": {
+    "name": "PDBuss",
+    "category": "Consoles",
+    "summary": "is Console5 and PurestDrive, sittin\u2019 in a tree\u2026 (i.e. both at once, on channels and buss)",
+    "source": "vst"
+  },
+  "airwindows.pdchannel": {
+    "name": "PDChannel",
+    "category": "Consoles",
+    "summary": "is Console5 and PurestDrive, sittin\u2019 in a tree\u2026 (i.e. both at once, on channels and buss)",
+    "source": "vst"
+  },
+  "airwindows.peaksonly": {
+    "name": "PeaksOnly",
+    "category": "Utility",
+    "summary": "is a transformative mix check tool.",
+    "source": "vst"
+  },
+  "airwindows.pear": {
+    "name": "Pear",
+    "category": "Filter",
+    "summary": "is the testbed for a new filter, implemented as a highpass/lowpass shelf.",
+    "source": "vst"
+  },
+  "airwindows.pear2": {
+    "name": "Pear2",
+    "category": "Filter",
+    "summary": "is my Pear filter plus nonlinearity.",
+    "source": "vst"
+  },
+  "airwindows.peareq": {
+    "name": "PearEQ",
+    "category": "Filter",
+    "summary": "is a six-band Pear-based graphic EQ.",
+    "source": "vst"
+  },
+  "airwindows.pearliteeq": {
+    "name": "PearLiteEQ",
+    "category": "Filter",
+    "summary": "is a four-band Pear-based graphic EQ.",
+    "source": "vst"
+  },
+  "airwindows.phasenudge": {
+    "name": "PhaseNudge",
+    "category": "Subtlety",
+    "summary": "is a phase rotator/allpass filter.",
+    "source": "vst"
+  },
+  "airwindows.pitchdelay": {
+    "name": "PitchDelay",
+    "category": "Ambience",
+    "summary": "is TapeDelay2 but with pitch shift instead of flutter.",
+    "source": "vst"
+  },
+  "airwindows.pitchnasty": {
+    "name": "PitchNasty",
+    "category": "Effects",
+    "summary": "is a primitive pitch shifter that also has primitive time-stretch artifacts.",
+    "source": "vst"
+  },
+  "airwindows.platinumslew": {
+    "name": "PlatinumSlew",
+    "category": "Brightness",
+    "summary": "is the best easy-to-use slew clipper.",
+    "source": "vst"
+  },
+  "airwindows.pocketverbs": {
+    "name": "PocketVerbs",
+    "category": "Reverb",
+    "summary": "is my popular old special effects reverbs plugin!",
+    "source": "vst"
+  },
+  "airwindows.pockey": {
+    "name": "Pockey",
+    "category": "Lo-Fi",
+    "summary": "is 12 bit (and under) lo-fi hiphop in a plugin.",
+    "source": "vst"
+  },
+  "airwindows.pockey2": {
+    "name": "Pockey2",
+    "category": "Lo-Fi",
+    "summary": "is more efficient, more intense lo-fi hiphop in a plugin.",
+    "source": "vst"
+  },
+  "airwindows.podcast": {
+    "name": "Podcast",
+    "category": "Dynamics",
+    "summary": "is a simpler pile of curve-style compressors with hard clipping.",
+    "source": "vst"
+  },
+  "airwindows.podcastdeluxe": {
+    "name": "PodcastDeluxe",
+    "category": "Dynamics",
+    "summary": "is a pile of compressors (curve style) and phase rotators.",
+    "source": "vst"
+  },
+  "airwindows.point": {
+    "name": "Point",
+    "category": "Dynamics",
+    "summary": "is an explosive transient designer.",
+    "source": "vst"
+  },
+  "airwindows.pointydeluxe": {
+    "name": "PointyDeluxe",
+    "category": "Amp Sims",
+    "summary": "devours all mix space.",
+    "source": "vst"
+  },
+  "airwindows.pointydeluxe2": {
+    "name": "PointyDeluxe2",
+    "category": "Other",
+    "summary": "",
+    "source": "vst"
+  },
+  "airwindows.pointyguitar": {
+    "name": "PointyGuitar",
+    "category": "Amp Sims",
+    "summary": "is a supremely adaptable instrument amp.",
+    "source": "vst"
+  },
+  "airwindows.pop": {
+    "name": "Pop",
+    "category": "Dynamics",
+    "summary": "is a crazy overcompressor with a very exaggerated sound.",
+    "source": "vst"
+  },
+  "airwindows.pop2": {
+    "name": "Pop2",
+    "category": "Dynamics",
+    "summary": "adds control and punch to Pop.",
+    "source": "vst"
+  },
+  "airwindows.pop3": {
+    "name": "Pop3",
+    "category": "Dynamics",
+    "summary": "is the dynamics from ConsoleX.",
+    "source": "vst"
+  },
+  "airwindows.powersag": {
+    "name": "PowerSag",
+    "category": "Effects",
+    "summary": "is for emulating power supply limitations in analog modeling.",
+    "source": "vst"
+  },
+  "airwindows.powersag2": {
+    "name": "PowerSag2",
+    "category": "Effects",
+    "summary": "is my improved circuit-starve plugin, now with inverse effect!",
+    "source": "vst"
+  },
+  "airwindows.precious": {
+    "name": "Precious",
+    "category": "Tone Color",
+    "summary": "is a re-release of another old Character plugin.",
+    "source": "vst"
+  },
+  "airwindows.preponderant": {
+    "name": "Preponderant",
+    "category": "Effects",
+    "summary": "is Airwindows Anti-Soothe, a strange tone intensifier and balancer.",
+    "source": "vst"
+  },
+  "airwindows.pressure4": {
+    "name": "Pressure4",
+    "category": "Dynamics",
+    "summary": "is a compressor adjustable between vari-mu and \u2018new york\u2019 peak-retaining behaviors.",
+    "source": "vst"
+  },
+  "airwindows.pressure5": {
+    "name": "Pressure5",
+    "category": "Dynamics",
+    "summary": "expands Pressure4 with after-boost and built-in ClipOnly2.",
+    "source": "vst"
+  },
+  "airwindows.pressure6": {
+    "name": "Pressure6",
+    "category": "Dynamics",
+    "summary": "refines the Pressure compressor and how it moves.",
+    "source": "vst"
+  },
+  "airwindows.primefir": {
+    "name": "PrimeFIR",
+    "category": "Filter",
+    "summary": "is a mostly linear-phase brickwall with a taste for the bizarre!",
+    "source": "vst"
+  },
+  "airwindows.punchydeluxe": {
+    "name": "PunchyDeluxe",
+    "category": "Amp Sims",
+    "summary": "is a smoother form of PointyDeluxe.",
+    "source": "vst"
+  },
+  "airwindows.punchydeluxe2": {
+    "name": "PunchyDeluxe2",
+    "category": "Amp Sims",
+    "summary": "is more useable PunchyDeluxe.",
+    "source": "vst"
+  },
+  "airwindows.punchyguitar": {
+    "name": "PunchyGuitar",
+    "category": "Other",
+    "summary": "",
+    "source": "vst"
+  },
+  "airwindows.purestair": {
+    "name": "PurestAir",
+    "category": "Brightness",
+    "summary": "is a brightness experiment.",
+    "source": "vst"
+  },
+  "airwindows.purestconsole2buss": {
+    "name": "PurestConsole2Buss",
+    "category": "Consoles",
+    "summary": "is the distributed filter version of PurestConsole.",
+    "source": "vst"
+  },
+  "airwindows.purestconsole2channel": {
+    "name": "PurestConsole2Channel",
+    "category": "Consoles",
+    "summary": "is the distributed filter version of PurestConsole.",
+    "source": "vst"
+  },
+  "airwindows.purestconsole3buss": {
+    "name": "PurestConsole3Buss",
+    "category": "Consoles",
+    "summary": "is an alternate algorithm for minimalist Console.",
+    "source": "vst"
+  },
+  "airwindows.purestconsole3channel": {
+    "name": "PurestConsole3Channel",
+    "category": "Consoles",
+    "summary": "is an alternate algorithm for minimalist Console.",
+    "source": "vst"
+  },
+  "airwindows.purestconsole4": {
+    "name": "PurestConsole4",
+    "category": "Consoles",
+    "summary": "is the essence of Airwindows Console.",
+    "source": "vst"
+  },
+  "airwindows.purestconsole4buss": {
+    "name": "PurestConsole4Buss",
+    "category": "Other",
+    "summary": "",
+    "source": "vst"
+  },
+  "airwindows.purestconsole4channel": {
+    "name": "PurestConsole4Channel",
+    "category": "Other",
+    "summary": "",
+    "source": "vst"
+  },
+  "airwindows.purestconsolebuss": {
+    "name": "PurestConsoleBuss",
+    "category": "Consoles",
+    "summary": "is the most free from coloration Console system.",
+    "source": "vst"
+  },
+  "airwindows.purestconsolechannel": {
+    "name": "PurestConsoleChannel",
+    "category": "Consoles",
+    "summary": "is the most free from coloration Console system.",
+    "source": "vst"
+  },
+  "airwindows.purestdrive": {
+    "name": "PurestDrive",
+    "category": "Saturation",
+    "summary": "is the magic saturation plugin of subtlety and French House tone.",
+    "source": "vst"
+  },
+  "airwindows.purestdualpan": {
+    "name": "PurestDualPan",
+    "category": "Utility",
+    "summary": "is an updated PurestGain but as a dual pan.",
+    "source": "vst"
+  },
+  "airwindows.purestecho": {
+    "name": "PurestEcho",
+    "category": "Ambience",
+    "summary": "is optimized Airwindows echo with exactly four evenly spaced taps on tap.",
+    "source": "vst"
+  },
+  "airwindows.purestfade": {
+    "name": "PurestFade",
+    "category": "Utility",
+    "summary": "is just like PurestGain, but for LONG fades.",
+    "source": "vst"
+  },
+  "airwindows.purestgain": {
+    "name": "PurestGain",
+    "category": "Utility",
+    "summary": "is a high-res noise shaped gain, with smoothed fader.",
+    "source": "vst"
+  },
+  "airwindows.purestsaturation": {
+    "name": "PurestSaturation",
+    "category": "Saturation",
+    "summary": "is an experiment in softclipping.",
+    "source": "vst"
+  },
+  "airwindows.purestsquish": {
+    "name": "PurestSquish",
+    "category": "Dynamics",
+    "summary": "is an open-sounding compressor with bass bloom.",
+    "source": "vst"
+  },
+  "airwindows.purestwarm": {
+    "name": "PurestWarm",
+    "category": "Subtlety",
+    "summary": "is a subtle tone shaper and warmth adder.",
+    "source": "vst"
+  },
+  "airwindows.purestwarm2": {
+    "name": "PurestWarm2",
+    "category": "Subtlety",
+    "summary": "adds dual dry/wet controls for each side of the waveform.",
+    "source": "vst"
+  },
+  "airwindows.purestwarm3": {
+    "name": "PurestWarm3",
+    "category": "Subtlety",
+    "summary": "is a subtle tone shaper and warmth adder.",
+    "source": "vst"
+  },
+  "airwindows.pyewacket": {
+    "name": "Pyewacket",
+    "category": "Dynamics",
+    "summary": "is an old school compressor for high definition transients. Adds no fatness, just energy.",
+    "source": "vst"
+  },
+  "airwindows.rawglitters": {
+    "name": "RawGlitters",
+    "category": "Dithers",
+    "summary": "is just the quantization from Dither Me Timbers\u2026 and the opposite, as a brightener.",
+    "source": "vst"
+  },
+  "airwindows.rawtimbers": {
+    "name": "RawTimbers",
+    "category": "Dithers",
+    "summary": "is just the quantization from Dither Me Timbers\u2026 and the opposite, as a brightener.",
+    "source": "vst"
+  },
+  "airwindows.recurve": {
+    "name": "Recurve",
+    "category": "Dynamics",
+    "summary": "is a special buss compressor with no threshold point.",
+    "source": "vst"
+  },
+  "airwindows.remap": {
+    "name": "Remap",
+    "category": "Subtlety",
+    "summary": "puts the guts back into overloudenated audio!",
+    "source": "vst"
+  },
+  "airwindows.reseq": {
+    "name": "ResEQ",
+    "category": "Filter",
+    "summary": "is a bank of mostly midrange resonances.",
+    "source": "vst"
+  },
+  "airwindows.reseq2": {
+    "name": "ResEQ2",
+    "category": "Filter",
+    "summary": "is a single, sharp, sonorous mid peak.",
+    "source": "vst"
+  },
+  "airwindows.retrobass": {
+    "name": "RetroBass",
+    "category": "Filter",
+    "summary": "is a special kind of highpass.",
+    "source": "vst"
+  },
+  "airwindows.reverb": {
+    "name": "Reverb",
+    "category": "Reverb",
+    "summary": "is simplified and tuned MatrixVerb, adjusting everything for each optimum verb size.",
+    "source": "vst"
+  },
+  "airwindows.righteous4": {
+    "name": "Righteous4",
+    "category": "Saturation",
+    "summary": "is a final output stage for targeting dynamic range.",
+    "source": "vst"
+  },
+  "airwindows.rightomono": {
+    "name": "RightoMono",
+    "category": "Utility",
+    "summary": "copies one channel to both, losslessly.",
+    "source": "vst"
+  },
+  "airwindows.ringmodulator": {
+    "name": "RingModulator",
+    "category": "Effects",
+    "summary": "repitches sounds mathematically, not harmonically.",
+    "source": "vst"
+  },
+  "airwindows.sampledelay": {
+    "name": "SampleDelay",
+    "category": "Ambience",
+    "summary": "is three delays combined: millisecond, sample and subsample.",
+    "source": "vst"
+  },
+  "airwindows.shape": {
+    "name": "Shape",
+    "category": "Subtlety",
+    "summary": "is an asymmetrical waveshaper for peak manipulating.",
+    "source": "vst"
+  },
+  "airwindows.shortbuss": {
+    "name": "ShortBuss",
+    "category": "Effects",
+    "summary": "chases second harmonic, to add or remove it.",
+    "source": "vst"
+  },
+  "airwindows.sidedull": {
+    "name": "SideDull",
+    "category": "Stereo",
+    "summary": "is like Sidepass, but a lowpass on the side channel. Treble-centerer.",
+    "source": "vst"
+  },
+  "airwindows.sidepass": {
+    "name": "Sidepass",
+    "category": "Stereo",
+    "summary": "is a simple utility plugin, a highpass on the side channel. Mono-maker.",
+    "source": "vst"
+  },
+  "airwindows.silhouette": {
+    "name": "Silhouette",
+    "category": "Noise",
+    "summary": "replaces the sound with raw noise sculpted to match its dynamics.",
+    "source": "vst"
+  },
+  "airwindows.silken": {
+    "name": "Silken",
+    "category": "Filter",
+    "summary": "is a high frequency boost that gives ambience and texture.",
+    "source": "vst"
+  },
+  "airwindows.sinew": {
+    "name": "Sinew",
+    "category": "Brightness",
+    "summary": "combines sines and slew clipping for a tape bias effect!",
+    "source": "vst"
+  },
+  "airwindows.singleendedtriode": {
+    "name": "SingleEndedTriode",
+    "category": "Subtlety",
+    "summary": "is unusual analog modeling effects.",
+    "source": "vst"
+  },
+  "airwindows.slew": {
+    "name": "Slew",
+    "category": "Brightness",
+    "summary": "is a slew clipper, which darkens treble in an unusual way.",
+    "source": "vst"
+  },
+  "airwindows.slew2": {
+    "name": "Slew2",
+    "category": "Brightness",
+    "summary": "works like a de-esser or acceleration limiter: controls extreme highs.",
+    "source": "vst"
+  },
+  "airwindows.slew3": {
+    "name": "Slew3",
+    "category": "Brightness",
+    "summary": "is a new approach to slew clipping meant for a more analog-like darkening effect.",
+    "source": "vst"
+  },
+  "airwindows.slew4": {
+    "name": "Slew4",
+    "category": "Brightness",
+    "summary": "is tape compression without the tape, for brightness control.",
+    "source": "vst"
+  },
+  "airwindows.slewonly": {
+    "name": "SlewOnly",
+    "category": "Utility",
+    "summary": "is a mix check plugin that shows you only the extreme highs.",
+    "source": "vst"
+  },
+  "airwindows.slewsonic": {
+    "name": "SlewSonic",
+    "category": "Brightness",
+    "summary": "combines SlewOnly with ultrasonic filtering to solo brightness.",
+    "source": "vst"
+  },
+  "airwindows.smooth": {
+    "name": "Smooth",
+    "category": "Brightness",
+    "summary": "can tame pointy sounds or make drums explode.",
+    "source": "vst"
+  },
+  "airwindows.smootheq": {
+    "name": "SmoothEQ",
+    "category": "Filter",
+    "summary": "is a sharp, accurate, transparent three-band filter.",
+    "source": "vst"
+  },
+  "airwindows.smootheq2": {
+    "name": "SmoothEQ2",
+    "category": "Filter",
+    "summary": "is a wildly intuitive vibe EQ with clarity and intensity.",
+    "source": "vst"
+  },
+  "airwindows.smootheq3": {
+    "name": "SmoothEQ3",
+    "category": "Filter",
+    "summary": "is the most approachable EQ.",
+    "source": "vst"
+  },
+  "airwindows.softclock": {
+    "name": "SoftClock",
+    "category": "Utility",
+    "summary": "is a groove-oriented time reference.",
+    "source": "vst"
+  },
+  "airwindows.softclock2": {
+    "name": "SoftClock2",
+    "category": "Utility",
+    "summary": "is a groove-oriented time reference.",
+    "source": "vst"
+  },
+  "airwindows.softclock3": {
+    "name": "SoftClock3",
+    "category": "Utility",
+    "summary": "is a groove-oriented time reference.",
+    "source": "vst"
+  },
+  "airwindows.softgate": {
+    "name": "SoftGate",
+    "category": "Dynamics",
+    "summary": "is a gate that can mute hiss and smooth sample tails.",
+    "source": "vst"
+  },
+  "airwindows.spatializedither": {
+    "name": "SpatializeDither",
+    "category": "Dithers",
+    "summary": "is a high-performance clarity and accuracy dither.",
+    "source": "vst"
+  },
+  "airwindows.spiral": {
+    "name": "Spiral",
+    "category": "Saturation",
+    "summary": "is the new best smoothest distortion algorithm.",
+    "source": "vst"
+  },
+  "airwindows.spiral2": {
+    "name": "Spiral2",
+    "category": "Saturation",
+    "summary": "is Spiral with controls including Presence.",
+    "source": "vst"
+  },
+  "airwindows.spiral3": {
+    "name": "Spiral3",
+    "category": "Other",
+    "summary": "",
+    "source": "vst"
+  },
+  "airwindows.squareroot": {
+    "name": "SquareRoot",
+    "category": "Saturation",
+    "summary": "has new discoveries in soft saturation!",
+    "source": "vst"
+  },
+  "airwindows.srsly": {
+    "name": "Srsly",
+    "category": "Stereo",
+    "summary": "is a psychoacoustic stereo processor.",
+    "source": "vst"
+  },
+  "airwindows.srsly2": {
+    "name": "Srsly2",
+    "category": "Stereo",
+    "summary": "is a revisit of Srsly, to make the stereo widening more extreme.",
+    "source": "vst"
+  },
+  "airwindows.srsly3": {
+    "name": "Srsly3",
+    "category": "Stereo",
+    "summary": "is Srsly2, with a Nonlin control to analogify the filters.",
+    "source": "vst"
+  },
+  "airwindows.starchild": {
+    "name": "StarChild",
+    "category": "Ambience",
+    "summary": "is a weird digital ambience/echo plugin.",
+    "source": "vst"
+  },
+  "airwindows.starchild2": {
+    "name": "StarChild2",
+    "category": "Ambience",
+    "summary": "is a weird digital ambience/echo plugin adapted to high sample rates.",
+    "source": "vst"
+  },
+  "airwindows.stereochorus": {
+    "name": "StereoChorus",
+    "category": "Ambience",
+    "summary": "is a nice basic stereo chorus.",
+    "source": "vst"
+  },
+  "airwindows.stereodoubler": {
+    "name": "StereoDoubler",
+    "category": "Ambience",
+    "summary": "is like GlitchShifter optimized for pitch shift doubling and tripling.",
+    "source": "vst"
+  },
+  "airwindows.stereoensemble": {
+    "name": "StereoEnsemble",
+    "category": "Ambience",
+    "summary": "is a sort of hyperchorus blast from the past.",
+    "source": "vst"
+  },
+  "airwindows.stereofx": {
+    "name": "StereoFX",
+    "category": "Stereo",
+    "summary": "is an aggressive stereo widener.",
+    "source": "vst"
+  },
+  "airwindows.stonefire": {
+    "name": "Stonefire",
+    "category": "Filter",
+    "summary": "is the non-EQ EQ designed for ConsoleX.",
+    "source": "vst"
+  },
+  "airwindows.stonefirecomp": {
+    "name": "StoneFireComp",
+    "category": "Dynamics",
+    "summary": "is some of the dynamics for ConsoleX.",
+    "source": "vst"
+  },
+  "airwindows.studiotan": {
+    "name": "StudioTan",
+    "category": "Dithers",
+    "summary": "is all the 'non-dither' dithers, up to date and convenient.",
+    "source": "vst"
+  },
+  "airwindows.subsonly": {
+    "name": "SubsOnly",
+    "category": "Utility",
+    "summary": "is a mix check plugin that shows you only the extreme lows.",
+    "source": "vst"
+  },
+  "airwindows.subtight": {
+    "name": "SubTight",
+    "category": "Filter",
+    "summary": "uses a variation on the Creature algorithm to tighten sub-lows.",
+    "source": "vst"
+  },
+  "airwindows.surge": {
+    "name": "Surge",
+    "category": "Dynamics",
+    "summary": "is a compressor for accentuating beats and pulses.",
+    "source": "vst"
+  },
+  "airwindows.surgetide": {
+    "name": "SurgeTide",
+    "category": "Dynamics",
+    "summary": "is a surge and flow dynamics plugin.",
+    "source": "vst"
+  },
+  "airwindows.suzan": {
+    "name": "Suzan",
+    "category": "Filter",
+    "summary": "is a new type of ladder filter.",
+    "source": "vst"
+  },
+  "airwindows.sweeten": {
+    "name": "Sweeten",
+    "category": "Subtlety",
+    "summary": "is where you can find super-clean second harmonic.",
+    "source": "vst"
+  },
+  "airwindows.sweetwide": {
+    "name": "SweetWide",
+    "category": "Stereo",
+    "summary": "is a strange grungy stereo widener.",
+    "source": "vst"
+  },
+  "airwindows.swell": {
+    "name": "Swell",
+    "category": "Dynamics",
+    "summary": "is Dial-an-attack, like sidechaining.",
+    "source": "vst"
+  },
+  "airwindows.takecare": {
+    "name": "TakeCare",
+    "category": "Effects",
+    "summary": "is a lush chorus ensemble universe.",
+    "source": "vst"
+  },
+  "airwindows.tape": {
+    "name": "Tape",
+    "category": "Tape",
+    "summary": "is simplified, all-purpose tape mojo: my personal jam.",
+    "source": "vst"
+  },
+  "airwindows.tapebias": {
+    "name": "TapeBias",
+    "category": "Lo-Fi",
+    "summary": "is a new piece of ToTape allowing you to underbias or overbias.",
+    "source": "vst"
+  },
+  "airwindows.tapedelay": {
+    "name": "TapeDelay",
+    "category": "Ambience",
+    "summary": "is an old school tape echo with pitch swerve effects.",
+    "source": "vst"
+  },
+  "airwindows.tapedelay2": {
+    "name": "TapeDelay2",
+    "category": "Ambience",
+    "summary": "is a new implementation of a flexible tape echo.",
+    "source": "vst"
+  },
+  "airwindows.tapedither": {
+    "name": "TapeDither",
+    "category": "Dithers",
+    "summary": "is TPDF dither with noise like reel-to-reel tape.",
+    "source": "vst"
+  },
+  "airwindows.tapedust": {
+    "name": "TapeDust",
+    "category": "Noise",
+    "summary": "is just a special treble-erode noise, a \u2018slew noise\u2019 plugin.",
+    "source": "vst"
+  },
+  "airwindows.tapedustfix": {
+    "name": "TapeDustFix",
+    "category": "Other",
+    "summary": "",
+    "source": "vst"
+  },
+  "airwindows.tapefat": {
+    "name": "TapeFat",
+    "category": "Filter",
+    "summary": "is the tone control from TapeDelay.",
+    "source": "vst"
+  },
+  "airwindows.tapehack": {
+    "name": "TapeHack",
+    "category": "Tape",
+    "summary": "is a new dimension in tape realism, abstracted to software.",
+    "source": "vst"
+  },
+  "airwindows.tapehack2": {
+    "name": "TapeHack2",
+    "category": "Tape",
+    "summary": "brings Airwindows tape to a new level.",
+    "source": "vst"
+  },
+  "airwindows.tapehack3": {
+    "name": "TapeHack3",
+    "category": "Other",
+    "summary": "",
+    "source": "vst"
+  },
+  "airwindows.texturize": {
+    "name": "Texturize",
+    "category": "Noise",
+    "summary": "is a hidden-noise plugin for adding sonic texture to things.",
+    "source": "vst"
+  },
+  "airwindows.texturizems": {
+    "name": "TexturizeMS",
+    "category": "Noise",
+    "summary": "is a hidden-noise plugin for adding mid-side sonic texture to things.",
+    "source": "vst"
+  },
+  "airwindows.thunder": {
+    "name": "Thunder",
+    "category": "Dynamics",
+    "summary": "is a compressor that retains or exaggerates subsonic bass when you push it.",
+    "source": "vst"
+  },
+  "airwindows.toneslant": {
+    "name": "ToneSlant",
+    "category": "Filter",
+    "summary": "is a super-transparent \u2018tilt EQ\u2019 with very low Q.",
+    "source": "vst"
+  },
+  "airwindows.totape5": {
+    "name": "ToTape5",
+    "category": "Tape",
+    "summary": "is Airwindows analog tape emulation.",
+    "source": "vst"
+  },
+  "airwindows.totape6": {
+    "name": "ToTape6",
+    "category": "Tape",
+    "summary": "is Airwindows tape emulation for 2020!",
+    "source": "vst"
+  },
+  "airwindows.totape7": {
+    "name": "ToTape7",
+    "category": "Tape",
+    "summary": "is Airwindows tape emulation with bias and Dubly.",
+    "source": "vst"
+  },
+  "airwindows.totape8": {
+    "name": "ToTape8",
+    "category": "Tape",
+    "summary": "is Airwindows tape emulation with gain staging, bias and optimized Dubly!",
+    "source": "vst"
+  },
+  "airwindows.totape9": {
+    "name": "ToTape9",
+    "category": "Tape",
+    "summary": "is Airwindows tape emulation and brightness compression.",
+    "source": "vst"
+  },
+  "airwindows.tovinyl4": {
+    "name": "ToVinyl4",
+    "category": "Stereo",
+    "summary": "is a vinyl-mastering simulator bringing several vinyl-type colors.",
+    "source": "vst"
+  },
+  "airwindows.tpdfdither": {
+    "name": "TPDFDither",
+    "category": "Dithers",
+    "summary": "is TPDF dither. With 16/24 bit output and a DeRez control.",
+    "source": "vst"
+  },
+  "airwindows.tpdfwide": {
+    "name": "TPDFWide",
+    "category": "Dithers",
+    "summary": "is still TPDF dither but better and wider. With 16/24 bit output and a DeRez control.",
+    "source": "vst"
+  },
+  "airwindows.transdesk": {
+    "name": "TransDesk",
+    "category": "Subtlety",
+    "summary": "is more of a transistory, rock desk analog modeling.",
+    "source": "vst"
+  },
+  "airwindows.tremolo": {
+    "name": "Tremolo",
+    "category": "Effects",
+    "summary": "is fluctuating saturation curves for a tubey tremolo.",
+    "source": "vst"
+  },
+  "airwindows.tremosquare": {
+    "name": "TremoSquare",
+    "category": "Effects",
+    "summary": "is a squarewave tremolo effect that only switches on zero crossings.",
+    "source": "vst"
+  },
+  "airwindows.trianglizer": {
+    "name": "Trianglizer",
+    "category": "Effects",
+    "summary": "is a special waveshaper that can transform sines into triangles.",
+    "source": "vst"
+  },
+  "airwindows.triplespread": {
+    "name": "TripleSpread",
+    "category": "Ambience",
+    "summary": "is a stereo tripler with extra wideness and GlitchShifter processing.",
+    "source": "vst"
+  },
+  "airwindows.tube": {
+    "name": "Tube",
+    "category": "Saturation",
+    "summary": "is a tube style SoundBetterIzer using a new algorithm for analog modeling!",
+    "source": "vst"
+  },
+  "airwindows.tube2": {
+    "name": "Tube2",
+    "category": "Saturation",
+    "summary": "extends Tube, with more sophisticated processing and input trim.",
+    "source": "vst"
+  },
+  "airwindows.tubedesk": {
+    "name": "TubeDesk",
+    "category": "Subtlety",
+    "summary": "is a tube recording console type tone coloring.",
+    "source": "vst"
+  },
+  "airwindows.ulawdecode": {
+    "name": "uLawDecode",
+    "category": "Utility",
+    "summary": "is a Console-like encode/decode pair, but much more extreme.",
+    "source": "vst"
+  },
+  "airwindows.ulawencode": {
+    "name": "uLawEncode",
+    "category": "Utility",
+    "summary": "is a Console-like encode/decode pair, but much more extreme.",
+    "source": "vst"
+  },
+  "airwindows.ultralight": {
+    "name": "Ultralight",
+    "category": "Reverb",
+    "summary": "is the most low-CPU matrix reverb I can make.",
+    "source": "vst"
+  },
+  "airwindows.ultralight2": {
+    "name": "Ultralight2",
+    "category": "Reverb",
+    "summary": "is more of the most low-CPU matrix reverb I can make.",
+    "source": "vst"
+  },
+  "airwindows.ultralight3": {
+    "name": "Ultralight3",
+    "category": "Other",
+    "summary": "",
+    "source": "vst"
+  },
+  "airwindows.ultrasonic": {
+    "name": "Ultrasonic",
+    "category": "Brightness",
+    "summary": "is a very clean, plain, high quality supersonic filter, for using inside digital mixes.",
+    "source": "vst"
+  },
+  "airwindows.ultrasoniclite": {
+    "name": "UltrasonicLite",
+    "category": "Brightness",
+    "summary": "is just one stage of supersonic filter, for using inside digital mixes.",
+    "source": "vst"
+  },
+  "airwindows.ultrasonicmed": {
+    "name": "UltrasonicMed",
+    "category": "Brightness",
+    "summary": "is two stages of supersonic filter, for using inside digital mixes.",
+    "source": "vst"
+  },
+  "airwindows.ultrasonx": {
+    "name": "UltrasonX",
+    "category": "Brightness",
+    "summary": "is a method for rolling your own Console-type systems with total control over your ultrasonic filtering.",
+    "source": "vst"
+  },
+  "airwindows.unbox": {
+    "name": "UnBox",
+    "category": "Saturation",
+    "summary": "is a distortion where only the harmonics that don't alias are allowed to distort.",
+    "source": "vst"
+  },
+  "airwindows.varimu": {
+    "name": "VariMu",
+    "category": "Dynamics",
+    "summary": "is a more organic variation on Pressure (a compressor)",
+    "source": "vst"
+  },
+  "airwindows.verbity": {
+    "name": "Verbity",
+    "category": "Reverb",
+    "summary": "is a dual-mono reverb, which uses feedforward reverb topology.",
+    "source": "vst"
+  },
+  "airwindows.verbity2": {
+    "name": "Verbity2",
+    "category": "Reverb",
+    "summary": "adds stereo crossmodulation and expands Verbity's feedforward reverb topology.",
+    "source": "vst"
+  },
+  "airwindows.verbsevens": {
+    "name": "VerbSevens",
+    "category": "Reverb",
+    "summary": "is a calibrated reference reverb plugin for reverb matrices.",
+    "source": "vst"
+  },
+  "airwindows.verbsixes": {
+    "name": "VerbSixes",
+    "category": "Reverb",
+    "summary": "is a calibrated reference reverb plugin for Householder matrices.",
+    "source": "vst"
+  },
+  "airwindows.verbthic": {
+    "name": "VerbThic",
+    "category": "Reverb",
+    "summary": "is a classic artificial reverb for being opaque and textured.",
+    "source": "vst"
+  },
+  "airwindows.verbtiny": {
+    "name": "VerbTiny",
+    "category": "Reverb",
+    "summary": "is a classic artificial reverb that expands reverb shape.",
+    "source": "vst"
+  },
+  "airwindows.vibrato": {
+    "name": "Vibrato",
+    "category": "Lo-Fi",
+    "summary": "lets you vibrato, chorus, flange, and make odd FM noises.",
+    "source": "vst"
+  },
+  "airwindows.vinyldither": {
+    "name": "VinylDither",
+    "category": "Dithers",
+    "summary": "is a high-performance dither that converts digital noise to \u2018groove noise\u2019.",
+    "source": "vst"
+  },
+  "airwindows.voiceofthestarship": {
+    "name": "VoiceOfTheStarship",
+    "category": "Noise",
+    "summary": "is a deep noise tone source.",
+    "source": "vst"
+  },
+  "airwindows.voicetrick": {
+    "name": "VoiceTrick",
+    "category": "Utility",
+    "summary": "lets you record vocals while monitoring over speakers.",
+    "source": "vst"
+  },
+  "airwindows.weave": {
+    "name": "Weave",
+    "category": "Saturation",
+    "summary": "is a fancy overdrive with a good texture.",
+    "source": "vst"
+  },
+  "airwindows.weight": {
+    "name": "Weight",
+    "category": "Filter",
+    "summary": "is a very accurate sub-bass boost based on Holt.",
+    "source": "vst"
+  },
+  "airwindows.wider": {
+    "name": "Wider",
+    "category": "Stereo",
+    "summary": "is Airwindows stereo space shaping.",
+    "source": "vst"
+  },
+  "airwindows.wolfbot": {
+    "name": "Wolfbot",
+    "category": "Amp Sims",
+    "summary": "is an aggressive Kalman bandpass with evil in its heart.",
+    "source": "vst"
+  },
+  "airwindows.woodenbox": {
+    "name": "WoodenBox",
+    "category": "Tone Color",
+    "summary": "is like a miniature reverb for converting DI to acoustic.",
+    "source": "vst"
+  },
+  "airwindows.woodenchest": {
+    "name": "WoodenChest",
+    "category": "Tone Color",
+    "summary": "is like a slightly bigger reverb for converting DI to acoustic.",
+    "source": "vst"
+  },
+  "airwindows.x2buss": {
+    "name": "X2Buss",
+    "category": "Dynamics",
+    "summary": "is an updated version of the buss processing from ConsoleX2.",
+    "source": "vst"
+  },
+  "airwindows.xbandpass": {
+    "name": "XBandpass",
+    "category": "XYZ Filters",
+    "summary": "is a distorted digital EQ, inspired by retro sampler DSP.",
+    "source": "vst"
+  },
+  "airwindows.xhighpass": {
+    "name": "XHighpass",
+    "category": "XYZ Filters",
+    "summary": "is a distorted digital EQ, inspired by retro sampler DSP.",
+    "source": "vst"
+  },
+  "airwindows.xlowpass": {
+    "name": "XLowpass",
+    "category": "XYZ Filters",
+    "summary": "is a distorted digital EQ, inspired by retro sampler DSP.",
+    "source": "vst"
+  },
+  "airwindows.xnotch": {
+    "name": "XNotch",
+    "category": "XYZ Filters",
+    "summary": "is a distorted digital EQ, not as glitchy as the others.",
+    "source": "vst"
+  },
+  "airwindows.xregion": {
+    "name": "XRegion",
+    "category": "XYZ Filters",
+    "summary": "is distorted staggered bandpasses, for extreme soundmangling.",
+    "source": "vst"
+  },
+  "airwindows.ybandpass": {
+    "name": "YBandpass",
+    "category": "XYZ Filters",
+    "summary": "is soft and smooth to nasty, edgy texture-varying filtering.",
+    "source": "vst"
+  },
+  "airwindows.yhighpass": {
+    "name": "YHighpass",
+    "category": "XYZ Filters",
+    "summary": "is soft and smooth to nasty, edgy texture-varying filtering.",
+    "source": "vst"
+  },
+  "airwindows.ylowpass": {
+    "name": "YLowpass",
+    "category": "XYZ Filters",
+    "summary": "is soft and smooth to nasty, edgy texture-varying filtering.",
+    "source": "vst"
+  },
+  "airwindows.ynotbandpass": {
+    "name": "YNotBandpass",
+    "category": "XYZ Filters",
+    "summary": "is soft and smooth to nasty, edgy texture-varying filtering, no control smoothing.",
+    "source": "vst"
+  },
+  "airwindows.ynotch": {
+    "name": "YNotch",
+    "category": "XYZ Filters",
+    "summary": "is soft and smooth to nasty, edgy texture-varying filtering.",
+    "source": "vst"
+  },
+  "airwindows.ynothighpass": {
+    "name": "YNotHighpass",
+    "category": "XYZ Filters",
+    "summary": "is soft and smooth to nasty, edgy texture-varying filtering, no control smoothing.",
+    "source": "vst"
+  },
+  "airwindows.ynotlowpass": {
+    "name": "YNotLowpass",
+    "category": "XYZ Filters",
+    "summary": "is soft and smooth to nasty, edgy texture-varying filtering, no control smoothing.",
+    "source": "vst"
+  },
+  "airwindows.ynotnotch": {
+    "name": "YNotNotch",
+    "category": "XYZ Filters",
+    "summary": "is soft and smooth to nasty, edgy texture-varying filtering, no control smoothing.",
+    "source": "vst"
+  },
+  "airwindows.zacidlowpass": {
+    "name": "ZAcidLowpass",
+    "category": "XYZ Filters",
+    "summary": "is like if an e6400 went insane and grew shark teeth.",
+    "source": "vst"
+  },
+  "airwindows.zbandpass": {
+    "name": "ZBandpass",
+    "category": "XYZ Filters",
+    "summary": "is a bandpass made to sound and act like the Emu e6400 Ultra bandpass.",
+    "source": "vst"
+  },
+  "airwindows.zbandpass2": {
+    "name": "ZBandpass2",
+    "category": "XYZ Filters",
+    "summary": "acts more like the Emu e6400 Ultra bandpass in motion, with control smoothing.",
+    "source": "vst"
+  },
+  "airwindows.zhighpass": {
+    "name": "ZHighpass",
+    "category": "XYZ Filters",
+    "summary": "is a highpass made to sound and act like the Emu e6400 Ultra highpass.",
+    "source": "vst"
+  },
+  "airwindows.zhighpass2": {
+    "name": "ZHighpass2",
+    "category": "XYZ Filters",
+    "summary": "acts more like the Emu e6400 Ultra highpass in motion, with control smoothing.",
+    "source": "vst"
+  },
+  "airwindows.zlowpass": {
+    "name": "ZLowpass",
+    "category": "XYZ Filters",
+    "summary": "is a lowpass made to sound and act like the Emu e6400 Ultra lowpass.",
+    "source": "vst"
+  },
+  "airwindows.zlowpass2": {
+    "name": "ZLowpass2",
+    "category": "XYZ Filters",
+    "summary": "acts more like the Emu e6400 Ultra lowpass in motion, with control smoothing.",
+    "source": "vst"
+  },
+  "airwindows.znotch": {
+    "name": "ZNotch",
+    "category": "XYZ Filters",
+    "summary": "is a notch filter made to sound and act like the Emu e6400 Phaser.",
+    "source": "vst"
+  },
+  "airwindows.znotch2": {
+    "name": "ZNotch2",
+    "category": "XYZ Filters",
+    "summary": "acts more like the Emu e6400 Ultra phaser in motion, with control smoothing.",
+    "source": "vst"
+  },
+  "airwindows.zoom": {
+    "name": "Zoom",
+    "category": "Distortion",
+    "summary": "is a bank of Density-like waveshapers for subtly modulating peak energy.",
+    "source": "vst"
+  },
+  "airwindows.zoutputstage": {
+    "name": "ZOutputStage",
+    "category": "Distortion",
+    "summary": "is the output clipping from the Emu e6400 style Z filters.",
+    "source": "vst"
+  },
+  "airwindows.zregion": {
+    "name": "ZRegion",
+    "category": "XYZ Filters",
+    "summary": "is an Emu e6400 style Airwindows Region filter.",
+    "source": "vst"
+  },
+  "airwindows.zregion2": {
+    "name": "ZRegion2",
+    "category": "XYZ Filters",
+    "summary": "is an Emu e6400 style Airwindows Region filter, with control smoothing.",
+    "source": "vst"
+  },
+  "airwindows.bezicompmono": {
+    "name": "BeziCompMono",
+    "category": "Dynamics",
+    "summary": "",
+    "source": "au"
+  },
+  "airwindows.biquadstereo": {
+    "name": "BiquadStereo",
+    "category": "Biquads",
+    "summary": "",
+    "source": "au"
+  },
+  "airwindows.console9bussmono": {
+    "name": "Console9BussMono",
+    "category": "Consoles",
+    "summary": "",
+    "source": "au"
+  },
+  "airwindows.console9channelmono": {
+    "name": "Console9ChannelMono",
+    "category": "Consoles",
+    "summary": "",
+    "source": "au"
+  },
+  "airwindows.consolermono": {
+    "name": "ConsoleRMono",
+    "category": "Other",
+    "summary": "",
+    "source": "au"
+  },
+  "airwindows.consolex3mono": {
+    "name": "ConsoleX3Mono",
+    "category": "Other",
+    "summary": "",
+    "source": "au"
+  },
+  "airwindows.curvemono": {
+    "name": "curvemono",
+    "category": "Dynamics",
+    "summary": "",
+    "source": "au"
+  },
+  "airwindows.dynamics2mono": {
+    "name": "Dynamics2Mono",
+    "category": "Dynamics",
+    "summary": "",
+    "source": "au"
+  },
+  "airwindows.dynamics3mono": {
+    "name": "Dynamics3Mono",
+    "category": "Dynamics",
+    "summary": "",
+    "source": "au"
+  },
+  "airwindows.dynamics4mono": {
+    "name": "Dynamics4Mono",
+    "category": "Other",
+    "summary": "",
+    "source": "au"
+  },
+  "airwindows.dynamicsmono": {
+    "name": "DynamicsMono",
+    "category": "Dynamics",
+    "summary": "",
+    "source": "au"
+  },
+  "airwindows.gatelinked": {
+    "name": "Gatelinked",
+    "category": "Other",
+    "summary": "",
+    "source": "au"
+  },
+  "airwindows.masteringmono": {
+    "name": "MasteringMono",
+    "category": "Subtlety",
+    "summary": "",
+    "source": "au"
+  },
+  "airwindows.orbitkickmono": {
+    "name": "OrbitKickMono",
+    "category": "Bass",
+    "summary": "",
+    "source": "au"
+  },
+  "airwindows.pop3mono": {
+    "name": "Pop3Mono",
+    "category": "Dynamics",
+    "summary": "",
+    "source": "au"
+  },
+  "airwindows.pressure4mono": {
+    "name": "Pressure4Mono",
+    "category": "Dynamics",
+    "summary": "",
+    "source": "au"
+  },
+  "airwindows.pressure6mono": {
+    "name": "Pressure6Mono",
+    "category": "Dynamics",
+    "summary": "",
+    "source": "au"
+  },
+  "airwindows.purestconsole4mono": {
+    "name": "PurestConsole4Mono",
+    "category": "Consoles",
+    "summary": "",
+    "source": "au"
+  },
+  "airwindows.pyewacketmono": {
+    "name": "PyewacketMono",
+    "category": "Dynamics",
+    "summary": "",
+    "source": "au"
+  },
+  "airwindows.ringmodulatormono": {
+    "name": "RingModulatorMono",
+    "category": "Effects",
+    "summary": "",
+    "source": "au"
+  },
+  "airwindows.sampleundelay": {
+    "name": "SampleUndelay",
+    "category": "Other",
+    "summary": "is the original AU SampleDelay that declares lots of latency to do 'negative delay'.",
+    "source": "au"
+  },
+  "airwindows.softgatemono": {
+    "name": "SoftGateMono",
+    "category": "Dynamics",
+    "summary": "",
+    "source": "au"
+  },
+  "airwindows.surgemono": {
+    "name": "SurgeMono",
+    "category": "Dynamics",
+    "summary": "",
+    "source": "au"
+  },
+  "airwindows.surgetidemono": {
+    "name": "SurgeTideMono",
+    "category": "Dynamics",
+    "summary": "",
+    "source": "au"
+  },
+  "airwindows.totape7mono": {
+    "name": "ToTape7Mono",
+    "category": "Tape",
+    "summary": "",
+    "source": "au"
+  },
+  "airwindows.totape8mono": {
+    "name": "ToTape8Mono",
+    "category": "Tape",
+    "summary": "",
+    "source": "au"
+  },
+  "airwindows.totape9mono": {
+    "name": "ToTape9Mono",
+    "category": "Tape",
+    "summary": "",
+    "source": "au"
+  }
+}

@@ -7,6 +7,7 @@ Bloomee 要处理自己播放的采样，不接管设备上的其他应用，也
 参考项目的可迁移范围见 [RootlessJamesDSP 上游调研](audio-dsp-upstream-research.md)。
 
 - `packages/bloomee_dsp` 是独立 Cargo 包，包含 JamesDSP Progenitor 2 混响、动态低音、时域压缩、声场宽度、BS2B 交叉反馈和 ViPER 音效组。原有混响的 C 算法随 Rust 包一起编译；全程不依赖 Flutter、解码器、文件或系统音效 API。
+- DaisySP 与 Airwindows 的 [扩展音效库](audio-effect-catalog.md) 在同一个 PCM 内核中编译，使用 `-catalog1` 运行库。入口位于独立的「设置 → 音效设置」，可按音效库、类别和名称查找。
 - 包可独立产出动态库和静态库。`include/bloomee_dsp.h` 定义 C 接口，不依赖播放器代码。
 - C ABI 4 保留既有入口，`-bloomee-dsp4-viper3` 支持非线性过采样，`-bloomee-dsp4-viper2` 支持扩展 ViPER 参数。Android 和 iOS 正式工作流校验成品包含当前运行库；[Windows 构建](../packages/bloomee_mpv/README.md)通过 `BLOOMEE_MPV_RUNTIME_DIR` 使用同一套 DSP。原 `-bloomee-dsp4` 运行库继续收旧参数；标准运行库仍可播放、变速和使用原均衡器。
 

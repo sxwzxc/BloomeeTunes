@@ -36,6 +36,10 @@ flutter build windows --debug --no-pub
 The app's Windows install step uses the staged DLLs when
 `BLOOMEE_MPV_RUNTIME_DIR` is set. Otherwise it keeps the standard media_kit
 runtime. The `-bloomee-dsp4-viper3` runtime adds global nonlinear oversampling;
+`-bloomee-dsp4-viper3-catalog1` also includes the DaisySP and Airwindows effect
+catalog. The **Settings > Audio effects** page still browses the catalog on
+older runtimes, but cannot enable effects without the matching native filter.
+The iOS system music path has the same PCM limitation as the built-in DSP.
 `-bloomee-dsp4-viper2` still supports the expanded effects and profiles,
 and `-bloomee-dsp4` receives only the original effects. Keep
 the rebuilt libmpv and its Rust DLL together. The playback speed and builtin

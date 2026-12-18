@@ -1,6 +1,8 @@
 // ignore_for_file: public_member_api_docs, sort_constructors_first
+import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/core/utils/app_distribution.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/about.dart';
+import 'package:Bloomee/screens/screen/home_views/setting_views/audio_effects_setting.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/local_music_setting.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/storage_setting.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/country_setting.dart';
@@ -9,6 +11,7 @@ import 'package:Bloomee/screens/screen/home_views/setting_views/window_setting.d
 import 'package:Bloomee/screens/screen/home_views/setting_views/player_setting.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/check_update_view.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:icons_plus/icons_plus.dart';
@@ -54,6 +57,18 @@ class SettingsView extends StatelessWidget {
                     icon: MingCute.airpods_fill,
                     iconColor: Default_Theme.accentColor2,
                     onTap: () => _navigate(context, const PlayerSettings()),
+                  ),
+                  _SettingsTile(
+                    title: AppLocalizations.of(context)!.audioSettingsTitle,
+                    subtitle: 'DaisySP / Airwindows',
+                    icon: Icons.graphic_eq_rounded,
+                    iconColor: Default_Theme.accentColor2,
+                    onTap: () => _navigate(
+                        context,
+                        AudioEffectsSettings(
+                          player:
+                              context.read<BloomeePlayerCubit>().bloomeePlayer,
+                        )),
                   ),
                   _SettingsTile(
                     title: AppLocalizations.of(context)!.settingsLocalTracks,

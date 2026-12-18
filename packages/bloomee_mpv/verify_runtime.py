@@ -10,19 +10,27 @@ ARM64_MACHO = b'\xcf\xfa\xed\xfe\x0c\x00\x00\x01'
 LC_LOAD_WEAK_DYLIB = 0x80000018
 DYLIB_COMMANDS = {0xC, LC_LOAD_WEAK_DYLIB, 0x8000001F, 0x80000023, 0x20}
 VIPER_VERSION = b'-bloomee-dsp4-viper3'
+CATALOG_VERSION = VIPER_VERSION + b'-catalog1'
 STEAM_VERSION = VIPER_VERSION + b'-steam-audio1\0'
+CATALOG_STEAM_VERSION = CATALOG_VERSION + b'-steam-audio1\0'
 STEAM_FILTER = b'bloomee-steam-audio\0'
 PHONON = 'libphonon.so'
 
 
-def verify(payload, name, *, require_expanded=False, require_steam_audio=False):
+def verify(payload, name, *, require_expanded=False, require_steam_audio=False,
+           catalog_library=None):
     for marker in (b'-bloomee-dsp4', b'bloomee-dsp\0', b'Bloomee PCM effects (DSP ABI 4)',
                    b'crossfeed\0', b'differential\0', b'viper\0'):
         if marker not in payload:
             raise SystemExit(f'{name}: missing native DSP marker {marker!r}')
-    steam = STEAM_VERSION in payload
-    if require_expanded and VIPER_VERSION + b'\0' not in payload and not steam:
+    steam = STEAM_VERSION in payload or CATALOG_STEAM_VERSION in payload
+    catalog = CATALOG_VERSION + b'\0' in payload or CATALOG_STEAM_VERSION in payload
+    if require_expanded and VIPER_VERSION + b'\0' not in payload and not steam and not catalog:
         raise SystemExit(f'{name}: missing ViPER oversampling runtime marker')
+    registry = payload if catalog_library is None else catalog_library
+    if catalog and (b'catalog\0' not in payload or not all(marker in registry for marker in (
+            b'airwindows.purestconsole4\0', b'daisysp.autowah\0'))):
+        raise SystemExit(f'{name}: incomplete native effect catalog')
     if (require_steam_audio and not steam) or steam != (STEAM_FILTER in payload):
         raise SystemExit(f'{name}: missing Steam Audio runtime marker or native filter')
     return steam
@@ -229,8 +237,10 @@ def main():
     args = cli.parse_args()
     match args.command:
         case 'library':
+            dsp = args.path.with_name('bloomee_dsp.dll')
             verify(args.path.read_bytes(), args.path, require_expanded=True,
-                   require_steam_audio=args.require_steam_audio)
+                   require_steam_audio=args.require_steam_audio,
+                   catalog_library=dsp.read_bytes() if args.path.suffix.lower() == '.dll' and dsp.is_file() else None)
         case 'apk':
             verify_apk(args.path, args.abis, require_steam_audio=True)
         case 'ipa':

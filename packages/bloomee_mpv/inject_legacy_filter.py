@@ -37,7 +37,9 @@ def keep_shared_ios_audio_session(source):
 
 
 def inject(source, archive, backend, *, steam_include=None, steam_library=None,
-           shared_ios_audio_session=False):
+           shared_ios_audio_session=False, android_cxx=()):
+    if backend == 'waf' and len(android_cxx) != 2:
+        raise SystemExit('Android must link libc++_static and libc++abi into libmpv')
     if (steam_include is None) != (steam_library is None):
         raise SystemExit('Steam Audio requires both its headers and its platform library')
     steam = steam_library is not None
@@ -79,7 +81,8 @@ def inject(source, archive, backend, *, steam_include=None, steam_library=None,
         anchor = '            ctx(**libmpv_kwargs)'
         # Waf places LAST_LINKFLAGS after its object and library inputs. Link
         # the Rust archive there so only referenced objects are pulled in.
-        flags = libraries + ['-ldl', '-llog', '-lm', '-Wl,--no-undefined']
+        flags = libraries + [str(library) for library in android_cxx]
+        flags += ['-ldl', '-llog', '-lm', '-Wl,--no-undefined']
         if steam:
             flags.append('-Wl,-z,max-page-size=16384')
         replace_once(build, anchor,
@@ -87,8 +90,9 @@ def inject(source, archive, backend, *, steam_include=None, steam_library=None,
     elif backend == 'meson':
         build = source / 'meson.build'
         anchor = 'sources = files('
+        libraries.append('-lc++')
         if steam:
-            libraries += ['-lc++', '-lz']
+            libraries.append('-lz')
         flags = ', '.join("'" + lib.replace('\\', '\\\\').replace("'", "\\'") + "'"
                           for lib in libraries)
         replace_once(build, anchor,
@@ -101,7 +105,7 @@ def inject(source, archive, backend, *, steam_include=None, steam_library=None,
 
     # These releases can derive VERSION from git rather than the VERSION file.
     # Put the capability suffix on the actual public property in either case.
-    suffix = '-bloomee-dsp4-viper3' + (STEAM_SUFFIX if steam else '')
+    suffix = '-bloomee-dsp4-viper3-catalog1' + (STEAM_SUFFIX if steam else '')
     replace_once(source / 'common/version.c', '"mpv " VERSION;', f'"mpv " VERSION "{suffix}";')
 
 
@@ -113,8 +117,10 @@ if __name__ == '__main__':
     cli.add_argument('--steam-include', type=Path)
     cli.add_argument('--steam-library', type=Path)
     cli.add_argument('--shared-ios-audio-session', action='store_true')
+    cli.add_argument('--android-cxx', type=Path, nargs=2, default=())
     args = cli.parse_args()
     inject(args.source.resolve(strict=True), args.archive.resolve(strict=True), args.backend,
            steam_include=args.steam_include and args.steam_include.resolve(strict=True),
            steam_library=args.steam_library and args.steam_library.resolve(strict=True),
-           shared_ios_audio_session=args.shared_ios_audio_session)
+           shared_ios_audio_session=args.shared_ios_audio_session,
+           android_cxx=[library.resolve(strict=True) for library in args.android_cxx])

@@ -24,6 +24,7 @@ struct dsp_options {
     int crossfeed;
     int differential; /* Legacy option, accepted but ignored. */
     char *viper;
+    char *catalog;
 };
 
 struct priv {
@@ -73,6 +74,8 @@ static void update_sample_rate(struct mp_filter *filter, int rate)
         };
         if (bloomee_dsp_configure_v4(p->dsp, &settings, opts->viper) == 0) {
             bloomee_dsp_reset(p->dsp);
+            if (bloomee_dsp_configure_catalog(p->dsp, opts->catalog) != 0)
+                MP_ERR(filter, "Invalid Bloomee effect rack for %d Hz\n", rate);
         } else {
             MP_ERR(filter, "Invalid Bloomee DSP settings for %d Hz\n", rate);
             bloomee_dsp_destroy(p->dsp);
@@ -168,6 +171,7 @@ const struct mp_user_filter_entry af_bloomee_dsp = {
             {"crossfeed", OPT_INT(crossfeed), M_RANGE(0, 2)},
             {"differential", OPT_INT(differential), M_RANGE(0, 100)},
             {"viper", OPT_STRING(viper)},
+            {"catalog", OPT_STRING(catalog)},
             {0},
         },
     },

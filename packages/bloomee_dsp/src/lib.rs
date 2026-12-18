@@ -1,4 +1,5 @@
 mod bass;
+mod catalog;
 mod compander;
 mod ffi;
 mod output;
@@ -8,6 +9,8 @@ mod spatial;
 mod viper;
 
 use bass::DynamicBass;
+use catalog::CatalogChain;
+pub use catalog::{catalog_ids, catalog_parameters, MAX_CATALOG_STAGES};
 use compander::Compander;
 use output::{finite, Output};
 pub use oversampling::Oversampling;
@@ -120,6 +123,7 @@ pub struct StereoDsp {
     compression: bool,
     spatial: SpatialDsp,
     viper: ViperDsp,
+    catalog: CatalogChain,
     output: Output,
     headphone_delay: [Delay; 2],
     current: Gains,
@@ -143,6 +147,7 @@ impl StereoDsp {
             compression: false,
             spatial: SpatialDsp::new(sample_rate),
             viper: ViperDsp::default(),
+            catalog: CatalogChain::default(),
             output: Output::new(rate),
             headphone_delay: [Delay::new(rate, 8.0), Delay::new(rate, 11.0)],
             current: defaults,
@@ -203,6 +208,11 @@ impl StereoDsp {
         Ok(())
     }
 
+    pub fn configure_catalog(&mut self, settings: &str) -> Result<(), Error> {
+        self.catalog = CatalogChain::parse(settings, self.rate)?;
+        Ok(())
+    }
+
     pub fn reset(&mut self) {
         if let Some(reverb) = &mut self.reverb {
             reverb.reset();
@@ -211,6 +221,7 @@ impl StereoDsp {
         self.compander.reset();
         self.spatial.reset();
         self.viper.reset();
+        self.catalog.reset(self.rate);
         self.output.reset();
         self.headphone_delay.iter_mut().for_each(Delay::reset);
         self.current = self.target;
@@ -223,6 +234,7 @@ impl StereoDsp {
 
         let spatial = self.spatial.enabled();
         let viper = self.viper.enabled();
+        let catalog = self.catalog.active();
         if !pcm.is_empty() {
             self.output.start_block();
         }
@@ -250,7 +262,12 @@ impl StereoDsp {
 
             let limit =
                 viper || spatial || self.bass_gain_db > 0.0 || self.compression || gains.wet > 0.0;
-            if !limit && !self.output.enabled() && gains.width == 0.0 && gains.headphones == 0.0 {
+            if !catalog
+                && !limit
+                && !self.output.enabled()
+                && gains.width == 0.0
+                && gains.headphones == 0.0
+            {
                 continue; // Bit-exact bypass.
             }
             let side_boost = 0.5 * gains.width * (l - r);
@@ -261,7 +278,18 @@ impl StereoDsp {
             if viper {
                 output = self.viper.process(output.map(finite));
             }
-            frame.copy_from_slice(&self.output.process(output, limit));
+            let output = if catalog {
+                output
+            } else {
+                self.output.process(output, limit)
+            };
+            frame.copy_from_slice(&output);
+        }
+        if catalog {
+            self.catalog.process(pcm);
+            for frame in pcm.chunks_exact_mut(2) {
+                frame.copy_from_slice(&self.output.process([frame[0], frame[1]], true));
+            }
         }
         Ok(())
     }

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:equatable/equatable.dart';
 
+import 'catalog_effect_settings.dart';
 import 'steam_audio_settings.dart';
 import 'viper_audio_settings.dart';
 
@@ -72,6 +73,7 @@ class PlaybackAudioSettings extends Equatable {
   final int compressionTimeMs;
   final SteamAudioSettings steamAudio;
   final ViperAudioSettings viper;
+  final CatalogEffectRack catalog;
 
   const PlaybackAudioSettings._({
     this.speed = 1,
@@ -91,6 +93,7 @@ class PlaybackAudioSettings extends Equatable {
     this.compressionTimeMs = 220,
     this.steamAudio = SteamAudioSettings.defaults,
     this.viper = ViperAudioSettings.defaults,
+    this.catalog = CatalogEffectRack.empty,
   });
 
   int get effectiveStereoWidth =>
@@ -114,6 +117,7 @@ class PlaybackAudioSettings extends Equatable {
     int? compressionTimeMs,
     SteamAudioSettings? steamAudio,
     ViperAudioSettings? viper,
+    CatalogEffectRack? catalog,
   }) =>
       PlaybackAudioSettings._(
         speed: speed == null || !speed.isFinite
@@ -138,6 +142,7 @@ class PlaybackAudioSettings extends Equatable {
             compressionTimeMs?.clamp(60, 300) ?? this.compressionTimeMs,
         steamAudio: steamAudio ?? this.steamAudio,
         viper: viper ?? this.viper,
+        catalog: catalog ?? this.catalog,
       );
 
   static PlaybackAudioSettings fromJson(String? encoded) {
@@ -188,6 +193,7 @@ class PlaybackAudioSettings extends Equatable {
         compressionTimeMs: intValue('compressionTimeMs'),
         steamAudio: SteamAudioSettings.fromJson(json['steamAudio']),
         viper: ViperAudioSettings.fromJson(json['viper']),
+        catalog: CatalogEffectRack.fromJson(json['catalog']),
       );
     } on FormatException {
       return defaults;
@@ -212,6 +218,7 @@ class PlaybackAudioSettings extends Equatable {
         'compressionTimeMs': compressionTimeMs,
         'steamAudio': steamAudio.toJson(),
         'viper': viper.toJson(),
+        'catalog': catalog.toJson(),
       });
 
   @override
@@ -233,5 +240,6 @@ class PlaybackAudioSettings extends Equatable {
         compressionTimeMs,
         steamAudio,
         viper,
+        catalog,
       ];
 }

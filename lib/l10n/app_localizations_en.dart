@@ -12,6 +12,60 @@ class AppLocalizationsEn extends AppLocalizations {
   String get audioEffectsTitle => 'Audio Effects';
 
   @override
+  String get audioSettingsTitle => 'Audio effects';
+
+  @override
+  String get audioBuiltInEffects => 'Built-in effects';
+
+  @override
+  String get audioEffectLibraries => 'Effect libraries';
+
+  @override
+  String get audioDaisyEffects => 'DaisySP effects';
+
+  @override
+  String get audioAirwindowsEffects => 'Airwindows effects';
+
+  @override
+  String get audioEffectSearch => 'Search effects';
+
+  @override
+  String get audioEffectNoResults => 'No matching effects';
+
+  @override
+  String get audioEffectCategory => 'Category';
+
+  @override
+  String get audioEffectAllCategories => 'All categories';
+
+  @override
+  String get audioEffectRack => 'Active library effects';
+
+  @override
+  String get audioEffectEnable => 'Enable effect';
+
+  @override
+  String get audioEffectEnabled => 'Enabled';
+
+  @override
+  String get audioEffectParameters => 'Parameters';
+
+  @override
+  String get audioEffectResetParameters => 'Reset parameters';
+
+  @override
+  String get audioEffectRackFull =>
+      'Up to 8 library effects can be active at once.';
+
+  @override
+  String get audioEffectCatalogUnavailable =>
+      'This playback runtime does not support library effects.';
+
+  @override
+  String get audioEffectCatalogLoadFailed =>
+      'Could not load the effect library.';
+
+  @override
   String get audioEffectsSubtitle =>
       'Playback speed, reverb, and virtual surround.';
 
