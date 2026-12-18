@@ -47,12 +47,12 @@ void main() {
 
   test('capability suffix does not interfere with existing DSP detection', () {
     const steamVersion = 'mpv 0.42.0-bloomee-dsp4-viper3-steam-audio1';
-    expect(detectPlaybackSteamAudioSupport(steamVersion), isTrue);
     expect(detectPlaybackDspSupport(steamVersion),
         PlaybackDspSupport.oversampling);
-    expect(detectPlaybackSteamAudioSupport('mpv 0.42.0-bloomee-dsp4-viper3'),
-        isFalse);
-    expect(detectPlaybackSteamAudioSupport('$steamVersion-invalid'), isFalse);
+    expect(detectPlaybackDspSupport('mpv 0.42.0-bloomee-dsp4-viper3'),
+        PlaybackDspSupport.oversampling);
+    expect(detectPlaybackDspSupport('$steamVersion-invalid'),
+        PlaybackDspSupport.none);
   });
 
   test('installs the custom route last only when enabled and supported', () {

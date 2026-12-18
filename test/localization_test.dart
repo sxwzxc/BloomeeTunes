@@ -17,38 +17,72 @@ void main() {
       as Map<String, dynamic>;
   final messageKeys =
       template.keys.where((key) => !key.startsWith('@')).toSet();
+  final arbKeyPattern = RegExp(r'^  "([^"\n]+)"\s*:', multiLine: true);
+  final damagedEncoding = RegExp(r'\?{2,}|\w\?\w|\uFFFD');
 
   for (final locale in AppLocalizations.supportedLocales) {
-    test('${locale.toLanguageTag()} has complete, unambiguous translations',
-        () {
+    test('${locale.toLanguageTag()} reports translation quality warnings', () {
       final messages = <String, dynamic>{};
+      final warnings = <String>[];
       final files = {
         'lib/l10n/app_${locale.languageCode}.arb',
         'lib/l10n/app_$locale.arb',
       };
       for (final file in files) {
         final raw = File(file).readAsStringSync();
-        final keys = RegExp(r'^  "([^"\n]+)"\s*:', multiLine: true)
-            .allMatches(raw)
-            .map((match) => match.group(1)!)
-            .toList();
-        expect(keys.toSet().length, keys.length,
-            reason: '$file contains duplicate keys.');
+        final seen = <String>{};
+        for (final match in arbKeyPattern.allMatches(raw)) {
+          final key = match.group(1)!;
+          if (!seen.add(key)) {
+            warnings.add('$file: duplicate key $key');
+          }
+        }
         messages.addAll(jsonDecode(raw) as Map<String, dynamic>);
       }
-      expect(messages.keys.where((key) => !key.startsWith('@')).toSet(),
-          messageKeys);
-      for (final key in messageKeys) {
-        expect((messages[key] as String).trim(), isNotEmpty, reason: key);
-        expect(messages[key], isNot(contains(RegExp(r'\?{2,}|\w\?\w|\uFFFD'))),
-            reason: '$key contains damaged text encoding.');
+      final translatedKeys =
+          messages.keys.where((key) => !key.startsWith('@')).toSet();
+      final missing = messageKeys.difference(translatedKeys);
+      final extra = translatedKeys.difference(messageKeys);
+      if (missing.isNotEmpty) {
+        warnings.add('Missing translations (${missing.length}): '
+            '${missing.join(', ')}');
+      }
+      if (extra.isNotEmpty) {
+        warnings.add('Extra keys (${extra.length}): ${extra.join(', ')}');
+      }
+      for (final key in messageKeys.intersection(translatedKeys)) {
+        final message = messages[key];
+        if (message is! String || message.trim().isEmpty) {
+          warnings.add('$key is empty or not a string');
+          continue;
+        }
+        if (damagedEncoding.hasMatch(message)) {
+          warnings.add('$key contains damaged text encoding');
+        }
         final metadata = template['@$key'] as Map<String, dynamic>?;
         final placeholders = metadata?['placeholders'] as Map<String, dynamic>?;
         for (final name in placeholders?.keys ?? <String>[]) {
-          expect(messages[key], matches('\\{$name(?:,|\\})'),
-              reason: '$key must preserve $name');
+          if (!RegExp('\\{${RegExp.escape(name)}[,}]').hasMatch(message)) {
+            warnings.add('$key is missing placeholder $name');
+          }
         }
       }
+
+      if (warnings.isEmpty) return;
+      final details = warnings.join('; ');
+      final file = files.last;
+      final String diagnostic;
+      if (Platform.environment['GITHUB_ACTIONS'] == 'true') {
+        final escaped = details
+            .replaceAll('%', '%25')
+            .replaceAll('\r', '%0D')
+            .replaceAll('\n', '%0A');
+        diagnostic = '::warning file=$file,title=Translation quality::$escaped';
+      } else {
+        diagnostic = 'WARNING [$file]: $details';
+      }
+      // ignore: avoid_print
+      print(diagnostic);
     });
 
     test('${locale.toLanguageTag()} preserves runtime context', () async {

@@ -26,8 +26,7 @@ are not included.
 - `src/spatial.rs` also ports `Effects/bs2b.c` and the BS2B weak and strong
   presets selected by `Effects/crossfeed.c` (700 Hz / 4.5 dB and 650 Hz /
   9.5 dB). BS2B is by Boris Mikhaylov. No HRTF/impulse-response data or FFT
-  convolution from the other presets is included. Side Ambience is the
-  original Bloomee side-diffusion effect, not a JamesDSP preset.
+  convolution from the other presets is included.
 
 ## ViPER-style effect references
 

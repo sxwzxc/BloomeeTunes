@@ -11,7 +11,14 @@ import 'package:rxdart/rxdart.dart';
 // Exercise the production screen and controls without native audio or a DB.
 class TestPlayerEngine implements PlayerEngine {
   @override
-  bool get steamAudioAvailable => false;
+  SteamAudioAvailability get steamAudioAvailability =>
+      SteamAudioAvailability.unsupportedRuntime;
+  @override
+  Stream<SteamAudioAvailability> get steamAudioAvailabilityStream =>
+      Stream.value(steamAudioAvailability);
+  @override
+  bool get steamAudioAvailable =>
+      steamAudioAvailability == SteamAudioAvailability.available;
 
   final positions =
       BehaviorSubject<Duration>.seeded(const Duration(seconds: 31));

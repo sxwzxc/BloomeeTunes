@@ -22,7 +22,7 @@ struct dsp_options {
     int response;
     int width;
     int crossfeed;
-    int differential;
+    int differential; /* Legacy option, accepted but ignored. */
     char *viper;
 };
 
@@ -70,7 +70,6 @@ static void update_sample_rate(struct mp_filter *filter, int rate)
             },
             .width = opts->width / 100.0f,
             .crossfeed = opts->crossfeed,
-            .differential = opts->differential / 100.0f,
         };
         if (bloomee_dsp_configure_v4(p->dsp, &settings, opts->viper) == 0) {
             bloomee_dsp_reset(p->dsp);

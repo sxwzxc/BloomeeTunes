@@ -489,7 +489,6 @@ mod tests {
                     bass_gain_db: 5.0,
                     compression: 0.45,
                     stereo_width: 0.65,
-                    differential_strength: 0.4,
                     viper,
                     ..Settings::default()
                 };

@@ -33,7 +33,7 @@ typedef struct {
     BloomeeDspSettingsV2 base;
     float width; /* 0.30..0.75; 0.50 is neutral. */
     uint32_t crossfeed; /* One of the crossfeed constants above. */
-    float differential; /* Strength in [0, 1]. */
+    float differential; /* Reserved for ABI compatibility; ignored. */
 } BloomeeDspSettingsV3;
 
 uint32_t bloomee_dsp_abi_version(void);
@@ -50,7 +50,7 @@ int32_t bloomee_dsp_configure(BloomeeDsp *dsp, float mix, float room,
                               uint32_t surround, float strength);
 /* V2 adds preset selection and dynamics. Compression is normalized to [0, 1]. */
 int32_t bloomee_dsp_configure_v2(BloomeeDsp *dsp, const BloomeeDspSettingsV2 *settings);
-/* V3 adds independently selectable soundstage, crossfeed and differential surround. */
+/* V3 adds independently selectable soundstage width and crossfeed. */
 int32_t bloomee_dsp_configure_v3(BloomeeDsp *dsp, const BloomeeDspSettingsV3 *settings);
 /* V4 also accepts optional NUL-terminated ViPER rows: id/value/value;id/value.
  * A NULL or empty string leaves all ViPER stages off. See the crate's README. */

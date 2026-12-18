@@ -27,6 +27,16 @@ class LocalMusicScreen extends StatefulWidget {
   State<LocalMusicScreen> createState() => _LocalMusicScreenState();
 }
 
+enum _MusicAction {
+  importFiles,
+  addFolder,
+  scan,
+  folders,
+  importFolder,
+  importInbox,
+  toggleSystem,
+}
+
 class _LocalMusicScreenState extends State<LocalMusicScreen> {
   bool _isSearch = false;
   bool _iosImportPending = false;
@@ -82,14 +92,6 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
     });
   }
 
-  String _compactFolderPath(String folder) {
-    final normalized = folder.replaceAll('\\', '/');
-    if (normalized.length <= 38) {
-      return normalized;
-    }
-    return '...${normalized.substring(normalized.length - 35)}';
-  }
-
   Future<void> _handleDelete(Track track) async {
     final cubit = context.read<LocalMusicCubit>();
     try {
@@ -135,34 +137,51 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
     }
   }
 
-  Future<void> _iosAction(String action) async {
+  Future<void> _handleMusicAction(_MusicAction action) async {
+    final cubit = context.read<LocalMusicCubit>();
+    switch (action) {
+      case _MusicAction.importFiles:
+        await _importIosMusic();
+      case _MusicAction.addFolder:
+        await cubit.addFolderViaPicker();
+      case _MusicAction.scan:
+        await cubit.scan();
+      case _MusicAction.folders:
+        await _showMusicFolders();
+      case _MusicAction.importFolder:
+        await _importIosMusic(folder: true);
+      case _MusicAction.importInbox:
+        await _importIosMusic(inbox: true);
+      case _MusicAction.toggleSystem:
+        final state = cubit.state;
+        final systemOn =
+            state is LocalMusicLoaded && state.iosReport.system == 'on';
+        await _setIosSystemLibrary(!systemOn);
+    }
+  }
+
+  Future<void> _setIosSystemLibrary(bool enabled) async {
     final cubit = context.read<LocalMusicCubit>();
     final labels = AppLocalizations.of(context)!;
-    if (action == 'link') return cubit.addFolderViaPicker();
-    if (action == 'systemOn' || action == 'systemOff') {
-      final result = await cubit.setIosSystemLibrary(action == 'systemOn');
-      if (result == 'denied' && mounted) {
-        final open = await showDialog<bool>(
-            context: context,
-            builder: (context) => AlertDialog(
-                  content: Text(labels.iosMusicPermissionDenied),
-                  actions: [
-                    TextButton(
-                        onPressed: () => Navigator.pop(context),
-                        child: Text(labels.buttonCancel)),
-                    TextButton(
-                        onPressed: () => Navigator.pop(context, true),
-                        child: Text(labels.settingsTitle)),
-                  ],
-                ));
-        if (open == true) {
-          await IosMusicLibrary.channel.invokeMethod<void>('openSettings');
-        }
-      }
-      return;
+    final result = await cubit.setIosSystemLibrary(enabled);
+    if (result != 'denied' || !mounted) return;
+    final open = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        content: Text(labels.iosMusicPermissionDenied),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(labels.buttonCancel)),
+          TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(labels.settingsTitle)),
+        ],
+      ),
+    );
+    if (open == true) {
+      await IosMusicLibrary.channel.invokeMethod<void>('openSettings');
     }
-    if (action == 'importFolder') await _importIosMusic(folder: true);
-    if (action == 'importInbox') await _importIosMusic(inbox: true);
   }
 
   Future<void> _importIosMusic(
@@ -222,10 +241,7 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
       return [_buildScanningSliver()];
     }
     if (state is LocalMusicError) {
-      return [
-        if (_isIos && !_isSearch) _buildIosMusicActions(context),
-        _buildErrorSliver(state),
-      ];
+      return [_buildErrorSliver(state)];
     }
     if (state is LocalMusicLoaded) {
       return _buildLoadedSlivers(context, state);
@@ -233,17 +249,25 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
     return [const SliverToBoxAdapter(child: SizedBox.shrink())];
   }
 
-  Widget _buildIosMusicActions(BuildContext context) {
+  Widget _buildEmptyActions(BuildContext context) {
     final labels = AppLocalizations.of(context)!;
     final cubit = context.read<LocalMusicCubit>();
-    return SliverToBoxAdapter(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-        child: Wrap(
-          spacing: 8,
-          runSpacing: 4,
-          children: [
-            FilledButton.icon(
+    const folderIcon = Icon(MingCute.new_folder_line, size: 20);
+    final folderLabel = Text(labels.localMusicAddFolder);
+    final filledStyle = FilledButton.styleFrom(
+      backgroundColor: Default_Theme.accentColor2,
+      foregroundColor: Colors.white,
+    );
+    final outlinedStyle = OutlinedButton.styleFrom(
+      foregroundColor: Default_Theme.primaryColor1,
+    );
+    return Wrap(
+      alignment: WrapAlignment.center,
+      spacing: 8,
+      runSpacing: 4,
+      children: [
+        if (_isIos)
+          FilledButton.icon(
               onPressed: _iosImportPending ? null : () => _importIosMusic(),
               icon: _iosImportPending
                   ? const SizedBox.square(
@@ -252,31 +276,30 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
                     )
                   : const Icon(Icons.library_add_outlined, size: 20),
               label: Text(labels.iosMusicImportFiles),
-              style: FilledButton.styleFrom(
-                backgroundColor: Default_Theme.accentColor2,
-                foregroundColor: Colors.white,
-              ),
-            ),
+              style: filledStyle),
+        if (LocalMusicService.supportsFolderPicker)
+          if (_isIos)
             OutlinedButton.icon(
               onPressed:
                   _iosImportPending ? null : () => cubit.addFolderViaPicker(),
-              icon: const Icon(MingCute.new_folder_line, size: 20),
-              label: Text(labels.localMusicAddFolder),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: Default_Theme.primaryColor1,
-              ),
+              icon: folderIcon,
+              label: folderLabel,
+              style: outlinedStyle,
+            )
+          else
+            FilledButton.icon(
+              onPressed: () => cubit.addFolderViaPicker(),
+              icon: folderIcon,
+              label: folderLabel,
+              style: filledStyle,
             ),
-            OutlinedButton.icon(
-              onPressed: _iosImportPending ? null : () => cubit.scan(),
-              icon: const Icon(MingCute.refresh_2_line, size: 20),
-              label: Text(labels.localMusicScanNow),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: Default_Theme.primaryColor1,
-              ),
-            ),
-          ],
+        OutlinedButton.icon(
+          onPressed: _iosImportPending ? null : () => cubit.scan(),
+          icon: const Icon(MingCute.refresh_2_line, size: 20),
+          label: Text(labels.localMusicScanNow),
+          style: outlinedStyle,
         ),
-      ),
+      ],
     );
   }
 
@@ -370,142 +393,113 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
 
   List<Widget> _buildLoadedSlivers(
       BuildContext context, LocalMusicLoaded state) {
-    // Resolve exactly which tracks to show to prevent logical mismatched plays.
+    final l10n = AppLocalizations.of(context)!;
+    if (state.tracks.isEmpty) {
+      final notice = _iosScanNotice(l10n, state.iosReport);
+      return [
+        if (!_isSearch &&
+            LocalMusicService.supportsFolderPicker &&
+            state.folders.isNotEmpty)
+          SliverToBoxAdapter(
+            child: _buildFolderList(
+              context,
+              state,
+              cubit: context.read<LocalMusicCubit>(),
+              showScanNotice: false,
+            ),
+          ),
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                SignBoardWidget(
+                  message: l10n.localMusicNoMusicFound,
+                  icon: MingCute.music_2_line,
+                ),
+                if (!_isSearch) ...[
+                  const SizedBox(height: 24),
+                  _buildEmptyActions(context),
+                  if (notice != null) ...[
+                    const SizedBox(height: 12),
+                    Text(notice, textAlign: TextAlign.center),
+                  ],
+                ],
+              ],
+            ),
+          ),
+        ),
+      ];
+    }
+
+    // Play the same tracks that are currently visible, including search results.
     final displayedTracks =
         _isSearch && _searchController.text.trim().isNotEmpty
             ? _filteredTracks
             : state.tracks;
 
     final widgets = <Widget>[
-      if (_isIos && !_isSearch) _buildIosMusicActions(context),
-    ];
-
-    if (LocalMusicService.supportsFolderPicker && state.folders.isNotEmpty) {
-      widgets.add(_buildFolderChips(context, state.folders, state.iosReport));
-    }
-    final report = state.iosReport;
-    if (_isIos &&
-        (report.cloud + report.protectedItems + report.unreadable > 0 ||
-            report.system == 'denied')) {
-      final labels = AppLocalizations.of(context)!;
-      widgets.add(SliverToBoxAdapter(
-          child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: Text(report.system == 'denied'
-            ? labels.iosMusicPermissionDenied
-            : labels.iosMusicSkipped(
-                report.cloud, report.protectedItems, report.unreadable)),
-      )));
-    }
-
-    if (state.tracks.isNotEmpty) {
-      widgets.add(SliverToBoxAdapter(
+      SliverToBoxAdapter(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Row(
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
             children: [
               Text(
-                AppLocalizations.of(context)!
-                    .localMusicTrackCount(displayedTracks.length),
+                l10n.localMusicTrackCount(displayedTracks.length),
                 style: TextStyle(
                     color: Default_Theme.primaryColor2.withValues(alpha: 0.6),
                     fontSize: 13),
               ),
-              const Spacer(),
-              if (displayedTracks.isNotEmpty) ...[
-                _ActionChipButton(
-                  icon: MingCute.shuffle_line,
-                  label: AppLocalizations.of(context)!.localMusicShuffle,
-                  onTap: () => context
-                      .read<BloomeePlayerCubit>()
-                      .bloomeePlayer
-                      .loadPlaylist(
-                        Playlist(
-                            tracks: displayedTracks,
-                            title:
-                                AppLocalizations.of(context)!.localMusicTitle),
-                        doPlay: true,
-                        shuffling: true,
-                      ),
+              if (displayedTracks.isNotEmpty)
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    _ActionChipButton(
+                      icon: MingCute.shuffle_line,
+                      label: l10n.localMusicShuffle,
+                      onTap: () => context
+                          .read<BloomeePlayerCubit>()
+                          .bloomeePlayer
+                          .loadPlaylist(
+                            Playlist(
+                                tracks: displayedTracks, title: l10n.navLocal),
+                            doPlay: true,
+                            shuffling: true,
+                          ),
+                    ),
+                    _ActionChipButton(
+                      icon: MingCute.play_fill,
+                      label: l10n.localMusicPlayAll,
+                      onTap: () => context
+                          .read<BloomeePlayerCubit>()
+                          .bloomeePlayer
+                          .loadPlaylist(
+                            Playlist(
+                                tracks: displayedTracks, title: l10n.navLocal),
+                            doPlay: true,
+                          ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                _ActionChipButton(
-                  icon: MingCute.play_fill,
-                  label: AppLocalizations.of(context)!.localMusicPlayAll,
-                  onTap: () => context
-                      .read<BloomeePlayerCubit>()
-                      .bloomeePlayer
-                      .loadPlaylist(
-                        Playlist(
-                            tracks: displayedTracks,
-                            title:
-                                AppLocalizations.of(context)!.localMusicTitle),
-                        doPlay: true,
-                      ),
-                ),
-              ],
             ],
           ),
         ),
-      ));
-    }
+      ),
+    ];
 
-    if (state.tracks.isEmpty) {
-      widgets.add(
-        SliverFillRemaining(
-          child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SignBoardWidget(
-                    message:
-                        AppLocalizations.of(context)!.localMusicNoMusicFound,
-                    icon: MingCute.music_2_line),
-                if (!_isIos) const SizedBox(height: 24),
-                if (!_isIos && LocalMusicService.supportsFolderPicker)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: FilledButton.icon(
-                      onPressed: () =>
-                          context.read<LocalMusicCubit>().addFolderViaPicker(),
-                      icon: const Icon(MingCute.new_folder_line, size: 20),
-                      label: Text(
-                          AppLocalizations.of(context)!.localMusicAddFolder),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: Default_Theme.accentColor2,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 24, vertical: 12),
-                      ),
-                    ),
-                  ),
-                if (!_isIos)
-                  OutlinedButton.icon(
-                    onPressed: () => context.read<LocalMusicCubit>().scan(),
-                    icon: const Icon(MingCute.refresh_2_line, size: 20),
-                    label:
-                        Text(AppLocalizations.of(context)!.localMusicScanNow),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Default_Theme.primaryColor1,
-                      side: BorderSide(
-                          color: Default_Theme.primaryColor2
-                              .withValues(alpha: 0.2)),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 24, vertical: 12),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      );
-    } else if (displayedTracks.isEmpty) {
+    if (displayedTracks.isEmpty) {
       widgets.add(
         SliverFillRemaining(
           child: Center(
             child: SignBoardWidget(
-                message:
-                    AppLocalizations.of(context)!.localMusicNoSearchResults,
+                message: l10n.localMusicNoSearchResults,
                 icon: MingCute.search_2_line),
           ),
         ),
@@ -520,12 +514,10 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
                 key: ValueKey('local-track-${track.id}'),
                 song: track,
                 showOptions: true,
+                growToFitText: true,
                 onTap: () {
                   context.read<BloomeePlayerCubit>().bloomeePlayer.loadPlaylist(
-                        Playlist(
-                            tracks: displayedTracks,
-                            title:
-                                AppLocalizations.of(context)!.localMusicTitle),
+                        Playlist(tracks: displayedTracks, title: l10n.navLocal),
                         idx: index,
                         doPlay: true,
                       );
@@ -554,140 +546,184 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
     return widgets;
   }
 
-  SliverToBoxAdapter _buildFolderChips(
-      BuildContext context, List<String> folders, IosMusicScanReport report) {
-    final labels = AppLocalizations.of(context)!;
-    return SliverToBoxAdapter(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              AppLocalizations.of(context)!.localMusicFolders,
-              style: const TextStyle(
-                color: Default_Theme.primaryColor1,
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              children: folders.map((folder) {
-                final name = _isIos
-                    ? IosMusicLibrary.folderName(folder)
-                    : p.basename(folder);
-                final unavailable = _isIos &&
-                    report.unavailable
-                        .contains(IosMusicLibrary.folderId(folder));
-                return Tooltip(
-                  message: unavailable
-                      ? labels.iosMusicFolderUnavailable
-                      : (_isIos ? name : folder),
-                  child: Container(
-                    constraints: const BoxConstraints(maxWidth: 260),
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 12),
-                    decoration: BoxDecoration(
-                      color:
-                          Default_Theme.primaryColor2.withValues(alpha: 0.04),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color:
-                            Default_Theme.primaryColor2.withValues(alpha: 0.08),
+  String? _iosScanNotice(AppLocalizations l10n, IosMusicScanReport report) {
+    if (!_isIos) return null;
+    if (report.system == 'denied') return l10n.iosMusicPermissionDenied;
+    if (report.cloud + report.protectedItems + report.unreadable == 0) {
+      return null;
+    }
+    return l10n.iosMusicSkipped(
+      report.cloud,
+      report.protectedItems,
+      report.unreadable,
+    );
+  }
+
+  Future<void> _showMusicFolders() async {
+    final cubit = context.read<LocalMusicCubit>();
+    await showModalBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      useSafeArea: true,
+      isScrollControlled: true,
+      showDragHandle: true,
+      constraints: const BoxConstraints(maxWidth: 560),
+      builder: (context) => SafeArea(
+        top: false,
+        child: FractionallySizedBox(
+          heightFactor: 0.75,
+          child: BlocBuilder<LocalMusicCubit, LocalMusicState>(
+            bloc: cubit,
+            builder: (context, state) {
+              final l10n = AppLocalizations.of(context)!;
+              return SingleChildScrollView(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (state is! LocalMusicLoaded)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: Text(l10n.localMusicFolders,
+                            style: Theme.of(context).textTheme.titleLarge),
                       ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          MingCute.folder_2_fill,
-                          color: Default_Theme.primaryColor2
-                              .withValues(alpha: 0.6),
-                          size: 22,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Default_Theme.primaryColor1,
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              if (!_isIos) const SizedBox(height: 2),
-                              if (!_isIos)
-                                Text(
-                                  _compactFolderPath(folder),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: Default_Theme.primaryColor2
-                                        .withValues(alpha: 0.5),
-                                    fontSize: 11,
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        if (unavailable)
-                          IconButton(
-                            tooltip: labels.iosMusicRelinkFolder,
-                            onPressed: () => context
-                                .read<LocalMusicCubit>()
-                                .relinkIosFolder(folder),
-                            icon: const Icon(Icons.link_off_rounded, size: 18),
-                          ),
-                        IconButton(
-                          tooltip: AppLocalizations.of(context)!
-                              .localMusicRemoveFolder,
-                          onPressed: () => context
-                              .read<LocalMusicCubit>()
-                              .removeFolder(folder),
-                          icon: Icon(
-                            MingCute.close_line,
-                            size: 18,
-                            color: Default_Theme.primaryColor2
-                                .withValues(alpha: 0.6),
-                          ),
-                          style: IconButton.styleFrom(
-                            padding: EdgeInsets.zero,
-                            minimumSize: const Size(32, 32),
-                            maximumSize: const Size(32, 32),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }).toList(),
-            ),
-          ],
+                    if (state is LocalMusicLoaded)
+                      _buildFolderList(context, state, cubit: cubit)
+                    else if (state is LocalMusicError)
+                      Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(l10n.localMusicScanFailed(state.message)),
+                      )
+                    else
+                      const Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Center(child: CircularProgressIndicator()),
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
         ),
       ),
     );
   }
 
+  Widget _buildFolderList(
+    BuildContext context,
+    LocalMusicLoaded state, {
+    required LocalMusicCubit cubit,
+    bool showScanNotice = true,
+  }) {
+    final l10n = AppLocalizations.of(context)!;
+    final notice =
+        showScanNotice ? _iosScanNotice(l10n, state.iosReport) : null;
+    final textTheme = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Text(l10n.localMusicFolders, style: textTheme.titleLarge),
+          ),
+          if (notice != null)
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: Text(notice),
+            ),
+          if (state.folders.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: Text(!_isIos && LocalMusicService.isMobile
+                  ? l10n.localSettingAndroidAllFolders
+                  : l10n.localSettingNoFolders),
+            ),
+          for (final folder in state.folders)
+            _buildFolderRow(context, cubit, folder, state.iosReport),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFolderRow(BuildContext context, LocalMusicCubit cubit,
+      String folder, IosMusicScanReport report) {
+    final l10n = AppLocalizations.of(context)!;
+    final name =
+        _isIos ? IosMusicLibrary.folderName(folder) : p.basename(folder);
+    final unavailable =
+        _isIos && report.unavailable.contains(IosMusicLibrary.folderId(folder));
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+      leading: const Icon(MingCute.folder_2_fill),
+      title: Text(name.isEmpty ? folder : name),
+      subtitle: unavailable
+          ? Text(l10n.iosMusicFolderUnavailable)
+          : _isIos
+              ? null
+              : Text(folder, maxLines: 2, overflow: TextOverflow.ellipsis),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (unavailable)
+            IconButton(
+              tooltip: l10n.iosMusicRelinkFolder,
+              onPressed: () => cubit.relinkIosFolder(folder),
+              icon: const Icon(Icons.link_off_rounded),
+            ),
+          IconButton(
+            tooltip: l10n.localMusicRemoveFolder,
+            onPressed: () => cubit.removeFolder(folder),
+            icon: const Icon(MingCute.close_line),
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<PopupMenuEntry<_MusicAction>> _musicMenu(
+      BuildContext context, LocalMusicState state) {
+    final l10n = AppLocalizations.of(context)!;
+    final systemOn =
+        state is LocalMusicLoaded && state.iosReport.system == 'on';
+    final canPickFolder = LocalMusicService.supportsFolderPicker;
+    PopupMenuItem<_MusicAction> item(_MusicAction action, String label) =>
+        PopupMenuItem(value: action, child: Text(label));
+    return [
+      if (_isIos) item(_MusicAction.importFiles, l10n.iosMusicImportFiles),
+      if (canPickFolder) item(_MusicAction.addFolder, l10n.localMusicAddFolder),
+      item(_MusicAction.scan, l10n.localMusicScanNow),
+      if (canPickFolder && state is LocalMusicLoaded)
+        item(_MusicAction.folders, l10n.localMusicFolders),
+      if (_isIos) ...[
+        const PopupMenuDivider(),
+        item(_MusicAction.importFolder, l10n.iosMusicImportFolder),
+        item(_MusicAction.importInbox, l10n.iosMusicImportInbox),
+        item(_MusicAction.toggleSystem,
+            systemOn ? l10n.iosMusicDisableSystem : l10n.iosMusicEnableSystem),
+      ],
+    ];
+  }
+
   SliverAppBar _buildSliverAppBar(BuildContext context, LocalMusicState state) {
+    final l10n = AppLocalizations.of(context)!;
+    const titleSize = 34.0;
+    final toolbarHeight =
+        (MediaQuery.textScalerOf(context).scale(titleSize) + 16)
+            .clamp(kToolbarHeight, double.infinity);
     return SliverAppBar(
       floating: true,
       pinned: false,
       surfaceTintColor: Colors.transparent,
       backgroundColor: Default_Theme.themeColor,
       automaticallyImplyLeading: false,
+      toolbarHeight: toolbarHeight,
       titleSpacing: 16,
       title: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 250),
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 250),
         child: _isSearch
             ? TextField(
                 key: const ValueKey('search'),
@@ -695,7 +731,7 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
                 autofocus: true,
                 cursorColor: Default_Theme.primaryColor1,
                 decoration: InputDecoration(
-                  hintText: AppLocalizations.of(context)!.localMusicSearchHint,
+                  hintText: l10n.localMusicSearchHint,
                   border: InputBorder.none,
                   hintStyle: TextStyle(
                       color:
@@ -705,71 +741,38 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
                     color: Default_Theme.primaryColor1, fontSize: 16.0)),
               )
             : Text(
-                AppLocalizations.of(context)!.localMusicTitle,
+                l10n.navLocal,
                 key: const ValueKey('title'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Default_Theme.primaryTextStyle.merge(const TextStyle(
-                  fontSize: 34,
+                  fontSize: titleSize,
                   color: Default_Theme.primaryColor1,
                   fontWeight: FontWeight.w700,
                 )),
               ),
       ),
       actions: [
-        if (!_isSearch && !_isIos && state is LocalMusicLoaded)
-          IconButton(
-            tooltip: AppLocalizations.of(context)!.localMusicScanNow,
-            icon: const Icon(MingCute.refresh_2_line,
-                color: Default_Theme.primaryColor1),
-            onPressed: () => context.read<LocalMusicCubit>().scan(),
-          ),
-        if (!_isSearch && _isIos && state is! LocalMusicScanning)
-          PopupMenuButton<String>(
-            enabled: !_iosImportPending,
-            tooltip: AppLocalizations.of(context)!.tooltipMoreOptions,
-            icon: const Icon(Icons.more_horiz),
-            onSelected: _iosAction,
-            itemBuilder: (context) {
-              final l10n = AppLocalizations.of(context)!;
-              final systemOn =
-                  state is LocalMusicLoaded && state.iosReport.system == 'on';
-              return [
-                PopupMenuItem(
-                    value: 'importFolder',
-                    child: Text(l10n.iosMusicImportFolder)),
-                PopupMenuItem(
-                    value: 'importInbox',
-                    child: Text(l10n.iosMusicImportInbox)),
-                PopupMenuItem(
-                    value: 'link', child: Text(l10n.iosMusicLinkFolder)),
-                PopupMenuItem(
-                    value: systemOn ? 'systemOff' : 'systemOn',
-                    child: Text(systemOn
-                        ? l10n.iosMusicDisableSystem
-                        : l10n.iosMusicEnableSystem)),
-              ];
-            },
-          ),
-        if (!_isSearch &&
-            !_isIos &&
-            state is! LocalMusicScanning &&
-            LocalMusicService.supportsFolderPicker)
-          IconButton(
-            tooltip: AppLocalizations.of(context)!.localMusicAddFolder,
-            icon: const Icon(MingCute.new_folder_line,
-                color: Default_Theme.primaryColor1),
-            onPressed: () =>
-                context.read<LocalMusicCubit>().addFolderViaPicker(),
-          ),
         IconButton(
           tooltip: _isSearch
-              ? AppLocalizations.of(context)!.localMusicCloseSearch
-              : AppLocalizations.of(context)!.localMusicOpenSearch,
+              ? l10n.localMusicCloseSearch
+              : l10n.localMusicOpenSearch,
           icon: Icon(_isSearch ? Icons.close : MingCute.search_2_line,
               color: Default_Theme.primaryColor1),
           onPressed: _toggleSearch,
         ),
+        if (!_isSearch)
+          PopupMenuButton<_MusicAction>(
+            enabled: !_iosImportPending &&
+                (state is LocalMusicLoaded ||
+                    state is LocalMusicError ||
+                    state is LocalMusicNoPermission),
+            tooltip: l10n.tooltipMoreOptions,
+            icon: const Icon(Icons.more_horiz,
+                color: Default_Theme.primaryColor1),
+            onSelected: _handleMusicAction,
+            itemBuilder: (context) => _musicMenu(context, state),
+          ),
         const SizedBox(width: 8),
       ],
     );

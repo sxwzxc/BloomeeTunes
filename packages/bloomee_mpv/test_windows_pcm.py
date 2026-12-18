@@ -16,7 +16,7 @@ import wave
 RATE = 48_000
 VIPER = '6/25/50;7/0/20'
 DSP = ('scaletempo2,bloomee-dsp=preset=4:mix=85:room=0:width=65:crossfeed=2:'
-       f'differential=60:bassdb=5:compress=45:response=220:viper=%{len(VIPER)}%{VIPER}')
+       f'bassdb=5:compress=45:response=220:viper=%{len(VIPER)}%{VIPER}')
 HALL = 'scaletempo2,bloomee-dsp=preset=4:mix=100'
 LIMITER = '12/0/-90/600/60;13/-30'
 PRE_GAIN = 'volume=volume=-12dB:precision=float'
@@ -30,7 +30,7 @@ class DspSettingsV2(c.Structure):
 
 class DspSettingsV3(c.Structure):
     _fields_ = [('base', DspSettingsV2), ('width', c.c_float),
-                ('crossfeed', c.c_uint32), ('differential', c.c_float)]
+                ('crossfeed', c.c_uint32), ('_differential', c.c_float)]
 
 
 class Event(c.Structure):
@@ -125,7 +125,7 @@ def direct_dsp(library, dry, *, viper=VIPER, active=True):
     assert handle and version() == 4 and viper_version() >= 3
     try:
         settings = DspSettingsV3(DspSettingsV2(4, 0.85, 0, 0, 0, 5, 0.45, 220),
-                                 0.65, 2, 0.60)
+                                 0.65, 2, 0)
         if not active:
             settings = DspSettingsV3(DspSettingsV2(0, 0, 0, 0, 0, 0, 0, 220),
                                      0.5, 0, 0)

@@ -1,4 +1,3 @@
-use crate::reverb::Delay;
 use std::f64::consts::{FRAC_PI_4, PI, TAU};
 
 const BANDS: usize = 5;
@@ -256,50 +255,12 @@ impl Crossfeed {
     }
 }
 
-struct DifferentialSurround {
-    delay: Delay,
-    low_cut_step: f32,
-    high_cut_step: f32,
-    low_state: f32,
-    high_state: f32,
-}
-
-impl DifferentialSurround {
-    fn new(rate: u32) -> Self {
-        let rate = rate as f32;
-        let step = |hz: f32| 1.0 - (-std::f32::consts::TAU * hz / rate).exp();
-        Self {
-            delay: Delay::new(rate, 12.0),
-            low_cut_step: step(180.0),
-            high_cut_step: step(6_000.0_f32.min(0.45 * rate)),
-            low_state: 0.0,
-            high_state: 0.0,
-        }
-    }
-
-    fn reset(&mut self) {
-        self.delay.reset();
-        self.low_state = 0.0;
-        self.high_state = 0.0;
-    }
-
-    fn process(&mut self, input: [f32; 2], strength: f32) -> [f32; 2] {
-        let side = 0.5 * (input[0] - input[1]);
-        self.low_state += (side - self.low_state) * self.low_cut_step;
-        self.high_state += (side - self.low_state - self.high_state) * self.high_cut_step;
-        let surround = 0.45 * strength * self.delay.push(self.high_state);
-        [input[0] + surround, input[1] - surround]
-    }
-}
-
 pub(super) struct SpatialDsp {
     rate: u32,
     soundstage: Soundstage,
     width: f32,
     crossfeed: Option<Crossfeed>,
     preset: CrossfeedPreset,
-    differential: DifferentialSurround,
-    differential_strength: f32,
 }
 
 impl SpatialDsp {
@@ -310,41 +271,29 @@ impl SpatialDsp {
             width: 0.5,
             crossfeed: None,
             preset: CrossfeedPreset::Off,
-            differential: DifferentialSurround::new(rate),
-            differential_strength: 0.0,
         }
     }
 
-    pub(super) fn configure(
-        &mut self,
-        width: f32,
-        preset: CrossfeedPreset,
-        differential_strength: f32,
-    ) {
+    pub(super) fn configure(&mut self, width: f32, preset: CrossfeedPreset) {
         if width != 0.5 && self.width == 0.5 {
             self.soundstage.reset();
         }
         if self.preset != preset {
             self.crossfeed = Crossfeed::new(self.rate, preset);
         }
-        if self.differential_strength == 0.0 && differential_strength > 0.0 {
-            self.differential.reset();
-        }
         self.width = width;
         self.preset = preset;
-        self.differential_strength = differential_strength;
     }
 
     pub(super) fn reset(&mut self) {
         self.soundstage.reset();
-        self.differential.reset();
         if let Some(crossfeed) = &mut self.crossfeed {
             crossfeed.history = [[0.0; 2]; 3];
         }
     }
 
     pub(super) fn enabled(&self) -> bool {
-        self.width != 0.5 || self.crossfeed.is_some() || self.differential_strength > 0.0
+        self.width != 0.5 || self.crossfeed.is_some()
     }
 
     pub(super) fn process(&mut self, mut input: [f32; 2]) -> [f32; 2] {
@@ -353,9 +302,6 @@ impl SpatialDsp {
         }
         if self.width != 0.5 {
             input = self.soundstage.process(input, self.width);
-        }
-        if self.differential_strength > 0.0 {
-            input = self.differential.process(input, self.differential_strength);
         }
         input
     }

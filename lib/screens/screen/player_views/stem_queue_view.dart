@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:Bloomee/core/adapters/track_adapter.dart';
-import 'package:Bloomee/core/models/exported.dart' show Track;
+import 'package:Bloomee/core/models/exported.dart' show Artwork, Track;
+import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/plugins/utils/media_id.dart';
+import 'package:Bloomee/screens/screen/home_views/setting_views/setting_shared_widgets.dart';
 import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:Bloomee/screens/widgets/stem_cache_actions.dart';
 import 'package:Bloomee/services/bloomee_player.dart';
@@ -17,6 +20,7 @@ import 'package:flutter/material.dart';
 import 'package:rxdart/rxdart.dart';
 
 import 'stem_playback_control.dart';
+import 'stem_track_tile.dart';
 
 Future<void> openStemQueue(
     BuildContext context, BloomeeMusicPlayer player) async {
@@ -45,7 +49,12 @@ class StemQueueView extends StatefulWidget {
   State<StemQueueView> createState() => _StemQueueViewState();
 }
 
-typedef _Result = ({StemBundle bundle, String? title, String subtitle});
+typedef _Result = ({
+  StemBundle bundle,
+  String? title,
+  String subtitle,
+  Artwork? artwork,
+});
 
 class _StemQueueViewState extends State<StemQueueView> {
   late Future<List<_Result>> _results;
@@ -107,6 +116,7 @@ class _StemQueueViewState extends State<StemQueueView> {
             .where((title) => title.trim().isNotEmpty)
             .firstOrNull,
         subtitle: track == null ? '' : _artists(track),
+        artwork: track?.thumbnail,
       );
 
   Future<void> _addTracks() async {
@@ -191,43 +201,45 @@ class _StemQueueViewState extends State<StemQueueView> {
       animationDuration:
           MediaQuery.disableAnimationsOf(context) ? Duration.zero : null,
       child: Scaffold(
-        appBar: AppBar(
-          title: Text(l10n.stemQueueTitle,
-              maxLines: 1, overflow: TextOverflow.ellipsis),
+        backgroundColor: AppTheme.themeColor,
+        appBar: _queueAppBar(
+          context,
+          l10n.stemQueueTitle,
           actions: [
             IconButton(
-              icon: const Icon(Icons.playlist_add_rounded),
+              icon: _adding && !MediaQuery.disableAnimationsOf(context)
+                  ? const SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.playlist_add_rounded),
               tooltip: l10n.stemQueueAdd,
               onPressed: _adding ? null : _addTracks,
             ),
           ],
-          bottom: TabBar(tabs: [
-            Tab(
-                child: FittedBox(
-                    fit: BoxFit.scaleDown, child: Text(l10n.stemQueueWaiting))),
-            Tab(
-                child: FittedBox(
-                    fit: BoxFit.scaleDown, child: Text(l10n.stemQueueReady))),
-          ]),
         ),
-        body: SafeArea(
-          top: false,
-          child: Center(
-              child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
-            child: TabBarView(children: [
-              StreamBuilder<StemQueueState>(
-                stream: _service.queueState,
-                initialData: _service.queueState.value,
-                builder: (context, snapshot) => _WaitingList(
-                  state: snapshot.requireData,
-                  service: _service,
-                  onAdd: _adding ? null : _addTracks,
-                ),
+        body: _queueBody(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _QueueTabs(
+                  waiting: l10n.stemQueueWaiting, ready: l10n.stemQueueReady),
+              Expanded(
+                child: TabBarView(children: [
+                  StreamBuilder<StemQueueState>(
+                    stream: _service.queueState,
+                    initialData: _service.queueState.value,
+                    builder: (context, snapshot) => _WaitingList(
+                      state: snapshot.requireData,
+                      service: _service,
+                      onAdd: _adding ? null : _addTracks,
+                    ),
+                  ),
+                  _buildResults(l10n),
+                ]),
               ),
-              _buildResults(l10n),
-            ]),
-          )),
+            ],
+          ),
         ),
       ),
     );
@@ -250,19 +262,23 @@ class _StemQueueViewState extends State<StemQueueView> {
           if (results == null) {
             return const Center(child: CircularProgressIndicator());
           }
-          if (results.isEmpty) return _Empty(l10n.stemQueueReadyEmpty);
+          if (results.isEmpty) {
+            return _Empty(Icons.graphic_eq_rounded, l10n.stemQueueReadyEmpty);
+          }
           return ListView.separated(
-            padding: const EdgeInsets.symmetric(vertical: 8),
+            physics: const BouncingScrollPhysics(),
+            padding: const EdgeInsets.only(top: 12, bottom: 24),
             itemCount: results.length,
-            separatorBuilder: (_, __) => const Divider(height: 1),
+            separatorBuilder: (_, __) => const SettingDivider(),
             itemBuilder: (context, index) {
               final result = results[index];
-              return ListTile(
-                leading: const Icon(Icons.graphic_eq_rounded),
-                title: Text(result.title ?? l10n.stemQueueUnknownTrack),
-                subtitle:
-                    result.subtitle.isEmpty ? null : Text(result.subtitle),
+              return StemTrackTile(
+                title: result.title ?? l10n.stemQueueUnknownTrack,
+                subtitle: result.subtitle,
+                artwork: result.artwork,
+                fallbackIcon: Icons.graphic_eq_rounded,
                 trailing: PopupMenuButton<_ResultAction>(
+                  icon: const Icon(Icons.more_horiz_rounded),
                   tooltip: MaterialLocalizations.of(context).moreButtonTooltip,
                   enabled: !_saving,
                   onSelected: (action) => _manageResult(result, action),
@@ -305,12 +321,16 @@ class _WaitingList extends StatelessWidget {
     final current = state.currentTrackId;
     final waiting = state.waiting;
     if (active == null && waiting.isEmpty && state.retryable.isEmpty) {
-      return _Empty(l10n.stemQueueWaitingEmpty,
-          action: FilledButton.icon(
-            onPressed: onAdd,
-            icon: const Icon(Icons.playlist_add_rounded),
-            label: Text(l10n.stemQueueAdd),
-          ));
+      return _Empty(
+        Icons.playlist_play_rounded,
+        l10n.stemQueueWaitingEmpty,
+        action: FilledButton.icon(
+          style: _queueActionStyle,
+          onPressed: onAdd,
+          icon: const Icon(Icons.playlist_add_rounded),
+          label: Text(l10n.stemQueueAdd),
+        ),
+      );
     }
     final pinned = waiting.where((item) => item.track.id == current);
     final manual = waiting
@@ -336,11 +356,14 @@ class _WaitingList extends StatelessWidget {
           beforeTrackId: others.elementAtOrNull(to)?.track.id);
     }
 
-    Widget waitingRow(StemQueueItem item, String status, {Widget? trailing}) =>
-        ListTile(
+    Widget waitingRow(StemQueueItem item, String status,
+            {bool selected = false, Widget? trailing}) =>
+        StemTrackTile(
           key: ValueKey(item.job.id),
-          title: Text(item.track.title),
-          subtitle: Text(status),
+          title: item.track.title,
+          subtitle: _withStatus(item.track, status),
+          artwork: item.track.thumbnail,
+          selected: selected,
           trailing: trailing ??
               IconButton(
                 icon: const Icon(Icons.close_rounded),
@@ -350,55 +373,73 @@ class _WaitingList extends StatelessWidget {
         );
 
     return ReorderableListView.builder(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.only(top: 12, bottom: 24),
       buildDefaultDragHandles: false,
       onReorderItem: move,
-      header: Column(children: [
-        if (active != null)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(active.track.title,
-                      style: Theme.of(context).textTheme.titleMedium),
-                  if (active.track.id == current) Text(l10n.stemQueueCurrent),
-                  StemJobProgress(
-                      job: active.job,
-                      cancel: () => service.cancel(active.track.id)),
-                  const Divider(height: 1),
-                ]),
-          ),
-        for (final item in pinned) waitingRow(item, l10n.stemQueueCurrent),
-      ]),
-      footer: Column(children: [
-        for (final item in automatic) waitingRow(item, l10n.stemAutoLookahead),
-        for (final item in state.retryable)
-          ListTile(
-            title: Text(item.track.title),
-            subtitle: Text(stemIssueLabel(l10n, item.job.issue)),
-            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-              IconButton(
-                icon: const Icon(Icons.refresh_rounded),
-                tooltip: l10n.stemRetry,
-                onPressed: () => service.request(
-                    item.track, StemPriority.manual,
-                    notice: _notice(l10n)),
+      header: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (active != null) ...[
+            SettingCard(children: [
+              StemTrackTile(
+                title: active.track.title,
+                subtitle: active.track.id == current
+                    ? _withStatus(active.track, l10n.stemQueueCurrent)
+                    : _artists(active.track),
+                artwork: active.track.thumbnail,
+                fallbackIcon: Icons.graphic_eq_rounded,
               ),
-              IconButton(
-                icon: const Icon(Icons.close_rounded),
-                tooltip: l10n.buttonCancel,
-                onPressed: () => service.cancel(item.track.id),
+              const SettingDivider(),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 8, 12),
+                child: StemJobProgress(
+                  job: active.job,
+                  cancel: () => unawaited(service.cancel(active.track.id)),
+                ),
               ),
             ]),
-          ),
-      ]),
+            const SizedBox(height: 12),
+          ],
+          for (final item in pinned)
+            waitingRow(item, l10n.stemQueueCurrent, selected: true),
+        ],
+      ),
+      footer: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final item in automatic)
+            waitingRow(item, l10n.stemAutoLookahead),
+          if (state.retryable.isNotEmpty) ...[
+            if (active != null || waiting.isNotEmpty)
+              const SizedBox(height: 16),
+            SettingSectionHeader(label: l10n.stemRetry),
+            for (final item in state.retryable)
+              waitingRow(item, stemIssueLabel(l10n, item.job.issue),
+                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                    IconButton(
+                      icon: const Icon(Icons.refresh_rounded),
+                      tooltip: l10n.stemRetry,
+                      onPressed: () => service.request(
+                          item.track, StemPriority.manual,
+                          notice: _notice(l10n)),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded),
+                      tooltip: l10n.buttonCancel,
+                      onPressed: () => service.cancel(item.track.id),
+                    ),
+                  ])),
+          ],
+        ],
+      ),
       itemCount: manual.length,
       itemBuilder: (context, index) {
         final item = manual[index];
         return waitingRow(item, l10n.stemQueued,
             trailing: Row(mainAxisSize: MainAxisSize.min, children: [
               PopupMenuButton<_WaitingAction>(
+                icon: const Icon(Icons.more_horiz_rounded),
                 tooltip: MaterialLocalizations.of(context).moreButtonTooltip,
                 onSelected: (action) {
                   switch (action) {
@@ -426,9 +467,13 @@ class _WaitingList extends StatelessWidget {
               ),
               ReorderableDragStartListener(
                   index: index,
-                  child: const SizedBox.square(
-                    dimension: 48,
-                    child: Icon(Icons.drag_handle_rounded),
+                  child: ExcludeSemantics(
+                    child: SizedBox.square(
+                      dimension: 48,
+                      child: Icon(Icons.drag_handle_rounded,
+                          color:
+                              AppTheme.primaryColor2.withValues(alpha: 0.48)),
+                    ),
                   )),
             ]));
       },
@@ -458,86 +503,221 @@ class _TrackPickerState extends State<_TrackPicker> {
                 .toLowerCase()
                 .contains(_needle))
             .toList();
+    final searchBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide:
+          BorderSide(color: AppTheme.primaryColor2.withValues(alpha: 0.12)),
+    );
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.stemQueueAdd)),
-      body: SafeArea(
-          top: false,
-          child: Center(
-              child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
-            child: Column(children: [
-              Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                  child: TextField(
-                    decoration: InputDecoration(
-                        prefixIcon: const Icon(Icons.search_rounded),
-                        labelText: l10n.searchHintLibrary),
-                    textInputAction: TextInputAction.search,
-                    onChanged: (value) =>
-                        setState(() => _needle = value.trim().toLowerCase()),
-                  )),
-              Expanded(
-                  child: visible.isEmpty
-                      ? _Empty(l10n.emptyNoResults)
-                      : ListView.builder(
-                          keyboardDismissBehavior:
-                              ScrollViewKeyboardDismissBehavior.onDrag,
-                          itemCount: visible.length,
-                          itemBuilder: (context, index) {
-                            final track = visible[index];
-                            final artists = _artists(track);
-                            return CheckboxListTile(
-                              title: Text(track.title),
-                              subtitle: artists.isEmpty ? null : Text(artists),
-                              value: _selected.containsKey(track.id),
-                              onChanged: (value) => setState(() {
-                                if (value == true) {
-                                  _selected[track.id] = track;
-                                } else {
-                                  _selected.remove(track.id);
-                                }
-                              }),
-                            );
-                          },
-                        )),
-              Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      icon: const Icon(Icons.playlist_add_rounded),
-                      onPressed: _selected.isEmpty
-                          ? null
-                          : () =>
-                              Navigator.pop(context, _selected.values.toList()),
-                      label: Text(l10n.stemQueueAddSelected(_selected.length),
-                          textAlign: TextAlign.center),
-                    ),
-                  )),
-            ]),
-          ))),
+      backgroundColor: AppTheme.themeColor,
+      appBar: _queueAppBar(context, l10n.stemQueueAdd),
+      body: _queueBody(Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: TextField(
+              style: const TextStyle(color: AppTheme.primaryColor2),
+              decoration: InputDecoration(
+                prefixIcon: const Icon(Icons.search_rounded),
+                prefixIconColor: AppTheme.primaryColor2.withValues(alpha: 0.68),
+                labelText: l10n.searchHintLibrary,
+                labelStyle: TextStyle(
+                  color: AppTheme.primaryColor2.withValues(alpha: 0.72),
+                ),
+                filled: true,
+                fillColor: AppTheme.primaryColor2.withValues(alpha: 0.04),
+                enabledBorder: searchBorder,
+                focusedBorder: searchBorder.copyWith(
+                  borderSide: const BorderSide(color: AppTheme.accentColor2),
+                ),
+              ),
+              textInputAction: TextInputAction.search,
+              onChanged: (value) =>
+                  setState(() => _needle = value.trim().toLowerCase()),
+            ),
+          ),
+          Expanded(
+            child: visible.isEmpty
+                ? _Empty(Icons.search_rounded, l10n.emptyNoResults)
+                : ListView.separated(
+                    physics: const BouncingScrollPhysics(),
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    itemCount: visible.length,
+                    separatorBuilder: (_, __) => const SettingDivider(),
+                    itemBuilder: (context, index) {
+                      final track = visible[index];
+                      final artists = _artists(track);
+                      return CheckboxListTile(
+                        contentPadding:
+                            const EdgeInsets.symmetric(horizontal: 8),
+                        secondary: StemTrackArtwork(artwork: track.thumbnail),
+                        activeColor: AppTheme.accentColor2,
+                        title: Text(track.title,
+                            style: AppTheme.secondoryTextStyleMedium
+                                .copyWith(color: AppTheme.primaryColor2)),
+                        subtitle: artists.isEmpty
+                            ? null
+                            : Text(artists,
+                                style: TextStyle(
+                                  color: AppTheme.primaryColor2
+                                      .withValues(alpha: 0.72),
+                                )),
+                        value: _selected.containsKey(track.id),
+                        onChanged: (value) => setState(() {
+                          if (value == true) {
+                            _selected[track.id] = track;
+                          } else {
+                            _selected.remove(track.id);
+                          }
+                        }),
+                      );
+                    },
+                  ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: FilledButton.icon(
+              style: _queueActionStyle,
+              icon: const Icon(Icons.playlist_add_rounded),
+              onPressed: _selected.isEmpty
+                  ? null
+                  : () => Navigator.pop(context, _selected.values.toList()),
+              label: Text(l10n.stemQueueAddSelected(_selected.length),
+                  textAlign: TextAlign.center),
+            ),
+          ),
+        ],
+      )),
     );
   }
 }
 
 class _Empty extends StatelessWidget {
+  final IconData icon;
   final String label;
   final Widget? action;
-  const _Empty(this.label, {this.action});
+  const _Empty(this.icon, this.label, {this.action});
 
   @override
   Widget build(BuildContext context) => Center(
           child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(label, textAlign: TextAlign.center),
+          ExcludeSemantics(child: SettingIconBox(icon: icon)),
+          const SizedBox(height: 12),
+          Text(label,
+              textAlign: TextAlign.center,
+              style: AppTheme.secondoryTextStyle.copyWith(
+                fontSize: 15,
+                color: AppTheme.primaryColor2.withValues(alpha: 0.72),
+              )),
           if (action case final child?) ...[const SizedBox(height: 16), child],
         ]),
       ));
 }
 
+class _QueueTabs extends StatelessWidget {
+  final String waiting;
+  final String ready;
+
+  const _QueueTabs({required this.waiting, required this.ready});
+
+  @override
+  Widget build(BuildContext context) {
+    final height =
+        math.max(48.0, MediaQuery.textScalerOf(context).scale(14) * 2 + 12);
+    final style = AppTheme.secondoryTextStyleMedium.copyWith(
+      fontSize: 14,
+      letterSpacing: 0,
+    );
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        color: AppTheme.primaryColor2.withValues(alpha: 0.03),
+        border:
+            Border.all(color: AppTheme.primaryColor2.withValues(alpha: 0.08)),
+      ),
+      child: TabBar(
+        dividerHeight: 0,
+        indicatorSize: TabBarIndicatorSize.tab,
+        indicator: BoxDecoration(
+          color: AppTheme.accentColor2.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(10),
+          border:
+              Border.all(color: AppTheme.accentColor2.withValues(alpha: 0.35)),
+        ),
+        labelColor: AppTheme.primaryColor2,
+        unselectedLabelColor: AppTheme.primaryColor2.withValues(alpha: 0.68),
+        labelStyle: style,
+        unselectedLabelStyle: style.copyWith(fontWeight: FontWeight.w500),
+        labelPadding: const EdgeInsets.symmetric(horizontal: 8),
+        splashBorderRadius: BorderRadius.circular(10),
+        tabs: [
+          for (final label in [waiting, ready])
+            Tab(
+              height: height,
+              child: Text(label,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+AppBar _queueAppBar(BuildContext context, String title,
+        {List<Widget>? actions}) =>
+    AppBar(
+      backgroundColor: AppTheme.themeColor,
+      foregroundColor: AppTheme.primaryColor1,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      centerTitle: false,
+      leadingWidth: 64,
+      actionsPadding: const EdgeInsetsDirectional.only(end: 12),
+      toolbarHeight: math.max(
+          kToolbarHeight, MediaQuery.textScalerOf(context).scale(22) + 20),
+      titleTextStyle: AppTheme.secondoryTextStyleMedium.copyWith(
+        color: AppTheme.primaryColor1,
+        fontSize: 22,
+        letterSpacing: 0,
+      ),
+      title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      actions: actions,
+    );
+
+Widget _queueBody(Widget child) => SafeArea(
+      top: false,
+      minimum: const EdgeInsets.symmetric(horizontal: 20),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: kSettingsContentMaxWidth),
+          child: child,
+        ),
+      ),
+    );
+
+final _queueActionStyle = FilledButton.styleFrom(
+  minimumSize: const Size.square(48),
+  foregroundColor: AppTheme.themeColor,
+  backgroundColor: AppTheme.accentColor2,
+  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+);
+
 String _artists(Track track) =>
     track.artists.map((artist) => artist.name).join(', ');
+
+String _withStatus(Track track, String status) {
+  final artists = _artists(track);
+  return artists.isEmpty ? status : '$artists \u00b7 $status';
+}
 
 StemNotice _notice(AppLocalizations l10n) =>
     StemNotice(title: l10n.stemSeparate, cancel: l10n.buttonCancel);

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -5,11 +6,16 @@ import 'dart:typed_data';
 import 'package:Bloomee/core/models/playback_audio_settings.dart';
 import 'package:Bloomee/core/models/steam_audio_settings.dart';
 import 'package:Bloomee/core/models/viper_audio_settings.dart';
+import 'package:Bloomee/plugins/utils/media_id.dart';
+import 'package:Bloomee/services/ios_music_library.dart';
+import 'package:Bloomee/services/player/ios_playback.dart';
 import 'package:Bloomee/services/player/player_engine.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   final libmpv = Platform.environment['BLOOMEE_TEST_LIBMPV'];
   final effectsExpected =
       Platform.environment['BLOOMEE_TEST_LIBMPV_EFFECTS'] != '0';
@@ -45,7 +51,6 @@ void main() {
       stereoWidthEnabled: true,
       stereoWidth: 65,
       crossfeed: CrossfeedPreset.bs2bStrong,
-      differentialSurround: true,
       dynamicBass: true,
       bassGainDb: 7,
       compressor: true,
@@ -96,7 +101,7 @@ void main() {
               ? allOf(
                   contains('scaletempo2,bloomee-dsp='),
                   contains('equalizer='),
-                  contains('width=65:crossfeed=2:differential=50'),
+                  contains('width=65:crossfeed=2:bassdb='),
                   contains('bassdb=7:compress=45:response=220'),
                   contains('7/0/100'),
                   engine.expandedViperAvailable
@@ -145,7 +150,7 @@ void main() {
       stereoWidth: 45,
     ));
     expect(await bNative.getProperty('af'),
-        contains('width=45:crossfeed=0:differential=0'));
+        contains('width=45:crossfeed=0:bassdb='));
     await _waitForAudio(bNative);
     await engine.setPlaybackAudioSettings(PlaybackAudioSettings.defaults);
     expect(await aNative.getProperty('af'), isEmpty);
@@ -225,6 +230,193 @@ void main() {
         isA<EngineSuccess>());
     expect(engine.playing, isFalse);
     expect((engine.position.inMilliseconds - 2000).abs(), lessThan(175));
+  },
+      skip: libmpv == null
+          ? 'Set BLOOMEE_TEST_LIBMPV to a local mpv library'
+          : false);
+
+  group('linked iOS folder playback', () {
+    const linked = IosMusicReference(
+        IosMusicKind.folder, ['bookmark', 'Album', 'Original + #.wav']);
+    late Directory dir;
+    late File original;
+    late File instrumental;
+    late PlayerEngine engine;
+    late NativePlayer first;
+    late Set<String> tokens;
+    late Completer<void> initialRelease;
+    late FutureOr<String> Function() acquirePath;
+
+    setUp(() async {
+      MediaKit.ensureInitialized(libmpv: libmpv);
+      dir = await Directory.systemTemp.createTemp('bloomee_ios_handoff_');
+      final temp = dir;
+      addTearDown(() => temp.delete(recursive: true));
+      original = await File.fromUri(temp.uri.resolve('original.wav'))
+          .writeAsBytes(_wave(220));
+      instrumental = await File.fromUri(temp.uri.resolve('instrumental.wav'))
+          .writeAsBytes(_wave(330));
+      tokens = <String>{};
+      var issued = 0;
+      initialRelease = Completer<void>();
+      acquirePath = () => original.path;
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(IosMusicLibrary.channel, (call) async {
+        switch (call.method) {
+          case 'acquirePlayback':
+            expect(call.arguments, {'uri': linked.uri.toString()});
+            final path = await acquirePath();
+            final token = '${++issued}';
+            tokens.add(token);
+            return {'path': path, 'token': token};
+          case 'releaseAccess':
+            final token = (call.arguments as Map)['token'] as String;
+            expect(tokens.remove(token), isTrue);
+            if (token == '1') initialRelease.complete();
+            return null;
+          default:
+            throw MissingPluginException(call.method);
+        }
+      });
+      addTearDown(() =>
+          messenger.setMockMethodCallHandler(IosMusicLibrary.channel, null));
+      final a = Player();
+      final b = Player();
+      engine = PlayerEngine(playerA: a, playerB: b, iosSources: true);
+      addTearDown(engine.dispose);
+      first = a.platform as NativePlayer;
+      for (final player in [a, b]) {
+        await (player.platform as NativePlayer).setProperty('ao', 'null');
+      }
+    });
+
+    test('applies Steam Audio to a linked file and bypasses system Music',
+        () async {
+      const system = IosMusicReference(IosMusicKind.system, ['42']);
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      var systemOpens = 0;
+      messenger.setMockMethodCallHandler(IosPlayback.channel, (call) async {
+        if (call.method == 'close') return null;
+        expect(call.method, 'open');
+        final args = call.arguments as Map;
+        expect(args['uri'], system.uri.toString());
+        systemOpens++;
+        return {
+          'session': args['session'],
+          'position': 0,
+          'duration': 6000,
+          'buffered': 6000,
+          'playing': false,
+          'rate': 0.0,
+        };
+      });
+      addTearDown(
+          () => messenger.setMockMethodCallHandler(IosPlayback.channel, null));
+      final settings = PlaybackAudioSettings.defaults.copyWith(
+        steamAudio: SteamAudioSettings.defaults.copyWith(
+          enabled: true,
+          mode: SteamAudioMode.custom,
+          periodSeconds: 7,
+        ),
+      );
+      await engine.setPlaybackAudioSettings(settings);
+
+      Future<void> expectLinkedFile() async {
+        expect(await engine.openDirect(linked.uri), isA<EngineSuccess>());
+        await _waitForAudio(first);
+        expect(tokens, hasLength(1));
+        expect(
+            engine.steamAudioAvailability,
+            steamExpected
+                ? SteamAudioAvailability.available
+                : SteamAudioAvailability.unsupportedRuntime);
+        expect(await first.getProperty('af'),
+            steamExpected ? contains('bloomee-steam-audio=period=7') : isEmpty);
+      }
+
+      await expectLinkedFile();
+      expect(systemOpens, 0);
+      expect(await engine.openDirect(system.uri, autoPlay: false),
+          isA<EngineSuccess>());
+      expect(systemOpens, 1);
+      expect(tokens, isEmpty);
+      expect(
+          engine.steamAudioAvailability,
+          steamExpected
+              ? SteamAudioAvailability.systemMusic
+              : SteamAudioAvailability.unsupportedRuntime);
+      expect(engine.playbackAudioSettings, settings);
+      await expectLinkedFile();
+      expect(systemOpens, 1);
+    });
+
+    test('returns from instrumental to the original at the same position',
+        () async {
+      expect(await engine.openDirect(linked.uri), isA<EngineSuccess>());
+      await _waitForAudio(first);
+      expect(tokens, {'1'});
+      expect(
+          await engine.replaceCurrentSource(instrumental.uri,
+              isCurrent: () => true),
+          isA<EngineSuccess>());
+      await initialRelease.future.timeout(const Duration(seconds: 3));
+      expect(tokens, isEmpty);
+
+      const position = Duration(seconds: 2);
+      await engine.seek(position);
+      await engine.positionStream
+          .firstWhere((value) => (value - position).inMilliseconds.abs() < 150)
+          .timeout(const Duration(seconds: 3));
+      final result =
+          await engine.replaceCurrentSource(linked.uri, isCurrent: () => true);
+      expect(result, isA<EngineSuccess>(),
+          reason: result is EngineFailure ? result.error.toString() : null);
+      expect((engine.position - position).inMilliseconds.abs(), lessThan(300));
+      expect(await first.getProperty('pause'), 'no');
+      expect(tokens, {'2'});
+
+      await engine.stop();
+      expect(tokens, isEmpty);
+    });
+
+    test('releases late access when a switch back to the original is canceled',
+        () async {
+      expect(await engine.openDirect(instrumental.uri), isA<EngineSuccess>());
+      await _waitForAudio(first);
+      final acquiring = Completer<void>();
+      final path = Completer<String>();
+      acquirePath = () {
+        acquiring.complete();
+        return path.future;
+      };
+      var current = true;
+      final result =
+          engine.replaceCurrentSource(linked.uri, isCurrent: () => current);
+      await acquiring.future.timeout(const Duration(seconds: 3));
+      current = false;
+      path.complete(original.path);
+
+      expect(await result, isA<EngineCanceled>());
+      expect(tokens, isEmpty);
+      expect(await first.getProperty('pause'), 'no');
+    });
+
+    test(
+        'keeps playing instrumental and releases access when the original fails',
+        () async {
+      expect(await engine.openDirect(instrumental.uri), isA<EngineSuccess>());
+      await _waitForAudio(first);
+      acquirePath = () => dir.uri.resolve('missing.wav').toFilePath();
+
+      expect(
+          await engine.replaceCurrentSource(linked.uri, isCurrent: () => true),
+          isA<EngineFailure>());
+      expect(initialRelease.isCompleted, isTrue);
+      expect(tokens, isEmpty);
+      expect(await first.getProperty('pause'), 'no');
+    });
   },
       skip: libmpv == null
           ? 'Set BLOOMEE_TEST_LIBMPV to a local mpv library'

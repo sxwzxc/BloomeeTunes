@@ -38,7 +38,6 @@ pub struct Settings {
     pub compression_time_ms: u32,
     pub stereo_width: f32,
     pub crossfeed: CrossfeedPreset,
-    pub differential_strength: f32,
     pub viper: ViperSettings,
 }
 
@@ -55,7 +54,6 @@ impl Default for Settings {
             compression_time_ms: 220,
             stereo_width: 0.5,
             crossfeed: CrossfeedPreset::Off,
-            differential_strength: 0.0,
             viper: ViperSettings::default(),
         }
     }
@@ -159,7 +157,6 @@ impl StereoDsp {
             settings.room,
             settings.surround_strength,
             settings.compression,
-            settings.differential_strength,
         ]
         .into_iter()
         .all(|value| (0.0..=1.0).contains(&value))
@@ -193,11 +190,8 @@ impl StereoDsp {
         self.compression = settings.compression > 0.0;
         self.compander
             .configure(settings.compression, settings.compression_time_ms);
-        self.spatial.configure(
-            settings.stereo_width,
-            settings.crossfeed,
-            settings.differential_strength,
-        );
+        self.spatial
+            .configure(settings.stereo_width, settings.crossfeed);
         self.output.configure(
             self.rate as f32,
             settings.viper.get(ViperEffect::Limiter),

@@ -47,7 +47,7 @@ fn music(rate: u32, frames: usize) -> Vec<f32> {
 }
 
 #[test]
-fn viper_differential_delays_the_entire_selected_channel_not_just_the_side() {
+fn viper_differential_delays_the_entire_selected_channel() {
     let mut pcm = vec![0.0; 2 * 3000];
     pcm[..2].fill(0.25);
     let mut viper = deck(48_000, &[(Effect::Differential, &[0, 100])]);
@@ -55,16 +55,6 @@ fn viper_differential_delays_the_entire_selected_channel_not_just_the_side() {
     assert_eq!(pcm[..2], [0.25, 0.0]);
     assert_eq!(pcm[2 * 480 + 1], 0.25);
     assert_eq!(pcm.iter().filter(|&&x| x != 0.0).count(), 2);
-
-    let mut old = StereoDsp::new(48_000).unwrap();
-    old.configure(Settings {
-        differential_strength: 1.0,
-        ..Settings::default()
-    })
-    .unwrap();
-    let mut mono = [0.25, 0.25, 0.0, 0.0];
-    old.process(&mut mono).unwrap();
-    assert_eq!(mono, [0.25, 0.25, 0.0, 0.0]);
 }
 
 #[test]

@@ -58,10 +58,10 @@ light Cure+ crossfeed. Differential Surround is intended for headphones;
 speaker playback or a later mono downmix can produce comb filtering. Cure+
 is crossfeed, not a calibrated sound-level limiter or hearing protection.
 
-The legacy `differential` numeric option remains available as **Side
-Ambience**. It mixes a delayed side signal rather than delaying an entire
-channel. JamesDSP rooms, adaptive bass, stereo width and BS2B also remain
-separate. See [provenance](THIRD_PARTY.md) for implementation differences.
+The retired Side Ambience option (`differential`) is accepted for compatibility
+but ignored. It does not affect ViPER Differential Surround. JamesDSP rooms,
+adaptive bass, stereo width and BS2B remain independent. See
+[provenance](THIRD_PARTY.md) for implementation differences.
 
 The output gain precedes the selected limiter. With no explicit limiter row,
 the original output limiter policy remains in effect. Classic and Maximizer

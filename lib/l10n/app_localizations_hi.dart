@@ -102,6 +102,17 @@ class AppLocalizationsHi extends AppLocalizations {
   String get audioSteamAudio => 'Steam Audio 360';
 
   @override
+  String get audioSteamChecking => 'Steam Audio की उपलब्धता जाँची जा रही है…';
+
+  @override
+  String get audioSteamUnavailable =>
+      'कोई उपयोग योग्य Steam Audio घटक नहीं मिला। स्थानीय फ़ाइलों के लिए Steam Audio 360 वाला संस्करण चाहिए।';
+
+  @override
+  String get audioSteamSystemMusic =>
+      'यह प्रभाव सिस्टम की संगीत लाइब्रेरी के गानों पर लागू नहीं होता। इसके बजाय फ़ाइलें ऐप से कोई ऑडियो फ़ाइल चलाएँ।';
+
+  @override
   String get audioSteamPositionPath => 'ध्वनि की स्थिति और पथ';
 
   @override
@@ -190,9 +201,6 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get audioCrossfeedStrong => 'तेज़ BS2B';
-
-  @override
-  String get audioDifferentialSurround => 'पार्श्व ध्वनि';
 
   @override
   String get viperGroup => 'ViPER प्रभाव';
@@ -739,7 +747,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get navSearch => 'खोजें';
 
   @override
-  String get navLocal => 'लोकल';
+  String get navLocal => 'गाने';
 
   @override
   String get navOffline => 'ऑफ़लाइन';
@@ -3560,100 +3568,94 @@ class AppLocalizationsHi extends AppLocalizations {
   String get stemQueueTitle => 'पृथक्करण कतार';
 
   @override
-  String get stemBenchmarkTitle => 'Separation benchmark';
+  String get stemBenchmarkTitle => 'स्वर पृथक्करण का प्रदर्शन परीक्षण';
 
   @override
-  String get stemBenchmarkChooseTrack => 'Choose a song from a playlist';
+  String get stemBenchmarkChooseTrack => 'प्लेलिस्ट से कोई गाना चुनें';
 
   @override
-  String get stemBenchmarkModes => 'Processing modes';
+  String get stemBenchmarkModes => 'प्रोसेसिंग मोड';
 
   @override
-  String get stemBenchmarkPasses => 'Runs per mode';
+  String get stemBenchmarkPasses => 'हर मोड में परीक्षणों की संख्या';
 
   @override
-  String get stemBenchmarkStart => 'Start benchmark';
+  String get stemBenchmarkStart => 'परीक्षण शुरू करें';
 
   @override
   String get stemBenchmarkNoTracks =>
-      'No supported local songs in this playlist.';
+      'इस प्लेलिस्ट में कोई समर्थित स्थानीय गाना नहीं है।';
 
   @override
   String get stemBenchmarkBusy =>
-      'The separation queue is busy. Try again when it is idle.';
+      'पृथक्करण कतार व्यस्त है। कतार खाली होने पर फिर कोशिश करें।';
 
   @override
   String get stemBenchmarkUnavailable =>
-      'The benchmark is unavailable for this selection.';
+      'इस चयन के लिए प्रदर्शन परीक्षण उपलब्ध नहीं है।';
 
   @override
   String get stemBenchmarkBackendError =>
-      'Could not initialize the selected inference backend.';
+      'चुना गया इन्फ़रेंस बैकएंड शुरू नहीं हो सका।';
 
   @override
-  String get stemBenchmarkCompleted => 'Benchmark completed';
+  String get stemBenchmarkCompleted => 'प्रदर्शन परीक्षण पूरा हुआ';
 
   @override
-  String get stemBenchmarkPartial => 'Some tests did not complete';
+  String get stemBenchmarkPartial => 'कुछ परीक्षण पूरे नहीं हुए';
 
   @override
-  String get stemBenchmarkReport => 'Benchmark report';
+  String get stemBenchmarkReport => 'प्रदर्शन रिपोर्ट';
 
   @override
-  String get stemBenchmarkSave => 'Save JSON';
+  String get stemBenchmarkSave => 'JSON सहेजें';
 
   @override
-  String get stemBenchmarkShare => 'Share JSON';
+  String get stemBenchmarkShare => 'JSON शेयर करें';
 
   @override
-  String get stemBenchmarkCopy => 'Copy JSON';
+  String get stemBenchmarkCopy => 'JSON कॉपी करें';
 
   @override
-  String get stemBenchmarkSaved => 'Report saved.';
+  String get stemBenchmarkSaved => 'रिपोर्ट सहेजी गई।';
 
   @override
-  String get stemBenchmarkCopied => 'Report copied.';
+  String get stemBenchmarkCopied => 'रिपोर्ट कॉपी की गई।';
 
   @override
   String get stemBenchmarkExportError =>
-      'Could not export the benchmark report.';
+      'प्रदर्शन रिपोर्ट एक्सपोर्ट नहीं हो सकी।';
 
   @override
   String get stemBenchmarkCpuOnly =>
-      'Only CPU execution observed in the first window';
+      'पहली इन्फ़रेंस विंडो में सिर्फ़ CPU पर प्रोसेसिंग दर्ज हुई';
 
   @override
   String get stemBenchmarkPlacementUnknown =>
-      'No execution trace for the first window';
+      'पहली इन्फ़रेंस विंडो में प्रोसेसिंग का कोई रिकॉर्ड नहीं है';
 
   @override
-  String get stemBenchmarkCoreMlAuto => 'Core ML (automatic)';
+  String get stemBenchmarkCoreMlAuto => 'Core ML (स्वचालित)';
 
   @override
-  String get stemBenchmarkNewSession => 'New session';
+  String get stemBenchmarkNewSession => 'नया सत्र';
 
   @override
-  String get stemBenchmarkReusedSession => 'Reused session';
+  String get stemBenchmarkReusedSession => 'दोबारा इस्तेमाल किया गया सत्र';
 
   @override
   String stemBenchmarkThreads(String backend, int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count threads',
-      one: '1 thread',
-    );
-    return '$backend ($_temp0)';
+    return '$backend ($count थ्रेड)';
   }
 
   @override
   String stemBenchmarkPass(int current, int total) {
-    return 'Run $current/$total';
+    return 'परीक्षण $current/$total';
   }
 
   @override
   String stemBenchmarkTiming(String session, String seconds, String factor) {
-    return '$session: $seconds s · RTF $factor';
+    return '$session: $seconds सेकंड · RTF $factor';
   }
 
   @override

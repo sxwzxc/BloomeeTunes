@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:Bloomee/plugins/utils/media_id.dart';
 
-bool isLocalPlaybackUri(Uri uri) {
+bool isLocalPlaybackUri(Uri uri, {bool? ios}) {
   // Playlist/shortcut files are not audio and may point to network streams.
   const playlists = {'.m3u', '.m3u8', '.pls', '.asx', '.xspf', '.strm', '.url'};
   final name = uri.pathSegments.lastOrNull?.toLowerCase() ?? '';
@@ -15,7 +15,7 @@ bool isLocalPlaybackUri(Uri uri) {
         !uri.hasFragment;
   }
   if (Platform.isAndroid && uri.isScheme('content')) return uri.host.isNotEmpty;
-  return Platform.isIOS &&
+  return (ios ?? Platform.isIOS) &&
       uri.isScheme(IosMusicReference.scheme) &&
       uri.host.isNotEmpty;
 }

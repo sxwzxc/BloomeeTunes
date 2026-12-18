@@ -103,6 +103,17 @@ class AppLocalizationsTr extends AppLocalizations {
   String get audioSteamAudio => 'Steam Audio 360';
 
   @override
+  String get audioSteamChecking => 'Steam Audio desteği kontrol ediliyor…';
+
+  @override
+  String get audioSteamUnavailable =>
+      'Kullanılabilir bir Steam Audio bileşeni bulunamadı. Yerel dosyalar için Steam Audio 360 destekli bir sürüm gerekir.';
+
+  @override
+  String get audioSteamSystemMusic =>
+      'Bu efekt sistemin Müzik arşivindeki parçalara uygulanmaz. Bunun yerine Dosyalar uygulamasından bir ses dosyası çalın.';
+
+  @override
   String get audioSteamPositionPath => 'Ses konumu ve hareket yolu';
 
   @override
@@ -191,9 +202,6 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get audioCrossfeedStrong => 'BS2B Güçlü';
-
-  @override
-  String get audioDifferentialSurround => 'Yan ortam etkisi';
 
   @override
   String get viperGroup => 'ViPER Efektleri';
@@ -742,7 +750,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get navSearch => 'Ara';
 
   @override
-  String get navLocal => 'Cihazdaki müzikler';
+  String get navLocal => 'Şarkılar';
 
   @override
   String get navOffline => 'Çevrimdışı';
@@ -3512,100 +3520,93 @@ class AppLocalizationsTr extends AppLocalizations {
   String get stemQueueTitle => 'Ayırma kuyruğu';
 
   @override
-  String get stemBenchmarkTitle => 'Separation benchmark';
+  String get stemBenchmarkTitle => 'Vokal ayırma performans testi';
 
   @override
-  String get stemBenchmarkChooseTrack => 'Choose a song from a playlist';
+  String get stemBenchmarkChooseTrack => 'Çalma listesinden bir şarkı seç';
 
   @override
-  String get stemBenchmarkModes => 'Processing modes';
+  String get stemBenchmarkModes => 'İşleme modları';
 
   @override
-  String get stemBenchmarkPasses => 'Runs per mode';
+  String get stemBenchmarkPasses => 'Mod başına çalıştırma sayısı';
 
   @override
-  String get stemBenchmarkStart => 'Start benchmark';
+  String get stemBenchmarkStart => 'Testi başlat';
 
   @override
   String get stemBenchmarkNoTracks =>
-      'No supported local songs in this playlist.';
+      'Bu çalma listesinde desteklenen yerel şarkı yok.';
 
   @override
   String get stemBenchmarkBusy =>
-      'The separation queue is busy. Try again when it is idle.';
+      'Ayırma kuyruğu meşgul. Boşaldığında yeniden dene.';
 
   @override
   String get stemBenchmarkUnavailable =>
-      'The benchmark is unavailable for this selection.';
+      'Bu seçim için performans testi kullanılamıyor.';
 
   @override
   String get stemBenchmarkBackendError =>
-      'Could not initialize the selected inference backend.';
+      'Seçilen çıkarım arka ucu başlatılamadı.';
 
   @override
-  String get stemBenchmarkCompleted => 'Benchmark completed';
+  String get stemBenchmarkCompleted => 'Performans testi tamamlandı';
 
   @override
-  String get stemBenchmarkPartial => 'Some tests did not complete';
+  String get stemBenchmarkPartial => 'Bazı testler tamamlanamadı';
 
   @override
-  String get stemBenchmarkReport => 'Benchmark report';
+  String get stemBenchmarkReport => 'Performans raporu';
 
   @override
-  String get stemBenchmarkSave => 'Save JSON';
+  String get stemBenchmarkSave => 'JSON olarak kaydet';
 
   @override
-  String get stemBenchmarkShare => 'Share JSON';
+  String get stemBenchmarkShare => 'JSON olarak paylaş';
 
   @override
-  String get stemBenchmarkCopy => 'Copy JSON';
+  String get stemBenchmarkCopy => 'JSON olarak kopyala';
 
   @override
-  String get stemBenchmarkSaved => 'Report saved.';
+  String get stemBenchmarkSaved => 'Rapor kaydedildi.';
 
   @override
-  String get stemBenchmarkCopied => 'Report copied.';
+  String get stemBenchmarkCopied => 'Rapor kopyalandı.';
 
   @override
-  String get stemBenchmarkExportError =>
-      'Could not export the benchmark report.';
+  String get stemBenchmarkExportError => 'Performans raporu dışa aktarılamadı.';
 
   @override
   String get stemBenchmarkCpuOnly =>
-      'Only CPU execution observed in the first window';
+      'İlk çıkarım penceresinde yalnızca CPU üzerinde çalıştırma gözlendi';
 
   @override
   String get stemBenchmarkPlacementUnknown =>
-      'No execution trace for the first window';
+      'İlk çıkarım penceresi için çalıştırma kaydı yok';
 
   @override
-  String get stemBenchmarkCoreMlAuto => 'Core ML (automatic)';
+  String get stemBenchmarkCoreMlAuto => 'Core ML (otomatik)';
 
   @override
-  String get stemBenchmarkNewSession => 'New session';
+  String get stemBenchmarkNewSession => 'Yeni oturum';
 
   @override
-  String get stemBenchmarkReusedSession => 'Reused session';
+  String get stemBenchmarkReusedSession => 'Yeniden kullanılan oturum';
 
   @override
   String stemBenchmarkThreads(String backend, int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count threads',
-      one: '1 thread',
-    );
-    return '$backend ($_temp0)';
+    return '$backend ($count iş parçacığı)';
   }
 
   @override
   String stemBenchmarkPass(int current, int total) {
-    return 'Run $current/$total';
+    return 'Çalıştırma $current/$total';
   }
 
   @override
   String stemBenchmarkTiming(String session, String seconds, String factor) {
-    return '$session: $seconds s · RTF $factor';
+    return '$session: $seconds sn · RTF $factor';
   }
 
   @override

@@ -20,8 +20,6 @@ void main() {
       stereoWidthEnabled: true,
       stereoWidth: 65,
       crossfeed: CrossfeedPreset.bs2bStrong,
-      differentialSurround: true,
-      differentialStrength: 80,
       dynamicBass: true,
       bassGainDb: 12,
       compressor: true,
@@ -46,8 +44,7 @@ void main() {
     expect(defaults.copyWith(speed: double.nan).speed, 1);
     final decoded = PlaybackAudioSettings.fromJson('''
       {"speed":9,"reverb":[],"reverbMix":-1,"roomSize":1000,
-       "stereoWidth":-1,"crossfeed":"unsupported",
-       "differentialSurround":"true","differentialStrength":101}
+       "stereoWidth":-1,"crossfeed":"unsupported"}
     ''');
     expect(decoded.speed, 2);
     expect(decoded.reverb, ReverbPreset.off);
@@ -57,8 +54,6 @@ void main() {
     expect(defaults.copyWith(stereoWidth: 100).stereoWidth,
         PlaybackAudioSettings.maxWidth);
     expect(decoded.crossfeed, CrossfeedPreset.off);
-    expect(decoded.differentialSurround, isFalse);
-    expect(decoded.differentialStrength, 100);
     expect(decoded.dynamicBass, isFalse);
     expect(decoded.compressor, isFalse);
   });
@@ -99,14 +94,20 @@ void main() {
     expect(buildPlaybackAudioFilter(restored), isEmpty);
     expect(restored.copyWith(stereoWidthEnabled: true), wide);
 
-    final others = restored.copyWith(
-      crossfeed: CrossfeedPreset.bs2bStrong,
-      differentialSurround: true,
-    );
+    final others = restored.copyWith(crossfeed: CrossfeedPreset.bs2bStrong);
     expect(buildPlaybackAudioFilter(others),
-        contains('width=50:crossfeed=2:differential=50'));
+        contains('width=50:crossfeed=2:bassdb='));
     expect(buildPlaybackAudioFilter(others.copyWith(stereoWidthEnabled: true)),
-        contains('width=68:crossfeed=2:differential=50'));
+        contains('width=68:crossfeed=2:bassdb='));
+  });
+
+  test('ignores and drops retired side ambience settings', () {
+    final restored = PlaybackAudioSettings.fromJson(
+        '{"differentialSurround":true,"differentialStrength":80}');
+    expect(restored, defaults);
+    expect(buildPlaybackAudioFilter(restored), isEmpty);
+    expect(restored.toJson(), isNot(contains('differentialSurround')));
+    expect(restored.toJson(), isNot(contains('differentialStrength')));
   });
 
   test('bypasses disabled effects without dropping EQ', () {
@@ -116,8 +117,6 @@ void main() {
     final zeroIntensity = defaults.copyWith(
       reverb: ReverbPreset.custom,
       reverbMix: 0,
-      differentialSurround: true,
-      differentialStrength: 0,
     );
     expect(buildPlaybackAudioFilter(zeroIntensity, equalizer: [eq]),
         'lavfi=graph=%${eq.length}%$eq');
@@ -165,7 +164,7 @@ void main() {
         isEmpty);
   });
 
-  test('composes reverb and the three spatial controls with EQ', () {
+  test('composes reverb, width and crossfeed with EQ', () {
     final graphs = [
       for (final preset in [
         ReverbPreset.studio,
@@ -184,14 +183,13 @@ void main() {
         stereoWidthEnabled: true,
         stereoWidth: 65,
         crossfeed: CrossfeedPreset.bs2bStrong,
-        differentialSurround: true,
       ),
       equalizer: ['equalizer=f=125:t=o:w=1.25:g=2.00'],
     );
     expect(
         combined,
         allOf(contains('equalizer='), contains('scaletempo2,bloomee-dsp='),
-            contains('width=65:crossfeed=2:differential=50')));
+            contains('width=65:crossfeed=2:bassdb=')));
   });
 
   test('each spatial effect inserts the filter on its own', () {
@@ -200,20 +198,12 @@ void main() {
         defaults.copyWith(stereoWidthEnabled: true, stereoWidth: 45));
     final crossfeed = buildPlaybackAudioFilter(
         defaults.copyWith(crossfeed: CrossfeedPreset.bs2bWeak));
-    final differential = buildPlaybackAudioFilter(defaults.copyWith(
-        differentialSurround: true, differentialStrength: 70));
     expect(
         width,
-        allOf(startsWith(prefix),
-            contains('width=45:crossfeed=0:differential=0')));
+        allOf(startsWith(prefix), contains('width=45:crossfeed=0:bassdb=')));
     expect(
         crossfeed,
-        allOf(startsWith(prefix),
-            contains('width=50:crossfeed=1:differential=0')));
-    expect(
-        differential,
-        allOf(startsWith(prefix),
-            contains('width=50:crossfeed=0:differential=70')));
+        allOf(startsWith(prefix), contains('width=50:crossfeed=1:bassdb=')));
   });
 
   test('requires the owned playback runtime ABI', () {

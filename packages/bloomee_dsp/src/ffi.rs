@@ -106,7 +106,7 @@ pub struct NativeSettingsV3 {
     base: NativeSettings,
     width: f32,
     crossfeed: u32,
-    differential: f32,
+    _differential: f32, // Retired; preserve the C ABI layout.
 }
 
 #[no_mangle]
@@ -138,7 +138,6 @@ pub unsafe extern "C" fn bloomee_dsp_configure_v4(
     };
     settings.stereo_width = options.width;
     settings.crossfeed = crossfeed;
-    settings.differential_strength = options.differential;
     if !viper.is_null() {
         let Ok(text) = CStr::from_ptr(viper).to_str() else {
             return -1;
@@ -176,4 +175,37 @@ pub unsafe extern "C" fn bloomee_dsp_reset(dsp: *mut StereoDsp) -> i32 {
     let Some(dsp) = dsp.as_mut() else { return -1 };
     dsp.reset();
     0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nonzero_legacy_side_ambience_does_not_process_pcm() {
+        let mut dsp = StereoDsp::new(48_000).unwrap();
+        let settings = NativeSettingsV3 {
+            base: NativeSettings {
+                preset: RoomPreset::Custom as u32,
+                mix: 0.0,
+                room: 0.0,
+                surround: 0,
+                strength: 0.0,
+                bass_db: 0.0,
+                compression: 0.0,
+                response_ms: 220,
+            },
+            width: 0.5,
+            crossfeed: 0,
+            _differential: 1.0,
+        };
+        let result = unsafe { bloomee_dsp_configure_v3(&mut dsp, &settings) };
+        assert_eq!(result, 0);
+
+        let mut dry = [0.0; 2400];
+        dry[0] = 0.5;
+        let mut pcm = dry;
+        dsp.process(&mut pcm).unwrap();
+        assert_eq!(pcm, dry);
+    }
 }

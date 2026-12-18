@@ -3,10 +3,9 @@ import 'package:Bloomee/core/models/playback_audio_settings.dart';
 enum PlaybackDspSupport { none, original, expanded, oversampling }
 
 final _dspMarker =
-    RegExp(r'-bloomee-dsp4(?:-viper([23]))?(-steam-audio1)?(?:$|\s)');
+    RegExp(r'-bloomee-dsp4(?:-viper([23]))?(?:-steam-audio1)?(?:$|\s)');
 
-bool detectPlaybackSteamAudioSupport(String version) =>
-    _dspMarker.firstMatch(version)?.group(2) != null;
+const steamAudioFilterName = 'bloomee-steam-audio';
 
 PlaybackDspSupport detectPlaybackDspSupport(String version) {
   final marker = _dspMarker.firstMatch(version);
@@ -50,12 +49,8 @@ String buildPlaybackAudioFilter(
   final room =
       mix > 0 && settings.reverb == ReverbPreset.custom ? settings.roomSize : 0;
   final crossfeed = settings.crossfeed.nativeId;
-  final differential =
-      settings.differentialSurround ? settings.differentialStrength : 0;
   final width = settings.effectiveStereoWidth;
-  final spatial = width != PlaybackAudioSettings.neutralWidth ||
-      crossfeed != 0 ||
-      differential != 0;
+  final spatial = width != PlaybackAudioSettings.neutralWidth || crossfeed != 0;
   final bass = settings.dynamicBass ? settings.bassGainDb : 0;
   final compression = settings.compressor ? settings.compressionAmount : 0;
   final viper = settings.viper.toNative(expanded: expandedViper);
@@ -79,7 +74,7 @@ String buildPlaybackAudioFilter(
     ].join(';');
     filters.add('bloomee-dsp=preset=${mix == 0 ? 0 : settings.reverb.nativeId}:'
         'mix=$mix:room=$room:'
-        'width=$width:crossfeed=$crossfeed:differential=$differential:'
+        'width=$width:crossfeed=$crossfeed:'
         'bassdb=$bass:compress=$compression:'
         'response=${compression == 0 ? 220 : settings.compressionTimeMs}'
         '${options.isEmpty ? '' : ':viper=%${options.length}%$options'}');
@@ -89,7 +84,7 @@ String buildPlaybackAudioFilter(
         .map((point) => '${point.azimuth}/${point.elevation}')
         .join(';');
     // Render last so other stereo processing does not change the ear cues.
-    filters.add('bloomee-steam-audio=period=${steam.periodSeconds}:'
+    filters.add('$steamAudioFilterName=period=${steam.periodSeconds}:'
         'points=%${points.length}%$points');
   }
   return filters.join(',');

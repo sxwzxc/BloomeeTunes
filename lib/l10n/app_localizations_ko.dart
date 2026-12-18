@@ -102,6 +102,17 @@ class AppLocalizationsKo extends AppLocalizations {
   String get audioSteamAudio => 'Steam Audio 360';
 
   @override
+  String get audioSteamChecking => 'Steam Audio 지원 여부를 확인하는 중…';
+
+  @override
+  String get audioSteamUnavailable =>
+      '사용 가능한 Steam Audio 구성 요소를 찾을 수 없습니다. 로컬 파일에는 Steam Audio 360 지원 버전이 필요합니다.';
+
+  @override
+  String get audioSteamSystemMusic =>
+      '시스템 음악 보관함의 곡에는 이 효과가 적용되지 않습니다. 대신 파일 앱의 오디오 파일을 재생하세요.';
+
+  @override
   String get audioSteamPositionPath => '음원의 위치 및 경로';
 
   @override
@@ -190,9 +201,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get audioCrossfeedStrong => '강한 BS2B';
-
-  @override
-  String get audioDifferentialSurround => '측면 공간감';
 
   @override
   String get viperGroup => 'ViPER 효과';
@@ -738,7 +746,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get navSearch => '검색';
 
   @override
-  String get navLocal => '로컬';
+  String get navLocal => '노래';
 
   @override
   String get navOffline => '오프라인';
@@ -3400,100 +3408,87 @@ class AppLocalizationsKo extends AppLocalizations {
   String get stemQueueTitle => '분리 대기열';
 
   @override
-  String get stemBenchmarkTitle => 'Separation benchmark';
+  String get stemBenchmarkTitle => '분리 성능 테스트';
 
   @override
-  String get stemBenchmarkChooseTrack => 'Choose a song from a playlist';
+  String get stemBenchmarkChooseTrack => '재생목록에서 곡 선택';
 
   @override
-  String get stemBenchmarkModes => 'Processing modes';
+  String get stemBenchmarkModes => '처리 모드';
 
   @override
-  String get stemBenchmarkPasses => 'Runs per mode';
+  String get stemBenchmarkPasses => '모드별 실행 횟수';
 
   @override
-  String get stemBenchmarkStart => 'Start benchmark';
+  String get stemBenchmarkStart => '성능 테스트 시작';
 
   @override
-  String get stemBenchmarkNoTracks =>
-      'No supported local songs in this playlist.';
+  String get stemBenchmarkNoTracks => '이 재생목록에 분리를 지원하는 로컬 곡이 없습니다.';
 
   @override
-  String get stemBenchmarkBusy =>
-      'The separation queue is busy. Try again when it is idle.';
+  String get stemBenchmarkBusy => '분리 대기열에서 작업을 처리 중입니다. 작업이 끝난 후 다시 시도하세요.';
 
   @override
-  String get stemBenchmarkUnavailable =>
-      'The benchmark is unavailable for this selection.';
+  String get stemBenchmarkUnavailable => '현재 선택 항목으로는 성능 테스트를 실행할 수 없습니다.';
 
   @override
-  String get stemBenchmarkBackendError =>
-      'Could not initialize the selected inference backend.';
+  String get stemBenchmarkBackendError => '선택한 추론 백엔드를 초기화하지 못했습니다.';
 
   @override
-  String get stemBenchmarkCompleted => 'Benchmark completed';
+  String get stemBenchmarkCompleted => '성능 테스트 완료';
 
   @override
-  String get stemBenchmarkPartial => 'Some tests did not complete';
+  String get stemBenchmarkPartial => '일부 테스트가 완료되지 않았습니다';
 
   @override
-  String get stemBenchmarkReport => 'Benchmark report';
+  String get stemBenchmarkReport => '성능 테스트 보고서';
 
   @override
-  String get stemBenchmarkSave => 'Save JSON';
+  String get stemBenchmarkSave => 'JSON 저장';
 
   @override
-  String get stemBenchmarkShare => 'Share JSON';
+  String get stemBenchmarkShare => 'JSON 공유';
 
   @override
-  String get stemBenchmarkCopy => 'Copy JSON';
+  String get stemBenchmarkCopy => 'JSON 복사';
 
   @override
-  String get stemBenchmarkSaved => 'Report saved.';
+  String get stemBenchmarkSaved => '보고서를 저장했습니다.';
 
   @override
-  String get stemBenchmarkCopied => 'Report copied.';
+  String get stemBenchmarkCopied => '보고서를 복사했습니다.';
 
   @override
-  String get stemBenchmarkExportError =>
-      'Could not export the benchmark report.';
+  String get stemBenchmarkExportError => '성능 테스트 보고서를 내보내지 못했습니다.';
 
   @override
-  String get stemBenchmarkCpuOnly =>
-      'Only CPU execution observed in the first window';
+  String get stemBenchmarkCpuOnly => '첫 추론 구간에서 CPU 실행만 확인됨';
 
   @override
-  String get stemBenchmarkPlacementUnknown =>
-      'No execution trace for the first window';
+  String get stemBenchmarkPlacementUnknown => '첫 추론 구간의 실행 기록 없음';
 
   @override
-  String get stemBenchmarkCoreMlAuto => 'Core ML (automatic)';
+  String get stemBenchmarkCoreMlAuto => 'Core ML (자동)';
 
   @override
-  String get stemBenchmarkNewSession => 'New session';
+  String get stemBenchmarkNewSession => '새 세션';
 
   @override
-  String get stemBenchmarkReusedSession => 'Reused session';
+  String get stemBenchmarkReusedSession => '재사용한 세션';
 
   @override
   String stemBenchmarkThreads(String backend, int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count threads',
-      one: '1 thread',
-    );
-    return '$backend ($_temp0)';
+    return '$backend (스레드 $count개)';
   }
 
   @override
   String stemBenchmarkPass(int current, int total) {
-    return 'Run $current/$total';
+    return '실행 $current/$total';
   }
 
   @override
   String stemBenchmarkTiming(String session, String seconds, String factor) {
-    return '$session: $seconds s · RTF $factor';
+    return '$session: $seconds초 · RTF $factor';
   }
 
   @override

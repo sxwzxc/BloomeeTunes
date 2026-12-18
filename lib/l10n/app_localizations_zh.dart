@@ -102,6 +102,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get audioSteamAudio => 'Steam Audio 360 环绕';
 
   @override
+  String get audioSteamChecking => '正在检查 Steam Audio 环绕音效组件…';
+
+  @override
+  String get audioSteamUnavailable =>
+      '此版本未检测到可用的环绕音效组件。本地文件需要支持 Steam Audio 360 的版本。';
+
+  @override
+  String get audioSteamSystemMusic => '系统「音乐」资料库的曲目不经过此音效。可改为播放从「文件」导入或链接的音频。';
+
+  @override
   String get audioSteamPositionPath => '声源位置与轨迹';
 
   @override
@@ -190,9 +200,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get audioCrossfeedStrong => 'BS2B 强';
-
-  @override
-  String get audioDifferentialSurround => '侧声扩散';
 
   @override
   String get viperGroup => 'ViPER 音效';
@@ -738,7 +745,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get navSearch => '搜索';
 
   @override
-  String get navLocal => '本地';
+  String get navLocal => '歌曲';
 
   @override
   String get navOffline => '离线';

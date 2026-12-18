@@ -1,3 +1,12 @@
+## [4.2.1] - 2026-12-18
+
+### Changed
+- **Songs**: The local library is titled Songs. Add, scan, and folder actions share one menu. Folders appear as a list, and an empty library offers those actions directly. Playback follows the songs currently on screen, including search results.
+- **Side Ambience**: The older side-ambience control is gone. A saved setting for it no longer changes the sound. ViPER Differential Surround is unchanged.
+- **Steam Audio status**: While Steam Audio is being checked, or when this build or a system Music library track cannot use it, the player explains why.
+- **Separation lists**: Waiting and finished songs use the same artwork rows as the rest of the library.
+- **Languages**: Songs and the Steam Audio messages are translated.
+
 ## [4.2.0] - 2026-12-18
 
 ### Added

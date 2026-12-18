@@ -65,8 +65,6 @@ class PlaybackAudioSettings extends Equatable {
   final bool stereoWidthEnabled;
   final int stereoWidth;
   final CrossfeedPreset crossfeed;
-  final bool differentialSurround;
-  final int differentialStrength;
   final bool dynamicBass;
   final int bassGainDb;
   final bool compressor;
@@ -86,8 +84,6 @@ class PlaybackAudioSettings extends Equatable {
     this.stereoWidthEnabled = false,
     this.stereoWidth = defaultWidth,
     this.crossfeed = CrossfeedPreset.off,
-    this.differentialSurround = false,
-    this.differentialStrength = 50,
     this.dynamicBass = false,
     this.bassGainDb = 5,
     this.compressor = false,
@@ -111,8 +107,6 @@ class PlaybackAudioSettings extends Equatable {
     bool? stereoWidthEnabled,
     int? stereoWidth,
     CrossfeedPreset? crossfeed,
-    bool? differentialSurround,
-    int? differentialStrength,
     bool? dynamicBass,
     int? bassGainDb,
     bool? compressor,
@@ -135,9 +129,6 @@ class PlaybackAudioSettings extends Equatable {
         stereoWidthEnabled: stereoWidthEnabled ?? this.stereoWidthEnabled,
         stereoWidth: stereoWidth?.clamp(minWidth, maxWidth) ?? this.stereoWidth,
         crossfeed: crossfeed ?? this.crossfeed,
-        differentialSurround: differentialSurround ?? this.differentialSurround,
-        differentialStrength:
-            differentialStrength?.clamp(0, 100) ?? this.differentialStrength,
         dynamicBass: dynamicBass ?? this.dynamicBass,
         bassGainDb: bassGainDb?.clamp(3, 15) ?? this.bassGainDb,
         compressor: compressor ?? this.compressor,
@@ -190,8 +181,6 @@ class PlaybackAudioSettings extends Equatable {
             : savedWidth,
         crossfeed: CrossfeedPreset.values.asNameMap()[json['crossfeed']] ??
             migratedCrossfeed,
-        differentialSurround: boolValue('differentialSurround'),
-        differentialStrength: intValue('differentialStrength'),
         dynamicBass: boolValue('dynamicBass'),
         bassGainDb: intValue('bassGainDb'),
         compressor: boolValue('compressor'),
@@ -216,8 +205,6 @@ class PlaybackAudioSettings extends Equatable {
         'stereoWidthEnabled': stereoWidthEnabled,
         'stereoWidth': stereoWidth,
         'crossfeed': crossfeed.name,
-        'differentialSurround': differentialSurround,
-        'differentialStrength': differentialStrength,
         'dynamicBass': dynamicBass,
         'bassGainDb': bassGainDb,
         'compressor': compressor,
@@ -239,8 +226,6 @@ class PlaybackAudioSettings extends Equatable {
         stereoWidthEnabled,
         stereoWidth,
         crossfeed,
-        differentialSurround,
-        differentialStrength,
         dynamicBass,
         bassGainDb,
         compressor,

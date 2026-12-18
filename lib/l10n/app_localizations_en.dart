@@ -103,6 +103,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get audioSteamAudio => 'Steam Audio 360';
 
   @override
+  String get audioSteamChecking => 'Checking Steam Audio support…';
+
+  @override
+  String get audioSteamUnavailable =>
+      'No usable Steam Audio component was found. Local files need a version with Steam Audio 360.';
+
+  @override
+  String get audioSteamSystemMusic =>
+      'Tracks from the system Music library bypass this effect. Play an audio file from Files instead.';
+
+  @override
   String get audioSteamPositionPath => 'Sound Position & Path';
 
   @override
@@ -191,9 +202,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get audioCrossfeedStrong => 'BS2B Strong';
-
-  @override
-  String get audioDifferentialSurround => 'Side Ambience';
 
   @override
   String get viperGroup => 'ViPER Effects';
@@ -741,7 +749,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navSearch => 'Search';
 
   @override
-  String get navLocal => 'Local';
+  String get navLocal => 'Songs';
 
   @override
   String get navOffline => 'Offline';

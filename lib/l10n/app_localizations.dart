@@ -300,6 +300,24 @@ abstract class AppLocalizations {
   /// **'Steam Audio 360'**
   String get audioSteamAudio;
 
+  /// No description provided for @audioSteamChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking Steam Audio support…'**
+  String get audioSteamChecking;
+
+  /// No description provided for @audioSteamUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No usable Steam Audio component was found. Local files need a version with Steam Audio 360.'**
+  String get audioSteamUnavailable;
+
+  /// No description provided for @audioSteamSystemMusic.
+  ///
+  /// In en, this message translates to:
+  /// **'Tracks from the system Music library bypass this effect. Play an audio file from Files instead.'**
+  String get audioSteamSystemMusic;
+
   /// No description provided for @audioSteamPositionPath.
   ///
   /// In en, this message translates to:
@@ -467,12 +485,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'BS2B Strong'**
   String get audioCrossfeedStrong;
-
-  /// No description provided for @audioDifferentialSurround.
-  ///
-  /// In en, this message translates to:
-  /// **'Side Ambience'**
-  String get audioDifferentialSurround;
 
   /// No description provided for @viperGroup.
   ///
@@ -1563,7 +1575,7 @@ abstract class AppLocalizations {
   /// No description provided for @navLocal.
   ///
   /// In en, this message translates to:
-  /// **'Local'**
+  /// **'Songs'**
   String get navLocal;
 
   /// No description provided for @navOffline.

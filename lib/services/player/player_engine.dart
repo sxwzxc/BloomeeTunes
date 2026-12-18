@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:Bloomee/core/models/playback_audio_settings.dart';
 import 'package:Bloomee/plugins/utils/media_id.dart';
 import 'package:Bloomee/services/ios_music_library.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:media_kit/media_kit.dart';
 import 'package:rxdart/rxdart.dart';
 
@@ -14,6 +15,13 @@ import 'local_playback_uri.dart';
 import 'playback_audio_filters.dart';
 
 enum EngineState { idle, loading, buffering, ready, completed, error }
+
+enum SteamAudioAvailability {
+  checking,
+  unsupportedRuntime,
+  systemMusic,
+  available
+}
 
 enum LoopMode {
   off,
@@ -115,6 +123,7 @@ class PlayerEngine {
 
   late final Player _playerA;
   late final Player _playerB;
+  final bool _iosSources;
   bool _aIsActive = true;
   bool _disposed = false;
 
@@ -183,16 +192,18 @@ class PlayerEngine {
   final BehaviorSubject<double> _volumeSubject = BehaviorSubject.seeded(1.0);
   final _audioSettings = BehaviorSubject.seeded(PlaybackAudioSettings.defaults);
   final _audioEffectsAvailable = BehaviorSubject.seeded(false);
+  final _steamAudioAvailability =
+      BehaviorSubject.seeded(SteamAudioAvailability.checking);
   PlaybackDspSupport _dspSupport = PlaybackDspSupport.none;
   bool _nativePreGainAvailable = false;
-  bool _nativeSteamAudioAvailable = false;
-  bool get steamAudioAvailable =>
-      _iosPlayback == null && _nativeSteamAudioAvailable;
+  bool? _nativeSteamAudioAvailable;
   bool get _bloomeeDspAvailable => _dspSupport != PlaybackDspSupport.none;
   bool get expandedViperAvailable =>
       _dspSupport.index >= PlaybackDspSupport.expanded.index;
-  bool get _supportsOversampling => _dspSupport == PlaybackDspSupport.oversampling;
-  bool get oversamplingAvailable => _iosPlayback == null && _supportsOversampling;
+  bool get _supportsOversampling =>
+      _dspSupport == PlaybackDspSupport.oversampling;
+  bool get oversamplingAvailable =>
+      _iosPlayback == null && _supportsOversampling;
   bool get preGainAvailable => _iosPlayback == null && _nativePreGainAvailable;
   bool get floatProcessingAvailable =>
       _iosPlayback == null &&
@@ -236,7 +247,11 @@ class PlayerEngine {
   Stream<List<double>> get equalizerBandGainsStream =>
       _eqBandGainsSubject.stream;
 
-  PlayerEngine({Player? playerA, Player? playerB}) {
+  PlayerEngine({
+    Player? playerA,
+    Player? playerB,
+    @visibleForTesting bool? iosSources,
+  }) : _iosSources = iosSources ?? Platform.isIOS {
     _playerA = playerA ??
         Player(
             configuration: const PlayerConfiguration(
@@ -256,6 +271,8 @@ class PlayerEngine {
       _nativePreGainAvailable = supported.every((player) => player.preGain);
       _nativeSteamAudioAvailable =
           supported.every((player) => player.steamAudio);
+    }).whenComplete(() {
+      _nativeSteamAudioAvailable ??= false;
       if (!_disposed) _updateAudioEffectsAvailability();
     });
 
@@ -264,8 +281,7 @@ class PlayerEngine {
   }
 
   Future<({PlaybackDspSupport dsp, bool preGain, bool steamAudio})>
-      _configureNativePlayer(
-      Player player) async {
+      _configureNativePlayer(Player player) async {
     if (player.platform is NativePlayer) {
       final native = player.platform as NativePlayer;
       await native.observeProperty('idle-active', (value) async {
@@ -302,19 +318,19 @@ class PlayerEngine {
       final version = await native.getProperty('mpv-version');
       return (
         dsp: detectPlaybackDspSupport(version),
-        preGain: await _checkPreGainFilter(native),
-        steamAudio: detectPlaybackSteamAudioSupport(version),
+        preGain: await _checkAudioFilter(native, 'lavfi-volume'),
+        steamAudio: await _checkAudioFilter(native, steamAudioFilterName),
       );
     }
     return (dsp: PlaybackDspSupport.none, preGain: false, steamAudio: false);
   }
 
-  Future<bool> _checkPreGainFilter(NativePlayer native) async {
+  Future<bool> _checkAudioFilter(NativePlayer native, String name) async {
     if (_disposed) return false;
-    // Check the named FFmpeg filter at option-parse time without activating it.
+    // Check the named filter at option-parse time without activating it.
     // The generic lavfi graph defers validation until the first audio frame.
     const option = 'options/af';
-    const probe = '!lavfi-volume';
+    final probe = '!$name';
     try {
       final saved = await native.getProperty(option);
       final candidate = saved.isEmpty ? probe : '$saved,$probe';
@@ -326,7 +342,7 @@ class PlayerEngine {
       }
     } catch (error, stack) {
       if (!_disposed) {
-        log('Could not check the input gain filter',
+        log('Could not check native audio filter $name',
             name: 'PlayerEngine', error: error, stackTrace: stack);
       }
       return false;
@@ -654,6 +670,12 @@ class PlayerEngine {
       _audioSettings.stream;
   bool get audioEffectsAvailable => _audioEffectsAvailable.value;
   Stream<bool> get audioEffectsAvailableStream => _audioEffectsAvailable.stream;
+  SteamAudioAvailability get steamAudioAvailability =>
+      _steamAudioAvailability.value;
+  Stream<SteamAudioAvailability> get steamAudioAvailabilityStream =>
+      _steamAudioAvailability.stream;
+  bool get steamAudioAvailable =>
+      steamAudioAvailability == SteamAudioAvailability.available;
   double get speed => playbackAudioSettings.speed;
   LoopMode get loopMode => _loopMode;
   Stream<EngineState> get stateStream => _stateSubject.stream;
@@ -680,7 +702,7 @@ class PlayerEngine {
       bool autoPlay = true,
       Duration? initialPosition,
       ReleasePlaybackSource? release}) async {
-    if (_disposed || !isLocalPlaybackUri(uri)) {
+    if (_disposed || !isLocalPlaybackUri(uri, ios: _iosSources)) {
       await _releaseSource(release);
       return EngineFailure('Only local audio files can be played');
     }
@@ -707,7 +729,7 @@ class PlayerEngine {
     try {
       await _closeIosPlayback();
       if (_disposed || _generation != gen) return EngineCanceled();
-      if (Platform.isIOS && IosPlayback.handles(uri)) {
+      if (_iosSources && IosPlayback.handles(uri)) {
         if (release != null) {
           return EngineFailure('Invalid alternative audio source');
         }
@@ -742,7 +764,7 @@ class PlayerEngine {
           _sourceReleases.containsKey(player)) {
         await _stopPlayer(player);
       }
-      if (Platform.isIOS && uri.scheme == IosMusicReference.scheme) {
+      if (_iosSources && uri.isScheme(IosMusicReference.scheme)) {
         acquiring = await IosMusicLibrary.acquireForPlayback(uri);
       }
       if (_disposed || _generation != gen) return EngineCanceled();
@@ -806,8 +828,8 @@ class PlayerEngine {
         (!_hasMedia && recoveryPosition == null) ||
         _iosPlayback != null ||
         _replacement != null ||
-        !isLocalPlaybackUri(uri) ||
-        (Platform.isIOS && IosPlayback.handles(uri))) {
+        !isLocalPlaybackUri(uri, ios: _iosSources) ||
+        (_iosSources && IosPlayback.handles(uri))) {
       await _releaseSource(release);
       return EngineFailure('The current playback source cannot be replaced');
     }
@@ -821,6 +843,7 @@ class PlayerEngine {
         gen == _generation &&
         identical(_replacement, transaction);
     bool wanted() => active() && isCurrent();
+    IosMusicFileAccess? acquiring;
     var attached = false;
     var swapped = false;
 
@@ -835,11 +858,20 @@ class PlayerEngine {
       if (!wanted()) return EngineCanceled();
       await old.setVolume(_userVolume * 100.0);
       if (!wanted()) return EngineCanceled();
+      if (_iosSources && uri.isScheme(IosMusicReference.scheme)) {
+        acquiring = await IosMusicLibrary.acquireForPlayback(uri);
+        if (!wanted()) return EngineCanceled();
+      }
+      final playbackUri = acquiring?.uri ?? uri;
+      if (acquiring != null) {
+        _iosAccess[next] = acquiring;
+        acquiring = null;
+      }
       if (release != null) {
         _sourceReleases[next] = release;
         attached = true;
       }
-      await next.open(Media(uri.toString()), play: false);
+      await next.open(Media(playbackUri.toString()), play: false);
       await _waitForSource(next, wanted);
       if (!wanted()) return EngineCanceled();
 
@@ -896,6 +928,7 @@ class PlayerEngine {
           }
         }
       }
+      await acquiring?.release().catchError((_) {});
       if (!attached) await _releaseSource(release);
     }
   }
@@ -1280,6 +1313,12 @@ class PlayerEngine {
 
   void _updateAudioEffectsAvailability() {
     _audioEffectsAvailable.add(_iosPlayback == null && _bloomeeDspAvailable);
+    _steamAudioAvailability.add(switch (_nativeSteamAudioAvailable) {
+      null => SteamAudioAvailability.checking,
+      false => SteamAudioAvailability.unsupportedRuntime,
+      true when _iosPlayback != null => SteamAudioAvailability.systemMusic,
+      true => SteamAudioAvailability.available,
+    });
   }
 
   Future<void> _queueAudioUpdate(Future<void> Function() update) {
@@ -1308,11 +1347,13 @@ class PlayerEngine {
       {Uri? analysisUri,
       Object? identity,
       ReleasePlaybackSource? release}) async {
-    if (_disposed || _replacement != null || !isLocalPlaybackUri(uri)) {
+    if (_disposed ||
+        _replacement != null ||
+        !isLocalPlaybackUri(uri, ios: _iosSources)) {
       await _releaseSource(release);
       return false;
     }
-    if (Platform.isIOS && (_iosPlayback != null || IosPlayback.handles(uri))) {
+    if (_iosSources && (_iosPlayback != null || IosPlayback.handles(uri))) {
       await _releaseSource(release);
       await clearPreload();
       return false;
@@ -1347,7 +1388,7 @@ class PlayerEngine {
         await _stopPlayer(player);
       }
       if (!current()) return false;
-      if (Platform.isIOS && uri.scheme == IosMusicReference.scheme) {
+      if (_iosSources && uri.isScheme(IosMusicReference.scheme)) {
         acquiring =
             await IosMusicLibrary.acquireForPlayback(uri, preloading: true);
       }
@@ -1474,7 +1515,7 @@ class PlayerEngine {
         expandedViper: expandedViperAvailable,
         preGainAvailable: _nativePreGainAvailable,
         oversamplingAvailable: _supportsOversampling,
-        steamAudioAvailable: _nativeSteamAudioAvailable,
+        steamAudioAvailable: _nativeSteamAudioAvailable == true,
         equalizer: _eqEnabled ? _equalizerFilters() : const []);
     for (final player in [_active, _standby]) {
       final platform = player.platform;
@@ -1551,6 +1592,7 @@ class PlayerEngine {
     await _volumeSubject.close();
     await _audioSettings.close();
     await _audioEffectsAvailable.close();
+    await _steamAudioAvailability.close();
     await _completionController.close();
     await _errorController.close();
     await _eqEnabledSubject.close();

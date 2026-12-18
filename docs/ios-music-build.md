@@ -4,9 +4,12 @@
 
 **Build Android & iOS** runs on eligible pushes to `main` and pushes of `v*`
 tags. Both builds must pass before the workflow publishes the signed Android
-APK and `Bloomee-iOS-unsigned.ipa` to the same GitHub Release. The unsigned
-iOS build needs no Apple signing secrets. For a manual build without a
-release, run **Build Android & iOS** with `publish_release` off.
+APK and unsigned iOS IPA to the same GitHub Release. Both release filenames
+include the app version and build number, for example
+`bloomee_tunes_android_v4.2.0-build-123_arm64-v8a.apk` and
+`bloomee_tunes_ios_v4.2.0-build-123_unsigned.ipa`. The unsigned iOS build
+needs no Apple signing secrets. For a manual build without a release, run
+**Build Android & iOS** with `publish_release` off.
 
 The mobile cloud builds package the Rust DSP-enabled playback runtime and
 check the finished APK and IPA before uploading them. Reverb and virtual
@@ -35,8 +38,9 @@ listed in [GitHub's self-hosted runner networking documentation](https://docs.gi
 
 Leave `ipa_export: none` (the default). No Apple signing secrets are needed
 in GitHub Actions, and `bundle_id` applies only to signed exports. Download
-`Bloomee-iOS-unsigned.ipa` from the release or the run's **Artifacts** and
-import it into SideStore or LiveContainer without extracting it. The IPA
+the versioned `*_unsigned.ipa` from the release, or `Bloomee-iOS-unsigned.ipa`
+from the run's **Artifacts**, and import it into SideStore or LiveContainer
+without extracting it. The IPA
 contains the device app at `Payload/Runner.app`. The workflow strips embedded
 Mach-O signatures (including Flutter's ad-hoc framework signatures) and checks
 the finished archive for remaining signatures, signing resources, or profiles.

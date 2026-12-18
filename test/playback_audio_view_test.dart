@@ -11,6 +11,7 @@ import 'package:Bloomee/screens/screen/home_views/setting_views/setting_shared_w
 import 'package:Bloomee/screens/screen/home_views/setting_views/setting_slider_tile.dart';
 import 'package:Bloomee/screens/screen/player_views/playback_audio_view.dart';
 import 'package:Bloomee/screens/screen/player_views/steam_audio_editor.dart';
+import 'package:Bloomee/services/player/player_engine.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,6 +22,8 @@ import 'support/player_test_fixture.dart';
 class _Engine extends TestPlayerEngine {
   final settings = BehaviorSubject.seeded(PlaybackAudioSettings.defaults);
   final availability = BehaviorSubject.seeded(true);
+  final steamAvailability =
+      BehaviorSubject.seeded(SteamAudioAvailability.unsupportedRuntime);
   @override
   bool preGainAvailable = true;
   @override
@@ -28,7 +31,10 @@ class _Engine extends TestPlayerEngine {
   @override
   bool oversamplingAvailable = true;
   @override
-  bool steamAudioAvailable = false;
+  SteamAudioAvailability get steamAudioAvailability => steamAvailability.value;
+  @override
+  Stream<SteamAudioAvailability> get steamAudioAvailabilityStream =>
+      steamAvailability.stream;
   @override
   bool get expandedViperAvailable => true;
 
@@ -43,8 +49,12 @@ class _Engine extends TestPlayerEngine {
   Stream<bool> get audioEffectsAvailableStream => availability.stream;
   @override
   Future<void> closeStreams() async {
-    await Future.wait(
-        [super.closeStreams(), settings.close(), availability.close()]);
+    await Future.wait([
+      super.closeStreams(),
+      settings.close(),
+      availability.close(),
+      steamAvailability.close(),
+    ]);
   }
 }
 
@@ -76,11 +86,81 @@ class _Settings extends Cubit<SettingsState> implements SettingsCubit {
 }
 
 void main() {
+  testWidgets('Steam Audio controls stay visible without native support',
+      (tester) async {
+    final player = _Player();
+    final engine = player.audioEngine;
+    final selected = SteamAudioSettings.defaults.copyWith(
+      enabled: true,
+      mode: SteamAudioMode.fixed,
+      fixedPoint: SteamAudioPoint.left,
+    );
+    engine.settings
+        .add(PlaybackAudioSettings.defaults.copyWith(steamAudio: selected));
+    engine.steamAvailability.add(SteamAudioAvailability.checking);
+    addTearDown(player.closeStreams);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(375, 667);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme().defaultThemeData,
+      locale: const Locale('zh'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          textScaler: const TextScaler.linear(1.6),
+          disableAnimations: true,
+        ),
+        child: child!,
+      ),
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: PlaybackAudioSettingsSection(player: player),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    final toggle = find.byKey(const Key('steam-audio-toggle'));
+    final editor = find.byKey(const Key('steam-audio-editor'));
+    final l10n = await AppLocalizations.delegate.load(const Locale('zh'));
+    void expectDisabled(String reason) {
+      expect(find.text(l10n.audioSpatialGroup), findsOneWidget);
+      expect(tester.widget<SettingToggleTile>(toggle).onChanged, isNull);
+      expect(tester.widget<SettingToggleTile>(toggle).value, isFalse);
+      expect(tester.widget<ListTile>(editor).enabled, isFalse);
+      expect(tester.widget<ListTile>(editor).onTap, isNull);
+      expect(find.text(reason), findsOneWidget);
+      expect(engine.playbackAudioSettings.steamAudio, selected);
+    }
+
+    expectDisabled(l10n.audioSteamChecking);
+    engine.steamAvailability.add(SteamAudioAvailability.unsupportedRuntime);
+    await tester.pumpAndSettle();
+    expectDisabled(l10n.audioSteamUnavailable);
+
+    engine.availability.add(false);
+    engine.steamAvailability.add(SteamAudioAvailability.systemMusic);
+    await tester.pumpAndSettle();
+    expectDisabled(l10n.audioSteamSystemMusic);
+
+    engine.steamAvailability.add(SteamAudioAvailability.available);
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.audioSteamSystemMusic), findsNothing);
+    expect(find.text(l10n.audioEffectsUnavailable), findsNothing);
+    expect(tester.widget<ListTile>(editor).onTap, isNotNull);
+    expect(tester.widget<SettingToggleTile>(toggle).value, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final size in [const Size(375, 667), const Size(667, 375)]) {
     testWidgets('edits and applies a Steam Audio path at $size',
         (tester) async {
       final player = _Player();
-      player.audioEngine.steamAudioAvailable = true;
+      player.audioEngine.steamAvailability
+          .add(SteamAudioAvailability.available);
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = size;
       addTearDown(tester.view.resetDevicePixelRatio);
@@ -287,9 +367,7 @@ void main() {
           CrossfeedPreset.bs2bStrong);
       await tapToggle('声场宽度');
       expect(tester.widget<Slider>(width).value, newWidth.toDouble());
-      await tapToggle('侧声扩散');
-      expect(find.text('环绕强度'), findsOneWidget);
-      expect(player.engine.playbackAudioSettings.differentialSurround, isTrue);
+      expect(find.text('侧声扩散'), findsNothing);
 
       expect(find.text('低音最大增益'), findsNothing);
       expect(find.text('压缩强度'), findsNothing);
@@ -344,7 +422,6 @@ void main() {
       expect(player.engine.playbackAudioSettings.stereoWidth, newWidth);
       expect(player.engine.playbackAudioSettings.crossfeed,
           CrossfeedPreset.bs2bStrong);
-      expect(player.engine.playbackAudioSettings.differentialSurround, isTrue);
       expect(
           player.engine.playbackAudioSettings.viper
               .enabled(ViperEffect.differential),
