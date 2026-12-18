@@ -1,3 +1,8 @@
+## [4.2.3] - 2026-12-18
+
+### Changed
+- **Steam Audio 360**: Android and iPhone release builds now include it. It stays off until you turn it on in Audio Effects. iPhone system Music library tracks still bypass it; linked local folders can use it.
+
 ## [4.2.2] - 2026-12-18
 
 ### Changed

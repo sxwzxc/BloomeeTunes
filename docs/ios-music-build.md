@@ -11,11 +11,12 @@ include the app version and build number, for example
 needs no Apple signing secrets. For a manual build without a release, run
 **Build Android & iOS** with `publish_release` off.
 
-The mobile cloud builds package the Rust DSP-enabled playback runtime and
-check the finished APK and IPA before uploading them. Reverb and virtual
-surround apply to ordinary local files on both platforms, including FLAC.
-Tracks played through the separate iPhone Music Library backend remain outside
-this processing path.
+The mobile cloud builds package the Rust DSP and Steam Audio 360 by default.
+The finished APK and IPA must contain both before they can be uploaded. Reverb
+and 360 surround apply to ordinary local files on both platforms, including
+FLAC in linked iPhone folders. The surround effect is still off until selected
+in the app. Tracks played through the separate iPhone Music Library backend
+remain outside this processing path.
 
 For an iOS-only artifact, run **Build iOS** manually in GitHub Actions.
 The workflow defaults to the `xcode-27` runner label. For a different cloud

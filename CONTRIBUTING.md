@@ -40,11 +40,14 @@ legacy coroutines rejected by Visual Studio 2026. Each job caches Flutter/Pub
 and its Cargokit Rust target directory; Android also caches Gradle dependencies
 and build outputs. Cold builds still compile native dependencies.
 
-Android verifies all four signed APKs before uploading them. One publishing job
+Android verifies all four signed APKs, including the native DSP and Steam Audio,
+before uploading them. One publishing job
 waits for every platform, checks all seven release files, and creates the
 prerelease with the existing filenames and version/build-number scheme.
 `SECRET_KEY` remains supported for publishing; when absent, the workflow uses
-the built-in GitHub token with `contents: write`. APK builds remain manual.
+the built-in GitHub token with `contents: write`. The separate automatic
+**Build Android & iOS** workflow also requires both native audio components in
+its ARM64 APK and iPhone IPA before publishing.
 
 ## 1. Fork the repository
 

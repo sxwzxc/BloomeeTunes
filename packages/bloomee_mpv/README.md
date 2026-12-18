@@ -83,25 +83,27 @@ filter. A standard runtime or the iOS AVPlayer path does not run it.
 ## Mobile release builds
 
 GitHub Actions runs `build-android.sh` and `build-apple.sh` against pinned
-media_kit upstream recipes. `stage_media_kit.py` stages the outputs in an
-isolated pub cache, keeping the existing JNI or framework-loading contract.
-Release jobs use `verify_runtime.py` to reject a final APK or IPA with a stock
-mpv, missing current ViPER DSP support, or an unexpected architecture before
-uploading it.
+media_kit upstream recipes. The **Build Android & iOS** workflow packages
+Bloomee DSP and Steam Audio on ordinary pushes to `main` and `v*` tags. The
+standalone **Build iOS** and the Android job in **Build & Release** use the same
+components. There is no preview build switch; to build without publishing a
+GitHub Release, dispatch **Build Android & iOS** with `publish_release` off.
+
+`stage_media_kit.py` stages the outputs in an isolated pub cache, keeping the
+existing JNI or framework-loading contract. The release `apk` and `ipa`
+commands in `verify_runtime.py` reject stock mpv, missing Steam Audio or
+current ViPER DSP support, or an unexpected architecture before upload.
 Both mobile build adapters enable FFmpeg's `volume` filter explicitly.
 For iOS, FFmpeg drops unused SDK dylib links, and only packaged dylib paths
 are converted to framework paths. The IPA check follows libmpv's transitive
 `@rpath` dependencies and rejects any required runtime library missing from
 the app's `Frameworks` directory.
 
-### Steam Audio mobile preview
+### Steam Audio on mobile
 
-On a branch containing these changes, run **Build Android & iOS** with
-`steam_audio` enabled. The run produces the signed ARM64 Android preview and the
-unsigned arm64 device IPA as Actions artifacts; it skips the GitHub Release
-job even when `publish_release` is left enabled. For just the IPA, run
-**Build iOS** with `steam_audio` enabled. Ordinary releases and runs without the
-option keep the existing runtime. Android signing and iOS sideloading use the
+The mobile releases include Steam Audio 360. The effect is still off by
+default in **Audio Effects > Spatial Audio**, and linked local folders can use
+it without reimporting files. Android signing and iOS sideloading use the
 existing app workflows.
 
 For a native build on a supported host, set `BLOOMEE_STEAM_AUDIO_SDK_DIR` to
@@ -109,18 +111,18 @@ the path printed by `bash packages/bloomee_mpv/fetch-steam-audio-sdk.sh BUILD_DI
 That script verifies the pinned 4.8.1 SDK ZIP. Then run the existing
 `build-android.sh BUILD_DIRECTORY ABI` (Linux with the pinned NDK) or
 `build-apple.sh BUILD_DIRECTORY ios` (macOS with the device SDK), stage the
-result with `stage_media_kit.py ... --require-steam-audio`, and pass that same
-option to the final `verify_runtime.py apk` or `ipa` check.
+result with `stage_media_kit.py ... --require-steam-audio`, and use the final
+`verify_runtime.py apk` or `ipa` check, which requires Steam Audio automatically.
 
 - Android links and packages `libphonon.so` next to `libmpv.so` for each ABI.
-  The existing release builder previews ARM64; the native adapter also supports
-  the project's ARMv7 and x86-64 targets. The build checks the shared-library
+  The automatic release builds ARM64; the manual multi-platform release also
+  builds ARMv7 and x86-64 packages. The build checks the shared-library
   dependency and the final verification checks that the correct ELF and both
   filter markers made it into the APK.
 - iOS links the SDK into the device `Mpv.xcframework`, with the pinned PFFFT
   and libmysofa dependencies plus system zlib and libc++. There is no separate
   Steam Audio framework to install. The link check uses the iPhoneOS SDK; this
-  preview does not target the simulator. Music-library sources on the separate
+  build does not target the simulator. Music-library sources on the separate
   AVPlayer path are unchanged.
 - ARM uses nearest HRTF lookup to avoid the 4.8.1 NEON phase error in bilinear
   lookup (ValveSoftware/steam-audio#590); the directional trajectory still

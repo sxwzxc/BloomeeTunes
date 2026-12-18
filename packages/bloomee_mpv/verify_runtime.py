@@ -200,14 +200,14 @@ def main():
     commands = cli.add_subparsers(dest='command', required=True)
     library = commands.add_parser('library')
     library.add_argument('path', type=Path)
-    apk = commands.add_parser('apk')
+    apk = commands.add_parser('apk', help='Verify a release APK including Steam Audio')
     apk.add_argument('path', type=Path)
     apk.add_argument('abis', nargs='+', choices=('armeabi-v7a', 'arm64-v8a', 'x86_64'))
-    ipa = commands.add_parser('ipa')
+    ipa = commands.add_parser('ipa', help='Verify a release IPA including Steam Audio')
     ipa.add_argument('path', type=Path)
     ios = commands.add_parser('ios-runtime')
     ios.add_argument('path', type=Path)
-    for command in (library, apk, ipa, ios):
+    for command in (library, ios):
         command.add_argument('--require-steam-audio', action='store_true')
     jar = commands.add_parser('replace-jar')
     jar.add_argument('stock', type=Path)
@@ -221,9 +221,9 @@ def main():
             verify(args.path.read_bytes(), args.path, require_expanded=True,
                    require_steam_audio=args.require_steam_audio)
         case 'apk':
-            verify_apk(args.path, args.abis, require_steam_audio=args.require_steam_audio)
+            verify_apk(args.path, args.abis, require_steam_audio=True)
         case 'ipa':
-            verify_ipa(args.path, require_expanded=True, require_steam_audio=args.require_steam_audio)
+            verify_ipa(args.path, require_expanded=True, require_steam_audio=True)
         case 'ios-runtime':
             verify_ios_runtime(args.path, require_expanded=True,
                                require_steam_audio=args.require_steam_audio)

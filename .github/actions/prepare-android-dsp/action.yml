@@ -1,13 +1,10 @@
 name: Prepare Android DSP runtime
-description: Build and stage the Rust-enabled media_kit runtime for the requested APK ABIs
+description: Build and stage media_kit with Bloomee DSP and Steam Audio for the requested APK ABIs
 
 inputs:
   abis:
     description: Space-separated Android ABIs to package
     default: arm64-v8a
-  steam_audio:
-    description: Include Steam Audio in a development runtime
-    default: 'false'
 
 runs:
   using: composite
@@ -28,7 +25,6 @@ runs:
       shell: bash
       env:
         ABIS: ${{ inputs.abis }}
-        STEAM_AUDIO: ${{ inputs.steam_audio }}
       run: |
         set -euo pipefail
         read -r -a abis <<< "$ABIS"
@@ -36,14 +32,9 @@ runs:
         native=$(mktemp -d "$RUNNER_TEMP/bloomee-mpv.XXXXXXXX")
         jars="$native/runtime"
         mkdir "$jars"
-        verify_args=()
-        unset BLOOMEE_STEAM_AUDIO_SDK_DIR
-        if [[ "$STEAM_AUDIO" == true ]]; then
-          BLOOMEE_STEAM_AUDIO_SDK_DIR=$(bash packages/bloomee_mpv/fetch-steam-audio-sdk.sh "$native/steam-sdk")
-          export BLOOMEE_STEAM_AUDIO_SDK_DIR
-          verify_args=(--require-steam-audio)
-          python3 -m unittest discover -s packages/bloomee_mpv -p test_verify_runtime.py
-        fi
+        BLOOMEE_STEAM_AUDIO_SDK_DIR=$(bash packages/bloomee_mpv/fetch-steam-audio-sdk.sh "$native/steam-sdk")
+        export BLOOMEE_STEAM_AUDIO_SDK_DIR
+        python3 -m unittest discover -s packages/bloomee_mpv -p test_verify_runtime.py
         for abi in "${abis[@]}"; do
           case "$abi" in
             arm64-v8a) target=aarch64-linux-android ;;
@@ -60,5 +51,5 @@ runs:
         PUB_CACHE=$(mktemp -d "$RUNNER_TEMP/bloomee-pub.XXXXXXXX")
         export PUB_CACHE
         flutter pub get --enforce-lockfile
-        python3 packages/bloomee_mpv/stage_media_kit.py android "$jars" "${verify_args[@]}"
+        python3 packages/bloomee_mpv/stage_media_kit.py android "$jars" --require-steam-audio
         printf 'PUB_CACHE=%s\nBLOOMEE_ANDROID_MPV_JARS_DIR=%s\n' "$PUB_CACHE" "$jars" >> "$GITHUB_ENV"

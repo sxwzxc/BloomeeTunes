@@ -14,11 +14,11 @@ fetch_source() {
   local repo=$1 revision=$2 digest=$3 package="$out/${1##*/}.tar.gz"
   if [[ ! -f "$package" ]]; then
     curl --fail --location --retry 3 --output "$package.download" \
-      "https://codeload.github.com/$repo/tar.gz/$revision"
-    mv -- "$package.download" "$package"
+      "https://codeload.github.com/$repo/tar.gz/$revision" || return 1
+    mv -- "$package.download" "$package" || return 1
   fi
-  printf '%s  %s\n' "$digest" "$package" | shasum -a 256 --check >&2
-  tar -xzf "$package" -C "$out"
+  printf '%s  %s\n' "$digest" "$package" | shasum -a 256 --check >&2 || return 1
+  tar -xzf "$package" -C "$out" || return 1
   printf '%s\n' "$out/${repo##*/}-$revision"
 }
 

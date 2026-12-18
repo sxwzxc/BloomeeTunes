@@ -57,7 +57,7 @@ jobs:
           key: android-flutter-${{ env.FLUTTER_VERSION }}-${{ hashFiles('android/settings.gradle.kts', 'android/gradle/wrapper/gradle-wrapper.properties', 'rust_builder/cargokit/**') }}
           cache-workspace-crates: true
 
-      - name: Prepare Rust DSP runtimes and Flutter dependencies
+      - name: Prepare DSP and Steam Audio runtimes
         uses: ./.github/actions/prepare-android-dsp
         with:
           abis: armeabi-v7a arm64-v8a x86_64

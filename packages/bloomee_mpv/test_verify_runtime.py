@@ -1,4 +1,6 @@
 import struct
+import subprocess
+import sys
 import tempfile
 import unittest
 import zipfile
@@ -95,6 +97,16 @@ class AndroidRuntimeTest(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, 'unexpected libphonon.so entries'):
             verify_runtime.verify_apk(self.archive({**base, 'lib/x86_64/libphonon.so': b'stale'}), (ABI,))
 
+    def test_release_apk_command_requires_steam_audio(self):
+        command = [sys.executable, verify_runtime.__file__, 'apk']
+        apk = self.archive({ANDROID_MPV: elf(183, VIPER3_MARKERS)})
+        missing = subprocess.run([*command, str(apk), ABI], capture_output=True, text=True)
+        self.assertNotEqual(missing.returncode, 0)
+        self.assertIn('missing Steam Audio', missing.stderr)
+        apk = self.archive({ANDROID_MPV: self.steam_mpv, ANDROID_PHONON: self.phonon})
+        complete = subprocess.run([*command, str(apk), ABI], capture_output=True, text=True)
+        self.assertEqual(complete.returncode, 0, complete.stderr)
+
 
 def arm64_dylib(*loads):
     commands = bytearray()
@@ -162,6 +174,17 @@ class IosRuntimeTest(unittest.TestCase):
         self.write_xcframeworks(items)
         verify_runtime.verify_ios_runtime(self.root, require_expanded=True, require_steam_audio=True)
         verify_runtime.verify_ipa(self.write_ipa(items), require_expanded=True, require_steam_audio=True)
+
+    def test_release_ipa_command_requires_steam_audio(self):
+        command = [sys.executable, verify_runtime.__file__, 'ipa']
+        items = binaries(None)
+        items[MPV] += VIPER3_MARKERS
+        missing = subprocess.run([*command, str(self.write_ipa(items))], capture_output=True, text=True)
+        self.assertNotEqual(missing.returncode, 0)
+        self.assertIn('missing Steam Audio', missing.stderr)
+        items[MPV] += STEAM_MARKERS
+        complete = subprocess.run([*command, str(self.write_ipa(items))], capture_output=True, text=True)
+        self.assertEqual(complete.returncode, 0, complete.stderr)
 
 
 if __name__ == '__main__':

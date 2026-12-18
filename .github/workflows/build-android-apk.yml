@@ -16,10 +16,6 @@ on:
         description: Publish the signed Android APK and unsigned iOS IPA from main or a v* tag
         type: boolean
         default: true
-      steam_audio:
-        description: Build Steam Audio preview artifacts without publishing a GitHub Release
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -41,8 +37,7 @@ jobs:
       apk-name: ${{ env.ANDROID_ARTIFACT }}.apk
     env:
       GRADLE_OPTS: -Dorg.gradle.caching=true
-      STEAM_AUDIO: ${{ inputs.steam_audio == true }}
-      ANDROID_ARTIFACT: ${{ inputs.steam_audio == true && 'BloomeeTunes-arm64-steam-audio' || 'BloomeeTunes-arm64-release' }}
+      ANDROID_ARTIFACT: BloomeeTunes-arm64-release
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -83,10 +78,8 @@ jobs:
       - name: Test shared PCM effects
         run: cargo test --locked --release --manifest-path packages/bloomee_dsp/Cargo.toml
 
-      - name: Prepare ARM64 Rust DSP runtime and Flutter dependencies
+      - name: Prepare ARM64 DSP and Steam Audio runtime
         uses: ./.github/actions/prepare-android-dsp
-        with:
-          steam_audio: ${{ inputs.steam_audio == true }}
 
       - name: Static analysis
         run: flutter analyze --no-fatal-infos
@@ -147,9 +140,7 @@ jobs:
           APK="build/app/outputs/flutter-apk/app-arm64-v8a-release.apk"
           test -s "$APK"
           "$BUILD_TOOLS/apksigner" verify --print-certs "$APK"
-          verify_args=()
-          if [[ "$STEAM_AUDIO" == true ]]; then verify_args=(--require-steam-audio); fi
-          python3 packages/bloomee_mpv/verify_runtime.py apk "$APK" arm64-v8a "${verify_args[@]}"
+          python3 packages/bloomee_mpv/verify_runtime.py apk "$APK" arm64-v8a
           python3 .github/scripts/verify-stem-assets.py apk "$APK" arm64-v8a
           mkdir -p dist
           cp "$APK" "dist/$ANDROID_ARTIFACT.apk"
@@ -171,13 +162,10 @@ jobs:
   build-ios:
     if: github.event.deleted != true
     uses: ./.github/workflows/build-ios.yml
-    with:
-      steam_audio: ${{ inputs.steam_audio == true }}
 
   release:
     if: >-
       github.event.deleted != true &&
-      inputs.steam_audio != true &&
       (github.event_name == 'push' || inputs.publish_release) &&
       (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     needs: [build, build-ios]
