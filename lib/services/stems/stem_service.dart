@@ -10,6 +10,7 @@ import 'package:flutter/widgets.dart';
 import 'package:rxdart/rxdart.dart';
 
 import 'stem_benchmark.dart';
+import 'stem_inference.dart';
 import 'stem_model.dart';
 import 'stem_models.dart';
 import 'stem_platform_policy.dart';
@@ -24,6 +25,9 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
   final StemStore _store;
   final SettingsDAO? _settings;
   final StemPlatformPolicy? _policy;
+  final bool _ios;
+  late final _inferenceModes = StemInferenceMode.available(ios: _ios);
+  late StemInferenceSettings _inference = inferenceDefaults;
   final _random = Random.secure();
   final _queue = <String, _Job>{};
   final _jobs = <String, StemJob>{};
@@ -44,6 +48,8 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
   StreamSubscription<String>? _expirySub;
   int _clearing = 0;
   bool _foreground = true;
+  int _foregroundEpoch = 0;
+  int? _nativeBackgroundEpoch;
   bool _screenAwakeRequested = false;
   bool _disposed = false;
   bool _observing = false;
@@ -54,13 +60,15 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
       required StemModel model,
       required StemStore store,
       SettingsDAO? settings,
-      StemPlatformPolicy? policy})
+      StemPlatformPolicy? policy,
+      bool? ios})
       : _sources = sources,
         _runner = runner,
         _model = model,
         _store = store,
         _settings = settings,
-        _policy = policy {
+        _policy = policy,
+        _ios = ios ?? Platform.isIOS {
     _expirySub = policy?.expirations.listen((id) {
       if (_benchmark?.id == id) {
         unawaited(_cancelBenchmark(StemIssue.background));
@@ -81,6 +89,29 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
   Stream<void> get cacheChanges => _store.changes;
   ValueStream<bool> get lookahead => _auto.stream;
   ValueStream<StemQueueState> get queueState => _queueState.stream;
+  bool get _canProcess =>
+      _foreground && _nativeBackgroundEpoch != _foregroundEpoch;
+  StemInferenceSettings get inferenceDefaults =>
+      defaultStemInference(ios: _ios);
+
+  Future<List<StemInferenceMode>> inferenceModes() => _inferenceModes;
+
+  Future<StemInferenceSettings> inferenceSettings() async {
+    await initialize();
+    return _inference;
+  }
+
+  Future<void> setInferenceSettings(StemInferenceSettings value) async {
+    await initialize();
+    final modes = await inferenceModes();
+    if (value.primary == value.fallback ||
+        !modes.contains(value.primary) ||
+        !modes.contains(value.fallback)) {
+      throw ArgumentError.value(value, 'value', 'Unsupported separation modes');
+    }
+    await _settings?.putSettingStr(SettingKeys.stemInference, value.encode());
+    _inference = value;
+  }
 
   void setCurrentTrack(String? trackId) {
     if (_disposed || _currentTrackId == trackId) return;
@@ -104,6 +135,15 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
   Future<void> initialize() => _initializing ??= _initialize();
 
   Future<void> _initialize() async {
+    try {
+      final value = await _settings?.getSettingStr(SettingKeys.stemInference);
+      if (value != null) {
+        _inference = StoredStemInference.decode(
+            value, await inferenceModes(), inferenceDefaults);
+      }
+    } catch (error) {
+      log('Could not load separation modes', name: 'StemService', error: error);
+    }
     try {
       final enabled =
           await _settings?.getSettingBool(SettingKeys.stemAutoLookahead);
@@ -173,7 +213,7 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
         passes > 3) {
       throw const StemBenchmarkFailure('unavailable');
     }
-    if (_disposed || !_foreground) {
+    if (_disposed || !_canProcess) {
       throw const StemBenchmarkFailure('background');
     }
     if (_active != null ||
@@ -289,7 +329,7 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
     if (_disposed || _clearing > 0 || !supports(track)) return false;
     if (priority == StemPriority.lookahead &&
         (!_auto.value ||
-            !_foreground ||
+            !_canProcess ||
             _autoBlocked.contains(track.id) ||
             track.id != _desiredLookahead)) {
       return false;
@@ -299,7 +339,7 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
     if (existing != null) {
       if (priority == StemPriority.manual &&
           existing.priority != priority &&
-          !existing.token.cancelled) {
+          (!existing.token.cancelled || existing.resumeInForeground)) {
         existing.priority = priority;
         existing.notice = notice;
         _record(existing.snapshot);
@@ -380,7 +420,7 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
     if (policy == null) return;
     final queue = _queueState.value;
     final awake = !_disposed &&
-        _foreground &&
+        _canProcess &&
         (queue.active != null ||
             queue.waiting.isNotEmpty ||
             (_benchmark?.token.cancelled == false));
@@ -396,7 +436,7 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
 
   void _drain() {
     if (_disposed ||
-        !_foreground ||
+        !_canProcess ||
         _benchmark != null ||
         _active != null ||
         _clearing > 0 ||
@@ -414,6 +454,9 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
   }
 
   Future<void> _run(_Job job) async {
+    final inference = _inference;
+    final foregroundEpoch = _foregroundEpoch;
+    var interruptedForForeground = false;
     Directory? work;
     PreparedStemInput? input;
     Timer? monitor;
@@ -467,19 +510,8 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
       final reused = await _store.reuse(source, digest, job.token);
       if (reused == null) {
         final model = await _model.prepare(work, job.id, job.token);
-        final output = await _runner.run(
-            jobId: job.id,
-            model: model,
-            input: input.file,
-            work: work,
-            cancellation: job.token,
-            progress: (phase, done, total) {
-              if (phase == StemPhase.separating) {
-                _progress(job, phase, done, total, 0.05, 0.90);
-              } else if (phase == StemPhase.encoding) {
-                _progress(job, phase, done, total, 0.90, 0.99);
-              }
-            });
+        final output =
+            await _separate(job, source, model, input.file, work, inference);
         _phase(job, StemPhase.committing, 0.99, determinate: false);
         await _checkSource(job, source);
         await _store.commit(
@@ -499,14 +531,28 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
         FileSystemException _ => StemIssue.storage,
         _ => StemIssue.unexpected,
       };
+      if (_ios &&
+          (issue == StemIssue.background || issue == StemIssue.cancelled) &&
+          !job.token.cancelled) {
+        // A UIKit notification can reach Rust before Flutter sees the change.
+        if (foregroundEpoch == _foregroundEpoch) {
+          _nativeBackgroundEpoch = foregroundEpoch;
+        }
+        job.resumeInForeground = true;
+      }
       final interrupted = job.interruption ??
           (issue == StemIssue.cancelled && !job.token.cancelled
               ? StemIssue.background
               : null);
-      if (interrupted != null) {
-        _phase(job, StemPhase.interrupted, job.progress, issue: interrupted);
-      } else if (issue == StemIssue.cancelled || job.token.cancelled) {
-        _phase(job, StemPhase.cancelled, job.progress);
+      if (job.resumeInForeground) {
+        interruptedForForeground = true;
+        if (job.phase != StemPhase.cancelling) {
+          _phase(job, StemPhase.cancelling, job.progress, determinate: false);
+        }
+      } else if (interrupted != null ||
+          issue == StemIssue.cancelled ||
+          job.token.cancelled) {
+        _markStopped(job, interrupted);
       } else {
         log('Separation job failed',
             name: 'StemService', error: error, stackTrace: stack);
@@ -524,6 +570,18 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
       }
       if (work != null) await _ignore(() => _store.discardWork(work!));
       _active = null;
+      if (!_disposed && interruptedForForeground) {
+        if (job.resumeInForeground) {
+          final pending = _Job(_jobId(), job.track, job.priority, job.notice);
+          final waiting = {job.track.id: pending, ..._queue};
+          _queue
+            ..clear()
+            ..addAll(waiting);
+          _record(pending.snapshot);
+        } else {
+          _markStopped(job, job.interruption);
+        }
+      }
       job.done.complete();
       if (!_disposed) {
         _sessionTimer = Timer(const Duration(minutes: 2),
@@ -534,10 +592,72 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
     }
   }
 
+  Future<StemOutput> _separate(_Job job, StemSource source, File model,
+      File input, Directory work, StemInferenceSettings settings) async {
+    StemException? failure;
+    for (final mode in [settings.primary, settings.fallback]) {
+      job.token.check();
+      if (!_foreground) {
+        const background = StemException(StemIssue.background);
+        if (_ios) throw background;
+        final admitted =
+            job.background || (await job.backgroundRequest ?? false);
+        job.token.check();
+        if (!admitted && !_foreground) {
+          job.interruption = StemIssue.background;
+          throw background;
+        }
+      }
+      if (failure != null) {
+        log('Retrying separation with ${mode.name}',
+            name: 'StemService', error: failure);
+        await _checkSource(job, source);
+        job.progress = 0.05;
+        job.time.reset();
+        _phase(job, StemPhase.preparing, 0.05, determinate: false);
+      }
+
+      // Keep partial output from either backend out of the publish directory.
+      final attempt =
+          await Directory.fromUri(work.uri.resolve('attempt/')).create();
+      try {
+        job.token.check();
+        final output = await _runner.run(
+            jobId: job.id,
+            mode: mode,
+            model: model,
+            input: input,
+            work: attempt,
+            cancellation: job.token,
+            progress: (phase, done, total) {
+              if (phase == StemPhase.separating) {
+                _progress(job, phase, done, total, 0.05, 0.90);
+              } else if (phase == StemPhase.encoding) {
+                _progress(job, phase, done, total, 0.90, 0.99);
+              }
+            });
+        job.token.check();
+        for (final stem in [StemMode.vocals, StemMode.instrumental]) {
+          final name = '${stem.name}.flac';
+          await File.fromUri(attempt.uri.resolve(name))
+              .rename(File.fromUri(work.uri.resolve(name)).path);
+        }
+        return output;
+      } on StemException catch (error) {
+        job.token.check();
+        if (error.issue != StemIssue.inference) rethrow;
+        failure = error;
+        await attempt.delete(recursive: true);
+      }
+    }
+    throw failure ?? const StemException(StemIssue.inference);
+  }
+
   Future<void> _retainBackground(_Job job) async {
     final policy = _policy;
     final notice = job.notice;
-    if (policy == null ||
+    if (_ios ||
+        policy == null ||
         notice == null ||
         job.priority != StemPriority.manual ||
         !_foreground ||
@@ -662,16 +782,26 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
         : null;
   }
 
-  Future<void> _stop(_Job job, {StemIssue? reason}) async {
+  void _markStopped(_Job job, StemIssue? issue) {
+    _phase(job, issue == null ? StemPhase.cancelled : StemPhase.interrupted,
+        job.progress,
+        issue: issue);
+  }
+
+  Future<void> _stop(_Job job,
+      {StemIssue? reason, bool resumeInForeground = false}) async {
     if (job.phase.terminal) return;
+    if (job.resumeInForeground && !resumeInForeground) {
+      job.resumeInForeground = false;
+      job.interruption = reason;
+    }
     if (job.token.cancelled) return job.done.future;
     job.token.cancel();
+    job.resumeInForeground = resumeInForeground;
     job.interruption = reason;
     if (job != _active) {
       _queue.remove(job.track.id);
-      _phase(job, reason == null ? StemPhase.cancelled : StemPhase.interrupted,
-          job.progress,
-          issue: reason);
+      _markStopped(job, reason);
       job.done.complete();
       return;
     }
@@ -707,9 +837,13 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final before = _foreground;
+    final wasAllowed = _canProcess;
     _foreground = state == AppLifecycleState.resumed ||
         state == AppLifecycleState.inactive;
-    if (_foreground == before) return;
+    if (_foreground && (!before || state == AppLifecycleState.resumed)) {
+      _foregroundEpoch++;
+    }
+    if (_foreground == before && _canProcess == wasAllowed) return;
     unawaited(_syncScreenAwake());
     if (_foreground) {
       _drain();
@@ -722,13 +856,18 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
     } else {
       unawaited(_cancelBenchmark(StemIssue.background));
       if (_active case final job?) {
-        unawaited(() async {
-          final allowed =
-              job.background || (await job.backgroundRequest ?? false);
-          if (!_foreground && _active == job && !allowed) {
-            await _stop(job, reason: StemIssue.background);
-          }
-        }());
+        if (_ios) {
+          unawaited(_stop(job,
+              reason: StemIssue.background, resumeInForeground: true));
+        } else {
+          unawaited(() async {
+            final allowed =
+                job.background || (await job.backgroundRequest ?? false);
+            if (!_foreground && _active == job && !allowed) {
+              await _stop(job, reason: StemIssue.background);
+            }
+          }());
+        }
       }
       unawaited(_ignore(_runner.releaseIdleSession));
     }
@@ -793,6 +932,7 @@ class _Job {
   StemNotice? notice;
   bool reserved = false;
   bool background = false;
+  bool resumeInForeground = false;
   bool checkingPressure = false;
   int lastPlatformUnits = -2;
   Future<bool>? backgroundRequest;

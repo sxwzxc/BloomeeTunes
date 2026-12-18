@@ -3468,6 +3468,25 @@ class AppLocalizationsJa extends AppLocalizations {
   String get stemBenchmarkCoreMlAuto => 'Core ML（自動）';
 
   @override
+  String get stemExpertSettings => 'Expert settings';
+
+  @override
+  String get stemInferenceEngine => 'Vocal separation engine';
+
+  @override
+  String get stemInferencePrimary => 'Default mode';
+
+  @override
+  String get stemInferenceFallback => 'Fallback mode';
+
+  @override
+  String get stemInferenceLoadFailed =>
+      'Could not load engine settings. Try again.';
+
+  @override
+  String get stemInferenceSaveFailed => 'Could not save engine settings.';
+
+  @override
   String get stemBenchmarkNewSession => '新規セッション';
 
   @override

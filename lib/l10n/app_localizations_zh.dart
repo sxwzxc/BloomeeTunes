@@ -3443,6 +3443,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get stemBenchmarkCoreMlAuto => 'Core ML（自动）';
 
   @override
+  String get stemExpertSettings => '专家设置';
+
+  @override
+  String get stemInferenceEngine => '人声分离处理引擎';
+
+  @override
+  String get stemInferencePrimary => '默认模式';
+
+  @override
+  String get stemInferenceFallback => '备用模式';
+
+  @override
+  String get stemInferenceLoadFailed => '无法读取引擎设置，请重试。';
+
+  @override
+  String get stemInferenceSaveFailed => '无法保存引擎设置。';
+
+  @override
   String get stemBenchmarkNewSession => '新建会话';
 
   @override

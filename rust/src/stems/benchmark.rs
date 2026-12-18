@@ -6,140 +6,26 @@ use std::{
     time::Instant,
 };
 
-use anyhow::{anyhow, ensure, Result};
-use ort::ep::{ExecutionProvider, ExecutionProviderDispatch};
+use anyhow::{ensure, Result};
 use serde::{Deserialize, Serialize};
 
 use super::{
-    affinity::AffinityReport, inference::Model, pipeline, spectral, worker, Failure, Fault, Stage,
-    Work, RATE,
+    affinity::AffinityReport, inference::Model, pipeline, spectral, worker, Failure, Fault,
+    InferenceOptions, Stage, Work, RATE,
 };
 
-#[derive(Clone, Copy)]
-pub(super) enum Backend {
-    Cpu,
-    Xnnpack,
-    WebGpu,
-    Qnn(QnnBackend),
-    CoreMl(ort::ep::coreml::ComputeUnits),
-}
-
-#[derive(Clone, Copy)]
-pub(super) enum QnnBackend {
-    Gpu,
-    Htp,
-}
-
 pub(crate) struct BenchmarkOptions {
-    pub(super) backend: Backend,
-    pub(super) threads: usize,
+    inference: InferenceOptions,
     passes: u32,
 }
 
 impl BenchmarkOptions {
     pub(crate) fn new(mode: &str, threads: u32, passes: u32) -> Result<Self> {
-        use ort::ep::coreml::ComputeUnits;
-        let backend = match mode {
-            "cpu" if matches!(threads, 1 | 2 | 4 | 6 | 8) => Backend::Cpu,
-            "xnnpack" if matches!(threads, 1 | 2 | 4) => Backend::Xnnpack,
-            "webgpu" if threads == 2 => Backend::WebGpu,
-            "qnnGpu" if threads == 2 => Backend::Qnn(QnnBackend::Gpu),
-            "qnnHtp" if threads == 2 => Backend::Qnn(QnnBackend::Htp),
-            "coremlAll" if threads == 2 => Backend::CoreMl(ComputeUnits::All),
-            "coremlGpu" if threads == 2 => Backend::CoreMl(ComputeUnits::CPUAndGPU),
-            "coremlAne" if threads == 2 => Backend::CoreMl(ComputeUnits::CPUAndNeuralEngine),
-            _ => return Err(anyhow!("Invalid benchmark backend or thread count")),
-        };
         ensure!((1..=3).contains(&passes), "Invalid benchmark pass count");
         Ok(Self {
-            backend,
-            threads: threads as usize,
+            inference: InferenceOptions::new(mode, threads)?,
             passes,
         })
-    }
-
-    pub(super) fn providers(&self) -> Result<Vec<ExecutionProviderDispatch>> {
-        use ort::ep::{coreml::ModelFormat, webgpu::DawnBackendType, CoreML, WebGPU, XNNPACK};
-        fn required<E: ExecutionProvider>(
-            ep: E,
-            build: impl FnOnce(E) -> ExecutionProviderDispatch,
-        ) -> Result<ExecutionProviderDispatch> {
-            ensure!(
-                ep.is_available()?,
-                "Execution provider is not packaged: {}",
-                ep.name()
-            );
-            Ok(build(ep).error_on_failure())
-        }
-
-        Ok(match self.backend {
-            Backend::Cpu | Backend::Qnn(_) => vec![],
-            Backend::Xnnpack => vec![required(
-                XNNPACK::default().with_intra_op_num_threads(self.threads.try_into()?),
-                XNNPACK::build,
-            )?],
-            Backend::WebGpu => vec![required(
-                WebGPU::default().with_dawn_backend_type(DawnBackendType::Vulkan),
-                WebGPU::build,
-            )?],
-            Backend::CoreMl(units) => vec![required(
-                CoreML::default()
-                    .with_model_format(ModelFormat::MLProgram)
-                    .with_compute_units(units)
-                    .with_static_input_shapes(true),
-                CoreML::build,
-            )?],
-        })
-    }
-
-    pub(super) fn ort_threads(&self) -> usize {
-        if matches!(self.backend, Backend::Xnnpack) {
-            1
-        } else {
-            self.threads
-        }
-    }
-}
-
-impl QnnBackend {
-    pub(super) fn attach(
-        self,
-        builder: ort::session::builder::SessionBuilder,
-    ) -> Result<ort::session::builder::SessionBuilder> {
-        use once_cell::sync::OnceCell;
-        use ort::{environment::Environment, memory::DeviceType};
-        const EP: &str = "QNNExecutionProvider";
-        static QNN_LIBRARY: OnceCell<ort::ep::ExecutionProviderLibrary> = OnceCell::new();
-
-        ensure!(
-            cfg!(all(target_os = "android", target_arch = "aarch64")),
-            "QNN benchmarks require Android ARM64"
-        );
-
-        let env = Environment::current()?;
-        QNN_LIBRARY
-            .get_or_try_init(|| env.register_ep_library(EP, "libonnxruntime_providers_qnn.so"))?;
-        let devices = || env.devices().filter(|device| device.ep().ok() == Some(EP));
-        let (backend_type, device_type) = match self {
-            Self::Gpu => ("gpu", DeviceType::GPU),
-            Self::Htp => ("htp", DeviceType::NPU),
-        };
-        let device = devices()
-            .find(|device| device.ty() == device_type)
-            .or_else(|| match self {
-                // Some Android ORT builds expose only QNN's synthesized NPU device.
-                // The explicit backend option overrides the provider's device-derived default.
-                Self::Gpu => devices().find(|device| device.ty() == DeviceType::NPU),
-                Self::Htp => None,
-            })
-            .ok_or_else(|| anyhow!("QNN has no device for the requested backend"))?;
-        let mut options = vec![(format!("{EP}.backend_type"), backend_type.to_owned())];
-        if matches!(self, Self::Htp) {
-            options.push((format!("{EP}.htp_performance_mode"), "balanced".to_owned()));
-        }
-        builder
-            .with_devices([device], Some(&options))
-            .map_err(|error| anyhow!(error.to_string()))
     }
 }
 
@@ -254,7 +140,7 @@ pub(crate) fn run_benchmark(
 ) -> std::result::Result<(), Failure> {
     worker::lower_priority();
     #[cfg(target_os = "android")]
-    let affinity = Some(super::affinity::apply(options.threads));
+    let affinity = Some(super::affinity::apply(options.inference.threads));
     #[cfg(not(target_os = "android"))]
     let affinity: Option<AffinityReport> = None;
     let token = work.token();
@@ -263,9 +149,13 @@ pub(crate) fn run_benchmark(
         let mut measurements = Measurements::default();
         let at = Instant::now();
         if session.is_none() {
-            let loaded =
-                Model::load_benchmark(model, token, &options, dir, &mut measurements.timings)
-                    .map_err(|error| Failure::new(Fault::Backend, error))?;
+            let loaded = Model::load_benchmark(
+                model,
+                token,
+                options.inference,
+                dir,
+                &mut measurements.timings,
+            )?;
             session = Some(loaded);
         }
         let output = pipeline::separate(
@@ -273,6 +163,7 @@ pub(crate) fn run_benchmark(
             model,
             dir,
             &mut session,
+            options.inference,
             token,
             &mut progress,
             Some(&mut measurements),
@@ -294,7 +185,7 @@ pub(crate) fn run_benchmark(
             source_channels: measurements.source_channels,
             source_codec: measurements.source_codec,
             ort_build: ort::info(),
-            ort_intra_threads: options.ort_threads(),
+            ort_intra_threads: options.inference.ort_threads(),
             android_cpu_affinity: affinity.as_ref(),
             first_window_execution: if pass == 1 {
                 session.as_ref().and_then(Model::execution_profile)

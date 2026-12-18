@@ -8,17 +8,15 @@ use anyhow::{anyhow, ensure, Context, Result};
 use once_cell::sync::OnceCell;
 use ort::{
     memory::Allocator,
-    session::{builder::SessionBuilder, IoBinding, Session},
+    session::{IoBinding, Session},
     value::{Tensor, TensorElementType, ValueType},
 };
 use sha2::{Digest, Sha256};
 
 use super::{
-    benchmark::{
-        read_execution_profile, timed, Backend, BenchmarkOptions, ExecutionProfile, Timings,
-    },
+    benchmark::{read_execution_profile, timed, ExecutionProfile, Timings},
     spectral::{Stft, SHAPE},
-    Cancel, Stereo, DEFAULT_CPU_THREADS,
+    Cancel, Failure, Fault, InferenceOptions, Stereo,
 };
 
 const BYTE_LENGTH: u64 = 59_074_342;
@@ -119,87 +117,64 @@ pub(super) struct Model {
 }
 
 impl Model {
-    pub(super) fn load(path: &Path, cancel: &Cancel) -> Result<Self> {
-        Self::load_configured(path, cancel, None)
+    pub(super) fn load(
+        path: &Path,
+        cancel: &Cancel,
+        options: InferenceOptions,
+    ) -> Result<Self, Failure> {
+        Self::load_configured(path, cancel, options, None)
     }
 
     pub(super) fn load_benchmark(
         path: &Path,
         cancel: &Cancel,
-        options: &BenchmarkOptions,
+        options: InferenceOptions,
         work: &Path,
         timings: &mut Timings,
-    ) -> Result<Self> {
-        Self::load_configured(path, cancel, Some(((options, work), timings)))
+    ) -> Result<Self, Failure> {
+        Self::load_configured(path, cancel, options, Some((work, timings)))
     }
 
     fn load_configured(
         path: &Path,
         cancel: &Cancel,
-        mut benchmark: Option<((&BenchmarkOptions, &Path), &mut Timings)>,
-    ) -> Result<Self> {
-        let matches = timed(
+        options: InferenceOptions,
+        mut benchmark: Option<(&Path, &mut Timings)>,
+    ) -> Result<Self, Failure> {
+        timed(
             benchmark.as_mut().map(|(_, t)| &mut t.model_verify_us),
             || {
-                Ok::<_, anyhow::Error>(
+                ensure!(
                     path.metadata()?.len() == BYTE_LENGTH
                         && file_hash(path, cancel, |_, _| {})? == SHA,
-                )
+                    "Embedded MDX model did not match the published digest"
+                );
+                cancel.check()
             },
-        )?;
-        ensure!(
-            matches,
-            "Embedded MDX model did not match the published digest"
-        );
-        cancel.check()?;
-        let options = benchmark.as_ref().map(|(options, _)| *options);
+        )
+        .map_err(|error| Failure::new(Fault::Model, error))?;
+        let profile = benchmark.as_ref().map(|(path, _)| *path);
         timed(
             benchmark.as_mut().map(|(_, t)| &mut t.session_setup_us),
-            || Self::build(path, cancel, options),
+            || Self::build(path, cancel, options, profile),
         )
+        .map_err(|error| Failure::new(Fault::Backend, error))
     }
 
     fn build(
         path: &Path,
         cancel: &Cancel,
-        benchmark: Option<(&BenchmarkOptions, &Path)>,
+        options: InferenceOptions,
+        profile: Option<&Path>,
     ) -> Result<Self> {
         init()?;
-        let options = benchmark.map(|(options, _)| options);
-        let config = |e: ort::Error<SessionBuilder>| anyhow!(e.to_string());
-        let mut providers = options.map_or_else(|| Ok(vec![]), BenchmarkOptions::providers)?;
-        providers.push(
-            ort::ep::CPU::default()
-                .with_arena_allocator(false)
-                .build()
-                .error_on_failure(),
-        );
-        let mut builder = Session::builder()?
-            .with_execution_providers(providers)
-            .map_err(config)?
-            .with_intra_threads(options.map_or(DEFAULT_CPU_THREADS, BenchmarkOptions::ort_threads))
-            .map_err(config)?
-            .with_inter_threads(1)
-            .map_err(config)?
-            .with_intra_op_spinning(false)
-            .map_err(config)?
-            .with_inter_op_spinning(false)
-            .map_err(config)?
-            .with_memory_pattern(false)
-            .map_err(config)?;
-        if let Some((options, work)) = benchmark {
+        let mut builder = options.configure(Session::builder()?)?;
+        if let Some(work) = profile {
             builder = builder
                 .with_profiling(work.join("ort-execution"))
-                .map_err(config)?;
-            if matches!(options.backend, Backend::CoreMl(_) | Backend::Qnn(_)) {
-                builder = builder
-                    .with_dimension_override("batch_size", 1)
-                    .map_err(config)?;
-            }
-            if let Backend::Qnn(backend) = options.backend {
-                builder = backend.attach(builder)?;
-            }
+                .map_err(|error| anyhow!(error.to_string()))?;
         }
+        cancel.check()?;
         let session = builder.commit_from_file(path)?;
         cancel.check()?;
         ensure!(
@@ -227,7 +202,7 @@ impl Model {
             input_name,
             output_name,
             stft: Stft::new(),
-            trace_pending: benchmark.is_some(),
+            trace_pending: profile.is_some(),
             execution_profile: None,
         })
     }
@@ -291,7 +266,7 @@ mod tests {
         let model_path = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../assets/models/mdx/UVR-MDX-NET-Inst_HQ_4.onnx");
         let cancel = Arc::new(Cancel::default());
-        let mut model = Model::load(&model_path, &cancel).unwrap();
+        let mut model = Model::load(&model_path, &cancel, InferenceOptions::CPU).unwrap();
         model
             .binding
             .bind_input(&model.input_name, &model.input)

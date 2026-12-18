@@ -4691,6 +4691,8 @@ fn wire__crate__api__stem__separate_stem_audio_impl(
             let api_input_path = <String>::sse_decode(&mut deserializer);
             let api_model_path = <String>::sse_decode(&mut deserializer);
             let api_workspace = <String>::sse_decode(&mut deserializer);
+            let api_backend = <String>::sse_decode(&mut deserializer);
+            let api_threads = <u32>::sse_decode(&mut deserializer);
             let api_sink = <StreamSink<
                 crate::api::stem::NativeStemEvent,
                 flutter_rust_bridge::for_generated::SseCodec,
@@ -4704,6 +4706,8 @@ fn wire__crate__api__stem__separate_stem_audio_impl(
                             api_input_path,
                             api_model_path,
                             api_workspace,
+                            api_backend,
+                            api_threads,
                             api_sink,
                         );
                     })?;
@@ -6646,6 +6650,7 @@ impl SseDecode for crate::api::stem::NativeStemFault {
             6 => crate::api::stem::NativeStemFault::Storage,
             7 => crate::api::stem::NativeStemFault::Cancelled,
             8 => crate::api::stem::NativeStemFault::Busy,
+            9 => crate::api::stem::NativeStemFault::ForegroundRequired,
             _ => unreachable!("Invalid variant for NativeStemFault: {}", inner),
         };
     }
@@ -9333,6 +9338,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::stem::NativeStemFault {
             Self::Storage => 6.into_dart(),
             Self::Cancelled => 7.into_dart(),
             Self::Busy => 8.into_dart(),
+            Self::ForegroundRequired => 9.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -11275,6 +11281,7 @@ impl SseEncode for crate::api::stem::NativeStemFault {
                 crate::api::stem::NativeStemFault::Storage => 6,
                 crate::api::stem::NativeStemFault::Cancelled => 7,
                 crate::api::stem::NativeStemFault::Busy => 8,
+                crate::api::stem::NativeStemFault::ForegroundRequired => 9,
                 _ => {
                     unimplemented!("");
                 }

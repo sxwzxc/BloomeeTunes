@@ -19,11 +19,12 @@ if [[ ! -f "$source_archive" ]]; then
   mv -- "$source_archive.download" "$source_archive"
 fi
 checksum=(sha256sum)
-if ! command -v sha256sum >/dev/null 2>&1; then
+# macOS may resolve sha256sum to a system implementation rather than GNU coreutils.
+if [[ $(uname -s) == Darwin ]] || ! command -v sha256sum >/dev/null 2>&1; then
   checksum=(shasum -a 256)
 fi
 printf '%s  %s\n' bcfebbfa2b65a6d88dc97ea18117831072373e38b5785a2afb874ed4df5070dd "$source_archive" | \
-  "${checksum[@]}" --check >&2
+  "${checksum[@]}" -c >&2
 if [[ ! -d "$source_dir" ]]; then
   tar -xf "$source_archive" -C "$stage"
 fi

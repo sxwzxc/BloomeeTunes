@@ -33,6 +33,7 @@ pub enum NativeStemFault {
     Storage,
     Cancelled,
     Busy,
+    ForegroundRequired,
 }
 
 #[frb]
@@ -138,14 +139,23 @@ pub fn separate_stem_audio(
     input_path: String,
     model_path: String,
     workspace: String,
+    backend: String,
+    threads: u32,
     sink: StreamSink<NativeStemEvent>,
 ) {
     spawn(job_id, sink, move |work, progress, _| {
+        let options = match stems::InferenceOptions::new(&backend, threads) {
+            Ok(options) => options,
+            Err(error) => {
+                return NativeStemEvent::error(NativeStemFault::Backend, error.to_string())
+            }
+        };
         match stems::run(
             work,
             Path::new(&input_path),
             Path::new(&model_path),
             Path::new(&workspace),
+            options,
             |phase, done, total| progress(phase.into(), done, total),
         ) {
             Ok(output) => NativeStemEvent::complete(Some(output), None),
@@ -247,29 +257,42 @@ fn spawn(
         .name("bloomee-stem-worker".into())
         .spawn(move || {
             let mut last: Option<(NativeStemPhase, Instant)> = None;
-            let terminal = process(
-                &work,
-                &mut |phase, done, total| {
-                    if last.is_none_or(|(before, at)| {
-                        before != phase || at.elapsed() >= Duration::from_millis(150)
-                    }) || total == Some(done)
-                    {
-                        last = Some((phase, Instant::now()));
-                        if sink
-                            .add(NativeStemEvent::progress(phase, done, total))
-                            .is_err()
-                        {
-                            work.abort();
-                        }
-                    }
-                },
-                &sink,
-            );
-            let terminal = if work.cancelled() {
-                NativeStemEvent::error(NativeStemFault::Cancelled, "Separation cancelled".into())
-            } else {
-                terminal
+            let interruption = || {
+                if work.cancelled() {
+                    Some(NativeStemEvent::error(
+                        NativeStemFault::Cancelled,
+                        "Separation cancelled".into(),
+                    ))
+                } else if work.foreground_lost() {
+                    Some(NativeStemEvent::error(
+                        NativeStemFault::ForegroundRequired,
+                        "Separation requires foreground".into(),
+                    ))
+                } else {
+                    None
+                }
             };
+            let terminal = interruption().unwrap_or_else(|| {
+                let result = process(
+                    &work,
+                    &mut |phase, done, total| {
+                        if last.is_none_or(|(before, at)| {
+                            before != phase || at.elapsed() >= Duration::from_millis(150)
+                        }) || total == Some(done)
+                        {
+                            last = Some((phase, Instant::now()));
+                            if sink
+                                .add(NativeStemEvent::progress(phase, done, total))
+                                .is_err()
+                            {
+                                work.abort();
+                            }
+                        }
+                    },
+                    &sink,
+                );
+                interruption().unwrap_or(result)
+            });
             drop(work); // A client may immediately issue the next operation.
             let _ = sink.add(terminal);
         });

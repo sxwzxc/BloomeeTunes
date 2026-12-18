@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:Bloomee/src/rust/api/stem.dart' as rust;
 
 import 'stem_benchmark.dart';
+import 'stem_inference.dart';
 import 'stem_models.dart';
 
 final class FrbStemRunner implements StemRunner, StemBenchmarkRunner {
@@ -46,6 +47,9 @@ final class FrbStemRunner implements StemRunner, StemBenchmarkRunner {
           if (malformedSample) throw const StemBenchmarkFailure('incomplete');
           return;
         case rust.NativeStemPhase.error:
+          if (event.fault == rust.NativeStemFault.foregroundRequired) {
+            throw const StemException(StemIssue.background);
+          }
           // The runtime's raw text may include an input or container path.
           throw StemBenchmarkFailure(event.fault?.name ?? 'unexpected');
         case rust.NativeStemPhase.preparing:
@@ -80,6 +84,7 @@ final class FrbStemRunner implements StemRunner, StemBenchmarkRunner {
   @override
   Future<StemOutput> run({
     required String jobId,
+    required StemInferenceMode mode,
     required File model,
     required File input,
     required Directory work,
@@ -87,11 +92,17 @@ final class FrbStemRunner implements StemRunner, StemBenchmarkRunner {
     required StemProgress progress,
   }) async {
     cancellation.check();
+    if (mode.isQnn && !await mode.prepare()) {
+      throw const StemException(StemIssue.inference, 'QNN is unavailable');
+    }
+    cancellation.check();
     final result = await _collect(
         rust.separateStemAudio(
             jobId: jobId,
             inputPath: input.path,
             modelPath: model.path,
+            backend: mode.backend,
+            threads: mode.threads,
             workspace: work.path),
         cancellation,
         progress);
@@ -116,6 +127,7 @@ final class FrbStemRunner implements StemRunner, StemBenchmarkRunner {
           rust.NativeStemFault.encoding => StemIssue.encoding,
           rust.NativeStemFault.storage => StemIssue.storage,
           rust.NativeStemFault.cancelled => StemIssue.cancelled,
+          rust.NativeStemFault.foregroundRequired => StemIssue.background,
           _ => StemIssue.unexpected,
         };
         throw StemException(issue, event.detail);

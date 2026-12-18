@@ -1,18 +1,29 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:Bloomee/core/constants/setting_keys.dart';
 import 'package:Bloomee/core/models/exported.dart';
+import 'package:Bloomee/core/theme/app_theme.dart';
+import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/plugins/utils/media_id.dart';
+import 'package:Bloomee/screens/screen/home_views/setting_views/setting_shared_widgets.dart';
+import 'package:Bloomee/screens/screen/home_views/setting_views/stem_expert_setting.dart';
+import 'package:Bloomee/services/db/dao/settings_dao.dart';
+import 'package:Bloomee/services/db/global_db.dart';
 import 'package:Bloomee/services/ios_music_library.dart';
 import 'package:Bloomee/services/stems/local_stem_source.dart';
+import 'package:Bloomee/services/stems/stem_inference.dart';
 import 'package:Bloomee/services/stems/stem_model.dart';
 import 'package:Bloomee/services/stems/stem_models.dart';
 import 'package:Bloomee/services/stems/stem_platform_policy.dart';
 import 'package:Bloomee/services/stems/stem_service.dart';
 import 'package:Bloomee/services/stems/stem_store.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:isar_community/isar.dart';
+
+import 'support/isar_test_support.dart';
 
 const _jobA = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const _jobB = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
@@ -30,6 +41,286 @@ Track _track(String id) => Track(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('iOS uses Core ML GPU and retries failed inference on four CPU threads',
+      () async {
+    final f = await _TestService.create(ios: true);
+    addTearDown(f.dispose);
+    final track = _track('gpu-fallback');
+    final firstStart = f.runner.starts.stream.first;
+    await f.service.request(track, StemPriority.manual);
+    final first = await firstStart;
+    expect(first.mode, StemInferenceMode.coreMlGpu);
+
+    final secondStart = f.runner.starts.stream.first;
+    first.fail(StemIssue.inference);
+    final second = await secondStart;
+    expect(second.mode, StemInferenceMode.cpu4);
+    expect(second.id, first.id);
+    expect(second.work.listSync(), isEmpty);
+    expect(second.input.path, first.input.path);
+
+    final done = _watch(f.service, track, StemPhase.succeeded);
+    second.release.complete();
+    await done;
+    expect((await f.service.availability(track)).bundle, isNotNull);
+    expect(await f.input.readAsBytes(), [1, 2, 3]);
+  });
+
+  test('iOS does not retry a decoder error on the backup engine', () async {
+    final f = await _TestService.create(ios: true);
+    addTearDown(f.dispose);
+    final track = _track('invalid-audio');
+    final started = f.runner.starts.stream.first;
+    await f.service.request(track, StemPriority.manual);
+    final first = await started;
+    final failed = _watch(f.service, track, StemPhase.failed);
+    first.fail(StemIssue.decode);
+    expect((await failed).issue, StemIssue.decode);
+    expect(f.runner.count, 1);
+  });
+
+  for (final mode in [StemInferenceMode.coreMlGpu, StemInferenceMode.cpu4]) {
+    test('iOS pauses ${mode.name} in background and keeps its place in line',
+        () async {
+      final platform = _StemDevice();
+      final f =
+          await _TestService.create(ios: true, policy: StemPlatformPolicy());
+      addTearDown(f.dispose);
+      await f.service.setInferenceSettings(
+          (primary: mode, fallback: StemInferenceMode.cpu2));
+      final track = _track('paused-${mode.name}');
+      final waiting = _track('waiting');
+      final started = f.runner.starts.stream.first;
+      await f.service.request(track, StemPriority.manual,
+          notice: const StemNotice(title: 'Separation', cancel: 'Cancel'));
+      final first = await started;
+      expect(first.mode, mode);
+      expect(platform.beginCalls, 0);
+      expect(platform.screenAwake, isTrue);
+      await f.service.request(waiting, StemPriority.manual);
+
+      f.service.didChangeAppLifecycleState(AppLifecycleState.inactive);
+      expect(platform.screenAwake, isTrue);
+      final stopping = f.runner.cancels.stream.first;
+      f.service.didChangeAppLifecycleState(AppLifecycleState.hidden);
+      expect(await stopping, first.id);
+      expect(platform.screenAwake, isFalse);
+      final queued = _watch(f.service, track, StemPhase.queued);
+      first.release.complete();
+      final pending = await queued;
+      expect(pending.id, isNot(first.id));
+      expect(pending.progress, 0);
+      expect(f.runner.count, 1);
+      expect(f.service.queueState.value.active, isNull);
+      expect(f.service.queueState.value.retryable, isEmpty);
+      expect(f.service.queueState.value.waiting.map((item) => item.track.id),
+          [track.id, waiting.id]);
+
+      final secondStart = f.runner.starts.stream.first;
+      f.service.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      final second = await secondStart;
+      expect(second.id, pending.id);
+      expect(second.mode, mode);
+      expect(platform.screenAwake, isTrue);
+
+      await f.service.cancel(waiting.id);
+      final done = _watch(f.service, track, StemPhase.succeeded);
+      second.release.complete();
+      await done;
+      expect(platform.screenAwake, isFalse);
+    });
+  }
+
+  test('iOS waits for true worker exit on a quick return to the foreground',
+      () async {
+    final f = await _TestService.create(ios: true);
+    addTearDown(f.dispose);
+    final track = _track('gpu-foreground-return');
+    final started = f.runner.starts.stream.first;
+    await f.service.request(track, StemPriority.manual);
+    final first = await started;
+    f.service.didChangeAppLifecycleState(AppLifecycleState.hidden);
+    f.service.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    expect(f.runner.count, 1);
+    final secondStart = f.runner.starts.stream.first;
+    first.fail(StemIssue.background);
+    final second = await secondStart;
+    expect(second.id, isNot(first.id));
+    expect(second.mode, StemInferenceMode.coreMlGpu);
+
+    final done = _watch(f.service, track, StemPhase.succeeded);
+    second.release.complete();
+    await done;
+  });
+
+  for (final issue in [StemIssue.background, StemIssue.cancelled]) {
+    test('iOS waits for foreground when native stops first: ${issue.name}',
+        () async {
+      final f = await _TestService.create(ios: true);
+      addTearDown(f.dispose);
+      final track = _track('native-background-${issue.name}');
+      final started = f.runner.starts.stream.first;
+      await f.service.request(track, StemPriority.manual);
+      final first = await started;
+      final queued = _watch(f.service, track, StemPhase.queued);
+      first.fail(issue);
+      final pending = await queued;
+      expect(f.runner.count, 1);
+      expect(f.service.queueState.value.active, isNull);
+
+      final resumed = f.runner.starts.stream.first;
+      f.service.didChangeAppLifecycleState(AppLifecycleState.hidden);
+      f.service.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      final second = await resumed;
+      expect(second.id, pending.id);
+      expect(second.mode, StemInferenceMode.coreMlGpu);
+      final done = _watch(f.service, track, StemPhase.succeeded);
+      second.release.complete();
+      await done;
+    });
+  }
+
+  test('an explicit cancel during an iOS pause does not requeue the job',
+      () async {
+    final f = await _TestService.create(ios: true);
+    addTearDown(f.dispose);
+    final track = _track('cancel-paused');
+    final started = f.runner.starts.stream.first;
+    await f.service.request(track, StemPriority.manual);
+    final first = await started;
+    f.service.didChangeAppLifecycleState(AppLifecycleState.hidden);
+    final cancelled = f.service.cancel(track.id);
+    first.release.complete();
+    await cancelled;
+    f.service.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    expect(f.service.jobFor(track.id)?.phase, StemPhase.cancelled);
+    expect(f.service.queueState.value.waiting, isEmpty);
+    expect(f.runner.count, 1);
+  });
+
+  group('expert preferences', () {
+    setUpAll(initializeTestIsar);
+
+    test(
+        'both modes survive restarting the service and become the next job policy',
+        () async {
+      final dir =
+          await Directory.systemTemp.createTemp('bloomee_inference_settings_');
+      addTearDown(() => dir.delete(recursive: true));
+      final db = await Isar.open(
+          [AppSettingsStrDBSchema, AppSettingsBoolDBSchema],
+          directory: dir.path, name: 'stem_inference_test', inspector: false);
+      addTearDown(db.close);
+      final dao = SettingsDAO(Future.value(db));
+      final first = await _TestService.create(ios: true, settings: dao);
+      addTearDown(first.dispose);
+      const chosen =
+          (primary: StemInferenceMode.cpu6, fallback: StemInferenceMode.cpu1);
+      await first.service.setInferenceSettings(chosen);
+
+      final f = await _TestService.create(ios: true, settings: dao);
+      addTearDown(f.dispose);
+      expect(await f.service.inferenceSettings(), chosen);
+      final track = _track('custom-engines');
+      final started = f.runner.starts.stream.first;
+      await f.service.request(track, StemPriority.manual);
+      final primary = await started;
+      expect(primary.mode, StemInferenceMode.cpu6);
+      final secondStart = f.runner.starts.stream.first;
+      primary.fail(StemIssue.inference);
+      final fallback = await secondStart;
+      expect(fallback.mode, StemInferenceMode.cpu1);
+      final done = _watch(f.service, track, StemPhase.succeeded);
+      fallback.release.complete();
+      await done;
+
+      await dao.putSettingStr(
+          SettingKeys.stemInference, '{"primary":"qnnGpu","fallback":"cpu1"}');
+      final ios = await _TestService.create(ios: true, settings: dao);
+      addTearDown(ios.dispose);
+      expect(await ios.service.inferenceSettings(), (
+        primary: StemInferenceMode.coreMlGpu,
+        fallback: StemInferenceMode.cpu1
+      ));
+    });
+  });
+
+  for (final size in [
+    const Size(375, 812),
+    const Size(740, 400),
+    const Size(1280, 800)
+  ]) {
+    testWidgets('expert engine settings use the shared controls at $size',
+        (tester) async {
+      final f = (await tester.runAsync(() => _TestService.create(ios: true)))!;
+      addTearDown(f.dispose);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+
+      Future<void> expectValue(Finder row, String label) async {
+        final value = find.descendant(of: row, matching: find.text(label));
+        for (var i = 0; i < 30 && value.evaluate().isEmpty; i++) {
+          await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 10)));
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        expect(value, findsOneWidget);
+      }
+
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme().defaultThemeData,
+        locale: const Locale('zh'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+                textScaler: const TextScaler.linear(2),
+                disableAnimations: true),
+            child: child!),
+        home: StemExpertSettings(service: f.service),
+      ));
+      final primary = find.byKey(const ValueKey('stem-inference-primary'));
+      final backup = find.byKey(const ValueKey('stem-inference-fallback'));
+      await expectValue(primary, 'Core ML (CPU + GPU)');
+      await expectValue(backup, 'CPU（4 线程）');
+      await tester.pumpAndSettle();
+      expect(find.text('专家设置'), findsOneWidget);
+      final header = find.widgetWithText(SettingSectionHeader, '人声分离处理引擎');
+      expect(header, findsOneWidget);
+      final group = find.byType(SettingCard);
+      expect(group, findsOneWidget);
+      expect(tester.getBottomLeft(header).dy,
+          lessThanOrEqualTo(tester.getTopLeft(group).dy));
+      expect(find.descendant(of: group, matching: primary), findsOneWidget);
+      expect(find.descendant(of: group, matching: backup), findsOneWidget);
+
+      await tester.ensureVisible(backup);
+      await tester.pumpAndSettle();
+      await tester.tap(backup);
+      await tester.pumpAndSettle();
+      final pick = find.text('CPU（1 线程）').hitTestable();
+      expect(pick, findsOneWidget);
+      await tester.tap(pick);
+      await tester.pumpAndSettle();
+      await expectValue(backup, 'CPU（1 线程）');
+      await expectValue(primary, 'Core ML (CPU + GPU)');
+      await tester.ensureVisible(primary);
+      await tester.pumpAndSettle();
+      await tester.tap(primary);
+      await tester.pumpAndSettle();
+      final cpu = find.text('CPU（2 线程）').hitTestable();
+      expect(cpu, findsOneWidget);
+      await tester.tap(cpu);
+      await tester.pumpAndSettle();
+      await expectValue(primary, 'CPU（2 线程）');
+      await expectValue(backup, 'CPU（1 线程）');
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
 
   test(
       'source policy allows linked iOS folders but not system music or streams',
@@ -538,7 +829,10 @@ class _TestService {
   File get input => File.fromUri(dir.uri.resolve('input.wav'));
 
   static Future<_TestService> create(
-      {StemSourceAccess? sources, StemPlatformPolicy? policy}) async {
+      {StemSourceAccess? sources,
+      StemPlatformPolicy? policy,
+      bool? ios,
+      SettingsDAO? settings}) async {
     final dir = await Directory.systemTemp.createTemp('bloomee_stem_queue_');
     final file = await File.fromUri(dir.uri.resolve('input.wav'))
         .writeAsBytes([1, 2, 3]);
@@ -548,6 +842,8 @@ class _TestService {
         model: _Model(file),
         runner: runner,
         store: StemStore(dir.path),
+        ios: ios,
+        settings: settings,
         policy: policy);
     await service.initialize();
     return _TestService(service, dir, runner);
@@ -567,6 +863,7 @@ class _TestService {
 
 class _StemDevice {
   final screenAwakeChanges = <bool>[];
+  int beginCalls = 0;
   bool get screenAwake => screenAwakeChanges.lastOrNull ?? false;
 
   _StemDevice({StemIssue? denied}) {
@@ -574,14 +871,17 @@ class _StemDevice {
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     const policy = MethodChannel('ls.bloomee/stem_policy');
     const display = MethodChannel('ls.bloomee/stem_display');
-    messenger.setMockMethodCallHandler(
-        policy,
-        (call) async => switch (call.method) {
-              'check' => denied?.name,
-              'begin' => true,
-              'progress' || 'end' => null,
-              _ => throw MissingPluginException(call.method),
-            });
+    messenger.setMockMethodCallHandler(policy, (call) async {
+      if (call.method == 'begin') {
+        beginCalls++;
+        return true;
+      }
+      return switch (call.method) {
+        'check' => denied?.name,
+        'progress' || 'end' => null,
+        _ => throw MissingPluginException(call.method),
+      };
+    });
     messenger.setMockMethodCallHandler(display, (call) async {
       if (call.method != 'setAwake') throw MissingPluginException(call.method);
       final awake = call.arguments as bool;
@@ -669,8 +969,15 @@ class _ControlledRun {
   final String id;
   final File input;
   final Directory work;
+  final StemInferenceMode mode;
   final release = Completer<void>();
-  _ControlledRun(this.id, this.input, this.work);
+  StemIssue? issue;
+  _ControlledRun(this.id, this.input, this.work, this.mode);
+
+  void fail(StemIssue reason) {
+    issue = reason;
+    release.complete();
+  }
 }
 
 class _ControlledRunner implements StemRunner {
@@ -695,6 +1002,7 @@ class _ControlledRunner implements StemRunner {
   @override
   Future<StemOutput> run(
       {required String jobId,
+      required StemInferenceMode mode,
       required File model,
       required File input,
       required Directory work,
@@ -703,12 +1011,16 @@ class _ControlledRunner implements StemRunner {
     expect(active, isNull);
     expect(jobId, _job);
     count++;
-    final run = active = _ControlledRun(jobId, input, work);
+    final run = active = _ControlledRun(jobId, input, work, mode);
     progress(StemPhase.separating, 1, 2);
     starts.add(run);
     try {
       await run.release.future;
       cancellation.check();
+      if (run.issue case final issue?) {
+        await File.fromUri(work.uri.resolve('partial.flac')).writeAsBytes([1]);
+        throw StemException(issue);
+      }
       return await _outputs(work);
     } finally {
       active = null;

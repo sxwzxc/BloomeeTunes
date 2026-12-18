@@ -1,6 +1,9 @@
 import Flutter
 import UIKit
 
+@_silgen_name("bloomee_stem_set_foreground")
+private func setStemForeground(_ active: Int32)
+
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private let stemProcessing = StemProcessing()
@@ -13,6 +16,7 @@ import UIKit
     IOSMusicPlayback.register(messenger: messenger, library: library)
     IOSMusicHaptics.register(messenger: messenger, library: library)
     stemProcessing.register(messenger: messenger)
+    setStemForeground(UIApplication.shared.applicationState == .background ? 0 : 1)
     FlutterMethodChannel(name: "ls.bloomee/stem_display", binaryMessenger: messenger)
       .setMethodCallHandler { [weak self] call, result in
         guard call.method == "setAwake" else { result(FlutterMethodNotImplemented); return }
@@ -20,8 +24,8 @@ import UIKit
         self?.updateStemScreenWake()
         result(nil)
       }
-    for name in [UIScene.didActivateNotification, UIScene.didEnterBackgroundNotification,
-                 UIScene.didDisconnectNotification] {
+    for name in [UIScene.willEnterForegroundNotification, UIScene.didActivateNotification,
+                 UIScene.didEnterBackgroundNotification, UIScene.didDisconnectNotification] {
       NotificationCenter.default.addObserver(
         self, selector: #selector(stemSceneVisibilityChanged(_:)), name: name, object: nil)
     }
@@ -41,11 +45,18 @@ import UIKit
   }
 
   @objc private func stemSceneVisibilityChanged(_ notification: Notification) {
-    if notification.name == UIScene.didActivateNotification {
+    switch notification.name {
+    case UIScene.didActivateNotification:
+      setStemForeground(1)
       updateStemScreenWake()
-    } else {
+    case UIScene.willEnterForegroundNotification:
+      setStemForeground(1)
+    case UIScene.didEnterBackgroundNotification, UIScene.didDisconnectNotification:
+      setStemForeground(0)
       stemProcessing.interruptForegroundBenchmark()
       UIApplication.shared.isIdleTimerDisabled = false
+    default:
+      break
     }
   }
 

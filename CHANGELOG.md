@@ -1,3 +1,12 @@
+## [4.2.4] - 2026-12-18
+
+### Added
+- **Separation engine**: Player settings now includes Expert settings for the vocal-separation engine and a fallback. Android can use CPU, XNNPACK, or WebGPU, and a compatible Snapdragon phone can also use QNN on the Adreno GPU or Hexagon HTP. iPhone can use Core ML or CPU. The default is 2 CPU threads on Android and Core ML (CPU + GPU) on iPhone, with 4 CPU threads as the fallback. If the chosen engine cannot separate the song, the fallback runs instead. A partial result is not saved.
+
+### Changed
+- **Separation benchmark**: The report says whether a run started a new engine session or reused one.
+- **Languages**: The new engine labels are translated. Backend names stay in English.
+
 ## [4.2.3] - 2026-12-18
 
 ### Changed

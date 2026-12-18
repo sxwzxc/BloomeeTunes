@@ -11,7 +11,8 @@ does not assert that the weights are licensed under the BloomeeTunes license.
 - SHA-256: `3c4b5b9b05090fdf238f38ba5046813982d50e2a652e9cb3324ea79720c3c9c8`
 
 ONNX Runtime, distributed by Microsoft under the MIT license, is bundled as
-1.30.0 on Android and 1.24.3 on iOS. Regular separation uses CPU inference.
+1.30.0 on Android and 1.24.3 on iOS. Android defaults to CPU inference; iOS
+defaults to Core ML (CPU + GPU) with a CPU fallback.
 See `ONNXRUNTIME-LICENSE.txt` and `ONNXRUNTIME-THIRD-PARTY.txt`, taken from
 Microsoft's release package.
 

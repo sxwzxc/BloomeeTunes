@@ -414,7 +414,9 @@ abstract class RustLibApi extends BaseApi {
       {required String jobId,
       required String inputPath,
       required String modelPath,
-      required String workspace});
+      required String workspace,
+      required String backend,
+      required int threads});
 
   Future<void> crateApiBridgeShutdownPluginManager(
       {required PluginManager manager});
@@ -3043,7 +3045,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       {required String jobId,
       required String inputPath,
       required String modelPath,
-      required String workspace}) {
+      required String workspace,
+      required String backend,
+      required int threads}) {
     final sink = RustStreamSink<NativeStemEvent>();
     unawaited(handler.executeNormal(NormalTask(
       callFfi: (port_) {
@@ -3052,6 +3056,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_String(inputPath, serializer);
         sse_encode_String(modelPath, serializer);
         sse_encode_String(workspace, serializer);
+        sse_encode_String(backend, serializer);
+        sse_encode_u_32(threads, serializer);
         sse_encode_StreamSink_native_stem_event_Sse(sink, serializer);
         pdeCallFfi(generalizedFrbRustBinding, serializer,
             funcId: 93, port: port_);
@@ -3061,7 +3067,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         decodeErrorData: null,
       ),
       constMeta: kCrateApiStemSeparateStemAudioConstMeta,
-      argValues: [jobId, inputPath, modelPath, workspace, sink],
+      argValues: [
+        jobId,
+        inputPath,
+        modelPath,
+        workspace,
+        backend,
+        threads,
+        sink
+      ],
       apiImpl: this,
     )));
     return sink.stream;
@@ -3070,7 +3084,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskConstMeta get kCrateApiStemSeparateStemAudioConstMeta =>
       const TaskConstMeta(
         debugName: "separate_stem_audio",
-        argNames: ["jobId", "inputPath", "modelPath", "workspace", "sink"],
+        argNames: [
+          "jobId",
+          "inputPath",
+          "modelPath",
+          "workspace",
+          "backend",
+          "threads",
+          "sink"
+        ],
       );
 
   @override

@@ -66,6 +66,7 @@ internal class StemForegroundBenchmark(private val context: Context) {
     }
 
     private fun qnnBackends(): List<String> {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) return emptyList()
         val vendor = if (Build.VERSION.SDK_INT >= 31) Build.SOC_MANUFACTURER else ""
         val qualcomm = vendor.contains("qualcomm", ignoreCase = true) ||
             Build.HARDWARE.equals("qcom", ignoreCase = true)
@@ -81,7 +82,7 @@ internal class StemForegroundBenchmark(private val context: Context) {
     }
 
     private fun prepareQnn(backend: String?): Boolean {
-        if (!visible || jobId == null || backend == null || backend !in qnnBackends()) return false
+        if (!visible || backend == null || backend !in qnnBackends()) return false
         // FastRPC needs to find the matching Hexagon skeleton outside the ELF linker path.
         val adspPathReady = runCatching {
             val path = context.applicationInfo.nativeLibraryDir

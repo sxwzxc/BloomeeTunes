@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:Bloomee/core/models/exported.dart' show Track;
 import 'package:Bloomee/l10n/app_localizations.dart';
+import 'package:Bloomee/l10n/stem_inference_labels.dart';
 import 'package:Bloomee/services/db/dao/playlist_dao.dart';
 import 'package:Bloomee/services/db/dao/track_dao.dart';
 import 'package:Bloomee/services/db/db_provider.dart';
@@ -57,7 +58,7 @@ class _StemBenchmarkViewState extends State<StemBenchmarkView> {
   void initState() {
     super.initState();
     _report = widget.service.lastBenchmarkReport;
-    unawaited(StemBenchmark.qnnModes().then((modes) {
+    unawaited(StemBenchmarkMode.qnnModes().then((modes) {
       if (mounted && modes.isNotEmpty) setState(() => _qnn = modes);
     }));
   }
@@ -194,7 +195,7 @@ class _StemBenchmarkViewState extends State<StemBenchmarkView> {
             for (final mode in _modes)
               FilterChip(
                 key: ValueKey('stem-benchmark-${mode.name}'),
-                label: Text(_modeLabel(l10n, mode)),
+                label: Text(stemInferenceLabel(l10n, mode)),
                 selected: _selected.contains(mode),
                 onSelected: _running
                     ? null
@@ -246,7 +247,7 @@ class _StemBenchmarkViewState extends State<StemBenchmarkView> {
                     ? l10n.stemCancelling
                     : [
                         if (progress?.mode case final mode?)
-                          _modeLabel(l10n, mode),
+                          stemInferenceLabel(l10n, mode),
                         if (progress?.mode != null)
                           l10n.stemBenchmarkPass(progress!.pass, _passes),
                         switch (progress?.phase) {
@@ -326,7 +327,7 @@ class _ModeResult extends StatelessWidget {
         : placements.keys.any((key) => key != 'CPUExecutionProvider');
     return ListTile(
       contentPadding: EdgeInsets.zero,
-      title: Text(_modeLabel(l10n, result.mode)),
+      title: Text(stemInferenceLabel(l10n, result.mode)),
       subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (result.status != 'ok') Text(_status(l10n, result.status)),
         if (!result.mode.isCpu && samples.isNotEmpty)
@@ -346,18 +347,6 @@ class _ModeResult extends StatelessWidget {
     );
   }
 }
-
-String _modeLabel(AppLocalizations l10n, StemBenchmarkMode mode) =>
-    switch (mode) {
-      StemBenchmarkMode.webGpu => 'WebGPU (Vulkan)',
-      StemBenchmarkMode.qnnGpu => 'QNN (Adreno GPU)',
-      StemBenchmarkMode.qnnHtp => 'QNN (Hexagon HTP)',
-      StemBenchmarkMode.coreMlAll => l10n.stemBenchmarkCoreMlAuto,
-      StemBenchmarkMode.coreMlGpu => 'Core ML (CPU + GPU)',
-      StemBenchmarkMode.coreMlAne => 'Core ML (CPU + ANE)',
-      _ =>
-        l10n.stemBenchmarkThreads(mode.isCpu ? 'CPU' : 'XNNPACK', mode.threads),
-    };
 
 String _status(AppLocalizations l10n, String status) => switch (status) {
       'completed' || 'ok' => l10n.stemBenchmarkCompleted,

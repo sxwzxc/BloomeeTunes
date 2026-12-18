@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:Bloomee/core/models/exported.dart' show Track;
 
+import 'stem_inference.dart';
+
 enum StemMode { original, vocals, instrumental }
 
 enum StemPriority { lookahead, manual }
@@ -213,6 +215,7 @@ abstract interface class StemRunner {
       StemCancellation cancellation, StemProgress progress);
   Future<StemOutput> run({
     required String jobId,
+    required StemInferenceMode mode,
     required File model,
     required File input,
     required Directory work,

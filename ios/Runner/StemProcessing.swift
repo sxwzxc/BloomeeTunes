@@ -1,31 +1,12 @@
-import BackgroundTasks
 import Darwin
 import Flutter
 import Metal
 import UIKit
 import os
 
-@_silgen_name("bloomee_stem_interrupt_job")
-private func interruptRustStem(_ id: UnsafePointer<CChar>)
-
-/// BGContinuedProcessingTask is submitted only for a live, user-initiated job.
-/// No task registration starts audio or revives Rust work after process death.
+/// Resource checks and benchmark diagnostics for foreground-only separation.
 final class StemProcessing {
-  private final class Job {
-    let id: String
-    let identifier: String
-    var units: Int64 = 0
-    var task: BGContinuedProcessingTask?
-
-    init(id: String, identifier: String) {
-      self.id = id
-      self.identifier = identifier
-    }
-  }
-
-  private let scheduler = BGTaskScheduler.shared
   private let resources = DispatchQueue(label: "ls.bloomee.stem.resources", qos: .utility)
-  private var job: Job?
   private var benchmarkId: String?
   private var cachePrepared = false // Accessed on resources only.
   private var channel: FlutterMethodChannel?
@@ -56,7 +37,6 @@ final class StemProcessing {
     bridge.setMethodCallHandler { [weak self] call, result in
       guard let self else { result(FlutterMethodNotImplemented); return }
       let args = call.arguments as? [String: Any] ?? [:]
-      let id = args["id"] as? String ?? ""
       switch call.method {
       case "check":
         let lookahead = args["lookahead"] as? Bool ?? false
@@ -71,19 +51,6 @@ final class StemProcessing {
             DispatchQueue.main.async { result(FlutterError(code: "resources", message: error.localizedDescription, details: nil)) }
           }
         }
-      case "begin":
-        let title = args["title"] as? String ?? ""
-        let track = args["track"] as? String ?? ""
-        result(begin(id: id, title: title, track: track))
-      case "progress":
-        if let job, job.id == id, let units = (args["units"] as? NSNumber)?.int64Value, units >= 0 {
-          job.units = min(1000, units)
-          job.task?.progress.completedUnitCount = job.units
-        }
-        result(nil)
-      case "end":
-        if let job, job.id == id { end(job, success: args["success"] as? Bool ?? false) }
-        result(nil)
       default: result(FlutterMethodNotImplemented)
       }
     }
@@ -92,7 +59,6 @@ final class StemProcessing {
   func interruptForegroundBenchmark() {
     guard let id = benchmarkId else { return }
     benchmarkId = nil
-    id.withCString { interruptRustStem($0) }
     channel?.invokeMethod("expire", arguments: id)
   }
 
@@ -170,53 +136,5 @@ final class StemProcessing {
     let memory = os_proc_available_memory()
     if memory > 0 && memory < 512 * 1024 * 1024 { return "memory" }
     return nil
-  }
-
-  private func begin(id: String, title: String, track: String) -> Bool {
-    guard job == nil, id.utf8.count == 32, !title.isEmpty,
-          UIApplication.shared.applicationState != .background,
-          let bundleID = Bundle.main.bundleIdentifier else { return false }
-    let pending = Job(id: id, identifier: "\(bundleID).stem.\(id)")
-    job = pending
-    let registered = scheduler.register(forTaskWithIdentifier: pending.identifier, using: .main) { [weak self, weak pending] task in
-      guard let self, let pending, self.job === pending,
-            let task = task as? BGContinuedProcessingTask else {
-        task.setTaskCompleted(success: false)
-        return
-      }
-      pending.task = task
-      task.progress.totalUnitCount = 1000
-      task.progress.completedUnitCount = pending.units
-      task.expirationHandler = { [weak self, weak pending] in
-        guard let pending else { return }
-        pending.id.withCString { interruptRustStem($0) }
-        DispatchQueue.main.async { [weak self, weak pending] in
-          guard let self, let pending, self.job === pending else { return }
-          self.channel?.invokeMethod("expire", arguments: pending.id)
-          self.end(pending, success: false)
-        }
-      }
-    }
-    guard registered else { job = nil; return false }
-    let request = BGContinuedProcessingTaskRequest(identifier: pending.identifier, title: title, subtitle: track)
-    request.strategy = .fail
-    do {
-      try scheduler.submit(request)
-      return true
-    } catch {
-      job = nil
-      return false
-    }
-  }
-
-  private func end(_ pending: Job, success: Bool) {
-    job = nil
-    if let task = pending.task {
-      if success { task.progress.completedUnitCount = 1000 }
-      task.expirationHandler = nil
-      task.setTaskCompleted(success: success)
-    } else {
-      scheduler.cancel(taskRequestWithIdentifier: pending.identifier)
-    }
   }
 }

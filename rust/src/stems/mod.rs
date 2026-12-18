@@ -4,6 +4,7 @@ mod benchmark;
 mod bmff;
 mod flac;
 mod inference;
+mod inference_options;
 mod pipeline;
 mod spectral;
 mod worker;
@@ -16,24 +17,26 @@ use std::sync::{
 use ort::session::RunOptions;
 
 pub(crate) use benchmark::{run_benchmark, BenchmarkOptions};
+pub(crate) use inference_options::InferenceOptions;
 pub(crate) use pipeline::{Failure, Fault, Output, Stage};
 pub(crate) use worker::{
     begin, cancel, fingerprint, finish, is_cancelled, operation, release_idle, run, Work,
 };
 
 pub(super) const RATE: usize = 44_100;
-const DEFAULT_CPU_THREADS: usize = 2;
 type Stereo = [f32; 2];
 
 #[derive(Default)]
 struct Cancel {
     flag: AtomicBool,
+    foreground_lost: AtomicBool,
     run: Mutex<Option<Arc<RunOptions>>>,
 }
 
 impl Cancel {
     fn check(&self) -> anyhow::Result<()> {
         anyhow::ensure!(!self.cancelled(), "Separation cancelled");
+        anyhow::ensure!(!self.foreground_lost(), "Separation requires foreground");
         Ok(())
     }
 
@@ -43,9 +46,28 @@ impl Cancel {
 
     fn request(&self) {
         self.flag.store(true, Ordering::Release);
+        self.terminate_run();
+    }
+
+    fn terminate_run(&self) {
         if let Some(run) = self.run.lock().unwrap().as_ref() {
             let _ = run.terminate();
         }
+    }
+
+    fn foreground_lost(&self) -> bool {
+        self.foreground_lost.load(Ordering::Acquire)
+    }
+
+    #[cfg(any(target_os = "ios", test))]
+    fn interrupt_for_background(&self) {
+        self.foreground_lost.store(true, Ordering::Release);
+        self.terminate_run();
+    }
+
+    fn clear_run(&self) {
+        // Interruption lasts for the reservation, even between native operations.
+        *self.run.lock().unwrap() = None;
     }
 
     fn run_options(&self) -> anyhow::Result<Arc<RunOptions>> {

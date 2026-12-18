@@ -9,58 +9,13 @@ import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import 'stem_inference.dart';
 import 'stem_model.dart';
 import 'stem_models.dart';
 import 'stem_platform_policy.dart';
 import 'stem_store.dart';
 
-enum StemBenchmarkMode {
-  cpu1('cpu', 1),
-  cpu2('cpu', 2),
-  cpu4('cpu', 4),
-  cpu6('cpu', 6),
-  cpu8('cpu', 8),
-  xnnpack1('xnnpack', 1),
-  xnnpack2('xnnpack', 2),
-  xnnpack4('xnnpack', 4),
-  webGpu('webgpu', 2),
-  qnnGpu('qnnGpu', 2),
-  qnnHtp('qnnHtp', 2),
-  coreMlAll('coremlAll', 2),
-  coreMlGpu('coremlGpu', 2),
-  coreMlAne('coremlAne', 2);
-
-  final String backend;
-  final int threads;
-  const StemBenchmarkMode(this.backend, this.threads);
-
-  bool get isCpu => backend == 'cpu';
-  bool get isQnn => this == qnnGpu || this == qnnHtp;
-
-  static List<StemBenchmarkMode> forPlatform({
-    required bool ios,
-    Set<StemBenchmarkMode> qnn = const {},
-  }) =>
-      [
-        cpu1,
-        cpu2,
-        cpu4,
-        cpu6,
-        cpu8,
-        if (ios) ...[
-          coreMlAll,
-          coreMlGpu,
-          coreMlAne
-        ] else ...[
-          xnnpack1,
-          xnnpack2,
-          xnnpack4,
-          webGpu,
-          for (final mode in [qnnGpu, qnnHtp])
-            if (qnn.contains(mode)) mode,
-        ],
-      ];
-}
+typedef StemBenchmarkMode = StemInferenceMode;
 
 typedef StemBenchmarkProgress = ({
   StemBenchmarkMode? mode,
@@ -176,22 +131,6 @@ final class StemBenchmark {
     required this.benchmarkRunner,
     required this.policy,
   });
-
-  static Future<Set<StemBenchmarkMode>> qnnModes() async {
-    if (!Platform.isAndroid) return const {};
-    try {
-      final platformModes =
-          await _channel.invokeListMethod<String>('qnnBackends') ?? [];
-      return {
-        for (final mode in StemBenchmarkMode.values)
-          if (mode.isQnn && platformModes.contains(mode.backend)) mode
-      };
-    } on PlatformException {
-      return const {};
-    } on MissingPluginException {
-      return const {};
-    }
-  }
 
   Future<StemBenchmarkReport> run(
     StemBenchmarkSession session,
@@ -335,9 +274,9 @@ final class StemBenchmark {
         try {
           progressFor(mode, 1, StemPhase.preparing, 0, null);
           if (mode.isQnn) {
-            final ready =
-                await _channel.invokeMethod<bool>('prepareQnn', mode.backend);
-            if (ready != true) throw const StemBenchmarkFailure('backend');
+            if (!await mode.prepare()) {
+              throw const StemBenchmarkFailure('backend');
+            }
             token.check();
           }
           await benchmarkRunner.benchmark(
@@ -352,6 +291,9 @@ final class StemBenchmark {
               sample: (sample) => samples.add(_derive(sample)));
           if (samples.length != passes) outcome = 'incomplete';
         } catch (error) {
+          if (error is StemException && error.issue == StemIssue.background) {
+            rethrow;
+          }
           outcome = error is StemBenchmarkFailure ? error.code : 'unexpected';
         } finally {
           watch.stop();

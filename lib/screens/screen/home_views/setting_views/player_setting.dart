@@ -6,6 +6,7 @@ import 'package:Bloomee/core/di/service_locator.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/setting_shared_widgets.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/setting_slider_tile.dart';
+import 'package:Bloomee/screens/screen/home_views/setting_views/stem_expert_setting.dart';
 import 'package:Bloomee/screens/screen/player_views/equalizer_view.dart';
 import 'package:Bloomee/screens/screen/player_views/music_haptics_view.dart';
 import 'package:Bloomee/screens/screen/player_views/playback_audio_view.dart';
@@ -168,6 +169,17 @@ class PlayerSettings extends StatelessWidget {
                       },
                     ),
                   ],
+                  const SettingDivider(),
+                  SettingNavTile(
+                    icon: Icons.tune_rounded,
+                    title: l10n.stemExpertSettings,
+                    subtitle: l10n.stemInferenceEngine,
+                    onTap: () => Navigator.push<void>(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) =>
+                                StemExpertSettings(service: service))),
+                  ),
                   const SettingDivider(),
                   StreamBuilder<bool>(
                     stream: service.lookahead,

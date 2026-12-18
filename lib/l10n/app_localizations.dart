@@ -6626,6 +6626,42 @@ abstract class AppLocalizations {
   /// **'Core ML (automatic)'**
   String get stemBenchmarkCoreMlAuto;
 
+  /// No description provided for @stemExpertSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Expert settings'**
+  String get stemExpertSettings;
+
+  /// No description provided for @stemInferenceEngine.
+  ///
+  /// In en, this message translates to:
+  /// **'Vocal separation engine'**
+  String get stemInferenceEngine;
+
+  /// No description provided for @stemInferencePrimary.
+  ///
+  /// In en, this message translates to:
+  /// **'Default mode'**
+  String get stemInferencePrimary;
+
+  /// No description provided for @stemInferenceFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Fallback mode'**
+  String get stemInferenceFallback;
+
+  /// No description provided for @stemInferenceLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load engine settings. Try again.'**
+  String get stemInferenceLoadFailed;
+
+  /// No description provided for @stemInferenceSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save engine settings.'**
+  String get stemInferenceSaveFailed;
+
   /// No description provided for @stemBenchmarkNewSession.
   ///
   /// In en, this message translates to:

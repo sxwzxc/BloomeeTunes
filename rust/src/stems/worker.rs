@@ -1,5 +1,4 @@
 use std::{
-    ffi::{c_char, CStr},
     path::Path,
     sync::{
         atomic::{AtomicBool, Ordering},
@@ -11,19 +10,23 @@ use anyhow::{ensure, Context, Result};
 
 use super::{
     inference::{file_hash, Model},
-    pipeline, Cancel, Failure, Output, Stage,
+    pipeline, Cancel, Failure, InferenceOptions, Output, Stage,
 };
 
 static JOB: Mutex<Option<Reservation>> = Mutex::new(None);
 static SESSION: Mutex<CachedSession> = Mutex::new(CachedSession {
     model: None,
+    options: None,
     #[cfg(target_os = "android")]
     cpus: None,
 });
 static RELEASE: AtomicBool = AtomicBool::new(false);
+#[cfg(target_os = "ios")]
+static IOS_FOREGROUND: AtomicBool = AtomicBool::new(false);
 
 struct CachedSession {
     model: Option<Model>,
+    options: Option<InferenceOptions>,
     #[cfg(target_os = "android")]
     cpus: Option<Vec<usize>>,
 }
@@ -73,7 +76,7 @@ pub(crate) fn is_cancelled(id: &str) -> bool {
         .unwrap()
         .as_ref()
         .filter(|job| job.id == id)
-        .is_none_or(|job| job.token.cancelled())
+        .is_none_or(|job| job.token.cancelled() || job.token.foreground_lost())
 }
 
 pub(crate) fn finish(id: &str) {
@@ -101,6 +104,9 @@ impl Work {
     pub(crate) fn cancelled(&self) -> bool {
         self.token.cancelled()
     }
+    pub(crate) fn foreground_lost(&self) -> bool {
+        self.token.foreground_lost()
+    }
     pub(crate) fn abort(&self) {
         self.token.request();
     }
@@ -116,6 +122,10 @@ pub(crate) fn operation(id: String) -> Result<Work> {
         !job.busy && !job.finishing,
         "Separation worker already running"
     );
+    #[cfg(target_os = "ios")]
+    if !IOS_FOREGROUND.load(Ordering::Relaxed) {
+        job.token.interrupt_for_background();
+    }
     job.busy = true;
     Ok(Work {
         id,
@@ -127,6 +137,7 @@ impl Drop for Work {
     fn drop(&mut self) {
         let mut slot = JOB.lock().unwrap();
         if let Some(job) = slot.as_mut().filter(|job| job.id == self.id) {
+            self.token.clear_run();
             if job.finishing {
                 *slot = None;
             } else {
@@ -150,34 +161,58 @@ pub(crate) fn run(
     source: &Path,
     model: &Path,
     dir: &Path,
+    options: InferenceOptions,
     progress: impl FnMut(Stage, u64, Option<u64>),
 ) -> std::result::Result<Output, Failure> {
     lower_priority();
     let result = {
         let mut session = SESSION.lock().unwrap();
+        if session.options != Some(options) {
+            session.model = None;
+            session.options = Some(options);
+        }
         #[cfg(target_os = "android")]
         {
-            let affinity = super::affinity::apply(super::DEFAULT_CPU_THREADS);
+            let affinity = super::affinity::apply(options.threads);
             // A reused pool still has the mask it inherited on creation.
             if affinity.applied_cpus != session.cpus {
                 session.model = None;
                 session.cpus = affinity.applied_cpus;
             }
         }
-        pipeline::separate(
+        let result = pipeline::separate(
             source,
             model,
             dir,
             &mut session.model,
+            options,
             &work.token,
             progress,
             None,
-        )
+        );
+        if result.is_err() {
+            session.model = None;
+        }
+        result
     };
     if RELEASE.load(Ordering::Acquire) {
         release_idle();
     }
     result
+}
+
+/// UIKit may suspend Dart before its lifecycle message is handled. Stop any
+/// reserved separation work and block further operations until foreground.
+#[cfg(target_os = "ios")]
+#[no_mangle]
+pub extern "C" fn bloomee_stem_set_foreground(active: i32) {
+    let slot = JOB.lock().unwrap();
+    IOS_FOREGROUND.store(active != 0, Ordering::Relaxed);
+    if active == 0 {
+        if let Some(job) = slot.as_ref() {
+            job.token.interrupt_for_background();
+        }
+    }
 }
 
 pub(crate) fn release_idle() {
@@ -200,16 +235,6 @@ pub(super) fn lower_priority() {
         }
         const QOS_CLASS_UTILITY: u32 = 0x11;
         pthread_set_qos_class_self_np(QOS_CLASS_UTILITY, 0);
-    }
-}
-
-/// Called by the iOS background task expiration handler even if Dart is suspended.
-#[no_mangle]
-pub unsafe extern "C" fn bloomee_stem_interrupt_job(id: *const c_char) {
-    if !id.is_null() {
-        if let Ok(id) = CStr::from_ptr(id).to_str() {
-            cancel(id);
-        }
     }
 }
 
@@ -238,6 +263,14 @@ mod tests {
         assert!(begin(a.clone()));
         let work = operation(a.clone()).unwrap();
         assert!(operation(a.clone()).is_err());
+        work.token.interrupt_for_background();
+        assert!(work.foreground_lost());
+        assert!(is_cancelled(&a));
+        assert!(work.token.check().is_err());
+        assert!(!work.cancelled());
+        drop(work);
+        let work = operation(a.clone()).unwrap();
+        assert!(work.foreground_lost());
         finish(&a);
         assert!(work.cancelled());
         assert!(!begin(b.clone()));

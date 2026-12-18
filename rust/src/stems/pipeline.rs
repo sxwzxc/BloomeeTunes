@@ -14,7 +14,7 @@ use super::{
     flac::{self, Flac},
     inference::{file_hash, Model},
     spectral::{SEGMENT, STEP, TRIM},
-    Cancel,
+    Cancel, InferenceOptions,
 };
 
 const OVERLAP: usize = SEGMENT - STEP;
@@ -81,6 +81,7 @@ pub(super) fn separate(
     model_path: &Path,
     work: &Path,
     model: &mut Option<Model>,
+    options: InferenceOptions,
     cancel: &Cancel,
     mut progress: impl FnMut(Stage, u64, Option<u64>),
     mut measurements: Option<&mut Measurements>,
@@ -108,7 +109,7 @@ pub(super) fn separate(
     disk_space(work, expected.unwrap_or(SEGMENT as u64).saturating_mul(25)).map_err(storage)?;
     progress(Stage::Separating, 0, expected);
     if model.is_none() {
-        *model = Some(Model::load(model_path, cancel).map_err(|e| Failure::new(Fault::Model, e))?);
+        *model = Some(Model::load(model_path, cancel, options)?);
     }
     let model = model.as_mut().unwrap();
     let mut chunk = Vec::with_capacity(SEGMENT);
@@ -349,6 +350,7 @@ mod tests {
             &upstream,
             dir.path(),
             &mut cache,
+            InferenceOptions::CPU,
             &cancel,
             |stage, done, _| {
                 if matches!(stage, Stage::Separating) && done > 0 {

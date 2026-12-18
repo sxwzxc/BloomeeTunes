@@ -33,12 +33,16 @@ Stream<NativeStemEvent> separateStemAudio(
         {required String jobId,
         required String inputPath,
         required String modelPath,
-        required String workspace}) =>
+        required String workspace,
+        required String backend,
+        required int threads}) =>
     RustLib.instance.api.crateApiStemSeparateStemAudio(
         jobId: jobId,
         inputPath: inputPath,
         modelPath: modelPath,
-        workspace: workspace);
+        workspace: workspace,
+        backend: backend,
+        threads: threads);
 
 Stream<NativeStemEvent> benchmarkStemAudio(
         {required String jobId,
@@ -110,6 +114,7 @@ enum NativeStemFault {
   storage,
   cancelled,
   busy,
+  foregroundRequired,
   ;
 }
 

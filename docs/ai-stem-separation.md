@@ -33,6 +33,22 @@ removes only that song's cached pair after confirmation, not the original or
 any copies already saved elsewhere. Export holds a cache read lease until
 the picker and file write finish.
 
+## Separation engine
+
+Under **Settings > Player > Expert settings > Vocal separation engine**, pick
+the default and fallback modes for new jobs. iOS defaults to Core ML (CPU +
+GPU) with four-thread CPU as fallback. Android starts with two CPU threads
+and has the same four-thread CPU fallback. An inference failure retries once
+with the selected fallback on the same input. Source, disk, and cancellation
+errors are not retried. Existing stem bundles do not have to be regenerated.
+
+Every iOS separation mode is foreground-only. When the app goes into the
+background, the current job stops and returns to the head of its queue. On
+return to the foreground, the normal queue priority applies and that track
+starts again from the beginning; background interruption does not trigger the
+fallback engine. Already published results and audio playback are unaffected.
+Changing the engine settings does not restart a running job.
+
 ## Foreground benchmark
 
 Open **Settings > Player > Separation benchmark** and select a local song in
@@ -147,27 +163,27 @@ Separation finishing mid-song never changes the currently audible mode.
 
 ## Mobile runtimes and cloud acceptance
 
-- Android packages Microsoft `onnxruntime-android:1.30.0` (API 24+, arm64-v8a,
-  armeabi-v7a, x86_64). Rust opens its C library lazily. The separate Qualcomm
-  QNN EP `2.9.0` and QAIRT `2.53.0` libraries are packaged for ARM64, but loaded
-  only for a requested QNN benchmark. Other modes continue to use the same
-  Microsoft runtime, and unsupported QNN operators may be assigned to CPU.
-  A manually requested
-  job can use a media-processing foreground service on API 35+ and the
+- Android requires Android 8.1 (API 27) or later and packages Microsoft
+  `onnxruntime-android:1.30.0` for arm64-v8a, armeabi-v7a and x86_64. Rust opens
+  its C library lazily. APKs that include ARM64 also bundle Qualcomm QNN EP
+  `2.9.0` and QAIRT `2.53.0` in the regular release. QNN loads only when requested
+  on eligible Snapdragon hardware; CPU modes remain available without QNN.
+  Unsupported QNN operators may use CPU. A manually requested job can use a
+  media-processing foreground service on API 35+ and the
   local-file-processing `dataSync` type on older Android. The notification
   and OS timeout can interrupt native work. No playback service is used to
   keep separation alive.
 - iOS links Microsoft's static 1.24.3 XCFramework. `BloomeeOrt.podspec` pins the
   official NuGet package and the nested framework hashes rather than relying
-  on the old CocoaPods download hostname. iOS uses a user-requested
-  `BGContinuedProcessingTask` with immediate admission or foreground-only
-  fallback. Its expiration handler can terminate Rust without Dart scheduling.
+  on the old CocoaPods download hostname. iOS does not request background
+  processing for separation. A native scene notification cancels the pending
+  work and signals any in-flight ONNX run without waiting on Dart.
 - Lookahead itself is foreground-only. Battery, thermal, memory and disk
   admission/monitoring are conservative. Device-specific memory and runtime
   are not inferred from host testing.
 - Cloud workflows check the actual ONNX bytes in the APK/IPA, the Android
-  ORT library for each included ABI, and the ARM64 QNN runtime, signed DSP
-  skeletons and redistribution notices. Device acceptance should also cover
+  ORT library for each included ABI, and the QNN runtime, signed DSP skeletons
+  and redistribution notices in APKs containing ARM64. Device acceptance should also cover
   Android MediaStore/SAF permission loss, iOS managed imports and linked
   folders (including changing tracks, cancelling, and cloud placeholders),
   flight mode,
