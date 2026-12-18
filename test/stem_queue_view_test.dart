@@ -85,6 +85,21 @@ void main() {
       final context = tester.element(find.byType(StemQueueView));
       final l10n = AppLocalizations.of(context)!;
       final more = MaterialLocalizations.of(context).moreButtonTooltip;
+
+      Future<void> openRowMenu(Finder row) async {
+        final menu = find.descendant(of: row, matching: find.byTooltip(more));
+        final target = tester.element(menu);
+        final list = Scrollable.of(target, axis: Axis.vertical);
+        await list.position
+            .ensureVisible(target.findRenderObject()!, alignment: 0.5);
+        // The scroll position changes before layout updates the hit target.
+        await tester.pumpAndSettle();
+        final visibleMenu = menu.hitTestable();
+        expect(visibleMenu, findsOneWidget);
+        await tester.tap(visibleMenu);
+        await tester.pumpAndSettle();
+      }
+
       await tester.tap(find.byTooltip(l10n.stemQueueAdd));
       await _until(
           tester, () => find.byType(CheckboxListTile).evaluate().length == 3);
@@ -108,10 +123,7 @@ void main() {
       expect(find.text(l10n.stemQueueCurrent), findsOneWidget);
 
       final gamma = find.widgetWithText(ListTile, c.title);
-      await tester.ensureVisible(gamma);
-      await tester
-          .tap(find.descendant(of: gamma, matching: find.byTooltip(more)));
-      await tester.pumpAndSettle();
+      await openRowMenu(gamma);
       await tester.tap(find.text(l10n.stemQueueMoveUp));
       await tester.pumpAndSettle();
       expect(waiting(), [b.id, c.id, a.id]);
@@ -119,19 +131,14 @@ void main() {
       await tester.tap(find.text(l10n.stemQueueReady));
       final result = find.widgetWithText(ListTile, testStemSong.title);
       await _until(tester, () => result.hitTestable().evaluate().isNotEmpty);
-      Future<void> resultMenu() async {
-        await tester
-            .tap(find.descendant(of: result, matching: find.byTooltip(more)));
-        await tester.pumpAndSettle();
-      }
 
-      await resultMenu();
+      await openRowMenu(result);
       await tester.tap(find.text(l10n.stemExportVocals));
       await _until(
           tester, () => find.text(l10n.stemExportSaved).evaluate().isNotEmpty);
       expect(exports.single.arguments['path'], endsWith('vocals.flac'));
 
-      await resultMenu();
+      await openRowMenu(result);
       await tester.tap(find.text(l10n.stemClearTrack));
       await tester.pumpAndSettle();
       expect(find.text(l10n.stemClearTrackConfirm), findsOneWidget);

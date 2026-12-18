@@ -1,3 +1,8 @@
+## [4.2.2] - 2026-12-18
+
+### Changed
+- **Automated checks**: Release and pull-request jobs still analyze the app. The full Flutter test suite now runs from its own manual workflow, so those jobs no longer wait for every test.
+
 ## [4.2.1] - 2026-12-18
 
 ### Changed

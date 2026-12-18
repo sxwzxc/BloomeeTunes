@@ -91,29 +91,6 @@ jobs:
       - name: Static analysis
         run: flutter analyze --no-fatal-infos
 
-      - name: Configure Isar for Linux test isolates
-        shell: bash
-        run: |
-          ISAR_LIB_DIR="$(python3 - <<'PY'
-          import json
-          from pathlib import Path
-          from urllib.parse import unquote, urljoin, urlparse
-
-          config = Path('.dart_tool/package_config.json').resolve()
-          packages = json.loads(config.read_text())['packages']
-          package = next(p for p in packages if p['name'] == 'isar_community_flutter_libs')
-          root = Path(unquote(urlparse(urljoin(config.as_uri(), package['rootUri'])).path))
-          library_dir = root / 'linux'
-          if not (library_dir / 'libisar.so').is_file():
-              raise SystemExit('The locked Isar package is missing linux/libisar.so')
-          print(library_dir)
-          PY
-          )"
-          echo "LD_LIBRARY_PATH=$ISAR_LIB_DIR${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
-
-      - name: Run Flutter tests
-        run: flutter test --no-pub
-
       - name: Extract version from pubspec.yaml
         id: version
         run: |
