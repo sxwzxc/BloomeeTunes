@@ -183,7 +183,15 @@ class PlayerEngine {
   final BehaviorSubject<double> _volumeSubject = BehaviorSubject.seeded(1.0);
   final _audioSettings = BehaviorSubject.seeded(PlaybackAudioSettings.defaults);
   final _audioEffectsAvailable = BehaviorSubject.seeded(false);
-  bool _bloomeeDspAvailable = false;
+  PlaybackDspSupport _dspSupport = PlaybackDspSupport.none;
+  bool _nativePreGainAvailable = false;
+  bool get _bloomeeDspAvailable => _dspSupport != PlaybackDspSupport.none;
+  bool get expandedViperAvailable => _dspSupport == PlaybackDspSupport.expanded;
+  bool get preGainAvailable => _iosPlayback == null && _nativePreGainAvailable;
+  bool get floatProcessingAvailable =>
+      _iosPlayback == null &&
+      _playerA.platform is NativePlayer &&
+      _playerB.platform is NativePlayer;
   Future<void> _audioUpdate = Future.value();
   final _appliedAudioFilters = <Player, String>{};
 
@@ -236,7 +244,10 @@ class PlayerEngine {
       _configureNativePlayer(_playerA),
       _configureNativePlayer(_playerB),
     ]).then((supported) {
-      _bloomeeDspAvailable = supported.every((available) => available);
+      _dspSupport = supported
+          .map((player) => player.dsp)
+          .reduce((a, b) => a.index < b.index ? a : b);
+      _nativePreGainAvailable = supported.every((player) => player.preGain);
       if (!_disposed) _updateAudioEffectsAvailability();
     });
 
@@ -244,7 +255,8 @@ class PlayerEngine {
     _subs = _buildSubscriptions();
   }
 
-  Future<bool> _configureNativePlayer(Player player) async {
+  Future<({PlaybackDspSupport dsp, bool preGain})> _configureNativePlayer(
+      Player player) async {
     if (player.platform is NativePlayer) {
       final native = player.platform as NativePlayer;
       await native.observeProperty('idle-active', (value) async {
@@ -278,9 +290,36 @@ class PlayerEngine {
         log('Could not configure native playback buffering',
             name: 'PlayerEngine', error: error, stackTrace: stack);
       }
-      return hasBloomeeDsp(await native.getProperty('mpv-version'));
+      return (
+        dsp: detectPlaybackDspSupport(await native.getProperty('mpv-version')),
+        preGain: await _checkPreGainFilter(native),
+      );
     }
-    return false;
+    return (dsp: PlaybackDspSupport.none, preGain: false);
+  }
+
+  Future<bool> _checkPreGainFilter(NativePlayer native) async {
+    if (_disposed) return false;
+    // Check the named FFmpeg filter at option-parse time without activating it.
+    // The generic lavfi graph defers validation until the first audio frame.
+    const option = 'options/af';
+    const probe = '!lavfi-volume';
+    try {
+      final saved = await native.getProperty(option);
+      final candidate = saved.isEmpty ? probe : '$saved,$probe';
+      try {
+        await native.setProperty(option, candidate);
+        return await native.getProperty(option) == candidate;
+      } finally {
+        if (!_disposed) await native.setProperty(option, saved);
+      }
+    } catch (error, stack) {
+      if (!_disposed) {
+        log('Could not check the input gain filter',
+            name: 'PlayerEngine', error: error, stackTrace: stack);
+      }
+      return false;
+    }
   }
 
   List<StreamSubscription> _buildSubscriptions() {
@@ -1421,6 +1460,8 @@ class PlayerEngine {
   Future<void> _applyAudioFilters(PlaybackAudioSettings settings) async {
     final filter = buildPlaybackAudioFilter(settings,
         dspAvailable: _bloomeeDspAvailable,
+        expandedViper: expandedViperAvailable,
+        preGainAvailable: _nativePreGainAvailable,
         equalizer: _eqEnabled ? _equalizerFilters() : const []);
     for (final player in [_active, _standby]) {
       final platform = player.platform;

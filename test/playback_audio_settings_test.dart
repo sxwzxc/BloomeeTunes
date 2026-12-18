@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:Bloomee/core/models/playback_audio_settings.dart';
 import 'package:Bloomee/core/models/viper_audio_settings.dart';
 import 'package:Bloomee/services/player/playback_audio_filters.dart';
@@ -9,6 +11,8 @@ void main() {
   test('persists custom tuning independently of the selected preset', () {
     final settings = defaults.copyWith(
       speed: 1.35,
+      preGainDb: -9,
+      floatProcessing: true,
       reverb: ReverbPreset.hall,
       reverbMix: 70,
       roomSize: 65,
@@ -32,6 +36,10 @@ void main() {
   test('invalid settings fall back or are clamped to safe values', () {
     expect(PlaybackAudioSettings.fromJson('{'), defaults);
     expect(PlaybackAudioSettings.fromJson('[]'), defaults);
+    expect(PlaybackAudioSettings.fromJson('{}').preGainDb, 0);
+    expect(PlaybackAudioSettings.fromJson('{}').floatProcessing, isFalse);
+    expect(defaults.copyWith(preGainDb: 15).preGainDb, 0);
+    expect(PlaybackAudioSettings.fromJson('{"preGainDb":-500}').preGainDb, -30);
     expect(defaults.copyWith(speed: double.nan).speed, 1);
     final decoded = PlaybackAudioSettings.fromJson('''
       {"speed":9,"reverb":[],"reverbMix":-1,"roomSize":1000,
@@ -116,6 +124,44 @@ void main() {
         'lavfi=graph=%${eq.length}%$eq');
   });
 
+  test('applies global preamp before EQ, tempo and Rust effects', () {
+    final settings =
+        PlaybackAudioSettings.fromJson('{"preGainDb":-6,"reverb":"hall"}');
+    const eq = 'equalizer=f=125:t=o:w=1.25:g=2.00';
+    const gain = 'volume=volume=-6dB:precision=float';
+    const graph = '$gain,$eq';
+    const front = 'lavfi=graph=%${graph.length}%$graph';
+    expect(buildPlaybackAudioFilter(settings, equalizer: [eq]),
+        startsWith('$front,scaletempo2,bloomee-dsp='));
+    expect(
+        buildPlaybackAudioFilter(settings,
+            dspAvailable: false, equalizer: [eq]),
+        front);
+    expect(
+        buildPlaybackAudioFilter(settings,
+            equalizer: [eq], dspAvailable: false, preGainAvailable: false),
+        'lavfi=graph=%${eq.length}%$eq');
+    expect(buildPlaybackAudioFilter(defaults.copyWith(preGainDb: -6)),
+        'lavfi=graph=%${gain.length}%$gain');
+  });
+
+  test('converts to Float32 before any audio processing when enabled', () {
+    const format = 'format=format=floatp';
+    final settings = defaults.copyWith(floatProcessing: true);
+    expect(buildPlaybackAudioFilter(settings), format);
+    final combined =
+        settings.copyWith(preGainDb: -6, reverb: ReverbPreset.hall);
+    const graph = 'volume=volume=-6dB:precision=float,equalizer=f=1000:g=6.00';
+    const front = '$format,lavfi=graph=%${graph.length}%$graph';
+    expect(
+        buildPlaybackAudioFilter(combined,
+            equalizer: ['equalizer=f=1000:g=6.00']),
+        startsWith('$front,scaletempo2,bloomee-dsp='));
+    expect(buildPlaybackAudioFilter(settings, dspAvailable: false), format);
+    expect(buildPlaybackAudioFilter(settings.copyWith(floatProcessing: false)),
+        isEmpty);
+  });
+
   test('composes reverb and the three spatial controls with EQ', () {
     final graphs = [
       for (final preset in [
@@ -168,10 +214,18 @@ void main() {
   });
 
   test('requires the owned playback runtime ABI', () {
-    expect(hasBloomeeDsp('mpv v0.42.0-bloomee-dsp4'), isTrue);
-    expect(hasBloomeeDsp('mpv v0.42.0-bloomee-dsp3'), isFalse);
-    expect(hasBloomeeDsp('mpv v0.42.0'), isFalse);
-    expect(hasBloomeeDsp('mpv v0.42.0-bloomee-dsp40'), isFalse);
+    expect(detectPlaybackDspSupport('mpv v0.42.0-bloomee-dsp4'),
+        PlaybackDspSupport.original);
+    expect(detectPlaybackDspSupport('mpv 0.35.1-bloomee-dsp4-viper2'),
+        PlaybackDspSupport.expanded);
+    for (final version in [
+      '0.42.0-bloomee-dsp3',
+      '0.42.0',
+      '0.42.0-bloomee-dsp40',
+      '0.42.0-bloomee-dsp4-viper20'
+    ]) {
+      expect(detectPlaybackDspSupport('mpv $version'), PlaybackDspSupport.none);
+    }
   });
 
   test('passes JamesDSP preset, bass gain and compander controls to the ABI',
@@ -210,15 +264,42 @@ void main() {
     expect(buildPlaybackAudioFilter(settings, dspAvailable: false), isEmpty);
   });
 
-  test('provides a default, valid parameter row for all 12 ViPER stages', () {
+  test('provides default rows that match the native Rust settings contract',
+      () {
     var viper = ViperAudioSettings.defaults;
     for (final effect in ViperEffect.values) {
       viper = viper.withEnabled(effect, true);
     }
     final rows = viper.toNative().split(';');
-    expect(rows, hasLength(12));
+    expect(rows, hasLength(32));
+    expect(viper.toNative(),
+        File('test/fixtures/viper_default.wire').readAsStringSync().trim());
     expect(rows[0], '0/0/50/50/100/20/45/70/30/50/50/65/100');
     expect(rows[3], '3/10/33/1000/6200/50/90/30/10');
     expect(rows[7], '7/0/100');
+  });
+
+  test('legacy runtimes keep original effects without receiving unknown rows',
+      () {
+    final viper = ViperAudioSettings.defaults
+        .withEnabled(ViperEffect.reverb, true)
+        .withEnabled(ViperEffect.limiter, true)
+        .withValue(ViperEffect.limiter, ViperControl.limiterMode, 3)
+        .withValue(ViperEffect.limiter, ViperControl.limiterCeiling, -60)
+        .withEnabled(ViperEffect.spectralShaper, true);
+    final settings = defaults.copyWith(viper: viper);
+    expect(PlaybackAudioSettings.fromJson(settings.toJson()), settings);
+    expect(viper.toNative(), contains(';12/3/-60/600/0;'));
+    expect(viper.toNative(expanded: false), startsWith('0/'));
+    expect(viper.toNative(expanded: false).split(';'), hasLength(1));
+    final oldFilter = buildPlaybackAudioFilter(settings, expandedViper: false);
+    expect(oldFilter, contains(':viper='));
+    expect(oldFilter, isNot(contains(';12/')));
+    expect(
+        buildPlaybackAudioFilter(
+            defaults.copyWith(
+                viper: viper.withEnabled(ViperEffect.reverb, false)),
+            expandedViper: false),
+        isEmpty);
   });
 }

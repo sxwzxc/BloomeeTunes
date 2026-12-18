@@ -32,6 +32,10 @@ if [[ ! -d "$source_dir/.git" ]]; then
 fi
 
 patch="$here/mpv-v$version.patch"
+# Existing build directories can already contain the same patch with the old marker.
+if [[ $(cat "$source_dir/MPV_VERSION") == "$version-bloomee-dsp4" ]]; then
+  printf '%s\n' "$version-bloomee-dsp4-viper2" > "$source_dir/MPV_VERSION"
+fi
 if ! git -C "$source_dir" apply --reverse --check "$patch" 2>/dev/null; then
   git -C "$source_dir" apply "$patch"
 fi

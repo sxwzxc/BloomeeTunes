@@ -51,19 +51,30 @@ class _PlaybackAudioSettingsSectionState
         stream: engine.audioEffectsAvailableStream,
         initialData: engine.audioEffectsAvailable,
         builder: (context, availability) => _buildSettings(
-            context, snapshot.requireData, availability.requireData),
+          context,
+          snapshot.requireData,
+          effectsAvailable: availability.requireData,
+          preGainAvailable: engine.preGainAvailable,
+          floatProcessingAvailable: engine.floatProcessingAvailable,
+        ),
       ),
     );
   }
 
   Widget _buildSettings(BuildContext context, PlaybackAudioSettings settings,
-      bool effectsAvailable) {
+      {required bool effectsAvailable,
+      required bool preGainAvailable,
+      required bool floatProcessingAvailable}) {
     final l10n = AppLocalizations.of(context)!;
     final decimals = NumberFormat('0.##', l10n.localeName);
     final percent = NumberFormat.percentPattern(l10n.localeName);
-    final reset = effectsAvailable
-        ? PlaybackAudioSettings.defaults
-        : settings.copyWith(speed: 1);
+    final reset = (effectsAvailable
+            ? PlaybackAudioSettings.defaults
+            : settings.copyWith(speed: 1))
+        .copyWith(
+      preGainDb: preGainAvailable ? 0 : settings.preGainDb,
+      floatProcessing: !floatProcessingAvailable && settings.floatProcessing,
+    );
 
     String rate(double value) => '${decimals.format(value)}\u00d7';
     String percentage(double value) => percent.format(value / 100);
@@ -97,6 +108,39 @@ class _PlaybackAudioSettingsSectionState
             ),
           ),
         SettingCard(children: [
+          if (floatProcessingAvailable) ...[
+            SettingToggleTile(
+              key: const Key('audio-float-processing'),
+              icon: Icons.high_quality_outlined,
+              title: l10n.audioFloatProcessing,
+              value: settings.floatProcessing,
+              optimistic: false,
+              onChanged: _saving
+                  ? null
+                  : (enabled) =>
+                      _apply(settings.copyWith(floatProcessing: enabled)),
+            ),
+            const SettingDivider(),
+          ],
+          if (preGainAvailable) ...[
+            SettingSliderTile(
+              key: const Key('audio-pre-gain'),
+              icon: Icons.volume_down_outlined,
+              title: l10n.audioPreGain,
+              value: settings.preGainDb.toDouble(),
+              min: PlaybackAudioSettings.minPreGainDb.toDouble(),
+              max: PlaybackAudioSettings.maxPreGainDb.toDouble(),
+              divisions: PlaybackAudioSettings.maxPreGainDb -
+                  PlaybackAudioSettings.minPreGainDb,
+              ticks: const [-30, -15, 0],
+              format: (value) => '${decimals.format(value)} dB',
+              onChanged: _saving
+                  ? null
+                  : (value) =>
+                      _apply(settings.copyWith(preGainDb: value.round())),
+            ),
+            const SettingDivider(),
+          ],
           SettingSliderTile(
             key: const Key('audio-speed'),
             icon: Icons.speed_rounded,
@@ -283,6 +327,7 @@ class _PlaybackAudioSettingsSectionState
           const SizedBox(height: 24),
           ViperAudioControls(
             settings: settings.viper,
+            expanded: widget.player.engine.expandedViperAvailable,
             onChanged: _saving
                 ? null
                 : (value) => _apply(settings.copyWith(viper: value)),

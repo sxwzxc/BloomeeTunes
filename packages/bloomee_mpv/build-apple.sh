@@ -42,15 +42,20 @@ command = (f'"{interpreter}" "${{PROJECT_DIR}}/bloomee/bloomee_mpv/inject_legacy
            'meson "${SRC_DIR}" "${PROJECT_DIR}/bloomee/archives/${OS}-${ARCH}.a"')
 build.write_text(text.replace(anchor, command + '\n\n' + anchor))
 
+ffmpeg = recipe / 'scripts/ffmpeg/meson.build'
+text = ffmpeg.read_text(encoding='utf-8')
+anchor = "    '--enable-filter=equalizer',\n"
+assert text.count(anchor) == 2
+text = text.replace(anchor, anchor + "    '--enable-filter=volume',\n")
 if platform == 'ios':
     # The SDK can add Swift overlays even when FFmpeg binds no symbols from them.
-    ffmpeg = recipe / 'scripts/ffmpeg/meson.build'
-    text = ffmpeg.read_text(encoding='utf-8')
     anchor = "c_link_args = get_option('c_link_args')\n"
     assert text.count(anchor) == 1
     linker_args = "c_link_args += ['-Wl,-dead_strip_dylibs']\n"
-    ffmpeg.write_text(text.replace(anchor, anchor + linker_args), encoding='utf-8')
+    text = text.replace(anchor, anchor + linker_args)
+ffmpeg.write_text(text, encoding='utf-8')
 
+if platform == 'ios':
     # Upstream's unanchored version rewrite treats the 509 in libmbedx509.5
     # as a version component. Preserve it and shorten only the dylib suffix.
     dylibs = recipe / 'scripts/libs-arch/build.sh'
@@ -144,6 +149,10 @@ for framework in "${frameworks[@]}"; do
   name=$(basename "$framework" .framework)
   xcodebuild -create-xcframework -framework "$framework" -output "$out/runtime/$name.xcframework"
 done
-mpv=("$out/runtime/Mpv.xcframework"/*/Mpv.framework/Mpv)
-(( ${#mpv[@]} == 1 ))
-python3 "$here/verify_runtime.py" library "${mpv[0]}"
+if [[ "$platform" == ios ]]; then
+  python3 "$here/verify_runtime.py" ios-runtime "$out/runtime"
+else
+  mpv=("$out/runtime/Mpv.xcframework"/*/Mpv.framework/Mpv)
+  (( ${#mpv[@]} == 1 ))
+  python3 "$here/verify_runtime.py" library "${mpv[0]}"
+fi

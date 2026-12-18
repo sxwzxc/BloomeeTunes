@@ -1,3 +1,17 @@
+## [4.0.1] - 2026-12-18
+
+### Added
+- **ViPER correction**: Import a VDC profile or a parametric EQ text file, and edit up to 32 bands on each channel. No curve library is bundled or downloaded.
+- **ViPER dynamics**: Automatic gain, FET compression, transient shaping, dynamic EQ, a maximizer, loudness normalization, and loudness compensation. The maximizer estimates peaks between samples. Loudness uses a recent window rather than scanning the whole song.
+- **ViPER space and tone**: Multiband stereo imaging, channel balance, mono, left-right swap, and echo. Low-end shaping, a bass exciter, subharmonics, a harmonic exciter, tape and vinyl color, and multiband distortion.
+- **ViPER output**: Choose peak limiting, soft clipping, off, or classic lookahead limiting, then set a fine volume after the limiter. Optional 32-bit float processing and a global input gain.
+
+### Fixed
+- **iOS packaging**: Check the playback framework graph before bundling, and link ONNX Runtime only in the final iOS app.
+
+### Changed
+- **Languages**: The new ViPER labels are translated.
+
 ## [4.0.0] - 2026-12-17
 
 ### Added

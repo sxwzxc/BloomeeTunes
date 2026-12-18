@@ -139,13 +139,17 @@ class RustBuilder {
   Future<String> build() async {
     final extraArgs = _buildOptions?.flags ?? [];
     final manifestPath = path.join(environment.manifestDir, 'Cargo.toml');
+    final ios = target.darwinPlatform == 'iphoneos' ||
+        target.darwinPlatform == 'iphonesimulator';
     runCommand(
       'rustup',
       [
         'run',
         _toolchain,
         'cargo',
-        'build',
+        // Runner, not a Rust dylib, links the iOS ONNX Runtime C API.
+        if (ios) ...['rustc', '--lib', '--crate-type', 'staticlib'] else
+          'build',
         ...extraArgs,
         '--manifest-path',
         manifestPath,

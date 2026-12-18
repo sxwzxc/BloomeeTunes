@@ -18,6 +18,8 @@ VIPER = '6/25/50;7/0/20'
 DSP = ('scaletempo2,bloomee-dsp=preset=4:mix=85:room=0:width=65:crossfeed=2:'
        f'differential=60:bassdb=5:compress=45:response=220:viper=%{len(VIPER)}%{VIPER}')
 HALL = 'scaletempo2,bloomee-dsp=preset=4:mix=100'
+LIMITER = '12/0/-90/600/60;13/-30'
+PRE_GAIN = 'volume=volume=-12dB:precision=float'
 
 
 class DspSettingsV2(c.Structure):
@@ -108,22 +110,26 @@ def write_fixture(path, pcm):
         output.writeframes(pcm.tobytes())
 
 
-def direct_dsp(library, dry):
+def direct_dsp(library, dry, *, viper=VIPER, active=True):
     lib = c.CDLL(str(library))
     create = bind(lib, 'bloomee_dsp_create', c.c_void_p, c.c_uint32)
     configure = bind(lib, 'bloomee_dsp_configure_v4', c.c_int32, c.c_void_p,
                      c.POINTER(DspSettingsV3), c.c_char_p)
     version = bind(lib, 'bloomee_dsp_abi_version', c.c_uint32)
+    viper_version = bind(lib, 'bloomee_dsp_viper_version', c.c_uint32)
     reset = bind(lib, 'bloomee_dsp_reset', c.c_int32, c.c_void_p)
     process = bind(lib, 'bloomee_dsp_process', c.c_int32, c.c_void_p,
                    c.POINTER(c.c_float), c.c_size_t)
     destroy = bind(lib, 'bloomee_dsp_destroy', None, c.c_void_p)
     handle = create(RATE)
-    assert handle and version() == 4
+    assert handle and version() == 4 and viper_version() >= 2
     try:
         settings = DspSettingsV3(DspSettingsV2(4, 0.85, 0, 0, 0, 5, 0.45, 220),
                                  0.65, 2, 0.60)
-        assert configure(handle, c.byref(settings), VIPER.encode('ascii')) == 0
+        if not active:
+            settings = DspSettingsV3(DspSettingsV2(0, 0, 0, 0, 0, 0, 0, 220),
+                                     0.5, 0, 0)
+        assert configure(handle, c.byref(settings), viper.encode('ascii')) == 0
         assert reset(handle) == 0
         samples = (c.c_float * len(dry)).from_buffer_copy(dry)
         assert process(handle, samples, len(samples) // 2) == 0
@@ -151,12 +157,43 @@ def verify(runtime):
         assert sum(x * x for x in wet[3_000:]) > 1e-5
         expected = direct_dsp(runtime / 'bloomee_dsp.dll', dry)
         assert max(abs(a - b) for a, b in zip(wet, expected)) < 1e-6
+        limited = mpv.render(impulse, work / 'limited.raw',
+                             af=f'scaletempo2,bloomee-dsp=viper=%{len(LIMITER)}%{LIMITER}')
+        expected = direct_dsp(runtime / 'bloomee_dsp.dll', dry, viper=LIMITER, active=False)
+        assert max(abs(a - b) for a, b in zip(limited, expected)) < 1e-6
+        assert abs(max(limited) - 10 ** (-12 / 20)) < 1e-6
+
+        front = f'lavfi=graph=%{len(PRE_GAIN)}%{PRE_GAIN}'
+        trimmed = mpv.render(impulse, work / 'pre-gain.raw', af=front)
+        assert abs(max(trimmed) - 0.12559432) < 1e-6
+        protected = mpv.render(impulse, work / 'pre-gain-limited.raw',
+                               af=f'{front},scaletempo2,bloomee-dsp=viper=%{len(LIMITER)}%{LIMITER}')
+        # -12 dB input, +6 dB output gain and -3 dB fine volume; no limiting.
+        assert abs(max(protected) - 0.1774067) < 1e-6
+        print('Global input gain attenuates the PCM before the Rust limiter.')
+
+        eq_source = work / 'near-full-scale.wav'
+        signal = array.array('h', (round(23593 * math.sin(math.tau * 1000 * (n // 2) / RATE))
+                                   for n in range(2 * RATE)))
+        write_fixture(eq_source, signal)
+        eq = 'equalizer=f=1000:t=o:w=1.25:g=12.00'
+        compensate = '12/2/-1/600/-120'  # Bypass the limiter and undo the EQ gain.
+        af = (f'format=format=floatp,lavfi=graph=%{len(eq)}%{eq},'
+              f'bloomee-dsp=viper=%{len(compensate)}%{compensate}')
+        eq_pcm = mpv.render(eq_source, work / 'float-eq.raw', af=af)
+        # A 16-bit EQ clipped this fixture before compensation, to about 0.25.
+        assert len(eq_pcm) == len(signal)
+        assert abs(max(eq_pcm[RATE:]) - 0.72) < 0.001
+        print('Float32 input prevents integer clipping inside the built-in EQ.')
 
         if ffmpeg := shutil.which('ffmpeg'):
             lossless = work / 'impulse.flac'
             subprocess.run([ffmpeg, '-v', 'error', '-i', str(impulse), str(lossless)], check=True)
             flac_hall = mpv.render(lossless, work / 'flac-hall.raw', af=HALL)
             assert flac_hall == hall
+            flac_limited = mpv.render(lossless, work / 'flac-limited.raw',
+                                     af=f'scaletempo2,bloomee-dsp=viper=%{len(LIMITER)}%{LIMITER}')
+            assert flac_limited == limited
             print('FLAC and WAV produce the same processed PCM.')
 
         tone = work / 'tone.wav'

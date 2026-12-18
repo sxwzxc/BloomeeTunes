@@ -46,7 +46,7 @@ def android(config, runtime):
     for path in archives:
         abi = path.stem.removeprefix('default-')
         with zipfile.ZipFile(path) as package:
-            verify(package.read(f'lib/{abi}/libmpv.so'), path)
+            verify(package.read(f'lib/{abi}/libmpv.so'), path, require_expanded=True)
     anchor = 'def filesToDownload = ['
     replace(root / 'android/build.gradle', anchor, '''
         def bloomeeRuntime = System.getenv("BLOOMEE_ANDROID_MPV_JARS_DIR")
@@ -66,7 +66,7 @@ def apple(config, runtime, platform):
     if not libraries:
         raise SystemExit('Missing packaged Mpv.xcframework')
     for mpv in libraries:
-        verify(mpv.read_bytes(), mpv)
+        verify(mpv.read_bytes(), mpv, require_expanded=True)
     destination = root / 'BloomeeFrameworks'
     shutil.copytree(runtime, destination, symlinks=True, dirs_exist_ok=True)
     podspec = root / f'{name}.podspec'

@@ -3,6 +3,7 @@
 #include "audio/aframe.h"
 #include "audio/chmap.h"
 #include "audio/format.h"
+#include "common/msg.h"
 #include "filters/f_autoconvert.h"
 #include "filters/filter_internal.h"
 #include "filters/user_filters.h"
@@ -45,8 +46,9 @@ static void destroy(struct mp_filter *filter)
     bloomee_dsp_destroy(p->dsp);
 }
 
-static void update_sample_rate(struct priv *p, int rate)
+static void update_sample_rate(struct mp_filter *filter, int rate)
 {
+    struct priv *p = filter->priv;
     if (rate == p->rate)
         return;
 
@@ -73,6 +75,7 @@ static void update_sample_rate(struct priv *p, int rate)
         if (bloomee_dsp_configure_v4(p->dsp, &settings, opts->viper) == 0) {
             bloomee_dsp_reset(p->dsp);
         } else {
+            MP_ERR(filter, "Invalid Bloomee DSP settings for %d Hz\n", rate);
             bloomee_dsp_destroy(p->dsp);
             p->dsp = NULL;
         }
@@ -91,7 +94,7 @@ static void process(struct mp_filter *filter)
         struct mp_aframe *audio = frame.data;
         if (mp_aframe_get_format(audio) == AF_FORMAT_FLOAT &&
             mp_aframe_get_channels(audio) == 2) {
-            update_sample_rate(p, mp_aframe_get_rate(audio));
+            update_sample_rate(filter, mp_aframe_get_rate(audio));
             if (p->dsp) {
                 uint8_t **planes = mp_aframe_get_data_rw(audio);
                 if (planes)
@@ -117,7 +120,8 @@ static const struct mp_filter_info info = {
 
 static struct mp_filter *create(struct mp_filter *parent, void *options)
 {
-    struct mp_filter *filter = mp_filter_create(parent, &info);
+    struct mp_filter *filter = bloomee_dsp_viper_version() >= 2
+        ? mp_filter_create(parent, &info) : NULL;
     if (!filter) {
         talloc_free(options);
         return NULL;

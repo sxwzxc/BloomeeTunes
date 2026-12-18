@@ -1,17 +1,36 @@
 import 'package:Bloomee/core/models/playback_audio_settings.dart';
 
-bool hasBloomeeDsp(String version) =>
-    RegExp(r'-bloomee-dsp4(?:$|\s)').hasMatch(version);
+enum PlaybackDspSupport { none, original, expanded }
 
-/// Only the Bloomee build gets the native PCM filter. Keep EQ independent.
+final _dspMarker = RegExp(r'-bloomee-dsp4(-viper2)?(?:$|\s)');
+
+PlaybackDspSupport detectPlaybackDspSupport(String version) {
+  final marker = _dspMarker.firstMatch(version);
+  if (marker == null) return PlaybackDspSupport.none;
+  return marker.group(1) == null
+      ? PlaybackDspSupport.original
+      : PlaybackDspSupport.expanded;
+}
+
+/// The input gain and EQ work even without the Bloomee Rust filter.
 String buildPlaybackAudioFilter(
   PlaybackAudioSettings settings, {
   bool dspAvailable = true,
+  bool expandedViper = true,
+  bool preGainAvailable = true,
   Iterable<String> equalizer = const [],
 }) {
-  final eq = equalizer.join(',');
-  final filters = <String>[];
-  if (eq.isNotEmpty) filters.add('lavfi=graph=%${eq.length}%$eq');
+  final gain = settings.preGainDb;
+  final input = [
+    if (preGainAvailable && gain != 0)
+      'volume=volume=${gain}dB:precision=float',
+    ...equalizer,
+  ].join(',');
+  final filters = <String>[
+    // Float32 planar is accepted directly by the EQ and the tempo filter.
+    if (settings.floatProcessing) 'format=format=floatp',
+  ];
+  if (input.isNotEmpty) filters.add('lavfi=graph=%${input.length}%$input');
   if (!dspAvailable) return filters.join(',');
 
   final mix = switch (settings.reverb) {
@@ -30,7 +49,7 @@ String buildPlaybackAudioFilter(
       differential != 0;
   final bass = settings.dynamicBass ? settings.bassGainDb : 0;
   final compression = settings.compressor ? settings.compressionAmount : 0;
-  final viper = settings.viper.toNative();
+  final viper = settings.viper.toNative(expanded: expandedViper);
   if (mix != 0 ||
       spatial ||
       bass != 0 ||

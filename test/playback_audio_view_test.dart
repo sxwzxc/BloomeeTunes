@@ -19,6 +19,12 @@ import 'support/player_test_fixture.dart';
 class _Engine extends TestPlayerEngine {
   final settings = BehaviorSubject.seeded(PlaybackAudioSettings.defaults);
   final availability = BehaviorSubject.seeded(true);
+  @override
+  bool preGainAvailable = true;
+  @override
+  bool floatProcessingAvailable = true;
+  @override
+  bool get expandedViperAvailable => true;
 
   @override
   PlaybackAudioSettings get playbackAudioSettings => settings.value;
@@ -165,6 +171,11 @@ void main() {
 
       expect(find.text('空间音效'), findsOneWidget);
       expect(find.text('动态处理'), findsOneWidget);
+      expect(player.engine.playbackAudioSettings.floatProcessing, isFalse);
+      await tapToggle(l10n.audioFloatProcessing);
+      expect(player.engine.playbackAudioSettings.floatProcessing, isTrue);
+      await adjust('audio-pre-gain', 0.65);
+      expect(player.engine.playbackAudioSettings.preGainDb, lessThan(0));
       await adjust('audio-speed', 0.72);
       expect(player.engine.playbackAudioSettings.speed, greaterThan(1.4));
       await choosePreset('audio-reverb-preset', '音乐厅');
@@ -229,12 +240,16 @@ void main() {
       expect(find.text('当前播放路径不支持 DSP 音效。'), findsOneWidget);
       expect(find.byKey(const Key('audio-crossfeed-preset')), findsNothing);
       expect(find.text('差分环绕'), findsNothing);
+      expect(find.text(l10n.audioPreGain), findsOneWidget);
+      expect(find.text(l10n.audioFloatProcessing), findsOneWidget);
       final reset = find.byTooltip('恢复默认音效').hitTestable();
       await tester.scrollUntilVisible(reset, -80, scrollable: scrollable);
       await tester.pumpAndSettle();
       await tester.tap(reset);
       await tester.pumpAndSettle();
       expect(player.engine.playbackAudioSettings.speed, 1);
+      expect(player.engine.playbackAudioSettings.preGainDb, 0);
+      expect(player.engine.playbackAudioSettings.floatProcessing, isFalse);
       expect(player.engine.playbackAudioSettings.stereoWidthEnabled, isTrue);
       expect(player.engine.playbackAudioSettings.stereoWidth, newWidth);
       expect(player.engine.playbackAudioSettings.crossfeed,
@@ -244,6 +259,12 @@ void main() {
           player.engine.playbackAudioSettings.viper
               .enabled(ViperEffect.differential),
           isTrue);
+      player.audioEngine.preGainAvailable = false;
+      player.audioEngine.floatProcessingAvailable = false;
+      player.audioEngine.availability.add(false);
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.audioPreGain), findsNothing);
+      expect(find.text(l10n.audioFloatProcessing), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     });

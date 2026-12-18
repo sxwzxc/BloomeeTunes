@@ -17,7 +17,7 @@ are not included.
   caller block. The 16-point DFT supplies the same magnitude bins as the FHT.
 - `src/compander.rs` ports the time-domain mode in `Effects/dynamic.c`. It uses
   a uniform compression curve and does not carry the STFT, wavelet modes or
-  the original seven-point curve editor. `src/lib.rs` adapts the stereo-linked
+  the original seven-point curve editor. `src/output.rs` adapts the stereo-linked
   output limiter from `jdspController.c`.
 - `src/spatial.rs` ports `Effects/stereoEnhancement.c` and the five-band warped
   filter bank in `Effects/eel2/numericSys/FilterDesign/polyphaseFilterbank.c`.
@@ -53,12 +53,33 @@ capture pipeline, HAL or a ViPER binary is bundled.
   `eb65772bb01ef9040f8be034bd9315460f31394c`. It does not copy native source
   or apply the reference's initial mute. No claim of hardware emulation or
   equivalence to the original ViPER4Android binary is made.
+- `src/output.rs` also uses the fork's four output modes and the ViPER Classic
+  circular lookahead and max tree from `jdspController.c`. `src/viper/dynamics.rs`,
+  `tone.rs` and `time_color.rs` adapt the fork's dynamics, tone and time-effect
+  designs, with bounded per-deck state. The LUFS window, maximizer peak estimate
+  and several nonlinear color models differ from the fork.
+- `src/viper/correction.rs` uses the VDC convention from `Effects/vdc.c` and
+  the five parametric filter types; no correction presets are bundled.
+  `src/viper/spectral.rs` follows `Effects/spectralShaper.c`'s Hann overlap-add,
+  fractional-octave reference, gain smoothing and tonal gate, using RealFFT
+  and RustFFT (MIT) instead of the fork's Hartley codelets.
 
-## MIT notices for reverb and BS2B
+## MIT notices for reverb, BS2B and FFT dependencies
 
 Copyright (c) 2016 Sean Connelly (@voidqk)
 
 Copyright (c) 2005 Boris Mikhaylov
+
+Copyright (c) 2020 Henrik Enquist and RealFFT contributors
+
+Copyright (c) 2015 The RustFFT Developers (RustFFT, strength_reduce)
+
+Copyright (c) 2022 The transpose Developers
+
+Copyright (c) 2014 Huon Wilson (primal-check)
+
+Copyright (c) 2014 The Rust Project Developers (num-complex, num-integer,
+num-traits)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

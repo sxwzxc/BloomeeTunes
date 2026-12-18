@@ -19,10 +19,11 @@ The workflow defaults to the `xcode-27` runner label. For a different cloud
 runner, override `runner` and, if needed, `developer_dir`. The job refuses to
 build with a different Xcode or iOS SDK major version.
 
-This development workflow builds and uploads only the device IPA. It skips
-Dart and Rust tests and does not build a simulator app. IPA integrity and
-signing checks still run. Choose the export mode based on where the IPA will
-be signed.
+This development workflow builds and uploads only the device IPA. It tests
+the native build rules without running the full app test suites or building
+a simulator app. The playback framework dependency graph is checked both
+after building libmpv and in the exported IPA. Choose the export mode based
+on where the IPA will be signed.
 
 ### Unsigned IPA for SideStore or LiveContainer
 
@@ -34,6 +35,18 @@ contains the device app at `Payload/Runner.app`. The workflow strips embedded
 Mach-O signatures (including Flutter's ad-hoc framework signatures) and checks
 the finished archive for remaining signatures, signing resources, or profiles.
 The destination installer performs its own signing.
+
+An IPA reporting `Library not loaded: @rpath/SwiftCoreMedia.framework/SwiftCoreMedia`
+from `Swscale` contains an incorrectly rewritten system dependency. The
+prepared framework set must pass `verify_runtime.py ios-runtime` before it is
+staged in CocoaPods. The public 3.4.1 build 33 passes the final IPA check;
+reimport a corrected IPA into the existing container rather than replacing
+its data or copying in a system framework.
+
+The Rust bridge emits only a static library for iOS, including simulator
+targets. Its ONNX Runtime symbols resolve when CocoaPods links the final
+Runner executable. Android and desktop builds keep their existing Cargo
+invocation.
 
 ### Signed IPA
 

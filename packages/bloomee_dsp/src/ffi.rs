@@ -10,6 +10,11 @@ pub extern "C" fn bloomee_dsp_abi_version() -> u32 {
 }
 
 #[no_mangle]
+pub extern "C" fn bloomee_dsp_viper_version() -> u32 {
+    2
+}
+
+#[no_mangle]
 pub extern "C" fn bloomee_dsp_create(sample_rate: u32) -> *mut StereoDsp {
     StereoDsp::new(sample_rate).map_or(ptr::null_mut(), |dsp| Box::into_raw(Box::new(dsp)))
 }

@@ -18,6 +18,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get audioSpeed => '播放倍速';
 
   @override
+  String get audioPreGain => '全局前置增益';
+
+  @override
+  String get audioFloatProcessing => '32 位浮点处理';
+
+  @override
   String get audioReverb => '混响';
 
   @override
@@ -109,6 +115,396 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get viperGroup => 'ViPER 音效';
+
+  @override
+  String get viperCorrectionGroup => 'ViPER 校正';
+
+  @override
+  String get viperDdc => 'ViPER-DDC';
+
+  @override
+  String get viperImportDdc => '导入 VDC 校正文件';
+
+  @override
+  String get viperImportEq => '导入均衡器预设';
+
+  @override
+  String get viperProfileImportFailed => '无法导入：文件无效或格式不受支持。';
+
+  @override
+  String get viperParametricEq => '参数均衡器';
+
+  @override
+  String get viperPeakFilter => '峰值滤波器';
+
+  @override
+  String get viperLowShelf => '低架滤波器';
+
+  @override
+  String get viperHighShelf => '高架滤波器';
+
+  @override
+  String get viperLeft => '左声道';
+
+  @override
+  String get viperRight => '右声道';
+
+  @override
+  String get viperPreamp => '前置增益';
+
+  @override
+  String get viperAddBand => '添加频段';
+
+  @override
+  String get viperSpectralShaper => '频谱塑形器';
+
+  @override
+  String get viperSensitivity => '灵敏度';
+
+  @override
+  String get viperFocus => '频段聚焦';
+
+  @override
+  String get viperNarrow => '窄';
+
+  @override
+  String get viperBalanced => '均衡';
+
+  @override
+  String get viperBroad => '宽';
+
+  @override
+  String get viperCatchTones => '也抑制持续纯音';
+
+  @override
+  String get viperListenCut => '试听被削减的信号';
+
+  @override
+  String get viperAboveThreshold => '高于阈值';
+
+  @override
+  String get viperAgc => '自动增益（AGC）';
+
+  @override
+  String get viperAggressive => '激进';
+
+  @override
+  String get viperAsymmetric => '非对称';
+
+  @override
+  String get viperAttack => '起音';
+
+  @override
+  String get viperBalance => '声道平衡';
+
+  @override
+  String get viperBand => '频段';
+
+  @override
+  String get viperBandPass => '带通';
+
+  @override
+  String get viperBassExciter => '低音激励器';
+
+  @override
+  String get viperBelowThreshold => '低于阈值';
+
+  @override
+  String get viperBias => '偏置';
+
+  @override
+  String get viperBitDepth => '位深';
+
+  @override
+  String get viperCeiling => '峰值上限';
+
+  @override
+  String get viperChannels => '声道';
+
+  @override
+  String get viperCharacter => '音色染色';
+
+  @override
+  String get viperClicks => '短促咔嗒';
+
+  @override
+  String get viperClipShape => '削波曲线';
+
+  @override
+  String get viperCrackle => '噼啪声';
+
+  @override
+  String get viperCrackleSize => '噼啪声强度';
+
+  @override
+  String get viperCrossover => '分频点';
+
+  @override
+  String get viperCrusher => '位深压缩失真';
+
+  @override
+  String get viperCubic => '三次曲线';
+
+  @override
+  String get viperCutoff => '截止频率';
+
+  @override
+  String get viperDefault => '默认';
+
+  @override
+  String get viperDelayTime => '延迟时间';
+
+  @override
+  String get viperDistortion => '失真';
+
+  @override
+  String get viperDynamicEq => '动态均衡器';
+
+  @override
+  String get viperDynamicsGroup => 'ViPER 动态处理';
+
+  @override
+  String get viperEcho => '回声与延迟';
+
+  @override
+  String get viperExciter => '谐波激励器';
+
+  @override
+  String get viperFast => '快速';
+
+  @override
+  String get viperFeedback => '反馈';
+
+  @override
+  String get viperFet => 'FET 压缩器';
+
+  @override
+  String get viperFilter => '滤波器';
+
+  @override
+  String get viperFineVolume => '精细音量';
+
+  @override
+  String get viperFlutter => '快速抖晃';
+
+  @override
+  String get viperFold => '波形折叠';
+
+  @override
+  String get viperFollow => '噪声随信号变化';
+
+  @override
+  String get viperFuzz => '模糊失真';
+
+  @override
+  String get viperHard => '硬削波';
+
+  @override
+  String get viperHeadBump => '磁头低频隆起';
+
+  @override
+  String get viperHighPass => '高通';
+
+  @override
+  String get viperHiss => '嘶声';
+
+  @override
+  String get viperImaging => '多频段声像';
+
+  @override
+  String get viperImpact => '瞬态塑形';
+
+  @override
+  String get viperInput => '输入电平';
+
+  @override
+  String get viperIntersample => '采样间峰值估算';
+
+  @override
+  String get viperLimiter => '限幅器与输出增益';
+
+  @override
+  String get viperListeningLevel => '监听电平';
+
+  @override
+  String get viperLoudness => '等响度补偿';
+
+  @override
+  String get viperLowEnd => '低频整形';
+
+  @override
+  String get viperLowPass => '低通';
+
+  @override
+  String get viperLufs => '响度归一化（LUFS）';
+
+  @override
+  String get viperMakeup => '补偿增益';
+
+  @override
+  String get viperMaxBoost => '最大提升';
+
+  @override
+  String get viperMaxCut => '最大衰减';
+
+  @override
+  String get viperMaximizer => '响度最大化器';
+
+  @override
+  String get viperMidOnly => '仅中置信号';
+
+  @override
+  String get viperMix => '混合量';
+
+  @override
+  String get viperMono => '单声道';
+
+  @override
+  String get viperMonoBelow => '此频率以下转单声道';
+
+  @override
+  String get viperMultiband => '多频段失真';
+
+  @override
+  String get viperOff => '关闭';
+
+  @override
+  String get viperOutputGroup => 'ViPER 输出控制';
+
+  @override
+  String get viperOversampling => '过采样';
+
+  @override
+  String get viperPeak => '峰值限幅';
+
+  @override
+  String get viperPeakGuard => '峰值保护';
+
+  @override
+  String get viperPingPong => '乒乓回声';
+
+  @override
+  String get viperPops => '爆点声';
+
+  @override
+  String get viperPostGain => '后置增益';
+
+  @override
+  String get viperPrickle => '细碎划擦声';
+
+  @override
+  String get viperPunchy => '强劲';
+
+  @override
+  String get viperRange => '增益范围';
+
+  @override
+  String get viperRatio => '比率';
+
+  @override
+  String get viperRectify => '整流';
+
+  @override
+  String get viperReferenceLevel => '参考电平';
+
+  @override
+  String get viperReferenceOffset => '参考偏移';
+
+  @override
+  String get viperRelease => '释放';
+
+  @override
+  String get viperResonance => '共振';
+
+  @override
+  String get viperResponse => '响应速度';
+
+  @override
+  String get viperRumble => '低频隆隆声';
+
+  @override
+  String get viperSampleRate => '采样率';
+
+  @override
+  String get viperSaturation => '饱和度';
+
+  @override
+  String get viperSideOnly => '仅侧向信号';
+
+  @override
+  String get viperSizzle => '细密滋声';
+
+  @override
+  String get viperSlope => '斜率';
+
+  @override
+  String get viperSlow => '缓慢';
+
+  @override
+  String get viperSmooth => '平滑';
+
+  @override
+  String get viperSoftClip => '软削波';
+
+  @override
+  String get viperSpatialGroup => 'ViPER 空间音效';
+
+  @override
+  String get viperStereo => '立体声';
+
+  @override
+  String get viperStereoLink => '立体声联动';
+
+  @override
+  String get viperSubHarmonic => '次谐波发生器';
+
+  @override
+  String get viperSubsonic => '超低频滤波';
+
+  @override
+  String get viperSurface => '唱片表面噪声';
+
+  @override
+  String get viperSustain => '延音';
+
+  @override
+  String get viperSwap => '交换左右声道';
+
+  @override
+  String get viperTape => '磁带模拟器';
+
+  @override
+  String get viperTarget => '目标电平';
+
+  @override
+  String get viperThreshold => '阈值';
+
+  @override
+  String get viperTone => '音色';
+
+  @override
+  String get viperToneGroup => 'ViPER 音色';
+
+  @override
+  String get viperTransient => '瞬态强调';
+
+  @override
+  String get viperTransparent => '通透';
+
+  @override
+  String get viperTrim => '输出微调';
+
+  @override
+  String get viperVinyl => '黑胶模拟器';
+
+  @override
+  String get viperWarm => '温暖';
+
+  @override
+  String get viperWear => '唱片磨损';
+
+  @override
+  String get viperWow => '缓慢抖晃';
 
   @override
   String get viperReverb => 'ViPER 混响';

@@ -103,7 +103,7 @@ fn widening_boosts_side_without_moving_center_and_headphones_add_delay() {
         surround_strength: 1.0,
         ..Settings::default()
     };
-    processor.configure(settings).unwrap();
+    processor.configure(settings.clone()).unwrap();
     processor.reset();
     let mut frames = [0.25, 0.25, 0.25, -0.25, 1.0, -1.0];
     processor.process(&mut frames).unwrap();
@@ -225,7 +225,7 @@ fn rendering_is_independent_of_block_size_and_deck_state() {
     };
     let mut deck_a = StereoDsp::new(RATE).unwrap();
     let mut deck_b = StereoDsp::new(RATE).unwrap();
-    deck_a.configure(settings).unwrap();
+    deck_a.configure(settings.clone()).unwrap();
     deck_b.configure(settings).unwrap();
     let mut contiguous = impulse(8000);
     let mut blocks = contiguous.clone();

@@ -35,6 +35,8 @@ void main() {
 
     final configs = PlaybackAudioSettings.defaults.copyWith(
       speed: 1.5,
+      preGainDb: -6,
+      floatProcessing: true,
       reverb: ReverbPreset.cathedral,
       stereoWidthEnabled: true,
       stereoWidth: 65,
@@ -44,7 +46,9 @@ void main() {
       bassGainDb: 7,
       compressor: true,
       viper: ViperAudioSettings.defaults
-          .withEnabled(ViperEffect.differential, true),
+          .withEnabled(ViperEffect.differential, true)
+          .withEnabled(ViperEffect.limiter, true)
+          .withValue(ViperEffect.limiter, ViperControl.limiterCeiling, -60),
     );
     if (effectsExpected) {
       await engine.setEqualizerBandGain(2, 3);
@@ -52,6 +56,11 @@ void main() {
     }
     await engine.setPlaybackAudioSettings(configs);
     expect(engine.audioEffectsAvailable, effectsExpected);
+    expect(engine.floatProcessingAvailable, isTrue);
+    if (Platform.environment['BLOOMEE_TEST_LIBMPV_EXPANDED'] == '1') {
+      expect(engine.expandedViperAvailable, isTrue);
+      expect(engine.preGainAvailable, isTrue);
+    }
 
     expect(await engine.openDirect(first.uri), isA<EngineSuccess>());
     expect(await engine.preloadNext(second.uri), isTrue);
@@ -59,16 +68,28 @@ void main() {
     await _waitForAudio(bNative);
     for (final native in [aNative, bNative]) {
       expect(double.parse(await native.getProperty('speed')), 1.5);
+      final af = await native.getProperty('af');
+      const format = 'format=format=floatp';
+      expect(af, anyOf(format, startsWith('$format,')));
+      const gain = 'volume=volume=-6dB:precision=float';
+      if (engine.preGainAvailable) {
+        expect(af, matches('^$format,lavfi=graph=%[0-9]+%$gain'));
+      }
       expect(
-          await native.getProperty('af'),
+          af,
           effectsExpected
               ? allOf(
                   contains('scaletempo2,bloomee-dsp='),
                   contains('equalizer='),
                   contains('width=65:crossfeed=2:differential=50'),
                   contains('bassdb=7:compress=45:response=220'),
-                  contains('7/0/100'))
-              : isEmpty);
+                  contains('7/0/100'),
+                  engine.expandedViperAvailable
+                      ? contains('12/0/-60/600/0')
+                      : isNot(contains('12/0/-60/600/0')))
+              : (engine.preGainAvailable
+                  ? isNot(contains('bloomee-dsp='))
+                  : format));
     }
 
     expect(await engine.crossfadeToPreloaded(const Duration(milliseconds: 300)),
@@ -88,12 +109,20 @@ void main() {
     }
     await engine.play();
     expect(await bNative.getProperty('pause'), 'no');
-    if (!effectsExpected) return;
+    if (!effectsExpected) {
+      await engine.setPlaybackAudioSettings(PlaybackAudioSettings.defaults);
+      expect(await aNative.getProperty('af'), isEmpty);
+      expect(await bNative.getProperty('af'), isEmpty);
+      return;
+    }
 
     await engine.setEqualizerEnabled(false);
     final afterEqToggle = await bNative.getProperty('af');
     expect(afterEqToggle, contains('bloomee-dsp='));
     expect(afterEqToggle, isNot(contains('equalizer=')));
+    if (engine.preGainAvailable) {
+      expect(afterEqToggle, contains('volume=volume=-6dB:precision=float'));
+    }
     await engine
         .setPlaybackAudioSettings(PlaybackAudioSettings.defaults.copyWith(
       speed: 0.75,

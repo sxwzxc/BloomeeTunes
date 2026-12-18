@@ -77,6 +77,12 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-ios
+      - name: Test iOS native build and packaging rules
+        run: |
+          python3 -m unittest discover -s packages/bloomee_mpv -p test_verify_runtime.py
+          cd rust_builder/cargokit/build_tool
+          dart pub get --enforce-lockfile
+          dart run test/builder_smoke.dart
       - name: Build Rust DSP device frameworks
         shell: bash
         run: |
@@ -96,7 +102,20 @@ jobs:
           printf 'PUB_CACHE=%s\n' "$PUB_CACHE" >> "$GITHUB_ENV"
       - name: Build unsigned device app
         if: env.IOS_EXPORT_METHOD == 'none'
-        run: flutter build ios --release --no-codesign --build-number "$GITHUB_RUN_NUMBER"
+        shell: bash
+        run: |
+          set -euo pipefail
+          log=$(mktemp "$RUNNER_TEMP/bloomee-ios-build.XXXXXXXX")
+          trap 'rm -f -- "$log"' EXIT
+          if flutter --verbose build ios --release --no-codesign \
+            --build-number "$GITHUB_RUN_NUMBER" > "$log" 2>&1; then
+            tail -n 10 "$log"
+          else
+            # A non-verbose Flutter build can hide the error above clang's summary.
+            grep -iE 'undefined symbol|symbol\(s\) not found|(^|[[:space:]])ld:|clang: error:|error: linking|error: could not compile|fatal error:|error \(Xcode\)' \
+              "$log" | tail -n 100 || true
+            exit 1
+          fi
       - name: Package and verify unsigned IPA
         if: env.IOS_EXPORT_METHOD == 'none'
         run: |

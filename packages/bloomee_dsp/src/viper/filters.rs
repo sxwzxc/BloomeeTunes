@@ -20,10 +20,13 @@ pub(super) fn quiet(x: f32) -> f32 {
 pub(super) enum Kind {
     Low,
     High,
+    Band,
     CrossoverPhase,
     Peak(f32),
     LowShelf(f32),
     HighShelf(f32),
+    ShelfByQ(f32),
+    KWeightingShelf,
 }
 
 #[derive(Clone, Copy)]
@@ -46,6 +49,17 @@ impl Biquad {
                 let g = 1.0 + cos;
                 ([0.5 * g, -g, 0.5 * g], [1.0 + u, -2.0 * cos, 1.0 - u])
             }
+            Kind::Band => ([u, 0.0, -u], [1.0 + u, -2.0 * cos, 1.0 - u]),
+            Kind::KWeightingShelf => {
+                let k = (0.5 * TAU * frequency / rate).tan();
+                let vh = 10.0_f32.powf(3.999_844 / 20.0);
+                let vb = vh.powf(0.499_666_78);
+                let k2 = k * k;
+                (
+                    [vh + vb * k / q + k2, 2.0 * (k2 - vh), vh - vb * k / q + k2],
+                    [1.0 + k / q + k2, 2.0 * (k2 - 1.0), 1.0 - k / q + k2],
+                )
+            }
             Kind::CrossoverPhase => ([-cos, 2.0, -cos], [1.0 + sin, -2.0 * cos, 1.0 - sin]),
             Kind::Peak(db) => {
                 let m = 10.0_f32.powf(db / 40.0);
@@ -54,13 +68,17 @@ impl Biquad {
                     [1.0 + u / m, -2.0 * cos, 1.0 - u / m],
                 )
             }
-            Kind::LowShelf(db) | Kind::HighShelf(db) => {
+            Kind::LowShelf(db) | Kind::HighShelf(db) | Kind::ShelfByQ(db) => {
                 let m = 10.0_f32.powf(db / 40.0);
                 let p = m + 1.0;
                 let d = m - 1.0;
-                if matches!(kind, Kind::HighShelf(_)) {
+                if matches!(kind, Kind::HighShelf(_) | Kind::ShelfByQ(_)) {
                     let gain_term = m + 1.0 / m;
-                    let k = m.sqrt() * sin * (gain_term * (1.0 / q - 1.0) + 2.0).sqrt();
+                    let k = if matches!(kind, Kind::ShelfByQ(_)) {
+                        2.0 * m.sqrt() * u
+                    } else {
+                        m.sqrt() * sin * (gain_term * (1.0 / q - 1.0) + 2.0).max(0.0).sqrt()
+                    };
                     (
                         [
                             m * (p + d * cos + k),
@@ -103,6 +121,11 @@ impl Biquad {
 
     pub(super) fn reset(&mut self) {
         self.state = [[0.0; 2]; 2];
+    }
+
+    pub(super) fn retune(&mut self, filter: Self) {
+        self.b = filter.b;
+        self.a = filter.a;
     }
 }
 

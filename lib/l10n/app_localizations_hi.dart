@@ -18,6 +18,12 @@ class AppLocalizationsHi extends AppLocalizations {
   String get audioSpeed => 'प्लेबैक गति';
 
   @override
+  String get audioPreGain => 'समग्र इनपुट गेन';
+
+  @override
+  String get audioFloatProcessing => '32-बिट फ़्लोट प्रोसेसिंग';
+
+  @override
   String get audioReverb => 'रिवर्ब';
 
   @override
@@ -109,6 +115,396 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get viperGroup => 'ViPER प्रभाव';
+
+  @override
+  String get viperCorrectionGroup => 'ViPER करेक्शन';
+
+  @override
+  String get viperDdc => 'ViPER-DDC';
+
+  @override
+  String get viperImportDdc => 'VDC प्रोफ़ाइल आयात करें';
+
+  @override
+  String get viperImportEq => 'EQ प्रोफ़ाइल आयात करें';
+
+  @override
+  String get viperProfileImportFailed => 'अमान्य या असमर्थित ऑडियो प्रोफ़ाइल।';
+
+  @override
+  String get viperParametricEq => 'पैरामीट्रिक इक्वलाइज़र';
+
+  @override
+  String get viperPeakFilter => 'पीक फ़िल्टर';
+
+  @override
+  String get viperLowShelf => 'लो शेल्फ़';
+
+  @override
+  String get viperHighShelf => 'हाई शेल्फ़';
+
+  @override
+  String get viperLeft => 'बायाँ';
+
+  @override
+  String get viperRight => 'दायाँ';
+
+  @override
+  String get viperPreamp => 'प्रीऐम्प';
+
+  @override
+  String get viperAddBand => 'बैंड जोड़ें';
+
+  @override
+  String get viperSpectralShaper => 'स्पेक्ट्रल शेपर';
+
+  @override
+  String get viperSensitivity => 'संवेदनशीलता';
+
+  @override
+  String get viperFocus => 'फ़ोकस';
+
+  @override
+  String get viperNarrow => 'संकीर्ण';
+
+  @override
+  String get viperBalanced => 'संतुलित';
+
+  @override
+  String get viperBroad => 'चौड़ा';
+
+  @override
+  String get viperCatchTones => 'लगातार टोन घटाएँ';
+
+  @override
+  String get viperListenCut => 'हटाया गया संकेत सुनें';
+
+  @override
+  String get viperAboveThreshold => 'सीमा से ऊपर';
+
+  @override
+  String get viperAgc => 'स्वचालित गेन (AGC)';
+
+  @override
+  String get viperAggressive => 'आक्रामक';
+
+  @override
+  String get viperAsymmetric => 'असममित';
+
+  @override
+  String get viperAttack => 'अटैक';
+
+  @override
+  String get viperBalance => 'चैनल संतुलन';
+
+  @override
+  String get viperBand => 'बैंड';
+
+  @override
+  String get viperBandPass => 'बैंड-पास';
+
+  @override
+  String get viperBassExciter => 'बास एक्साइटर';
+
+  @override
+  String get viperBelowThreshold => 'सीमा से नीचे';
+
+  @override
+  String get viperBias => 'बायस';
+
+  @override
+  String get viperBitDepth => 'बिट गहराई';
+
+  @override
+  String get viperCeiling => 'अधिकतम स्तर';
+
+  @override
+  String get viperChannels => 'चैनल';
+
+  @override
+  String get viperCharacter => 'टोन का रंग';
+
+  @override
+  String get viperClicks => 'क्लिक';
+
+  @override
+  String get viperClipShape => 'क्लिपिंग वक्र';
+
+  @override
+  String get viperCrackle => 'चटखने की आवाज़';
+
+  @override
+  String get viperCrackleSize => 'चटखने की तीव्रता';
+
+  @override
+  String get viperCrossover => 'क्रॉसओवर';
+
+  @override
+  String get viperCrusher => 'बिटक्रशर';
+
+  @override
+  String get viperCubic => 'घनीय';
+
+  @override
+  String get viperCutoff => 'कटऑफ़ फ़्रीक्वेंसी';
+
+  @override
+  String get viperDefault => 'डिफ़ॉल्ट';
+
+  @override
+  String get viperDelayTime => 'डिले समय';
+
+  @override
+  String get viperDistortion => 'डिस्टॉर्शन';
+
+  @override
+  String get viperDynamicEq => 'डायनेमिक EQ';
+
+  @override
+  String get viperDynamicsGroup => 'ViPER डायनेमिक्स';
+
+  @override
+  String get viperEcho => 'इको और डिले';
+
+  @override
+  String get viperExciter => 'हार्मोनिक एक्साइटर';
+
+  @override
+  String get viperFast => 'तेज़';
+
+  @override
+  String get viperFeedback => 'फ़ीडबैक';
+
+  @override
+  String get viperFet => 'FET कंप्रेसर';
+
+  @override
+  String get viperFilter => 'फ़िल्टर';
+
+  @override
+  String get viperFineVolume => 'सूक्ष्म वॉल्यूम';
+
+  @override
+  String get viperFlutter => 'फ़्लटर';
+
+  @override
+  String get viperFold => 'तरंग मोड़ना';
+
+  @override
+  String get viperFollow => 'सिग्नल-आधारित शोर';
+
+  @override
+  String get viperFuzz => 'फ़ज़';
+
+  @override
+  String get viperHard => 'हार्ड क्लिपिंग';
+
+  @override
+  String get viperHeadBump => 'टेप हेड बम्प';
+
+  @override
+  String get viperHighPass => 'हाई-पास';
+
+  @override
+  String get viperHiss => 'हिस';
+
+  @override
+  String get viperImaging => 'मल्टीबैंड स्टीरियो इमेज';
+
+  @override
+  String get viperImpact => 'ट्रांज़िएंट शेपर';
+
+  @override
+  String get viperInput => 'इनपुट स्तर';
+
+  @override
+  String get viperIntersample => 'नमूनों के बीच पीक का अनुमान';
+
+  @override
+  String get viperLimiter => 'लिमिटर और आउटपुट गेन';
+
+  @override
+  String get viperListeningLevel => 'सुनने का स्तर';
+
+  @override
+  String get viperLoudness => 'लाउडनेस क्षतिपूर्ति';
+
+  @override
+  String get viperLowEnd => 'निचली फ़्रीक्वेंसी शेपिंग';
+
+  @override
+  String get viperLowPass => 'लो-पास';
+
+  @override
+  String get viperLufs => 'लाउडनेस नॉर्मलाइज़ेशन (LUFS)';
+
+  @override
+  String get viperMakeup => 'मेकअप गेन';
+
+  @override
+  String get viperMaxBoost => 'अधिकतम बूस्ट';
+
+  @override
+  String get viperMaxCut => 'अधिकतम कटौती';
+
+  @override
+  String get viperMaximizer => 'मैक्सिमाइज़र';
+
+  @override
+  String get viperMidOnly => 'केवल मध्य';
+
+  @override
+  String get viperMix => 'मिक्स';
+
+  @override
+  String get viperMono => 'मोनो';
+
+  @override
+  String get viperMonoBelow => 'इससे नीचे मोनो';
+
+  @override
+  String get viperMultiband => 'मल्टीबैंड डिस्टॉर्शन';
+
+  @override
+  String get viperOff => 'बंद';
+
+  @override
+  String get viperOutputGroup => 'ViPER आउटपुट';
+
+  @override
+  String get viperOversampling => 'ओवरसैंपलिंग';
+
+  @override
+  String get viperPeak => 'पीक लिमिट';
+
+  @override
+  String get viperPeakGuard => 'पीक सुरक्षा';
+
+  @override
+  String get viperPingPong => 'पिंग-पोंग';
+
+  @override
+  String get viperPops => 'पॉप';
+
+  @override
+  String get viperPostGain => 'पोस्ट गेन';
+
+  @override
+  String get viperPrickle => 'सतह की हल्की टिक';
+
+  @override
+  String get viperPunchy => 'पंची';
+
+  @override
+  String get viperRange => 'गेन रेंज';
+
+  @override
+  String get viperRatio => 'अनुपात';
+
+  @override
+  String get viperRectify => 'रेक्टिफ़िकेशन';
+
+  @override
+  String get viperReferenceLevel => 'संदर्भ स्तर';
+
+  @override
+  String get viperReferenceOffset => 'संदर्भ ऑफ़सेट';
+
+  @override
+  String get viperRelease => 'रिलीज़';
+
+  @override
+  String get viperResonance => 'रेज़ोनेंस';
+
+  @override
+  String get viperResponse => 'प्रतिक्रिया की गति';
+
+  @override
+  String get viperRumble => 'गड़गड़ाहट';
+
+  @override
+  String get viperSampleRate => 'सैंपल दर';
+
+  @override
+  String get viperSaturation => 'सैचुरेशन';
+
+  @override
+  String get viperSideOnly => 'केवल पार्श्व';
+
+  @override
+  String get viperSizzle => 'सिज़ल';
+
+  @override
+  String get viperSlope => 'ढलान';
+
+  @override
+  String get viperSlow => 'धीमा';
+
+  @override
+  String get viperSmooth => 'स्मूद';
+
+  @override
+  String get viperSoftClip => 'सॉफ़्ट क्लिपिंग';
+
+  @override
+  String get viperSpatialGroup => 'ViPER स्पेस';
+
+  @override
+  String get viperStereo => 'स्टीरियो';
+
+  @override
+  String get viperStereoLink => 'स्टीरियो लिंक';
+
+  @override
+  String get viperSubHarmonic => 'सबहार्मोनिक जनरेटर';
+
+  @override
+  String get viperSubsonic => 'सबसोनिक फ़िल्टर';
+
+  @override
+  String get viperSurface => 'सतह का शोर';
+
+  @override
+  String get viperSustain => 'सस्टेन';
+
+  @override
+  String get viperSwap => 'बायाँ और दायाँ बदलें';
+
+  @override
+  String get viperTape => 'टेप सिम्युलेटर';
+
+  @override
+  String get viperTarget => 'लक्ष्य स्तर';
+
+  @override
+  String get viperThreshold => 'थ्रेशोल्ड';
+
+  @override
+  String get viperTone => 'टोन';
+
+  @override
+  String get viperToneGroup => 'ViPER टोन';
+
+  @override
+  String get viperTransient => 'ट्रांज़िएंट पर ज़ोर';
+
+  @override
+  String get viperTransparent => 'पारदर्शी';
+
+  @override
+  String get viperTrim => 'आउटपुट ट्रिम';
+
+  @override
+  String get viperVinyl => 'विनाइल सिम्युलेटर';
+
+  @override
+  String get viperWarm => 'गर्म';
+
+  @override
+  String get viperWear => 'रिकॉर्ड की घिसावट';
+
+  @override
+  String get viperWow => 'वाउ';
 
   @override
   String get viperReverb => 'ViPER रिवर्ब';

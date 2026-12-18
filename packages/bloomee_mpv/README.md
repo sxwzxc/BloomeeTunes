@@ -35,8 +35,13 @@ flutter build windows --debug --no-pub
 
 The app's Windows install step uses the staged DLLs when
 `BLOOMEE_MPV_RUNTIME_DIR` is set. Otherwise it keeps the standard media_kit
-runtime. Only a runtime reporting the `-bloomee-dsp4` build marker is eligible
-for the additional effects. The playback speed and EQ do not require it.
+runtime. The `-bloomee-dsp4-viper2` runtime supports the expanded effects and
+profiles; a `-bloomee-dsp4` runtime receives only the original effects. Keep
+the rebuilt libmpv and its Rust DLL together. The playback speed and builtin
+EQ do not require either marker. Global input gain uses FFmpeg's `volume`
+filter at the start of the EQ graph. The app offers it when libmpv reports
+support for that filter, independently of the Rust DSP marker. The stock
+Windows audio library can omit it; use the staged runtime above in that case.
 Use a fresh build directory when upgrading from ABI 1, 2 or 3.
 
 ## Mobile release builds
@@ -45,7 +50,9 @@ GitHub Actions runs `build-android.sh` and `build-apple.sh` against pinned
 media_kit upstream recipes. `stage_media_kit.py` stages the outputs in an
 isolated pub cache, keeping the existing JNI or framework-loading contract.
 Release jobs use `verify_runtime.py` to reject a final APK or IPA with a stock
-mpv, missing native DSP, or an unexpected architecture before uploading it.
+mpv, missing expanded ViPER DSP support, or an unexpected architecture before
+uploading it.
+Both mobile build adapters enable FFmpeg's `volume` filter explicitly.
 For iOS, FFmpeg drops unused SDK dylib links, and only packaged dylib paths
 are converted to framework paths. The IPA check follows libmpv's transitive
 `@rpath` dependencies and rejects any required runtime library missing from

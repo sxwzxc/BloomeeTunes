@@ -38,12 +38,16 @@ class PlaybackAudioSettings extends Equatable {
   static const defaults = PlaybackAudioSettings._();
   static const minSpeed = 0.5;
   static const maxSpeed = 2.0;
+  static const minPreGainDb = -30;
+  static const maxPreGainDb = 0;
   static const minWidth = 30;
   static const maxWidth = 75;
   static const neutralWidth = 50;
   static const defaultWidth = 65;
 
   final double speed;
+  final int preGainDb;
+  final bool floatProcessing;
   final ReverbPreset reverb;
   final int reverbMix;
   final int roomSize;
@@ -61,6 +65,8 @@ class PlaybackAudioSettings extends Equatable {
 
   const PlaybackAudioSettings._({
     this.speed = 1,
+    this.preGainDb = 0,
+    this.floatProcessing = false,
     this.reverb = ReverbPreset.off,
     this.reverbMix = 25,
     this.roomSize = 45,
@@ -82,6 +88,8 @@ class PlaybackAudioSettings extends Equatable {
 
   PlaybackAudioSettings copyWith({
     double? speed,
+    int? preGainDb,
+    bool? floatProcessing,
     ReverbPreset? reverb,
     int? reverbMix,
     int? roomSize,
@@ -101,6 +109,9 @@ class PlaybackAudioSettings extends Equatable {
         speed: speed == null || !speed.isFinite
             ? this.speed
             : speed.clamp(minSpeed, maxSpeed),
+        preGainDb:
+            preGainDb?.clamp(minPreGainDb, maxPreGainDb) ?? this.preGainDb,
+        floatProcessing: floatProcessing ?? this.floatProcessing,
         reverb: reverb ?? this.reverb,
         reverbMix: reverbMix?.clamp(0, 100) ?? this.reverbMix,
         roomSize: roomSize?.clamp(0, 100) ?? this.roomSize,
@@ -147,6 +158,8 @@ class PlaybackAudioSettings extends Equatable {
           : CrossfeedPreset.off;
       return defaults.copyWith(
         speed: json['speed'] is num ? (json['speed'] as num).toDouble() : null,
+        preGainDb: intValue('preGainDb'),
+        floatProcessing: boolValue('floatProcessing'),
         reverb: ReverbPreset.values.asNameMap()[json['reverb']],
         reverbMix: intValue('reverbMix'),
         roomSize: intValue('roomSize'),
@@ -173,6 +186,8 @@ class PlaybackAudioSettings extends Equatable {
 
   String toJson() => jsonEncode({
         'speed': speed,
+        'preGainDb': preGainDb,
+        'floatProcessing': floatProcessing,
         'reverb': reverb.name,
         'reverbMix': reverbMix,
         'roomSize': roomSize,
@@ -192,6 +207,8 @@ class PlaybackAudioSettings extends Equatable {
   @override
   List<Object> get props => [
         speed,
+        preGainDb,
+        floatProcessing,
         reverb,
         reverbMix,
         roomSize,

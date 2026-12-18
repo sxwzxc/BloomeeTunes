@@ -19,6 +19,13 @@ class AppLocalizationsPt extends AppLocalizations {
   String get audioSpeed => 'Velocidade de reprodução';
 
   @override
+  String get audioPreGain => 'Ganho de entrada global';
+
+  @override
+  String get audioFloatProcessing =>
+      'Processamento em ponto flutuante de 32 bits';
+
+  @override
   String get audioReverb => 'Reverberação';
 
   @override
@@ -110,6 +117,397 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get viperGroup => 'Efeitos ViPER';
+
+  @override
+  String get viperCorrectionGroup => 'Correção ViPER';
+
+  @override
+  String get viperDdc => 'ViPER-DDC';
+
+  @override
+  String get viperImportDdc => 'Importar perfil VDC';
+
+  @override
+  String get viperImportEq => 'Importar perfil de EQ';
+
+  @override
+  String get viperProfileImportFailed =>
+      'Perfil de áudio inválido ou não aceito.';
+
+  @override
+  String get viperParametricEq => 'Equalizador paramétrico';
+
+  @override
+  String get viperPeakFilter => 'Filtro de pico';
+
+  @override
+  String get viperLowShelf => 'Prateleira de graves';
+
+  @override
+  String get viperHighShelf => 'Prateleira de agudos';
+
+  @override
+  String get viperLeft => 'Esquerda';
+
+  @override
+  String get viperRight => 'Direita';
+
+  @override
+  String get viperPreamp => 'Pré-amplificação';
+
+  @override
+  String get viperAddBand => 'Adicionar banda';
+
+  @override
+  String get viperSpectralShaper => 'Modelador espectral';
+
+  @override
+  String get viperSensitivity => 'Sensibilidade';
+
+  @override
+  String get viperFocus => 'Foco';
+
+  @override
+  String get viperNarrow => 'Estreito';
+
+  @override
+  String get viperBalanced => 'Equilibrado';
+
+  @override
+  String get viperBroad => 'Amplo';
+
+  @override
+  String get viperCatchTones => 'Reduzir tons contínuos';
+
+  @override
+  String get viperListenCut => 'Ouvir o sinal removido';
+
+  @override
+  String get viperAboveThreshold => 'Acima do limiar';
+
+  @override
+  String get viperAgc => 'Ganho automático (AGC)';
+
+  @override
+  String get viperAggressive => 'Agressivo';
+
+  @override
+  String get viperAsymmetric => 'Assimétrico';
+
+  @override
+  String get viperAttack => 'Ataque';
+
+  @override
+  String get viperBalance => 'Balanço de canais';
+
+  @override
+  String get viperBand => 'Banda';
+
+  @override
+  String get viperBandPass => 'Passa-banda';
+
+  @override
+  String get viperBassExciter => 'Excitador de graves';
+
+  @override
+  String get viperBelowThreshold => 'Abaixo do limiar';
+
+  @override
+  String get viperBias => 'Polarização';
+
+  @override
+  String get viperBitDepth => 'Profundidade de bits';
+
+  @override
+  String get viperCeiling => 'Teto';
+
+  @override
+  String get viperChannels => 'Canais';
+
+  @override
+  String get viperCharacter => 'Caráter';
+
+  @override
+  String get viperClicks => 'Cliques';
+
+  @override
+  String get viperClipShape => 'Curva de clipping';
+
+  @override
+  String get viperCrackle => 'Crepitação';
+
+  @override
+  String get viperCrackleSize => 'Intensidade da crepitação';
+
+  @override
+  String get viperCrossover => 'Crossover';
+
+  @override
+  String get viperCrusher => 'Bitcrusher';
+
+  @override
+  String get viperCubic => 'Cúbico';
+
+  @override
+  String get viperCutoff => 'Frequência de corte';
+
+  @override
+  String get viperDefault => 'Padrão';
+
+  @override
+  String get viperDelayTime => 'Tempo de atraso';
+
+  @override
+  String get viperDistortion => 'Distorção';
+
+  @override
+  String get viperDynamicEq => 'Equalizador dinâmico';
+
+  @override
+  String get viperDynamicsGroup => 'Dinâmica ViPER';
+
+  @override
+  String get viperEcho => 'Eco e atraso';
+
+  @override
+  String get viperExciter => 'Excitador harmônico';
+
+  @override
+  String get viperFast => 'Rápido';
+
+  @override
+  String get viperFeedback => 'Realimentação';
+
+  @override
+  String get viperFet => 'Compressor FET';
+
+  @override
+  String get viperFilter => 'Filtro';
+
+  @override
+  String get viperFineVolume => 'Ajuste fino do volume';
+
+  @override
+  String get viperFlutter => 'Oscilação rápida';
+
+  @override
+  String get viperFold => 'Dobra de onda';
+
+  @override
+  String get viperFollow => 'Ruído ligado ao sinal';
+
+  @override
+  String get viperFuzz => 'Fuzz';
+
+  @override
+  String get viperHard => 'Clipping rígido';
+
+  @override
+  String get viperHeadBump => 'Reforço grave do cabeçote';
+
+  @override
+  String get viperHighPass => 'Passa-altas';
+
+  @override
+  String get viperHiss => 'Chiado';
+
+  @override
+  String get viperImaging => 'Imagem estéreo multibanda';
+
+  @override
+  String get viperImpact => 'Modelador de transientes';
+
+  @override
+  String get viperInput => 'Nível de entrada';
+
+  @override
+  String get viperIntersample => 'Estimativa de pico entre amostras';
+
+  @override
+  String get viperLimiter => 'Limitador e ganho de saída';
+
+  @override
+  String get viperListeningLevel => 'Nível de escuta';
+
+  @override
+  String get viperLoudness => 'Compensação de sonoridade';
+
+  @override
+  String get viperLowEnd => 'Modelagem de graves';
+
+  @override
+  String get viperLowPass => 'Passa-baixas';
+
+  @override
+  String get viperLufs => 'Normalização de sonoridade (LUFS)';
+
+  @override
+  String get viperMakeup => 'Ganho de compensação';
+
+  @override
+  String get viperMaxBoost => 'Reforço máximo';
+
+  @override
+  String get viperMaxCut => 'Atenuação máxima';
+
+  @override
+  String get viperMaximizer => 'Maximizador';
+
+  @override
+  String get viperMidOnly => 'Só o centro';
+
+  @override
+  String get viperMix => 'Mistura';
+
+  @override
+  String get viperMono => 'Mono';
+
+  @override
+  String get viperMonoBelow => 'Mono abaixo de';
+
+  @override
+  String get viperMultiband => 'Distorção multibanda';
+
+  @override
+  String get viperOff => 'Desligado';
+
+  @override
+  String get viperOutputGroup => 'Saída ViPER';
+
+  @override
+  String get viperOversampling => 'Sobreamostragem';
+
+  @override
+  String get viperPeak => 'Limite de pico';
+
+  @override
+  String get viperPeakGuard => 'Proteção de picos';
+
+  @override
+  String get viperPingPong => 'Pingue-pongue';
+
+  @override
+  String get viperPops => 'Estalos';
+
+  @override
+  String get viperPostGain => 'Ganho posterior';
+
+  @override
+  String get viperPrickle => 'Pequenos cliques de superfície';
+
+  @override
+  String get viperPunchy => 'Impactante';
+
+  @override
+  String get viperRange => 'Faixa de ganho';
+
+  @override
+  String get viperRatio => 'Proporção';
+
+  @override
+  String get viperRectify => 'Retificação';
+
+  @override
+  String get viperReferenceLevel => 'Nível de referência';
+
+  @override
+  String get viperReferenceOffset => 'Deslocamento da referência';
+
+  @override
+  String get viperRelease => 'Liberação';
+
+  @override
+  String get viperResonance => 'Ressonância';
+
+  @override
+  String get viperResponse => 'Velocidade de resposta';
+
+  @override
+  String get viperRumble => 'Ruído grave';
+
+  @override
+  String get viperSampleRate => 'Taxa de amostragem';
+
+  @override
+  String get viperSaturation => 'Saturação';
+
+  @override
+  String get viperSideOnly => 'Só lateral';
+
+  @override
+  String get viperSizzle => 'Chiado fino';
+
+  @override
+  String get viperSlope => 'Inclinação';
+
+  @override
+  String get viperSlow => 'Lento';
+
+  @override
+  String get viperSmooth => 'Suave';
+
+  @override
+  String get viperSoftClip => 'Clipping suave';
+
+  @override
+  String get viperSpatialGroup => 'Espaço ViPER';
+
+  @override
+  String get viperStereo => 'Estéreo';
+
+  @override
+  String get viperStereoLink => 'Vínculo estéreo';
+
+  @override
+  String get viperSubHarmonic => 'Gerador sub-harmônico';
+
+  @override
+  String get viperSubsonic => 'Filtro subsônico';
+
+  @override
+  String get viperSurface => 'Ruído de superfície';
+
+  @override
+  String get viperSustain => 'Sustentação';
+
+  @override
+  String get viperSwap => 'Trocar esquerda e direita';
+
+  @override
+  String get viperTape => 'Simulador de fita';
+
+  @override
+  String get viperTarget => 'Nível alvo';
+
+  @override
+  String get viperThreshold => 'Limiar';
+
+  @override
+  String get viperTone => 'Tonalidade';
+
+  @override
+  String get viperToneGroup => 'Tonalidade ViPER';
+
+  @override
+  String get viperTransient => 'Ênfase de transientes';
+
+  @override
+  String get viperTransparent => 'Transparente';
+
+  @override
+  String get viperTrim => 'Ajuste de saída';
+
+  @override
+  String get viperVinyl => 'Simulador de vinil';
+
+  @override
+  String get viperWarm => 'Quente';
+
+  @override
+  String get viperWear => 'Desgaste do disco';
+
+  @override
+  String get viperWow => 'Oscilação lenta';
 
   @override
   String get viperReverb => 'Reverberação ViPER';

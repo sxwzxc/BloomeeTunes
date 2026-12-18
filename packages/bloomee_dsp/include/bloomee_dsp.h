@@ -37,6 +37,7 @@ typedef struct {
 } BloomeeDspSettingsV3;
 
 uint32_t bloomee_dsp_abi_version(void);
+uint32_t bloomee_dsp_viper_version(void);
 /* One instance per stereo stream. Returns NULL outside 8000..192000 Hz. */
 BloomeeDsp *bloomee_dsp_create(uint32_t sample_rate);
 void bloomee_dsp_destroy(BloomeeDsp *dsp);

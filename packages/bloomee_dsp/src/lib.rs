@@ -1,12 +1,14 @@
 mod bass;
 mod compander;
 mod ffi;
+mod output;
 mod reverb;
 mod spatial;
 mod viper;
 
 use bass::DynamicBass;
 use compander::Compander;
+use output::{finite, Output};
 pub use reverb::RoomPreset;
 use reverb::{Delay, RoomReverb};
 pub use spatial::CrossfeedPreset;
@@ -22,7 +24,7 @@ pub enum Surround {
     Headphones,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct Settings {
     pub reverb_preset: RoomPreset,
     pub reverb_mix: f32,
@@ -72,8 +74,8 @@ struct Gains {
     headphones: f32,
 }
 
-impl From<Settings> for Gains {
-    fn from(settings: Settings) -> Self {
+impl From<&Settings> for Gains {
+    fn from(settings: &Settings) -> Self {
         Self {
             wet: settings.reverb_mix,
             width: if settings.surround == Surround::Wide {
@@ -118,8 +120,7 @@ pub struct StereoDsp {
     compression: bool,
     spatial: SpatialDsp,
     viper: ViperDsp,
-    limiter_envelope: f32,
-    limiter_release: f32,
+    output: Output,
     headphone_delay: [Delay; 2],
     current: Gains,
     target: Gains,
@@ -132,7 +133,7 @@ impl StereoDsp {
             return Err(Error::SampleRate);
         }
         let rate = sample_rate as f32;
-        let defaults = Gains::from(Settings::default());
+        let defaults = Gains::from(&Settings::default());
         Ok(Self {
             rate: sample_rate,
             reverb: None,
@@ -142,8 +143,7 @@ impl StereoDsp {
             compression: false,
             spatial: SpatialDsp::new(sample_rate),
             viper: ViperDsp::default(),
-            limiter_envelope: 0.0,
-            limiter_release: (-1.0 / (0.060 * rate)).exp(),
+            output: Output::new(rate),
             headphone_delay: [Delay::new(rate, 8.0), Delay::new(rate, 11.0)],
             current: defaults,
             target: defaults,
@@ -196,8 +196,13 @@ impl StereoDsp {
             settings.crossfeed,
             settings.differential_strength,
         );
+        self.output.configure(
+            self.rate as f32,
+            settings.viper.get(ViperEffect::Limiter),
+            settings.viper.get(ViperEffect::FineVolume),
+        );
+        self.target = Gains::from(&settings);
         self.viper.configure(self.rate, settings.viper);
-        self.target = Gains::from(settings);
         Ok(())
     }
 
@@ -209,7 +214,7 @@ impl StereoDsp {
         self.compander.reset();
         self.spatial.reset();
         self.viper.reset();
-        self.limiter_envelope = 0.0;
+        self.output.reset();
         self.headphone_delay.iter_mut().for_each(Delay::reset);
         self.current = self.target;
     }
@@ -221,10 +226,13 @@ impl StereoDsp {
 
         let spatial = self.spatial.enabled();
         let viper = self.viper.enabled();
+        if !pcm.is_empty() {
+            self.output.start_block();
+        }
         for frame in pcm.chunks_exact_mut(2) {
             self.current.approach(self.target, self.slew);
             let gains = self.current;
-            let mut signal = [frame[0], frame[1]];
+            let mut signal = [frame[0], frame[1]].map(finite);
             if self.bass_gain_db > 0.0 {
                 signal = self.bass.process(signal, self.bass_gain_db);
             }
@@ -245,7 +253,7 @@ impl StereoDsp {
 
             let limit =
                 viper || spatial || self.bass_gain_db > 0.0 || self.compression || gains.wet > 0.0;
-            if !limit && gains.width == 0.0 && gains.headphones == 0.0 {
+            if !limit && !self.output.enabled() && gains.width == 0.0 && gains.headphones == 0.0 {
                 continue; // Bit-exact bypass.
             }
             let side_boost = 0.5 * gains.width * (l - r);
@@ -254,22 +262,9 @@ impl StereoDsp {
                 r - side_boost + gains.headphones * (0.15 * delayed_l - 0.08 * l),
             ];
             if viper {
-                output = self
-                    .viper
-                    .process(output.map(|x| if x.is_finite() { x } else { 0.0 }));
+                output = self.viper.process(output.map(finite));
             }
-            let output = if limit {
-                // JamesDSP's stereo-linked peak limiter, with its -0.1 dBFS ceiling.
-                const CEILING: f32 = 0.988_553_1;
-                let peak = output[0].abs().max(output[1].abs()).max(CEILING);
-                self.limiter_envelope =
-                    peak.max(peak + self.limiter_release * (self.limiter_envelope - peak));
-                output.map(|sample| sample * (CEILING / self.limiter_envelope))
-            } else {
-                self.limiter_envelope = 0.0;
-                output.map(|sample| sample.clamp(-1.0, 1.0))
-            };
-            frame.copy_from_slice(&output);
+            frame.copy_from_slice(&self.output.process(output, limit));
         }
         Ok(())
     }

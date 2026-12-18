@@ -11,6 +11,9 @@ semicolon-separated list of enabled effects, each `id/value/value`. A null
 or empty string disables all ViPER stages. Invalid rows, duplicate IDs and
 out-of-range values are rejected. Units below are integral (`0.1 ms` and
 `0.1 dB` controls use tenths). The table follows wire order, not chain order.
+Rows 12 and above need `bloomee_dsp_viper_version() >= 2` (`-bloomee-dsp4-viper2`
+in libmpv); no C struct changes are required. The settings string is capped
+at 8192 bytes.
 
 | ID | Effect | Values in order |
 | --- | --- | --- |
@@ -26,6 +29,28 @@ out-of-range values are rejected. Units below are integral (`0.1 ms` and
 | 9 | AnalogX Color | mode 0-2 |
 | 10 | Tube Simulator | drive in tenths of a dB |
 | 11 | Speaker Optimization | strength % |
+| 12 | Limiter and Output Gain | mode (0 peak, 1 soft saturation, 2 off, 3 Classic), ceiling 0.1 dBFS, release 0.1 ms, post gain 0.1 dB |
+| 13 | Fine Volume | output trim 0.1 dB, after limiter |
+| 14 | AGC | target %, max boost dB |
+| 15 | FET Compressor | threshold 0.1 dBFS, ratio x10, attack 0.1 ms, release ms, makeup 0.1 dB |
+| 16 | Transient Shaper | low/high splits Hz, three attack/sustain pairs %, range dB, mix % |
+| 17 | Stereo Imaging | mono-below, low, mid and high frequencies Hz, three widths %, mix % |
+| 18 | Balance | balance (-100 left to 100 right), mono %, swap 0/1 |
+| 19 | Maximizer | mode, gain/ceiling 0.1 dB, release ms, character/transient/link %, intersample 0/1, oversampling, shape |
+| 20 | LUFS | target LUFS, max boost/cut dB, response, peak guard 0/1 |
+| 21 | Loudness Compensation | listening/reference/offset dB, strength %, bass frequency/slope/amount, treble frequency/slope/amount, subsonic Hz |
+| 22 | Bass Exciter | band 1 cutoff Hz, drive %, mix %, second band 0/1, band 2 cutoff Hz, drive %, mix % |
+| 23 | Subharmonic Generator | f/2 through f/10 amounts %, band Hz, mix %, trim 0.1 dB |
+| 24 | Harmonic Exciter | three splits Hz, four amounts %, curve, drive x10, mix % |
+| 25 | Dynamic EQ | mix %, stereo/mid/side mode, three bands of frequency Hz, Q x10, threshold dBFS, ratio x10, attack 0.1 ms, release ms, range dB, mode |
+| 26 | Echo | input %, delay/right offset ms, mode, width/feedback %, cutoff Hz, resonance %, filter mode, sample rate %, bit depth, LFO 0.1 Hz, delay/filter modulation %, diffusion/width %, distortion, drive/tone/wet/dry % |
+| 27 | Tape | wow/flutter/saturation/bias %, head bump 0.1 dB, mix % |
+| 28 | Vinyl | surface/crackle/size/pops/clicks/sizzle/hiss/prickle/rumble %, wear 0.1 dB, follow/mix % |
+| 29 | Multiband Distortion | model, two splits Hz, three band amounts %, drive/bias/tone/sample rate %, bit depth, mix % |
+| 30 | Low End | subsonic Hz, shelf Hz/gain 0.1 dB, peak Hz/gain 0.1 dB, mix % |
+| 31 | Spectral Shaper | max cut 0.1 dB, sensitivity/speed %, focus, low/high bounds Hz, stereo/mid/side mode, catch tones 0/1, audition cut 0/1 |
+| 32 | Parametric EQ | preamp 0.1 dB, followed by up to 32 groups of shape, Hz, gain 0.1 dB, Q x100, channel (0 stereo, 1 left, 2 right) |
+| 33 | ViPER-DDC | concatenated 44.1 then 48 kHz banks, equal length, up to 32 sections of five VDC coefficients x100,000,000 per bank |
 
 For example, `7/0/100;5/0` delays the right channel by 10 ms and enables the
 light Cure+ crossfeed. Differential Surround is intended for headphones;
@@ -36,3 +61,9 @@ The legacy `differential` numeric option remains available as **Side
 Ambience**. It mixes a delayed side signal rather than delaying an entire
 channel. JamesDSP rooms, adaptive bass, stereo width and BS2B also remain
 separate. See [provenance](THIRD_PARTY.md) for implementation differences.
+
+The output gain precedes the selected limiter. With no explicit limiter row,
+the original output limiter policy remains in effect. Classic and Maximizer
+buffer PCM for lookahead; Spectral Shaper uses frame-based overlap-add. The
+fixed-size process interface does not pad EOF to emit buffered tails. Reset
+clears the buffers on seek and stream change.

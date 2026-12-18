@@ -18,6 +18,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get audioSpeed => '再生速度';
 
   @override
+  String get audioPreGain => '全体の入力ゲイン';
+
+  @override
+  String get audioFloatProcessing => '32 ビット浮動小数点処理';
+
+  @override
   String get audioReverb => 'リバーブ';
 
   @override
@@ -109,6 +115,396 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get viperGroup => 'ViPER エフェクト';
+
+  @override
+  String get viperCorrectionGroup => 'ViPER 補正';
+
+  @override
+  String get viperDdc => 'ViPER-DDC';
+
+  @override
+  String get viperImportDdc => 'VDC プロファイルを読み込む';
+
+  @override
+  String get viperImportEq => 'EQ プロファイルを読み込む';
+
+  @override
+  String get viperProfileImportFailed => 'オーディオプロファイルが無効か未対応です。';
+
+  @override
+  String get viperParametricEq => 'パラメトリック EQ';
+
+  @override
+  String get viperPeakFilter => 'ピーキングフィルター';
+
+  @override
+  String get viperLowShelf => 'ローシェルフ';
+
+  @override
+  String get viperHighShelf => 'ハイシェルフ';
+
+  @override
+  String get viperLeft => '左';
+
+  @override
+  String get viperRight => '右';
+
+  @override
+  String get viperPreamp => 'プリアンプ';
+
+  @override
+  String get viperAddBand => 'バンドを追加';
+
+  @override
+  String get viperSpectralShaper => 'スペクトルシェイパー';
+
+  @override
+  String get viperSensitivity => '感度';
+
+  @override
+  String get viperFocus => 'フォーカス';
+
+  @override
+  String get viperNarrow => '狭い';
+
+  @override
+  String get viperBalanced => 'バランス';
+
+  @override
+  String get viperBroad => '広い';
+
+  @override
+  String get viperCatchTones => '持続音も抑える';
+
+  @override
+  String get viperListenCut => '除去信号を試聴';
+
+  @override
+  String get viperAboveThreshold => 'しきい値より上';
+
+  @override
+  String get viperAgc => '自動ゲイン (AGC)';
+
+  @override
+  String get viperAggressive => 'アグレッシブ';
+
+  @override
+  String get viperAsymmetric => '非対称';
+
+  @override
+  String get viperAttack => 'アタック';
+
+  @override
+  String get viperBalance => 'チャンネルバランス';
+
+  @override
+  String get viperBand => 'バンド';
+
+  @override
+  String get viperBandPass => 'バンドパス';
+
+  @override
+  String get viperBassExciter => '低域エキサイター';
+
+  @override
+  String get viperBelowThreshold => 'しきい値より下';
+
+  @override
+  String get viperBias => 'バイアス';
+
+  @override
+  String get viperBitDepth => 'ビット深度';
+
+  @override
+  String get viperCeiling => '上限';
+
+  @override
+  String get viperChannels => 'チャンネル';
+
+  @override
+  String get viperCharacter => 'キャラクター';
+
+  @override
+  String get viperClicks => 'クリック音';
+
+  @override
+  String get viperClipShape => 'クリップ曲線';
+
+  @override
+  String get viperCrackle => 'クラックル';
+
+  @override
+  String get viperCrackleSize => 'クラックルの強さ';
+
+  @override
+  String get viperCrossover => 'クロスオーバー';
+
+  @override
+  String get viperCrusher => 'ビットクラッシャー';
+
+  @override
+  String get viperCubic => '三次曲線';
+
+  @override
+  String get viperCutoff => 'カットオフ周波数';
+
+  @override
+  String get viperDefault => '標準';
+
+  @override
+  String get viperDelayTime => 'ディレイ時間';
+
+  @override
+  String get viperDistortion => '歪み';
+
+  @override
+  String get viperDynamicEq => 'ダイナミック EQ';
+
+  @override
+  String get viperDynamicsGroup => 'ViPER ダイナミクス';
+
+  @override
+  String get viperEcho => 'エコーとディレイ';
+
+  @override
+  String get viperExciter => 'ハーモニックエキサイター';
+
+  @override
+  String get viperFast => '速い';
+
+  @override
+  String get viperFeedback => 'フィードバック';
+
+  @override
+  String get viperFet => 'FET コンプレッサー';
+
+  @override
+  String get viperFilter => 'フィルター';
+
+  @override
+  String get viperFineVolume => '音量の微調整';
+
+  @override
+  String get viperFlutter => 'フラッター';
+
+  @override
+  String get viperFold => '波形折り返し';
+
+  @override
+  String get viperFollow => '信号追従ノイズ';
+
+  @override
+  String get viperFuzz => 'ファズ';
+
+  @override
+  String get viperHard => 'ハードクリップ';
+
+  @override
+  String get viperHeadBump => 'ヘッドバンプ';
+
+  @override
+  String get viperHighPass => 'ハイパス';
+
+  @override
+  String get viperHiss => 'ヒスノイズ';
+
+  @override
+  String get viperImaging => 'マルチバンドステレオ像';
+
+  @override
+  String get viperImpact => 'トランジェントシェイパー';
+
+  @override
+  String get viperInput => '入力レベル';
+
+  @override
+  String get viperIntersample => 'サンプル間ピーク推定';
+
+  @override
+  String get viperLimiter => 'リミッターと出力ゲイン';
+
+  @override
+  String get viperListeningLevel => 'リスニングレベル';
+
+  @override
+  String get viperLoudness => 'ラウドネス補正';
+
+  @override
+  String get viperLowEnd => '低域整形';
+
+  @override
+  String get viperLowPass => 'ローパス';
+
+  @override
+  String get viperLufs => 'ラウドネス正規化 (LUFS)';
+
+  @override
+  String get viperMakeup => 'メイクアップゲイン';
+
+  @override
+  String get viperMaxBoost => '最大ブースト';
+
+  @override
+  String get viperMaxCut => '最大カット';
+
+  @override
+  String get viperMaximizer => 'マキシマイザー';
+
+  @override
+  String get viperMidOnly => 'ミッドのみ';
+
+  @override
+  String get viperMix => 'ミックス';
+
+  @override
+  String get viperMono => 'モノラル';
+
+  @override
+  String get viperMonoBelow => '以下をモノラル化';
+
+  @override
+  String get viperMultiband => 'マルチバンドディストーション';
+
+  @override
+  String get viperOff => 'オフ';
+
+  @override
+  String get viperOutputGroup => 'ViPER 出力';
+
+  @override
+  String get viperOversampling => 'オーバーサンプリング';
+
+  @override
+  String get viperPeak => 'ピークリミット';
+
+  @override
+  String get viperPeakGuard => 'ピーク保護';
+
+  @override
+  String get viperPingPong => 'ピンポン';
+
+  @override
+  String get viperPops => 'ポップ音';
+
+  @override
+  String get viperPostGain => 'ポストゲイン';
+
+  @override
+  String get viperPrickle => '表面の細かなノイズ';
+
+  @override
+  String get viperPunchy => 'パンチ重視';
+
+  @override
+  String get viperRange => 'ゲイン範囲';
+
+  @override
+  String get viperRatio => 'レシオ';
+
+  @override
+  String get viperRectify => '整流';
+
+  @override
+  String get viperReferenceLevel => '基準レベル';
+
+  @override
+  String get viperReferenceOffset => '基準オフセット';
+
+  @override
+  String get viperRelease => 'リリース';
+
+  @override
+  String get viperResonance => 'レゾナンス';
+
+  @override
+  String get viperResponse => '応答速度';
+
+  @override
+  String get viperRumble => 'ランブル';
+
+  @override
+  String get viperSampleRate => 'サンプルレート';
+
+  @override
+  String get viperSaturation => 'サチュレーション';
+
+  @override
+  String get viperSideOnly => 'サイドのみ';
+
+  @override
+  String get viperSizzle => 'シズル';
+
+  @override
+  String get viperSlope => 'スロープ';
+
+  @override
+  String get viperSlow => '遅い';
+
+  @override
+  String get viperSmooth => 'スムーズ';
+
+  @override
+  String get viperSoftClip => 'ソフトクリップ';
+
+  @override
+  String get viperSpatialGroup => 'ViPER 空間';
+
+  @override
+  String get viperStereo => 'ステレオ';
+
+  @override
+  String get viperStereoLink => 'ステレオリンク';
+
+  @override
+  String get viperSubHarmonic => 'サブハーモニック生成';
+
+  @override
+  String get viperSubsonic => 'サブソニックフィルター';
+
+  @override
+  String get viperSurface => '表面ノイズ';
+
+  @override
+  String get viperSustain => 'サステイン';
+
+  @override
+  String get viperSwap => '左右を入れ替え';
+
+  @override
+  String get viperTape => 'テープシミュレーター';
+
+  @override
+  String get viperTarget => '目標レベル';
+
+  @override
+  String get viperThreshold => 'しきい値';
+
+  @override
+  String get viperTone => 'トーン';
+
+  @override
+  String get viperToneGroup => 'ViPER 音色';
+
+  @override
+  String get viperTransient => 'トランジェント強調';
+
+  @override
+  String get viperTransparent => '透明感';
+
+  @override
+  String get viperTrim => '出力トリム';
+
+  @override
+  String get viperVinyl => 'レコードシミュレーター';
+
+  @override
+  String get viperWarm => '温かい';
+
+  @override
+  String get viperWear => 'レコード摩耗';
+
+  @override
+  String get viperWow => 'ワウ';
 
   @override
   String get viperReverb => 'ViPER リバーブ';

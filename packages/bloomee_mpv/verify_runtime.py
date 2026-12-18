@@ -11,11 +11,13 @@ LC_LOAD_WEAK_DYLIB = 0x80000018
 DYLIB_COMMANDS = {0xC, LC_LOAD_WEAK_DYLIB, 0x8000001F, 0x80000023, 0x20}
 
 
-def verify(payload, name):
+def verify(payload, name, *, require_expanded=False):
     for marker in (b'-bloomee-dsp4', b'bloomee-dsp\0', b'Bloomee PCM effects (DSP ABI 4)',
                    b'crossfeed\0', b'differential\0', b'viper\0'):
         if marker not in payload:
             raise SystemExit(f'{name}: missing native DSP marker {marker!r}')
+    if require_expanded and b'-bloomee-dsp4-viper2\0' not in payload:
+        raise SystemExit(f'{name}: missing expanded ViPER runtime marker')
 
 
 def abi_check(payload, abi, name):
@@ -28,7 +30,7 @@ def abi_check(payload, abi, name):
 def replace_jar(stock, library, abi, output):
     target = f'lib/{abi}/libmpv.so'
     payload = library.read_bytes()
-    verify(payload, library)
+    verify(payload, library, require_expanded=True)
     abi_check(payload, abi, library)
     with zipfile.ZipFile(stock) as base, zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED) as jar:
         if base.namelist().count(target) != 1:
@@ -46,7 +48,7 @@ def verify_apk(path, abis):
             raise SystemExit(f'{path}: expected {sorted(targets)}, found {paths}')
         for target, abi in targets.items():
             payload = apk.read(target)
-            verify(payload, target)
+            verify(payload, target, require_expanded=True)
             abi_check(payload, abi, target)
 
 
@@ -75,22 +77,20 @@ def macho_dependencies(payload, name):
         offset += size
 
 
-def verify_ios_dependencies(ipa, mpv):
+def _verify_ios_link_graph(mpv, read, locate):
     # The C/Rust playback runtime resolves app-local @rpath loads in Frameworks.
     # Absolute SDK install names are provided by iOS, not by the bundle.
-    frameworks = PurePosixPath(mpv).parent.parent
-    files = {entry.filename for entry in ipa.infolist() if entry.file_size}
     pending, visited, missing = [mpv], set(), set()
     while pending:
         name = pending.pop()
         if name in visited:
             continue
         visited.add(name)
-        for dependency, required in macho_dependencies(ipa.read(name), name):
+        for dependency, required in macho_dependencies(read(name), name):
             if not dependency.startswith('@rpath/'):
                 continue
-            target = str(frameworks / dependency.removeprefix('@rpath/'))
-            if target in files:
+            target = locate(dependency.removeprefix('@rpath/'))
+            if target is not None:
                 pending.append(target)
             elif required:
                 missing.add((name, dependency))
@@ -100,7 +100,36 @@ def verify_ios_dependencies(ipa, mpv):
         raise SystemExit('Unresolved iOS playback runtime dependencies:\n' + details)
 
 
-def verify_ipa(path):
+def verify_ios_dependencies(ipa, mpv):
+    frameworks = PurePosixPath(mpv).parent.parent
+    files = {entry.filename for entry in ipa.infolist() if entry.file_size}
+
+    def locate(dependency):
+        target = str(frameworks / dependency)
+        return target if target in files else None
+
+    _verify_ios_link_graph(mpv, ipa.read, locate)
+
+
+def verify_ios_runtime(path, *, require_expanded=False):
+    """Check build-apple.sh's arm64 device frameworks before staging their pods."""
+    files = {}
+    for framework in path.glob('*.xcframework/ios-arm64/*.framework'):
+        binary = framework / framework.stem
+        if not binary.is_file() or not binary.stat().st_size:
+            continue
+        name = f'{framework.name}/{binary.name}'
+        if name in files:
+            raise SystemExit(f'{path}: duplicate iOS device framework {name}')
+        files[name] = binary
+    mpv = files.get('Mpv.framework/Mpv')
+    if mpv is None:
+        raise SystemExit(f'{path}: missing arm64 Mpv.xcframework executable')
+    _verify_ios_link_graph(mpv, Path.read_bytes, files.get)
+    verify(mpv.read_bytes(), mpv, require_expanded=require_expanded)
+
+
+def verify_ipa(path, *, require_expanded=False):
     with zipfile.ZipFile(path) as ipa:
         mpv = []
         for name in ipa.namelist():
@@ -110,8 +139,8 @@ def verify_ipa(path):
                 mpv.append(name)
         if len(mpv) != 1:
             raise SystemExit(f'{path}: expected one embedded Mpv.framework executable, found {mpv}')
-        verify(ipa.read(mpv[0]), mpv[0])
         verify_ios_dependencies(ipa, mpv[0])
+        verify(ipa.read(mpv[0]), mpv[0], require_expanded=require_expanded)
 
 
 def main():
@@ -122,6 +151,7 @@ def main():
     apk.add_argument('path', type=Path)
     apk.add_argument('abis', nargs='+', choices=('armeabi-v7a', 'arm64-v8a', 'x86_64'))
     commands.add_parser('ipa').add_argument('path', type=Path)
+    commands.add_parser('ios-runtime').add_argument('path', type=Path)
     jar = commands.add_parser('replace-jar')
     jar.add_argument('stock', type=Path)
     jar.add_argument('library', type=Path)
@@ -130,11 +160,13 @@ def main():
     args = cli.parse_args()
     match args.command:
         case 'library':
-            verify(args.path.read_bytes(), args.path)
+            verify(args.path.read_bytes(), args.path, require_expanded=True)
         case 'apk':
             verify_apk(args.path, args.abis)
         case 'ipa':
-            verify_ipa(args.path)
+            verify_ipa(args.path, require_expanded=True)
+        case 'ios-runtime':
+            verify_ios_runtime(args.path, require_expanded=True)
         case 'replace-jar':
             replace_jar(args.stock, args.library, args.abi, args.output)
 

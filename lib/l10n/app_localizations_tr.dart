@@ -19,6 +19,12 @@ class AppLocalizationsTr extends AppLocalizations {
   String get audioSpeed => 'Oynatma Hızı';
 
   @override
+  String get audioPreGain => 'Genel giriş kazancı';
+
+  @override
+  String get audioFloatProcessing => '32 bit kayan noktalı işleme';
+
+  @override
   String get audioReverb => 'Yankı';
 
   @override
@@ -110,6 +116,397 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get viperGroup => 'ViPER Efektleri';
+
+  @override
+  String get viperCorrectionGroup => 'ViPER Düzeltme';
+
+  @override
+  String get viperDdc => 'ViPER-DDC';
+
+  @override
+  String get viperImportDdc => 'VDC profilini içe aktar';
+
+  @override
+  String get viperImportEq => 'EQ profilini içe aktar';
+
+  @override
+  String get viperProfileImportFailed =>
+      'Geçersiz veya desteklenmeyen ses profili.';
+
+  @override
+  String get viperParametricEq => 'Parametrik ekolayzır';
+
+  @override
+  String get viperPeakFilter => 'Tepe filtresi';
+
+  @override
+  String get viperLowShelf => 'Alçak raf';
+
+  @override
+  String get viperHighShelf => 'Yüksek raf';
+
+  @override
+  String get viperLeft => 'Sol';
+
+  @override
+  String get viperRight => 'Sağ';
+
+  @override
+  String get viperPreamp => 'Ön kazanç';
+
+  @override
+  String get viperAddBand => 'Bant ekle';
+
+  @override
+  String get viperSpectralShaper => 'Spektral şekillendirici';
+
+  @override
+  String get viperSensitivity => 'Hassasiyet';
+
+  @override
+  String get viperFocus => 'Odak';
+
+  @override
+  String get viperNarrow => 'Dar';
+
+  @override
+  String get viperBalanced => 'Dengeli';
+
+  @override
+  String get viperBroad => 'Geniş';
+
+  @override
+  String get viperCatchTones => 'Sürekli tonları azalt';
+
+  @override
+  String get viperListenCut => 'Çıkarılan sinyali dinle';
+
+  @override
+  String get viperAboveThreshold => 'Eşiğin üstünde';
+
+  @override
+  String get viperAgc => 'Otomatik kazanç (AGC)';
+
+  @override
+  String get viperAggressive => 'Agresif';
+
+  @override
+  String get viperAsymmetric => 'Asimetrik';
+
+  @override
+  String get viperAttack => 'Atak';
+
+  @override
+  String get viperBalance => 'Kanal dengesi';
+
+  @override
+  String get viperBand => 'Bant';
+
+  @override
+  String get viperBandPass => 'Bant geçiren';
+
+  @override
+  String get viperBassExciter => 'Bas uyarıcı';
+
+  @override
+  String get viperBelowThreshold => 'Eşiğin altında';
+
+  @override
+  String get viperBias => 'Öngerilim';
+
+  @override
+  String get viperBitDepth => 'Bit derinliği';
+
+  @override
+  String get viperCeiling => 'Tavan';
+
+  @override
+  String get viperChannels => 'Kanallar';
+
+  @override
+  String get viperCharacter => 'Karakter';
+
+  @override
+  String get viperClicks => 'Klikler';
+
+  @override
+  String get viperClipShape => 'Kırpma eğrisi';
+
+  @override
+  String get viperCrackle => 'Çıtırtı';
+
+  @override
+  String get viperCrackleSize => 'Çıtırtı şiddeti';
+
+  @override
+  String get viperCrossover => 'Kesim noktası';
+
+  @override
+  String get viperCrusher => 'Bitcrusher';
+
+  @override
+  String get viperCubic => 'Kübik';
+
+  @override
+  String get viperCutoff => 'Kesim frekansı';
+
+  @override
+  String get viperDefault => 'Varsayılan';
+
+  @override
+  String get viperDelayTime => 'Gecikme süresi';
+
+  @override
+  String get viperDistortion => 'Distorsiyon';
+
+  @override
+  String get viperDynamicEq => 'Dinamik EQ';
+
+  @override
+  String get viperDynamicsGroup => 'ViPER Dinamikleri';
+
+  @override
+  String get viperEcho => 'Yankı ve gecikme';
+
+  @override
+  String get viperExciter => 'Harmonik uyarıcı';
+
+  @override
+  String get viperFast => 'Hızlı';
+
+  @override
+  String get viperFeedback => 'Geri besleme';
+
+  @override
+  String get viperFet => 'FET kompresör';
+
+  @override
+  String get viperFilter => 'Filtre';
+
+  @override
+  String get viperFineVolume => 'İnce ses ayarı';
+
+  @override
+  String get viperFlutter => 'Hızlı salınım';
+
+  @override
+  String get viperFold => 'Dalga katlama';
+
+  @override
+  String get viperFollow => 'Sinyale bağlı gürültü';
+
+  @override
+  String get viperFuzz => 'Fuzz';
+
+  @override
+  String get viperHard => 'Sert kırpma';
+
+  @override
+  String get viperHeadBump => 'Bant kafa bas artışı';
+
+  @override
+  String get viperHighPass => 'Yüksek geçiren';
+
+  @override
+  String get viperHiss => 'Tıslama';
+
+  @override
+  String get viperImaging => 'Çok bantlı stereo görüntü';
+
+  @override
+  String get viperImpact => 'Geçici sinyal şekillendirici';
+
+  @override
+  String get viperInput => 'Giriş seviyesi';
+
+  @override
+  String get viperIntersample => 'Örnekler arası tepe tahmini';
+
+  @override
+  String get viperLimiter => 'Sınırlayıcı ve çıkış kazancı';
+
+  @override
+  String get viperListeningLevel => 'Dinleme seviyesi';
+
+  @override
+  String get viperLoudness => 'Gürlük telafisi';
+
+  @override
+  String get viperLowEnd => 'Alt frekans şekillendirme';
+
+  @override
+  String get viperLowPass => 'Alçak geçiren';
+
+  @override
+  String get viperLufs => 'Gürlük normalizasyonu (LUFS)';
+
+  @override
+  String get viperMakeup => 'Telafi kazancı';
+
+  @override
+  String get viperMaxBoost => 'En yüksek artış';
+
+  @override
+  String get viperMaxCut => 'En yüksek azaltma';
+
+  @override
+  String get viperMaximizer => 'Maksimizör';
+
+  @override
+  String get viperMidOnly => 'Yalnız orta';
+
+  @override
+  String get viperMix => 'Karışım';
+
+  @override
+  String get viperMono => 'Mono';
+
+  @override
+  String get viperMonoBelow => 'Bu frekansın altında mono';
+
+  @override
+  String get viperMultiband => 'Çok bantlı distorsiyon';
+
+  @override
+  String get viperOff => 'Kapalı';
+
+  @override
+  String get viperOutputGroup => 'ViPER Çıkışı';
+
+  @override
+  String get viperOversampling => 'Aşırı örnekleme';
+
+  @override
+  String get viperPeak => 'Tepe sınırı';
+
+  @override
+  String get viperPeakGuard => 'Tepe koruması';
+
+  @override
+  String get viperPingPong => 'Ping pong';
+
+  @override
+  String get viperPops => 'Patlama sesleri';
+
+  @override
+  String get viperPostGain => 'Son kazanç';
+
+  @override
+  String get viperPrickle => 'Yüzey tıkırtısı';
+
+  @override
+  String get viperPunchy => 'Vurgulu';
+
+  @override
+  String get viperRange => 'Kazanç aralığı';
+
+  @override
+  String get viperRatio => 'Oran';
+
+  @override
+  String get viperRectify => 'Doğrultma';
+
+  @override
+  String get viperReferenceLevel => 'Referans seviyesi';
+
+  @override
+  String get viperReferenceOffset => 'Referans ofseti';
+
+  @override
+  String get viperRelease => 'Bırakma';
+
+  @override
+  String get viperResonance => 'Rezonans';
+
+  @override
+  String get viperResponse => 'Tepki hızı';
+
+  @override
+  String get viperRumble => 'Uğultu';
+
+  @override
+  String get viperSampleRate => 'Örnekleme hızı';
+
+  @override
+  String get viperSaturation => 'Doygunluk';
+
+  @override
+  String get viperSideOnly => 'Yalnız yan';
+
+  @override
+  String get viperSizzle => 'Cızırtı';
+
+  @override
+  String get viperSlope => 'Eğim';
+
+  @override
+  String get viperSlow => 'Yavaş';
+
+  @override
+  String get viperSmooth => 'Yumuşak';
+
+  @override
+  String get viperSoftClip => 'Yumuşak kırpma';
+
+  @override
+  String get viperSpatialGroup => 'ViPER Uzamsal Efektleri';
+
+  @override
+  String get viperStereo => 'Stereo';
+
+  @override
+  String get viperStereoLink => 'Stereo bağlantısı';
+
+  @override
+  String get viperSubHarmonic => 'Alt harmonik üreteci';
+
+  @override
+  String get viperSubsonic => 'Subsonik filtre';
+
+  @override
+  String get viperSurface => 'Yüzey gürültüsü';
+
+  @override
+  String get viperSustain => 'Sürdürme';
+
+  @override
+  String get viperSwap => 'Sol ve sağı değiştir';
+
+  @override
+  String get viperTape => 'Bant simülatörü';
+
+  @override
+  String get viperTarget => 'Hedef seviye';
+
+  @override
+  String get viperThreshold => 'Eşik';
+
+  @override
+  String get viperTone => 'Ton';
+
+  @override
+  String get viperToneGroup => 'ViPER Tonu';
+
+  @override
+  String get viperTransient => 'Geçici sinyal vurgusu';
+
+  @override
+  String get viperTransparent => 'Şeffaf';
+
+  @override
+  String get viperTrim => 'Çıkış ince ayarı';
+
+  @override
+  String get viperVinyl => 'Plak simülatörü';
+
+  @override
+  String get viperWarm => 'Sıcak';
+
+  @override
+  String get viperWear => 'Plak aşınması';
+
+  @override
+  String get viperWow => 'Yavaş salınım';
 
   @override
   String get viperReverb => 'ViPER Yankısı';

@@ -19,6 +19,10 @@ upstream=https://github.com/media-kit/libmpv-android-audio-build
 git clone --depth 1 --branch v1.1.8 "$upstream.git" "$out/upstream"
 test "$(git -C "$out/upstream" rev-parse HEAD)" = 87744be8b337c50ed54961249b7a97c5e8cc37c9
 recipe="$out/upstream/buildscripts"
+# The upstream allowlist lacks the input gain filter used before EQ and DSP.
+ffmpeg_recipe="$recipe/scripts/ffmpeg.sh"
+sed -i 's/--enable-filter=equalizer /--enable-filter=equalizer,volume /' "$ffmpeg_recipe"
+test "$(grep -Fc -- '--enable-filter=equalizer,volume ' "$ffmpeg_recipe")" = 1
 mkdir -p "$recipe/sdk"
 ln -s "$sdk" "$recipe/sdk/android-sdk-linux"
 (
