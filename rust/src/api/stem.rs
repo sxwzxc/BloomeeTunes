@@ -17,6 +17,7 @@ pub enum NativeStemPhase {
     Preparing,
     Separating,
     Encoding,
+    BenchmarkSample,
     Finished,
     Error,
 }
@@ -25,6 +26,7 @@ pub enum NativeStemPhase {
 pub enum NativeStemFault {
     Source,
     Model,
+    Backend,
     Decode,
     Inference,
     Encoding,
@@ -117,7 +119,7 @@ pub fn fingerprint_stem_source(
     spawn(
         job_id,
         sink,
-        move |work, progress| match stems::fingerprint(
+        move |work, progress, _| match stems::fingerprint(
             work,
             Path::new(&input_path),
             |done, total| {
@@ -138,42 +140,94 @@ pub fn separate_stem_audio(
     workspace: String,
     sink: StreamSink<NativeStemEvent>,
 ) {
-    spawn(job_id, sink, move |work, progress| {
+    spawn(job_id, sink, move |work, progress, _| {
         match stems::run(
             work,
             Path::new(&input_path),
             Path::new(&model_path),
             Path::new(&workspace),
-            |phase, done, total| {
-                progress(
-                    match phase {
-                        Stage::Separating => NativeStemPhase::Separating,
-                        Stage::Encoding => NativeStemPhase::Encoding,
-                    },
-                    done,
-                    total,
-                )
-            },
+            |phase, done, total| progress(phase.into(), done, total),
         ) {
             Ok(output) => NativeStemEvent::complete(Some(output), None),
-            Err(failure) => NativeStemEvent::error(
-                match failure.kind {
-                    Fault::Model => NativeStemFault::Model,
-                    Fault::Decode => NativeStemFault::Decode,
-                    Fault::Inference => NativeStemFault::Inference,
-                    Fault::Encoding => NativeStemFault::Encoding,
-                    Fault::Storage => NativeStemFault::Storage,
-                },
-                format!("{:#}", failure.error),
-            ),
+            Err(failure) => failure.into(),
         }
     });
+}
+
+#[frb]
+pub fn benchmark_stem_audio(
+    job_id: String,
+    input_path: String,
+    model_path: String,
+    workspace: String,
+    backend: String,
+    threads: u32,
+    passes: u32,
+    sink: StreamSink<NativeStemEvent>,
+) {
+    spawn(job_id, sink, move |work, progress, sink| {
+        let options = match stems::BenchmarkOptions::new(&backend, threads, passes) {
+            Ok(options) => options,
+            Err(error) => {
+                return NativeStemEvent::error(NativeStemFault::Backend, error.to_string())
+            }
+        };
+        match stems::run_benchmark(
+            work,
+            Path::new(&input_path),
+            Path::new(&model_path),
+            Path::new(&workspace),
+            options,
+            |phase, done, total| progress(phase.into(), done, total),
+            |sample| {
+                serde_json::to_string(&sample).is_ok_and(|json| {
+                    sink.add(NativeStemEvent {
+                        detail: Some(json),
+                        ..NativeStemEvent::progress(NativeStemPhase::BenchmarkSample, 0, None)
+                    })
+                    .is_ok()
+                })
+            },
+        ) {
+            Ok(()) => NativeStemEvent::complete(None, None),
+            Err(failure) => failure.into(),
+        }
+    });
+}
+
+impl From<Stage> for NativeStemPhase {
+    fn from(stage: Stage) -> Self {
+        match stage {
+            Stage::Separating => Self::Separating,
+            Stage::Encoding => Self::Encoding,
+        }
+    }
+}
+
+impl From<stems::Failure> for NativeStemEvent {
+    fn from(failure: stems::Failure) -> Self {
+        Self::error(
+            match failure.kind {
+                Fault::Model => NativeStemFault::Model,
+                Fault::Backend => NativeStemFault::Backend,
+                Fault::Decode => NativeStemFault::Decode,
+                Fault::Inference => NativeStemFault::Inference,
+                Fault::Encoding => NativeStemFault::Encoding,
+                Fault::Storage => NativeStemFault::Storage,
+            },
+            format!("{:#}", failure.error),
+        )
+    }
 }
 
 fn spawn(
     job_id: String,
     sink: StreamSink<NativeStemEvent>,
-    process: impl FnOnce(&Work, &mut dyn FnMut(NativeStemPhase, u64, Option<u64>)) -> NativeStemEvent
+    process: impl FnOnce(
+            &Work,
+            &mut dyn FnMut(NativeStemPhase, u64, Option<u64>),
+            &StreamSink<NativeStemEvent>,
+        ) -> NativeStemEvent
         + Send
         + 'static,
 ) {
@@ -193,20 +247,24 @@ fn spawn(
         .name("bloomee-stem-worker".into())
         .spawn(move || {
             let mut last: Option<(NativeStemPhase, Instant)> = None;
-            let terminal = process(&work, &mut |phase, done, total| {
-                if last.is_none_or(|(before, at)| {
-                    before != phase || at.elapsed() >= Duration::from_millis(150)
-                }) || total == Some(done)
-                {
-                    last = Some((phase, Instant::now()));
-                    if sink
-                        .add(NativeStemEvent::progress(phase, done, total))
-                        .is_err()
+            let terminal = process(
+                &work,
+                &mut |phase, done, total| {
+                    if last.is_none_or(|(before, at)| {
+                        before != phase || at.elapsed() >= Duration::from_millis(150)
+                    }) || total == Some(done)
                     {
-                        work.abort();
+                        last = Some((phase, Instant::now()));
+                        if sink
+                            .add(NativeStemEvent::progress(phase, done, total))
+                            .is_err()
+                        {
+                            work.abort();
+                        }
                     }
-                }
-            });
+                },
+                &sink,
+            );
             let terminal = if work.cancelled() {
                 NativeStemEvent::error(NativeStemFault::Cancelled, "Separation cancelled".into())
             } else {

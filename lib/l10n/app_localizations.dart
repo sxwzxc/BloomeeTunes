@@ -6488,6 +6488,162 @@ abstract class AppLocalizations {
   /// **'Separation queue'**
   String get stemQueueTitle;
 
+  /// No description provided for @stemBenchmarkTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Separation benchmark'**
+  String get stemBenchmarkTitle;
+
+  /// No description provided for @stemBenchmarkChooseTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a song from a playlist'**
+  String get stemBenchmarkChooseTrack;
+
+  /// No description provided for @stemBenchmarkModes.
+  ///
+  /// In en, this message translates to:
+  /// **'Processing modes'**
+  String get stemBenchmarkModes;
+
+  /// No description provided for @stemBenchmarkPasses.
+  ///
+  /// In en, this message translates to:
+  /// **'Runs per mode'**
+  String get stemBenchmarkPasses;
+
+  /// No description provided for @stemBenchmarkStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start benchmark'**
+  String get stemBenchmarkStart;
+
+  /// No description provided for @stemBenchmarkNoTracks.
+  ///
+  /// In en, this message translates to:
+  /// **'No supported local songs in this playlist.'**
+  String get stemBenchmarkNoTracks;
+
+  /// No description provided for @stemBenchmarkBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'The separation queue is busy. Try again when it is idle.'**
+  String get stemBenchmarkBusy;
+
+  /// No description provided for @stemBenchmarkUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The benchmark is unavailable for this selection.'**
+  String get stemBenchmarkUnavailable;
+
+  /// No description provided for @stemBenchmarkBackendError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not initialize the selected inference backend.'**
+  String get stemBenchmarkBackendError;
+
+  /// No description provided for @stemBenchmarkCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Benchmark completed'**
+  String get stemBenchmarkCompleted;
+
+  /// No description provided for @stemBenchmarkPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Some tests did not complete'**
+  String get stemBenchmarkPartial;
+
+  /// No description provided for @stemBenchmarkReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Benchmark report'**
+  String get stemBenchmarkReport;
+
+  /// No description provided for @stemBenchmarkSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save JSON'**
+  String get stemBenchmarkSave;
+
+  /// No description provided for @stemBenchmarkShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share JSON'**
+  String get stemBenchmarkShare;
+
+  /// No description provided for @stemBenchmarkCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy JSON'**
+  String get stemBenchmarkCopy;
+
+  /// No description provided for @stemBenchmarkSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Report saved.'**
+  String get stemBenchmarkSaved;
+
+  /// No description provided for @stemBenchmarkCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Report copied.'**
+  String get stemBenchmarkCopied;
+
+  /// No description provided for @stemBenchmarkExportError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not export the benchmark report.'**
+  String get stemBenchmarkExportError;
+
+  /// No description provided for @stemBenchmarkCpuOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only CPU execution observed in the first window'**
+  String get stemBenchmarkCpuOnly;
+
+  /// No description provided for @stemBenchmarkPlacementUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'No execution trace for the first window'**
+  String get stemBenchmarkPlacementUnknown;
+
+  /// No description provided for @stemBenchmarkCoreMlAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Core ML (automatic)'**
+  String get stemBenchmarkCoreMlAuto;
+
+  /// No description provided for @stemBenchmarkNewSession.
+  ///
+  /// In en, this message translates to:
+  /// **'New session'**
+  String get stemBenchmarkNewSession;
+
+  /// No description provided for @stemBenchmarkReusedSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Reused session'**
+  String get stemBenchmarkReusedSession;
+
+  /// No description provided for @stemBenchmarkThreads.
+  ///
+  /// In en, this message translates to:
+  /// **'{backend} ({count, plural, =1{1 thread} other{{count} threads}})'**
+  String stemBenchmarkThreads(String backend, int count);
+
+  /// No description provided for @stemBenchmarkPass.
+  ///
+  /// In en, this message translates to:
+  /// **'Run {current}/{total}'**
+  String stemBenchmarkPass(int current, int total);
+
+  /// No description provided for @stemBenchmarkTiming.
+  ///
+  /// In en, this message translates to:
+  /// **'{session}: {seconds} s · RTF {factor}'**
+  String stemBenchmarkTiming(String session, String seconds, String factor);
+
   /// No description provided for @stemQueueWaiting.
   ///
   /// In en, this message translates to:

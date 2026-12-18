@@ -44,6 +44,7 @@ import UIKit
     if notification.name == UIScene.didActivateNotification {
       updateStemScreenWake()
     } else {
+      stemProcessing.interruptForegroundBenchmark()
       UIApplication.shared.isIdleTimerDisabled = false
     }
   }

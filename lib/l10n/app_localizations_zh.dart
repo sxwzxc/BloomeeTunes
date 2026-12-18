@@ -3373,6 +3373,90 @@ class AppLocalizationsZh extends AppLocalizations {
   String get stemQueueTitle => '分离队列';
 
   @override
+  String get stemBenchmarkTitle => '人声分离测速';
+
+  @override
+  String get stemBenchmarkChooseTrack => '从歌单选择歌曲';
+
+  @override
+  String get stemBenchmarkModes => '处理模式';
+
+  @override
+  String get stemBenchmarkPasses => '每种模式运行次数';
+
+  @override
+  String get stemBenchmarkStart => '开始测速';
+
+  @override
+  String get stemBenchmarkNoTracks => '此歌单没有支持分离的本地歌曲。';
+
+  @override
+  String get stemBenchmarkBusy => '分离队列还有任务，请等队列空闲后再测速。';
+
+  @override
+  String get stemBenchmarkUnavailable => '当前选择无法进行测速。';
+
+  @override
+  String get stemBenchmarkBackendError => '无法初始化所选推理后端。';
+
+  @override
+  String get stemBenchmarkCompleted => '测速完成';
+
+  @override
+  String get stemBenchmarkPartial => '部分测试未完成';
+
+  @override
+  String get stemBenchmarkReport => '测速报告';
+
+  @override
+  String get stemBenchmarkSave => '保存 JSON';
+
+  @override
+  String get stemBenchmarkShare => '分享 JSON';
+
+  @override
+  String get stemBenchmarkCopy => '复制 JSON';
+
+  @override
+  String get stemBenchmarkSaved => '报告已保存。';
+
+  @override
+  String get stemBenchmarkCopied => '报告已复制。';
+
+  @override
+  String get stemBenchmarkExportError => '无法导出测速报告。';
+
+  @override
+  String get stemBenchmarkCpuOnly => '首个推理窗口仅记录到 CPU 执行';
+
+  @override
+  String get stemBenchmarkPlacementUnknown => '首个推理窗口无执行记录';
+
+  @override
+  String get stemBenchmarkCoreMlAuto => 'Core ML（自动）';
+
+  @override
+  String get stemBenchmarkNewSession => '新建会话';
+
+  @override
+  String get stemBenchmarkReusedSession => '复用会话';
+
+  @override
+  String stemBenchmarkThreads(String backend, int count) {
+    return '$backend（$count 线程）';
+  }
+
+  @override
+  String stemBenchmarkPass(int current, int total) {
+    return '第 $current/$total 次';
+  }
+
+  @override
+  String stemBenchmarkTiming(String session, String seconds, String factor) {
+    return '$session：$seconds 秒 · RTF $factor';
+  }
+
+  @override
   String get stemQueueWaiting => '待分离';
 
   @override

@@ -33,6 +33,43 @@ removes only that song's cached pair after confirmation, not the original or
 any copies already saved elsewhere. Export holds a cache read lease until
 the picker and file write finish.
 
+## Foreground benchmark
+
+Open **Settings > Player > Separation benchmark** and select a local song in
+a playlist or in Local. Select one or more modes and 1-3 passes per mode. CPU
+with two threads is the playback-friendly baseline; the other choices only
+apply to the test, including a single-threaded CPU baseline. Android offers
+XNNPACK and native Vulkan WebGPU; eligible Snapdragon ARM64 devices can also
+try QNN GPU or HTP. The iOS modes include Core ML with automatic, CPU + GPU,
+or CPU + ANE compute units. Close or wait for any ordinary separation jobs
+first. Moving the app to the background stops the benchmark, as does closing
+the test page.
+
+Each mode uses the full song, the shipped model, and a separate ONNX session.
+The first pass includes session creation, but does not guarantee cold OS file
+caches. Further passes reuse the session. The benchmark prepares and reads
+the same input for every mode, writes and verifies temporary FLAC pairs, and
+never publishes them to the playback cache. It does not pause or start the player.
+
+Save, share, or copy the JSON report. It records attempted modes in order,
+failures and partial results, device and runtime information that is available,
+power/thermal state and playback state around each mode, sampled process RSS,
+and individual timings in microseconds. RTF is native per-pass elapsed time
+divided by decoded song duration, so below 1 means faster than real time. The
+suite elapsed time also includes shared input/model access and cleanup. The
+first inference window captures which ORT providers ran kernels; ending and
+reading that trace is timed separately, but the first inference itself still
+includes recording overhead. Core ML's internal compute unit is not reported.
+No report contains the song title, input URI, file path, or device serial number.
+
+On Android the separator tries to set affinity on its worker (and the CPU
+threads created from it), not on the app's process as a whole. It ranks the
+CPU IDs Android currently allows using kernel capacity and maximum frequency
+where available. Single-threaded runs target the strongest available core;
+multi-threaded runs start at the top of that ranking. An unknown topology or
+a rejected affinity request leaves system scheduling in charge. The benchmark
+records the available, preferred and read-back masks.
+
 ## Model and signal path
 
 - The bundled `UVR-MDX-NET-Inst_HQ_4.onnx` is the original 59,074,342-byte
@@ -110,8 +147,12 @@ Separation finishing mid-song never changes the currently audible mode.
 
 ## Mobile runtimes and cloud acceptance
 
-- Android packages Microsoft `onnxruntime-android:1.24.3` (API 24+, arm64-v8a,
-  armeabi-v7a, x86_64). Rust opens its C library lazily. A manually requested
+- Android packages Microsoft `onnxruntime-android:1.30.0` (API 24+, arm64-v8a,
+  armeabi-v7a, x86_64). Rust opens its C library lazily. The separate Qualcomm
+  QNN EP `2.9.0` and QAIRT `2.53.0` libraries are packaged for ARM64, but loaded
+  only for a requested QNN benchmark. Other modes continue to use the same
+  Microsoft runtime, and unsupported QNN operators may be assigned to CPU.
+  A manually requested
   job can use a media-processing foreground service on API 35+ and the
   local-file-processing `dataSync` type on older Android. The notification
   and OS timeout can interrupt native work. No playback service is used to
@@ -124,8 +165,9 @@ Separation finishing mid-song never changes the currently audible mode.
 - Lookahead itself is foreground-only. Battery, thermal, memory and disk
   admission/monitoring are conservative. Device-specific memory and runtime
   are not inferred from host testing.
-- Cloud workflows check the actual ONNX bytes in the APK/IPA and the Android
-  CPU library for each included ABI. Device acceptance should also cover
+- Cloud workflows check the actual ONNX bytes in the APK/IPA, the Android
+  ORT library for each included ABI, and the ARM64 QNN runtime, signed DSP
+  skeletons and redistribution notices. Device acceptance should also cover
   Android MediaStore/SAF permission loss, iOS managed imports and linked
   folders (including changing tracks, cancelling, and cloud placeholders),
   flight mode,

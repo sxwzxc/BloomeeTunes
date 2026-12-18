@@ -36,12 +36,13 @@ flacenc = { version = "0.5.1", default-features = false }
 fs2 = "0.4.3"
 
 [target.'cfg(not(target_os = "ios"))'.dependencies]
-ort = { version = "=2.0.0-rc.12", default-features = false, features = ["std", "load-dynamic", "api-24"] }
+ort = { version = "=2.0.0-rc.12", default-features = false, features = ["std", "load-dynamic", "api-23"] }
 
 [target.'cfg(target_os = "ios")'.dependencies]
-ort = { version = "=2.0.0-rc.12", default-features = false, features = ["std", "alternative-backend", "api-24"] }
+ort = { version = "=2.0.0-rc.12", default-features = false, features = ["std", "alternative-backend", "api-23", "coreml"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
+ash = { version = "0.38.0", default-features = false, features = ["loaded", "std"] }
 jni = "0.21.1"
 libc = "0.2"
 

@@ -9,6 +9,7 @@ import 'package:Bloomee/screens/screen/home_views/setting_views/setting_slider_t
 import 'package:Bloomee/screens/screen/player_views/equalizer_view.dart';
 import 'package:Bloomee/screens/screen/player_views/music_haptics_view.dart';
 import 'package:Bloomee/screens/screen/player_views/playback_audio_view.dart';
+import 'package:Bloomee/screens/screen/player_views/stem_benchmark_view.dart';
 import 'package:Bloomee/screens/screen/player_views/stem_queue_view.dart';
 import 'package:Bloomee/services/player/music_haptics.dart';
 import 'package:flutter/material.dart';
@@ -148,6 +149,25 @@ class PlayerSettings extends StatelessWidget {
                     onTap: () => openStemQueue(context,
                         context.read<BloomeePlayerCubit>().bloomeePlayer),
                   ),
+                  if (service.supportsBenchmark) ...[
+                    const SettingDivider(),
+                    SettingNavTile(
+                      icon: Icons.speed_rounded,
+                      title: l10n.stemBenchmarkTitle,
+                      subtitle: l10n.stemBenchmarkReport,
+                      onTap: () {
+                        final player =
+                            context.read<BloomeePlayerCubit>().bloomeePlayer;
+                        Navigator.push(
+                            context,
+                            MaterialPageRoute<void>(
+                                builder: (_) => StemBenchmarkView(
+                                    service: service,
+                                    isPlaying: () =>
+                                        player.playbackState.value.playing)));
+                      },
+                    ),
+                  ],
                   const SettingDivider(),
                   StreamBuilder<bool>(
                     stream: service.lookahead,

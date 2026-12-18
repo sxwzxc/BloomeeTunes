@@ -41,7 +41,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.12.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 982020479;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 404027056;
 
 // Section: executor
 
@@ -2279,6 +2279,60 @@ fn wire__crate__api__matching__artist_similarity_impl(
                 ))?;
                 Ok(output_ok)
             })())
+        },
+    )
+}
+fn wire__crate__api__stem__benchmark_stem_audio_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "benchmark_stem_audio",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_job_id = <String>::sse_decode(&mut deserializer);
+            let api_input_path = <String>::sse_decode(&mut deserializer);
+            let api_model_path = <String>::sse_decode(&mut deserializer);
+            let api_workspace = <String>::sse_decode(&mut deserializer);
+            let api_backend = <String>::sse_decode(&mut deserializer);
+            let api_threads = <u32>::sse_decode(&mut deserializer);
+            let api_passes = <u32>::sse_decode(&mut deserializer);
+            let api_sink = <StreamSink<
+                crate::api::stem::NativeStemEvent,
+                flutter_rust_bridge::for_generated::SseCodec,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Result::<_, ()>::Ok({
+                        crate::api::stem::benchmark_stem_audio(
+                            api_job_id,
+                            api_input_path,
+                            api_model_path,
+                            api_workspace,
+                            api_backend,
+                            api_threads,
+                            api_passes,
+                            api_sink,
+                        );
+                    })?;
+                    Ok(output_ok)
+                })())
+            }
         },
     )
 }
@@ -6585,12 +6639,13 @@ impl SseDecode for crate::api::stem::NativeStemFault {
         return match inner {
             0 => crate::api::stem::NativeStemFault::Source,
             1 => crate::api::stem::NativeStemFault::Model,
-            2 => crate::api::stem::NativeStemFault::Decode,
-            3 => crate::api::stem::NativeStemFault::Inference,
-            4 => crate::api::stem::NativeStemFault::Encoding,
-            5 => crate::api::stem::NativeStemFault::Storage,
-            6 => crate::api::stem::NativeStemFault::Cancelled,
-            7 => crate::api::stem::NativeStemFault::Busy,
+            2 => crate::api::stem::NativeStemFault::Backend,
+            3 => crate::api::stem::NativeStemFault::Decode,
+            4 => crate::api::stem::NativeStemFault::Inference,
+            5 => crate::api::stem::NativeStemFault::Encoding,
+            6 => crate::api::stem::NativeStemFault::Storage,
+            7 => crate::api::stem::NativeStemFault::Cancelled,
+            8 => crate::api::stem::NativeStemFault::Busy,
             _ => unreachable!("Invalid variant for NativeStemFault: {}", inner),
         };
     }
@@ -6618,8 +6673,9 @@ impl SseDecode for crate::api::stem::NativeStemPhase {
             0 => crate::api::stem::NativeStemPhase::Preparing,
             1 => crate::api::stem::NativeStemPhase::Separating,
             2 => crate::api::stem::NativeStemPhase::Encoding,
-            3 => crate::api::stem::NativeStemPhase::Finished,
-            4 => crate::api::stem::NativeStemPhase::Error,
+            3 => crate::api::stem::NativeStemPhase::BenchmarkSample,
+            4 => crate::api::stem::NativeStemPhase::Finished,
+            5 => crate::api::stem::NativeStemPhase::Error,
             _ => unreachable!("Invalid variant for NativeStemPhase: {}", inner),
         };
     }
@@ -7769,135 +7825,136 @@ fn pde_ffi_dispatcher_primary_impl(
             rust_vec_len,
             data_len,
         ),
-        43 => {
+        43 => wire__crate__api__stem__benchmark_stem_audio_impl(port, ptr, rust_vec_len, data_len),
+        44 => {
             wire__crate__api__bridge__cancel_download_task_impl(port, ptr, rust_vec_len, data_len)
         }
-        44 => wire__crate__api__stem__cancel_stem_job_impl(port, ptr, rust_vec_len, data_len),
-        45 => wire__crate__api__bridge__create_download_manager_impl(
+        45 => wire__crate__api__stem__cancel_stem_job_impl(port, ptr, rust_vec_len, data_len),
+        46 => wire__crate__api__bridge__create_download_manager_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        46 => {
+        47 => {
             wire__crate__api__bridge__create_plugin_manager_impl(port, ptr, rust_vec_len, data_len)
         }
-        50 => {
+        51 => {
             wire__crate__api__discord__discord_status_stream_impl(port, ptr, rust_vec_len, data_len)
         }
-        53 => {
+        54 => {
             wire__crate__api__bridge__enqueue_download_task_impl(port, ptr, rust_vec_len, data_len)
         }
-        54 => {
+        55 => {
             wire__crate__api__stem__fingerprint_stem_source_impl(port, ptr, rust_vec_len, data_len)
         }
-        55 => wire__crate__api__stem__finish_stem_job_impl(port, ptr, rust_vec_len, data_len),
-        56 => {
+        56 => wire__crate__api__stem__finish_stem_job_impl(port, ptr, rust_vec_len, data_len),
+        57 => {
             wire__crate__api__bridge__get_available_plugins_impl(port, ptr, rust_vec_len, data_len)
         }
-        57 => wire__crate__api__bridge__get_download_task_snapshots_impl(
+        58 => wire__crate__api__bridge__get_download_task_snapshots_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        58 => wire__crate__api__bridge__get_filename_url_impl(port, ptr, rust_vec_len, data_len),
-        60 => wire__crate__api__bridge__get_plugin_info_impl(port, ptr, rust_vec_len, data_len),
-        61 => wire__crate__api__bridge__get_plugins_dir_impl(port, ptr, rust_vec_len, data_len),
-        63 => {
+        59 => wire__crate__api__bridge__get_filename_url_impl(port, ptr, rust_vec_len, data_len),
+        61 => wire__crate__api__bridge__get_plugin_info_impl(port, ptr, rust_vec_len, data_len),
+        62 => wire__crate__api__bridge__get_plugins_dir_impl(port, ptr, rust_vec_len, data_len),
+        64 => {
             wire__crate__api__bridge__handle_plugin_request_impl(port, ptr, rust_vec_len, data_len)
         }
-        64 => wire__crate__api__bridge__init_app_impl(port, ptr, rust_vec_len, data_len),
-        65 => wire__crate__api__bridge__init_download_event_stream_impl(
+        65 => wire__crate__api__bridge__init_app_impl(port, ptr, rust_vec_len, data_len),
+        66 => wire__crate__api__bridge__init_download_event_stream_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        66 => wire__crate__api__bridge__init_plugin_event_stream_impl(
+        67 => wire__crate__api__bridge__init_plugin_event_stream_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        67 => {
+        68 => {
             wire__crate__api__bridge__inspect_packed_plugin_impl(port, ptr, rust_vec_len, data_len)
         }
-        68 => {
+        69 => {
             wire__crate__api__bridge__install_packed_plugin_impl(port, ptr, rust_vec_len, data_len)
         }
-        69 => wire__crate__api__bridge__is_plugin_loaded_impl(port, ptr, rust_vec_len, data_len),
-        71 => wire__crate__api__bridge__load_plugin_impl(port, ptr, rust_vec_len, data_len),
-        73 => wire__crate__api__bridge__pause_download_task_impl(port, ptr, rust_vec_len, data_len),
-        74 => {
+        70 => wire__crate__api__bridge__is_plugin_loaded_impl(port, ptr, rust_vec_len, data_len),
+        72 => wire__crate__api__bridge__load_plugin_impl(port, ptr, rust_vec_len, data_len),
+        74 => wire__crate__api__bridge__pause_download_task_impl(port, ptr, rust_vec_len, data_len),
+        75 => {
             wire__crate__api__bridge__plugin_storage_clear_impl(port, ptr, rust_vec_len, data_len)
         }
-        75 => wire__crate__api__bridge__plugin_storage_get_impl(port, ptr, rust_vec_len, data_len),
-        76 => {
+        76 => wire__crate__api__bridge__plugin_storage_get_impl(port, ptr, rust_vec_len, data_len),
+        77 => {
             wire__crate__api__bridge__plugin_storage_preload_impl(port, ptr, rust_vec_len, data_len)
         }
-        77 => wire__crate__api__bridge__plugin_storage_set_impl(port, ptr, rust_vec_len, data_len),
-        78 => wire__crate__api__plugin__types__plugin_type_description_impl(
+        78 => wire__crate__api__bridge__plugin_storage_set_impl(port, ptr, rust_vec_len, data_len),
+        79 => wire__crate__api__plugin__types__plugin_type_description_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        79 => wire__crate__api__plugin__types__plugin_type_from_string_impl(
+        80 => wire__crate__api__plugin__types__plugin_type_from_string_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        80 => wire__crate__api__plugin__types__plugin_type_type_string_impl(
+        81 => wire__crate__api__plugin__types__plugin_type_type_string_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        81 => wire__crate__api__audio_properties__read_audio_file_properties_impl(
+        82 => wire__crate__api__audio_properties__read_audio_file_properties_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        82 => wire__crate__api__local_music__read_audio_metadata_impl(
+        83 => wire__crate__api__local_music__read_audio_metadata_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        83 => wire__crate__api__local_music__read_embedded_lyrics_impl(
+        84 => wire__crate__api__local_music__read_embedded_lyrics_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        84 => wire__crate__api__bridge__refresh_available_plugins_impl(
+        85 => wire__crate__api__bridge__refresh_available_plugins_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        85 => wire__crate__api__stem__release_stem_session_impl(port, ptr, rust_vec_len, data_len),
-        87 => {
+        86 => wire__crate__api__stem__release_stem_session_impl(port, ptr, rust_vec_len, data_len),
+        88 => {
             wire__crate__api__bridge__restore_download_tasks_impl(port, ptr, rust_vec_len, data_len)
         }
-        88 => {
+        89 => {
             wire__crate__api__bridge__resume_download_task_impl(port, ptr, rust_vec_len, data_len)
         }
-        89 => {
+        90 => {
             wire__crate__api__local_music__scan_audio_files_impl(port, ptr, rust_vec_len, data_len)
         }
-        90 => wire__crate__api__bridge__scan_bex_files_impl(port, ptr, rust_vec_len, data_len),
-        92 => wire__crate__api__stem__separate_stem_audio_impl(port, ptr, rust_vec_len, data_len),
-        93 => wire__crate__api__bridge__shutdown_plugin_manager_impl(
+        91 => wire__crate__api__bridge__scan_bex_files_impl(port, ptr, rust_vec_len, data_len),
+        93 => wire__crate__api__stem__separate_stem_audio_impl(port, ptr, rust_vec_len, data_len),
+        94 => wire__crate__api__bridge__shutdown_plugin_manager_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        97 => wire__crate__api__bridge__unload_plugin_impl(port, ptr, rust_vec_len, data_len),
+        98 => wire__crate__api__bridge__unload_plugin_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -7961,20 +8018,20 @@ fn pde_ffi_dispatcher_sync_impl(
             data_len,
         ),
         42 => wire__crate__api__matching__artist_similarity_impl(ptr, rust_vec_len, data_len),
-        47 => wire__crate__api__discord__discord_reconnect_impl(ptr, rust_vec_len, data_len),
-        48 => wire__crate__api__discord__discord_set_activity_impl(ptr, rust_vec_len, data_len),
-        49 => wire__crate__api__discord__discord_start_impl(ptr, rust_vec_len, data_len),
-        51 => wire__crate__api__discord__discord_stop_impl(ptr, rust_vec_len, data_len),
-        52 => wire__crate__api__matching__duration_similarity_impl(ptr, rust_vec_len, data_len),
-        59 => wire__crate__api__bridge__get_loaded_plugins_impl(ptr, rust_vec_len, data_len),
-        62 => wire__crate__api__bridge__greet_impl(ptr, rust_vec_len, data_len),
-        70 => wire__crate__api__matching__is_strong_match_impl(ptr, rust_vec_len, data_len),
-        72 => wire__crate__api__matching__normalize_text_impl(ptr, rust_vec_len, data_len),
-        86 => wire__crate__api__stem__reserve_stem_job_impl(ptr, rust_vec_len, data_len),
-        91 => wire__crate__api__matching__score_tracks_impl(ptr, rust_vec_len, data_len),
-        94 => wire__crate__api__matching__simplify_title_impl(ptr, rust_vec_len, data_len),
-        95 => wire__crate__api__stem__stem_job_cancelled_impl(ptr, rust_vec_len, data_len),
-        96 => wire__crate__api__matching__text_similarity_impl(ptr, rust_vec_len, data_len),
+        48 => wire__crate__api__discord__discord_reconnect_impl(ptr, rust_vec_len, data_len),
+        49 => wire__crate__api__discord__discord_set_activity_impl(ptr, rust_vec_len, data_len),
+        50 => wire__crate__api__discord__discord_start_impl(ptr, rust_vec_len, data_len),
+        52 => wire__crate__api__discord__discord_stop_impl(ptr, rust_vec_len, data_len),
+        53 => wire__crate__api__matching__duration_similarity_impl(ptr, rust_vec_len, data_len),
+        60 => wire__crate__api__bridge__get_loaded_plugins_impl(ptr, rust_vec_len, data_len),
+        63 => wire__crate__api__bridge__greet_impl(ptr, rust_vec_len, data_len),
+        71 => wire__crate__api__matching__is_strong_match_impl(ptr, rust_vec_len, data_len),
+        73 => wire__crate__api__matching__normalize_text_impl(ptr, rust_vec_len, data_len),
+        87 => wire__crate__api__stem__reserve_stem_job_impl(ptr, rust_vec_len, data_len),
+        92 => wire__crate__api__matching__score_tracks_impl(ptr, rust_vec_len, data_len),
+        95 => wire__crate__api__matching__simplify_title_impl(ptr, rust_vec_len, data_len),
+        96 => wire__crate__api__stem__stem_job_cancelled_impl(ptr, rust_vec_len, data_len),
+        97 => wire__crate__api__matching__text_similarity_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -9269,12 +9326,13 @@ impl flutter_rust_bridge::IntoDart for crate::api::stem::NativeStemFault {
         match self {
             Self::Source => 0.into_dart(),
             Self::Model => 1.into_dart(),
-            Self::Decode => 2.into_dart(),
-            Self::Inference => 3.into_dart(),
-            Self::Encoding => 4.into_dart(),
-            Self::Storage => 5.into_dart(),
-            Self::Cancelled => 6.into_dart(),
-            Self::Busy => 7.into_dart(),
+            Self::Backend => 2.into_dart(),
+            Self::Decode => 3.into_dart(),
+            Self::Inference => 4.into_dart(),
+            Self::Encoding => 5.into_dart(),
+            Self::Storage => 6.into_dart(),
+            Self::Cancelled => 7.into_dart(),
+            Self::Busy => 8.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -9319,8 +9377,9 @@ impl flutter_rust_bridge::IntoDart for crate::api::stem::NativeStemPhase {
             Self::Preparing => 0.into_dart(),
             Self::Separating => 1.into_dart(),
             Self::Encoding => 2.into_dart(),
-            Self::Finished => 3.into_dart(),
-            Self::Error => 4.into_dart(),
+            Self::BenchmarkSample => 3.into_dart(),
+            Self::Finished => 4.into_dart(),
+            Self::Error => 5.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -11209,12 +11268,13 @@ impl SseEncode for crate::api::stem::NativeStemFault {
             match self {
                 crate::api::stem::NativeStemFault::Source => 0,
                 crate::api::stem::NativeStemFault::Model => 1,
-                crate::api::stem::NativeStemFault::Decode => 2,
-                crate::api::stem::NativeStemFault::Inference => 3,
-                crate::api::stem::NativeStemFault::Encoding => 4,
-                crate::api::stem::NativeStemFault::Storage => 5,
-                crate::api::stem::NativeStemFault::Cancelled => 6,
-                crate::api::stem::NativeStemFault::Busy => 7,
+                crate::api::stem::NativeStemFault::Backend => 2,
+                crate::api::stem::NativeStemFault::Decode => 3,
+                crate::api::stem::NativeStemFault::Inference => 4,
+                crate::api::stem::NativeStemFault::Encoding => 5,
+                crate::api::stem::NativeStemFault::Storage => 6,
+                crate::api::stem::NativeStemFault::Cancelled => 7,
+                crate::api::stem::NativeStemFault::Busy => 8,
                 _ => {
                     unimplemented!("");
                 }
@@ -11241,8 +11301,9 @@ impl SseEncode for crate::api::stem::NativeStemPhase {
                 crate::api::stem::NativeStemPhase::Preparing => 0,
                 crate::api::stem::NativeStemPhase::Separating => 1,
                 crate::api::stem::NativeStemPhase::Encoding => 2,
-                crate::api::stem::NativeStemPhase::Finished => 3,
-                crate::api::stem::NativeStemPhase::Error => 4,
+                crate::api::stem::NativeStemPhase::BenchmarkSample => 3,
+                crate::api::stem::NativeStemPhase::Finished => 4,
+                crate::api::stem::NativeStemPhase::Error => 5,
                 _ => {
                     unimplemented!("");
                 }

@@ -1,15 +1,65 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:Bloomee/src/rust/api/stem.dart' as rust;
 
+import 'stem_benchmark.dart';
 import 'stem_models.dart';
 
-final class FrbStemRunner implements StemRunner {
+final class FrbStemRunner implements StemRunner, StemBenchmarkRunner {
   @override
   void begin(String jobId) {
     if (!rust.reserveStemJob(jobId: jobId)) {
       throw const StemException(StemIssue.unexpected, 'Stem worker is busy');
     }
+  }
+
+  @override
+  Future<void> benchmark({
+    required String jobId,
+    required File input,
+    required File model,
+    required Directory work,
+    required StemBenchmarkMode mode,
+    required int passes,
+    required StemProgress progress,
+    required void Function(Map<String, Object?>) sample,
+  }) async {
+    var malformedSample = false;
+    await for (final event in rust.benchmarkStemAudio(
+        jobId: jobId,
+        inputPath: input.path,
+        modelPath: model.path,
+        workspace: work.path,
+        backend: mode.backend,
+        threads: mode.threads,
+        passes: passes)) {
+      switch (event.phase) {
+        case rust.NativeStemPhase.benchmarkSample:
+          try {
+            sample(Map<String, Object?>.from(jsonDecode(event.detail!) as Map));
+          } catch (_) {
+            // Drain native work before releasing the input lease or workspace.
+            malformedSample = true;
+          }
+        case rust.NativeStemPhase.finished:
+          if (malformedSample) throw const StemBenchmarkFailure('incomplete');
+          return;
+        case rust.NativeStemPhase.error:
+          // The runtime's raw text may include an input or container path.
+          throw StemBenchmarkFailure(event.fault?.name ?? 'unexpected');
+        case rust.NativeStemPhase.preparing:
+        case rust.NativeStemPhase.separating:
+        case rust.NativeStemPhase.encoding:
+          final phase = switch (event.phase) {
+            rust.NativeStemPhase.preparing => StemPhase.preparing,
+            rust.NativeStemPhase.separating => StemPhase.separating,
+            _ => StemPhase.encoding,
+          };
+          progress(phase, event.done.toInt(), event.total?.toInt());
+      }
+    }
+    throw const StemBenchmarkFailure('incomplete');
   }
 
   @override
@@ -60,7 +110,9 @@ final class FrbStemRunner implements StemRunner {
           rust.NativeStemFault.source => StemIssue.sourceUnavailable,
           rust.NativeStemFault.model => StemIssue.model,
           rust.NativeStemFault.decode => StemIssue.decode,
-          rust.NativeStemFault.inference => StemIssue.inference,
+          rust.NativeStemFault.inference ||
+          rust.NativeStemFault.backend =>
+            StemIssue.inference,
           rust.NativeStemFault.encoding => StemIssue.encoding,
           rust.NativeStemFault.storage => StemIssue.storage,
           rust.NativeStemFault.cancelled => StemIssue.cancelled,

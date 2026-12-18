@@ -53,6 +53,17 @@ impl Source {
             .map(|n| scale(n, RATE as u64, self.reader.rate.into()))
     }
 
+    pub(super) fn description(&self) -> (u32, Option<usize>, Option<&'static str>) {
+        let params = self.reader.decoder.codec_params();
+        (
+            self.reader.rate,
+            params.channels.map(|channels| channels.count()),
+            get_codecs()
+                .get_codec(params.codec)
+                .map(|codec| codec.short_name),
+        )
+    }
+
     /// Append up to `to` stereo samples, keeping only one converter block
     /// beyond the caller's working window. A short result indicates EOF.
     pub(super) fn fill(

@@ -1,4 +1,6 @@
+mod affinity;
 mod audio;
+mod benchmark;
 mod bmff;
 mod flac;
 mod inference;
@@ -13,12 +15,14 @@ use std::sync::{
 
 use ort::session::RunOptions;
 
+pub(crate) use benchmark::{run_benchmark, BenchmarkOptions};
 pub(crate) use pipeline::{Failure, Fault, Output, Stage};
 pub(crate) use worker::{
     begin, cancel, fingerprint, finish, is_cancelled, operation, release_idle, run, Work,
 };
 
 pub(super) const RATE: usize = 44_100;
+const DEFAULT_CPU_THREADS: usize = 2;
 type Stereo = [f32; 2];
 
 #[derive(Default)]

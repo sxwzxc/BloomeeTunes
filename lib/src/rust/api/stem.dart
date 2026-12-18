@@ -7,7 +7,7 @@ import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `complete`, `error`, `progress`, `spawn`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `eq`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `eq`, `from`, `from`
 
 bool reserveStemJob({required String jobId}) =>
     RustLib.instance.api.crateApiStemReserveStemJob(jobId: jobId);
@@ -39,6 +39,23 @@ Stream<NativeStemEvent> separateStemAudio(
         inputPath: inputPath,
         modelPath: modelPath,
         workspace: workspace);
+
+Stream<NativeStemEvent> benchmarkStemAudio(
+        {required String jobId,
+        required String inputPath,
+        required String modelPath,
+        required String workspace,
+        required String backend,
+        required int threads,
+        required int passes}) =>
+    RustLib.instance.api.crateApiStemBenchmarkStemAudio(
+        jobId: jobId,
+        inputPath: inputPath,
+        modelPath: modelPath,
+        workspace: workspace,
+        backend: backend,
+        threads: threads,
+        passes: passes);
 
 class NativeStemEvent {
   final NativeStemPhase phase;
@@ -86,6 +103,7 @@ class NativeStemEvent {
 enum NativeStemFault {
   source,
   model,
+  backend,
   decode,
   inference,
   encoding,
@@ -124,6 +142,7 @@ enum NativeStemPhase {
   preparing,
   separating,
   encoding,
+  benchmarkSample,
   finished,
   error,
   ;

@@ -134,6 +134,8 @@ class StemProcessingService : Service() {
             channel?.invokeMethod("expire", id)
         }
 
+        internal fun interruptForegroundBenchmark(id: String) = interrupt(id)
+
         fun register(context: Context, messenger: BinaryMessenger) {
             val bridge = MethodChannel(messenger, "ls.bloomee/stem_policy")
             channel = bridge

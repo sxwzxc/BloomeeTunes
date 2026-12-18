@@ -3,12 +3,14 @@ use std::{
     fs::{self, File, OpenOptions},
     io::{BufReader, BufWriter, ErrorKind, Read, Write},
     path::Path,
+    time::Instant,
 };
 
 use anyhow::{ensure, Result};
 
 use super::{
     audio::Source,
+    benchmark::{elapsed, timed, Measurements},
     flac::{self, Flac},
     inference::{file_hash, Model},
     spectral::{SEGMENT, STEP, TRIM},
@@ -19,12 +21,13 @@ const OVERLAP: usize = SEGMENT - STEP;
 const COMPENSATE: f32 = 1.019;
 const MAX_FLAC_FRAMES: u64 = (1 << 36) - 1;
 const RESERVE: u64 = 32 * 1024 * 1024;
-const VOCALS: &str = "vocals.flac";
-const INSTRUMENTAL: &str = "instrumental.flac";
+pub(super) const VOCALS: &str = "vocals.flac";
+pub(super) const INSTRUMENTAL: &str = "instrumental.flac";
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Fault {
     Model,
+    Backend,
     Decode,
     Inference,
     Encoding,
@@ -80,12 +83,22 @@ pub(super) fn separate(
     model: &mut Option<Model>,
     cancel: &Cancel,
     mut progress: impl FnMut(Stage, u64, Option<u64>),
+    mut measurements: Option<&mut Measurements>,
 ) -> ProcessResult<Output> {
     let storage = |e| Failure::new(Fault::Storage, e);
     let decode = |e| Failure::new(Fault::Decode, e);
     let inference = |e| Failure::new(Fault::Inference, e);
     let encoding = |e| Failure::new(Fault::Encoding, e);
-    let mut input = Source::open(path, cancel).map_err(decode)?;
+    let mut input = timed(
+        measurements
+            .as_deref_mut()
+            .map(|m| &mut m.timings.decode_resample_us),
+        || Source::open(path, cancel),
+    )
+    .map_err(decode)?;
+    if let Some(m) = measurements.as_deref_mut() {
+        (m.source_rate, m.source_channels, m.source_codec) = input.description();
+    }
     let expected = input.estimated_frames();
     if expected.is_some_and(|n| n > MAX_FLAC_FRAMES) {
         return Err(decode(anyhow::anyhow!(
@@ -114,7 +127,13 @@ pub(super) fn separate(
     let mut peak = 0.0f32;
     loop {
         cancel.check().map_err(inference)?;
-        input.fill(&mut chunk, SEGMENT, cancel).map_err(decode)?;
+        timed(
+            measurements
+                .as_deref_mut()
+                .map(|m| &mut m.timings.decode_resample_us),
+            || input.fill(&mut chunk, SEGMENT, cancel),
+        )
+        .map_err(decode)?;
         let start = if frames == 0 { TRIM } else { 0 };
         let present = chunk.len();
         if present <= start {
@@ -123,8 +142,14 @@ pub(super) fn separate(
         disk_space(work, (SEGMENT as u64) * 16).map_err(storage)?;
         chunk.resize(SEGMENT, [0.0; 2]);
         model
-            .process(&chunk, &mut prediction, cancel)
+            .process(
+                &chunk,
+                &mut prediction,
+                cancel,
+                measurements.as_deref_mut().map(|m| &mut m.timings),
+            )
             .map_err(inference)?;
+        let mixing = measurements.is_some().then(Instant::now);
         let end = present.min(STEP);
         for i in start..end {
             if i % 2048 == 0 {
@@ -151,6 +176,10 @@ pub(super) fn separate(
             spool.write_all(&bytes).map_err(|e| storage(e.into()))?;
         }
         frames += (end - start) as u64;
+        if let (Some(m), Some(at)) = (measurements.as_deref_mut(), mixing) {
+            m.timings.mix_and_spool_us += elapsed(at);
+            m.windows += 1;
+        }
         if frames > MAX_FLAC_FRAMES {
             return Err(decode(anyhow::anyhow!(
                 "Audio is longer than a FLAC stream"
@@ -169,9 +198,16 @@ pub(super) fn separate(
             "The source contains no audio frames"
         )));
     }
-    spool.flush().map_err(|e| storage(e.into()))?;
+    timed(
+        measurements
+            .as_deref_mut()
+            .map(|m| &mut m.timings.mix_and_spool_us),
+        || spool.flush(),
+    )
+    .map_err(|e| storage(e.into()))?;
     drop(spool);
 
+    let encoding_at = measurements.is_some().then(Instant::now);
     let gain = if peak > 32766.0 / 32768.0 {
         (32766.0 / 32768.0) / peak
     } else {
@@ -217,18 +253,29 @@ pub(super) fn separate(
     inst_writer.finish().map_err(encoding)?;
     drop(reader);
     fs::remove_file(spool_path).map_err(|e| storage(e.into()))?;
-    flac::verify(&vocals, frames, cancel, |done| {
-        progress(Stage::Encoding, frames + done, total)
-    })
+    if let (Some(m), Some(at)) = (measurements.as_deref_mut(), encoding_at) {
+        m.timings.encode_us = elapsed(at);
+    }
+    timed(
+        measurements
+            .as_deref_mut()
+            .map(|m| &mut m.timings.verify_us),
+        || {
+            flac::verify(&vocals, frames, cancel, |done| {
+                progress(Stage::Encoding, frames + done, total)
+            })?;
+            flac::verify(&instrumental, frames, cancel, |done| {
+                progress(Stage::Encoding, 2 * frames + done, total)
+            })
+        },
+    )
     .map_err(encoding)?;
-    flac::verify(&instrumental, frames, cancel, |done| {
-        progress(Stage::Encoding, 2 * frames + done, total)
-    })
-    .map_err(encoding)?;
-    Ok(Output {
-        frames,
-        vocals_sha: file_hash(&vocals, cancel, |_, _| {}).map_err(encoding)?,
-        instrumental_sha: file_hash(&instrumental, cancel, |_, _| {}).map_err(encoding)?,
+    timed(measurements.map(|m| &mut m.timings.output_hash_us), || {
+        Ok(Output {
+            frames,
+            vocals_sha: file_hash(&vocals, cancel, |_, _| {}).map_err(encoding)?,
+            instrumental_sha: file_hash(&instrumental, cancel, |_, _| {}).map_err(encoding)?,
+        })
     })
 }
 
@@ -308,6 +355,7 @@ mod tests {
                     separated.push(done);
                 }
             },
+            None,
         )
         .unwrap();
         assert_eq!(separated.len(), 2);
@@ -333,5 +381,57 @@ mod tests {
                 assert!((x[ch] - v[ch] - i[ch]).abs() <= 1.1 / 32768.0);
             }
         }
+    }
+
+    #[test]
+    #[ignore = "requires an upstream ONNX Runtime 1.24 library"]
+    fn cpu_benchmark_reports_new_and_reused_sessions_and_cleans_outputs() {
+        use crate::stems::{finish, operation, run_benchmark, BenchmarkOptions};
+
+        let dir = tempfile::tempdir().unwrap();
+        let source = dir.path().join("source.wav");
+        let model = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../assets/models/mdx/UVR-MDX-NET-Inst_HQ_4.onnx");
+        audio(&source, 48000, 24000);
+        let id = "c".repeat(32);
+        assert!(crate::stems::begin(id.clone()));
+        let work = operation(id.clone()).unwrap();
+        let mut samples = Vec::new();
+        let result = run_benchmark(
+            &work,
+            &source,
+            &model,
+            dir.path(),
+            BenchmarkOptions::new("cpu", 1, 2).unwrap(),
+            |_, _, _| {},
+            |sample| {
+                samples.push(serde_json::to_value(sample).unwrap());
+                true
+            },
+        );
+        drop(work);
+        finish(&id);
+        result.unwrap();
+        assert_eq!(samples.len(), 2);
+        assert_eq!(samples[0]["reusedSession"], false);
+        assert_eq!(samples[1]["reusedSession"], true);
+        assert_eq!(samples[0]["frames"], 22050);
+        assert_eq!(samples[0]["frames"], samples[1]["frames"]);
+        assert_eq!(samples[0]["sourceRate"], 48000);
+        assert_eq!(samples[0]["ortIntraThreads"], 1);
+        assert_eq!(samples[1]["timingsUs"]["sessionSetupUs"], 0);
+        assert!(samples[0]["timingsUs"]["sessionSetupUs"].as_u64().unwrap() > 0);
+        assert!(samples[0]["timingsUs"]["inferenceUs"].as_u64().unwrap() > 0);
+        assert!(
+            samples[0]["firstWindowExecution"]["CPUExecutionProvider"]["nodeCalls"]
+                .as_u64()
+                .is_some_and(|count| count > 0),
+            "{}",
+            samples[0]["firstWindowExecution"]
+        );
+        assert!(samples[1]["firstWindowExecution"].is_null());
+        assert!(!dir.path().join(VOCALS).exists());
+        assert!(!dir.path().join(INSTRUMENTAL).exists());
+        assert!(source.exists());
     }
 }

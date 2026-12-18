@@ -19,6 +19,7 @@ import java.util.concurrent.ConcurrentLinkedQueue
 class MainActivity : AudioServiceActivity() {
     private val downloadStorage by lazy { DownloadStorage(this) }
     private val stemExport by lazy { StemExport(this) }
+    private val stemBenchmark by lazy { StemForegroundBenchmark(applicationContext) }
     private val io = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private var channel: MethodChannel? = null
@@ -36,6 +37,7 @@ class MainActivity : AudioServiceActivity() {
         StemLocalSource.register(applicationContext, messenger)
         stemExport.register(messenger)
         StemProcessingService.register(applicationContext, messenger)
+        stemBenchmark.register(messenger)
         stemDisplay = MethodChannel(messenger, "ls.bloomee/stem_display").apply {
             setMethodCallHandler { call, result ->
                 if (call.method == "setAwake") {
@@ -94,10 +96,21 @@ class MainActivity : AudioServiceActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        stemBenchmark.detach()
         stemDisplay?.setMethodCallHandler(null)
         stemDisplay = null
         setStemScreenAwake(false)
         super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        stemBenchmark.setVisible(true)
+    }
+
+    override fun onStop() {
+        stemBenchmark.setVisible(false)
+        super.onStop()
     }
 
     private fun setStemScreenAwake(enabled: Boolean) {

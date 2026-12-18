@@ -9,6 +9,7 @@ import 'package:Bloomee/services/db/dao/settings_dao.dart';
 import 'package:flutter/widgets.dart';
 import 'package:rxdart/rxdart.dart';
 
+import 'stem_benchmark.dart';
 import 'stem_model.dart';
 import 'stem_models.dart';
 import 'stem_platform_policy.dart';
@@ -35,6 +36,8 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
   Future<void>? _initializing;
   Timer? _sessionTimer;
   _Job? _active;
+  StemBenchmarkSession? _benchmark;
+  StemBenchmarkReport? _lastBenchmarkReport;
   String? _currentTrackId;
   String? _desiredLookahead;
   Track? _desiredTrack;
@@ -59,6 +62,10 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
         _settings = settings,
         _policy = policy {
     _expirySub = policy?.expirations.listen((id) {
+      if (_benchmark?.id == id) {
+        unawaited(_cancelBenchmark(StemIssue.background));
+        return;
+      }
       final job = _active;
       if (job?.id != id) return;
       _autoBlocked.add(job!.track.id);
@@ -67,6 +74,8 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
   }
 
   bool supports(Track track) => _sources.supports(track);
+  bool get supportsBenchmark => _runner is StemBenchmarkRunner;
+  StemBenchmarkReport? get lastBenchmarkReport => _lastBenchmarkReport;
   Stream<StemJob> get updates => _updates.stream;
   Stream<String?> get bundleChanges => _bundles.stream;
   Stream<void> get cacheChanges => _store.changes;
@@ -149,6 +158,83 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
     return _store.bundles();
   }
 
+  Future<StemBenchmarkReport> runBenchmark(
+    Track track, {
+    required Set<StemBenchmarkMode> modes,
+    required int passes,
+    required void Function(StemBenchmarkProgress) progress,
+    required bool Function() isPlaying,
+  }) async {
+    final runner = _runner;
+    if (runner is! StemBenchmarkRunner ||
+        !supports(track) ||
+        modes.isEmpty ||
+        passes < 1 ||
+        passes > 3) {
+      throw const StemBenchmarkFailure('unavailable');
+    }
+    if (_disposed || !_foreground) {
+      throw const StemBenchmarkFailure('background');
+    }
+    if (_active != null ||
+        _queue.isNotEmpty ||
+        _clearing > 0 ||
+        _benchmark != null) {
+      throw const StemBenchmarkFailure('busy');
+    }
+    final session = _benchmark = StemBenchmarkSession(_jobId());
+    final selected = modes.toList(growable: false);
+    _sessionTimer?.cancel();
+    try {
+      await initialize();
+      if (session.token.cancelled) {
+        throw StemBenchmarkFailure(session.stoppedBy?.name ?? 'cancelled');
+      }
+      try {
+        runner.begin(session.id);
+      } catch (_) {
+        throw const StemBenchmarkFailure('busy');
+      }
+      try {
+        unawaited(_syncScreenAwake());
+        final report = await StemBenchmark(
+                sources: _sources,
+                model: _model,
+                store: _store,
+                runner: runner,
+                benchmarkRunner: runner as StemBenchmarkRunner,
+                policy: _policy)
+            .run(session, track, selected, passes, progress, isPlaying,
+                _cancelBenchmark);
+        return _lastBenchmarkReport = report;
+      } finally {
+        await _ignore(() => runner.finish(session.id));
+      }
+    } finally {
+      _benchmark = null;
+      session.done.complete();
+      _drain();
+      if (!_disposed) _publishQueue();
+    }
+  }
+
+  Future<void> cancelBenchmark() => _cancelBenchmark(StemIssue.cancelled);
+
+  Future<void> _cancelBenchmark(StemIssue reason) async {
+    final session = _benchmark;
+    if (session == null || session.token.cancelled) return;
+    session.stoppedBy = reason;
+    session.token.cancel();
+    unawaited(_syncScreenAwake());
+    await Future.wait([
+      _ignore(() => _sources.cancel(session.id)),
+      _ignore(() => _runner.cancel(session.id)),
+    ]);
+  }
+
+  String _jobId() => List.generate(
+      16, (_) => _random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+
   Future<void> setLookaheadEnabled(bool enabled) async {
     await initialize();
     if (_disposed || enabled == _auto.value) return;
@@ -227,10 +313,7 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
 
     _retryable.remove(track.id);
     if (priority == StemPriority.manual) _autoBlocked.remove(track.id);
-    final id = List.generate(
-            16, (_) => _random.nextInt(256).toRadixString(16).padLeft(2, '0'))
-        .join();
-    final job = _Job(id, track, priority, notice);
+    final job = _Job(_jobId(), track, priority, notice);
     _queue[track.id] = job;
     _record(job.snapshot);
     return true;
@@ -298,7 +381,9 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
     final queue = _queueState.value;
     final awake = !_disposed &&
         _foreground &&
-        (queue.active != null || queue.waiting.isNotEmpty);
+        (queue.active != null ||
+            queue.waiting.isNotEmpty ||
+            (_benchmark?.token.cancelled == false));
     if (awake == _screenAwakeRequested) return;
     _screenAwakeRequested = awake;
     try {
@@ -312,6 +397,7 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
   void _drain() {
     if (_disposed ||
         !_foreground ||
+        _benchmark != null ||
         _active != null ||
         _clearing > 0 ||
         _queue.isEmpty) {
@@ -634,6 +720,7 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
         unawaited(request(desired, StemPriority.lookahead));
       }
     } else {
+      unawaited(_cancelBenchmark(StemIssue.background));
       if (_active case final job?) {
         unawaited(() async {
           final allowed =
@@ -649,6 +736,7 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
 
   @override
   void didHaveMemoryPressure() {
+    unawaited(_cancelBenchmark(StemIssue.memory));
     if (_active case final job?) {
       unawaited(_stop(job, reason: StemIssue.memory));
     }
@@ -669,6 +757,10 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
     _sessionTimer?.cancel();
     if (_observing) WidgetsBinding.instance.removeObserver(this);
     await _syncScreenAwake();
+    if (_benchmark case final session?) {
+      await cancelBenchmark();
+      await session.done.future;
+    }
     _queue.clear();
     if (_active case final job?) {
       await _stop(job);

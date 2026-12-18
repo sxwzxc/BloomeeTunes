@@ -1,3 +1,12 @@
+## [4.2.0] - 2026-12-18
+
+### Added
+- **Separation benchmark**: Pick a local song from a playlist and compare CPU thread counts and supported inference backends in the foreground. Export a JSON report with device, timing and runtime information without changing the playback cache.
+- **Snapdragon benchmark modes**: Compatible Android ARM64 phones can try Qualcomm QNN on the Adreno GPU or Hexagon HTP. The report shows whether ONNX Runtime actually ran QNN kernels. Ordinary separation still uses CPU.
+
+### Changed
+- **Android separation scheduling**: When Android exposes the processor topology and permits affinity changes, separator workers use the fastest available core for a single thread and prefer faster cores for multiple threads. The rest of the app keeps its usual scheduling.
+
 ## [4.1.0] - 2026-12-18
 
 ### Added

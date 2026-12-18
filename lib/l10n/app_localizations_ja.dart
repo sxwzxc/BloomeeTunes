@@ -3397,6 +3397,103 @@ class AppLocalizationsJa extends AppLocalizations {
   String get stemQueueTitle => '分離キュー';
 
   @override
+  String get stemBenchmarkTitle => 'Separation benchmark';
+
+  @override
+  String get stemBenchmarkChooseTrack => 'Choose a song from a playlist';
+
+  @override
+  String get stemBenchmarkModes => 'Processing modes';
+
+  @override
+  String get stemBenchmarkPasses => 'Runs per mode';
+
+  @override
+  String get stemBenchmarkStart => 'Start benchmark';
+
+  @override
+  String get stemBenchmarkNoTracks =>
+      'No supported local songs in this playlist.';
+
+  @override
+  String get stemBenchmarkBusy =>
+      'The separation queue is busy. Try again when it is idle.';
+
+  @override
+  String get stemBenchmarkUnavailable =>
+      'The benchmark is unavailable for this selection.';
+
+  @override
+  String get stemBenchmarkBackendError =>
+      'Could not initialize the selected inference backend.';
+
+  @override
+  String get stemBenchmarkCompleted => 'Benchmark completed';
+
+  @override
+  String get stemBenchmarkPartial => 'Some tests did not complete';
+
+  @override
+  String get stemBenchmarkReport => 'Benchmark report';
+
+  @override
+  String get stemBenchmarkSave => 'Save JSON';
+
+  @override
+  String get stemBenchmarkShare => 'Share JSON';
+
+  @override
+  String get stemBenchmarkCopy => 'Copy JSON';
+
+  @override
+  String get stemBenchmarkSaved => 'Report saved.';
+
+  @override
+  String get stemBenchmarkCopied => 'Report copied.';
+
+  @override
+  String get stemBenchmarkExportError =>
+      'Could not export the benchmark report.';
+
+  @override
+  String get stemBenchmarkCpuOnly =>
+      'Only CPU execution observed in the first window';
+
+  @override
+  String get stemBenchmarkPlacementUnknown =>
+      'No execution trace for the first window';
+
+  @override
+  String get stemBenchmarkCoreMlAuto => 'Core ML (automatic)';
+
+  @override
+  String get stemBenchmarkNewSession => 'New session';
+
+  @override
+  String get stemBenchmarkReusedSession => 'Reused session';
+
+  @override
+  String stemBenchmarkThreads(String backend, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count threads',
+      one: '1 thread',
+    );
+    return '$backend ($_temp0)';
+  }
+
+  @override
+  String stemBenchmarkPass(int current, int total) {
+    return 'Run $current/$total';
+  }
+
+  @override
+  String stemBenchmarkTiming(String session, String seconds, String factor) {
+    return '$session: $seconds s · RTF $factor';
+  }
+
+  @override
   String get stemQueueWaiting => '待機中';
 
   @override

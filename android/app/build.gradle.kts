@@ -9,12 +9,27 @@ import java.io.FileInputStream
 import java.util.Properties
 
 val keystorePropertiesFile = rootProject.file("key.properties")
+val qnnRuntimeVersion = "2.53.0"
+val qnnRuntimeArchive by configurations.creating {
+    isCanBeConsumed = false
+    isTransitive = false
+}
+val qnnNoticeAssets = layout.buildDirectory.dir("generated/qnnRuntimeAssets")
+val stageQnnNotices by tasks.registering(Sync::class) {
+    from({ zipTree(qnnRuntimeArchive.singleFile) }) {
+        include("LICENSE.pdf", "NOTICE.txt")
+        into("third_party/qualcomm-qnn")
+    }
+    into(qnnNoticeAssets)
+}
+tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(stageQnnNotices) }
 
 
 android {
     namespace = "ls.bloomee.musicplayer"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
+    sourceSets.getByName("main").assets.srcDir(qnnNoticeAssets)
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
@@ -96,6 +111,7 @@ android {
      packagingOptions {
         jniLibs {
             useLegacyPackaging = true
+            keepDebugSymbols += "**/libQnn*Skel.so"
         }
     }
 }
@@ -106,5 +122,8 @@ flutter {
 
 dependencies {
     // Supplies the native C API that the Rust worker opens on demand.
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.24.3")
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.30.0")
+    implementation("com.qualcomm.qti:onnxruntime-android-qnn:2.9.0")
+    implementation("com.qualcomm.qti:qnn-runtime:$qnnRuntimeVersion")
+    add(qnnRuntimeArchive.name, "com.qualcomm.qti:qnn-runtime:$qnnRuntimeVersion@aar")
 }

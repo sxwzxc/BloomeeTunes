@@ -10,6 +10,11 @@ does not assert that the weights are licensed under the BloomeeTunes license.
 - Bytes: `59074342`
 - SHA-256: `3c4b5b9b05090fdf238f38ba5046813982d50e2a652e9cb3324ea79720c3c9c8`
 
-ONNX Runtime 1.24.3 is distributed by Microsoft under the MIT license.
+ONNX Runtime, distributed by Microsoft under the MIT license, is bundled as
+1.30.0 on Android and 1.24.3 on iOS. Regular separation uses CPU inference.
 See `ONNXRUNTIME-LICENSE.txt` and `ONNXRUNTIME-THIRD-PARTY.txt`, taken from
-Microsoft's release package. The C API is used for CPU inference only.
+Microsoft's release package.
+
+Android builds also package Qualcomm's standalone QNN EP 2.9.0 and QAIRT
+2.53.0 runtime for Snapdragon benchmark modes. The Android package includes
+Qualcomm's `LICENSE.pdf` and `NOTICE.txt` under `assets/third_party/qualcomm-qnn/`.

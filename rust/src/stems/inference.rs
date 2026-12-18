@@ -14,8 +14,11 @@ use ort::{
 use sha2::{Digest, Sha256};
 
 use super::{
+    benchmark::{
+        read_execution_profile, timed, Backend, BenchmarkOptions, ExecutionProfile, Timings,
+    },
     spectral::{Stft, SHAPE},
-    Cancel, Stereo,
+    Cancel, Stereo, DEFAULT_CPU_THREADS,
 };
 
 const BYTE_LENGTH: u64 = 59_074_342;
@@ -111,25 +114,70 @@ pub(super) struct Model {
     input_name: String,
     output_name: String,
     stft: Stft,
+    trace_pending: bool,
+    execution_profile: Option<ExecutionProfile>,
 }
 
 impl Model {
     pub(super) fn load(path: &Path, cancel: &Cancel) -> Result<Self> {
+        Self::load_configured(path, cancel, None)
+    }
+
+    pub(super) fn load_benchmark(
+        path: &Path,
+        cancel: &Cancel,
+        options: &BenchmarkOptions,
+        work: &Path,
+        timings: &mut Timings,
+    ) -> Result<Self> {
+        Self::load_configured(path, cancel, Some(((options, work), timings)))
+    }
+
+    fn load_configured(
+        path: &Path,
+        cancel: &Cancel,
+        mut benchmark: Option<((&BenchmarkOptions, &Path), &mut Timings)>,
+    ) -> Result<Self> {
+        let matches = timed(
+            benchmark.as_mut().map(|(_, t)| &mut t.model_verify_us),
+            || {
+                Ok::<_, anyhow::Error>(
+                    path.metadata()?.len() == BYTE_LENGTH
+                        && file_hash(path, cancel, |_, _| {})? == SHA,
+                )
+            },
+        )?;
         ensure!(
-            path.metadata()?.len() == BYTE_LENGTH && file_hash(path, cancel, |_, _| {})? == SHA,
+            matches,
             "Embedded MDX model did not match the published digest"
         );
         cancel.check()?;
+        let options = benchmark.as_ref().map(|(options, _)| *options);
+        timed(
+            benchmark.as_mut().map(|(_, t)| &mut t.session_setup_us),
+            || Self::build(path, cancel, options),
+        )
+    }
+
+    fn build(
+        path: &Path,
+        cancel: &Cancel,
+        benchmark: Option<(&BenchmarkOptions, &Path)>,
+    ) -> Result<Self> {
         init()?;
+        let options = benchmark.map(|(options, _)| options);
         let config = |e: ort::Error<SessionBuilder>| anyhow!(e.to_string());
-        let opts = ort::ep::CPU::default()
-            .with_arena_allocator(false)
-            .build()
-            .error_on_failure();
-        let session = Session::builder()?
-            .with_execution_providers([opts])
+        let mut providers = options.map_or_else(|| Ok(vec![]), BenchmarkOptions::providers)?;
+        providers.push(
+            ort::ep::CPU::default()
+                .with_arena_allocator(false)
+                .build()
+                .error_on_failure(),
+        );
+        let mut builder = Session::builder()?
+            .with_execution_providers(providers)
             .map_err(config)?
-            .with_intra_threads(2)
+            .with_intra_threads(options.map_or(DEFAULT_CPU_THREADS, BenchmarkOptions::ort_threads))
             .map_err(config)?
             .with_inter_threads(1)
             .map_err(config)?
@@ -138,8 +186,21 @@ impl Model {
             .with_inter_op_spinning(false)
             .map_err(config)?
             .with_memory_pattern(false)
-            .map_err(config)?
-            .commit_from_file(path)?;
+            .map_err(config)?;
+        if let Some((options, work)) = benchmark {
+            builder = builder
+                .with_profiling(work.join("ort-execution"))
+                .map_err(config)?;
+            if matches!(options.backend, Backend::CoreMl(_) | Backend::Qnn(_)) {
+                builder = builder
+                    .with_dimension_override("batch_size", 1)
+                    .map_err(config)?;
+            }
+            if let Backend::Qnn(backend) = options.backend {
+                builder = backend.attach(builder)?;
+            }
+        }
+        let session = builder.commit_from_file(path)?;
         cancel.check()?;
         ensure!(
             session.inputs().len() == 1 && session.outputs().len() == 1,
@@ -166,7 +227,13 @@ impl Model {
             input_name,
             output_name,
             stft: Stft::new(),
+            trace_pending: benchmark.is_some(),
+            execution_profile: None,
         })
+    }
+
+    pub(super) fn execution_profile(&self) -> Option<&ExecutionProfile> {
+        self.execution_profile.as_ref()
     }
 
     pub(super) fn process(
@@ -174,12 +241,17 @@ impl Model {
         wave: &[Stereo],
         estimate: &mut [Stereo],
         cancel: &Cancel,
+        mut timings: Option<&mut Timings>,
     ) -> Result<()> {
-        self.stft
-            .pack(wave, self.input.try_extract_tensor_mut::<f32>()?.1, cancel)?;
-        self.binding.bind_input(&self.input_name, &self.input)?;
-        let run = cancel.run_options()?;
-        let outputs = self.session.run_binding_with_options(&self.binding, &run)?;
+        timed(timings.as_deref_mut().map(|t| &mut t.stft_us), || {
+            self.stft
+                .pack(wave, self.input.try_extract_tensor_mut::<f32>()?.1, cancel)
+        })?;
+        let outputs = timed(timings.as_deref_mut().map(|t| &mut t.inference_us), || {
+            self.binding.bind_input(&self.input_name, &self.input)?;
+            let run = cancel.run_options()?;
+            Ok::<_, anyhow::Error>(self.session.run_binding_with_options(&self.binding, &run)?)
+        })?;
         cancel.check()?;
         let (shape, tensor) = outputs
             .get(&self.output_name)
@@ -189,7 +261,18 @@ impl Model {
             shape.len() == SHAPE.len() && shape.iter().zip(SHAPE).all(|(a, b)| *a == b as i64),
             "Invalid MDX prediction shape: {shape:?}"
         );
-        self.stft.reconstruct(tensor, estimate, cancel)
+        timed(timings.as_deref_mut().map(|t| &mut t.istft_us), || {
+            self.stft.reconstruct(tensor, estimate, cancel)
+        })?;
+        drop(outputs);
+        if self.trace_pending {
+            self.trace_pending = false;
+            self.execution_profile = timed(timings.map(|t| &mut t.trace_read_us), || {
+                let filename = self.session.end_profiling().ok()?;
+                read_execution_profile(Path::new(&filename)).ok()
+            });
+        }
+        Ok(())
     }
 }
 

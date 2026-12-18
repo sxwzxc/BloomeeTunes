@@ -15,8 +15,18 @@ use super::{
 };
 
 static JOB: Mutex<Option<Reservation>> = Mutex::new(None);
-static SESSION: Mutex<Option<Model>> = Mutex::new(None);
+static SESSION: Mutex<CachedSession> = Mutex::new(CachedSession {
+    model: None,
+    #[cfg(target_os = "android")]
+    cpus: None,
+});
 static RELEASE: AtomicBool = AtomicBool::new(false);
+
+struct CachedSession {
+    model: Option<Model>,
+    #[cfg(target_os = "android")]
+    cpus: Option<Vec<usize>>,
+}
 
 struct Reservation {
     id: String,
@@ -84,6 +94,10 @@ pub(crate) struct Work {
 }
 
 impl Work {
+    pub(super) fn token(&self) -> &Cancel {
+        &self.token
+    }
+
     pub(crate) fn cancelled(&self) -> bool {
         self.token.cancelled()
     }
@@ -141,7 +155,24 @@ pub(crate) fn run(
     lower_priority();
     let result = {
         let mut session = SESSION.lock().unwrap();
-        pipeline::separate(source, model, dir, &mut session, &work.token, progress)
+        #[cfg(target_os = "android")]
+        {
+            let affinity = super::affinity::apply(super::DEFAULT_CPU_THREADS);
+            // A reused pool still has the mask it inherited on creation.
+            if affinity.applied_cpus != session.cpus {
+                session.model = None;
+                session.cpus = affinity.applied_cpus;
+            }
+        }
+        pipeline::separate(
+            source,
+            model,
+            dir,
+            &mut session.model,
+            &work.token,
+            progress,
+            None,
+        )
     };
     if RELEASE.load(Ordering::Acquire) {
         release_idle();
@@ -153,11 +184,11 @@ pub(crate) fn release_idle() {
     RELEASE.store(true, Ordering::Release);
     if let Ok(mut session) = SESSION.try_lock() {
         RELEASE.store(false, Ordering::Release);
-        *session = None;
+        session.model = None;
     }
 }
 
-fn lower_priority() {
+pub(super) fn lower_priority() {
     #[cfg(target_os = "android")]
     unsafe {
         libc::setpriority(libc::PRIO_PROCESS, 0, 8);
