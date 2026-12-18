@@ -51,6 +51,8 @@ anchor = 'DISABLE_ALL_OPTIONS=('  # after both upstream source patches
 assert text.count(anchor) == 1
 command = (f'"{interpreter}" "${{PROJECT_DIR}}/bloomee/bloomee_mpv/inject_legacy_filter.py" '
            'meson "${SRC_DIR}" "${PROJECT_DIR}/bloomee/archives/${OS}-${ARCH}.a"')
+if platform == 'ios':
+    command += ' --shared-ios-audio-session'
 if steam == '1':
     command += (' --steam-include "${PROJECT_DIR}/bloomee/steam-audio/include"'
                 ' --steam-library "${PROJECT_DIR}/bloomee/steam-audio/libphonon.a"')

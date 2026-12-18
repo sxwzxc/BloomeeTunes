@@ -26,8 +26,10 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
   final SettingsDAO? _settings;
   final StemPlatformPolicy? _policy;
   final bool _ios;
-  late final _inferenceModes = StemInferenceMode.available(ios: _ios);
-  late StemInferenceSettings _inference = inferenceDefaults;
+  final Future<Set<StemInferenceMode>> Function() _probeQnn;
+  late final _inferenceModes =
+      StemInferenceMode.available(ios: _ios, probeQnn: _probeQnn);
+  late StemInferenceSettings _inference = defaultStemInference(ios: _ios);
   final _random = Random.secure();
   final _queue = <String, _Job>{};
   final _jobs = <String, StemJob>{};
@@ -61,13 +63,17 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
       required StemStore store,
       SettingsDAO? settings,
       StemPlatformPolicy? policy,
-      bool? ios})
+      bool? ios,
+      @visibleForTesting
+      Future<Set<StemInferenceMode>> Function() probeQnn =
+          StemInferenceMode.qnnModes})
       : _sources = sources,
         _runner = runner,
         _model = model,
         _store = store,
         _settings = settings,
         _policy = policy,
+        _probeQnn = probeQnn,
         _ios = ios ?? Platform.isIOS {
     _expirySub = policy?.expirations.listen((id) {
       if (_benchmark?.id == id) {
@@ -91,8 +97,6 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
   ValueStream<StemQueueState> get queueState => _queueState.stream;
   bool get _canProcess =>
       _foreground && _nativeBackgroundEpoch != _foregroundEpoch;
-  StemInferenceSettings get inferenceDefaults =>
-      defaultStemInference(ios: _ios);
 
   Future<List<StemInferenceMode>> inferenceModes() => _inferenceModes;
 
@@ -136,10 +140,13 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
 
   Future<void> _initialize() async {
     try {
+      final modes = await inferenceModes();
+      final defaults = defaultStemInference(
+          ios: _ios, hasQnnHtp: modes.contains(StemInferenceMode.qnnHtp));
+      _inference = defaults;
       final value = await _settings?.getSettingStr(SettingKeys.stemInference);
       if (value != null) {
-        _inference = StoredStemInference.decode(
-            value, await inferenceModes(), inferenceDefaults);
+        _inference = StoredStemInference.decode(value, modes, defaults);
       }
     } catch (error) {
       log('Could not load separation modes', name: 'StemService', error: error);

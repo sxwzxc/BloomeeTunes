@@ -24,6 +24,10 @@ class _Engine extends TestPlayerEngine {
   final availability = BehaviorSubject.seeded(true);
   final steamAvailability =
       BehaviorSubject.seeded(SteamAudioAvailability.unsupportedRuntime);
+  SteamAudioPoint? previewPoint;
+  @override
+  Future<void> setSteamAudioPreviewPoint(SteamAudioPoint? point) async =>
+      previewPoint = point;
   @override
   bool preGainAvailable = true;
   @override
@@ -156,7 +160,7 @@ void main() {
   });
 
   for (final size in [const Size(375, 667), const Size(667, 375)]) {
-    testWidgets('edits and applies a Steam Audio path at $size',
+    testWidgets('previews a Steam Audio point before saving the path at $size',
         (tester) async {
       final player = _Player();
       player.audioEngine.steamAvailability
@@ -203,31 +207,70 @@ void main() {
       await tap(route);
       final editor = find.byType(SteamAudioEditor);
       expect(editor, findsOneWidget);
+      final engine = player.audioEngine;
       final l10n = await AppLocalizations.delegate.load(const Locale('zh'));
+      expect(engine.previewPoint, isNull);
       await tap(find.byKey(const Key('steam-mode-fixed')));
+      expect(engine.previewPoint, SteamAudioPoint.front);
+      final azimuth =
+          find.descendant(of: editor, matching: find.byType(Slider)).first;
+      await tester.ensureVisible(azimuth);
+      await tester.pumpAndSettle();
+      final drag = await tester.startGesture(tester.getCenter(azimuth));
+      await drag.moveBy(const Offset(50, 0));
+      await tester.pump();
+      final degrees = tester.widget<Slider>(azimuth).value.round();
+      expect(degrees, greaterThan(0));
+      expect(engine.previewPoint, SteamAudioPoint(degrees, 0));
+      await drag.up();
       await tap(find.widgetWithText(ChoiceChip, l10n.audioSteamAbove));
+      expect(engine.previewPoint, SteamAudioPoint.above);
       expect(player.engine.playbackAudioSettings.steamAudio.mode,
           SteamAudioMode.clockwise);
       await tap(find.byKey(const Key('steam-audio-apply')));
+      expect(engine.previewPoint, isNull);
       expect(player.engine.playbackAudioSettings.steamAudio.fixedPoint,
           SteamAudioPoint.above);
 
       await tap(route);
+      expect(engine.previewPoint, SteamAudioPoint.above);
+      await tap(find.byKey(const Key('steam-mode-sweep')));
+      expect(engine.previewPoint, isNull);
       await tap(find.byKey(const Key('steam-mode-custom')));
+      await tap(find.byKey(const Key('steam-point-2')));
+      expect(engine.previewPoint, SteamAudioPoint.back);
+      await tap(find.byKey(const Key('steam-point-0')));
       await tap(find.byTooltip(l10n.audioSteamAddPoint));
+      expect(engine.previewPoint, SteamAudioPoint(45, 0));
       await tap(find.byTooltip(l10n.audioSteamMoveEarlier));
+      expect(engine.previewPoint, SteamAudioPoint(45, 0));
+      expect(
+          engine.playbackAudioSettings.steamAudio.mode, SteamAudioMode.fixed);
       await tap(find.byKey(const Key('steam-audio-apply')));
+      expect(engine.previewPoint, isNull);
       final saved = player.engine.playbackAudioSettings.steamAudio;
       expect(saved.mode, SteamAudioMode.custom);
       expect(saved.customPoints, hasLength(5));
       expect(saved.customPoints.first, SteamAudioPoint(45, 0));
 
       await tap(route);
+      expect(engine.previewPoint, saved.customPoints.first);
       await tap(find.byTooltip(l10n.audioSteamRemovePoint));
+      expect(engine.previewPoint, SteamAudioPoint.front);
       await tap(find.byTooltip(l10n.buttonCancel));
+      expect(engine.previewPoint, isNull);
       expect(player.engine.playbackAudioSettings.steamAudio, saved);
       await tap(toggle);
       expect(player.engine.playbackAudioSettings.steamAudio,
+          saved.copyWith(enabled: false));
+      await tap(route);
+      expect(engine.previewPoint, saved.customPoints.first);
+      expect(engine.playbackAudioSettings.steamAudio.enabled, isFalse);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(editor, findsNothing);
+      expect(engine.previewPoint, isNull);
+      expect(engine.playbackAudioSettings.steamAudio,
           saved.copyWith(enabled: false));
       expect(tester.takeException(), isNull);
     });

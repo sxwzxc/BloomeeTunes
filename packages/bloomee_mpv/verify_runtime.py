@@ -161,6 +161,17 @@ def verify_ios_dependencies(ipa, mpv):
     _verify_ios_link_graph(mpv, ipa.read, locate)
 
 
+def verify_ios_mpv(payload, name, *, require_expanded=False, require_steam_audio=False):
+    # In the pinned iOS build, only AudioUnit teardown uses this selector.
+    # A cached stock runtime would deactivate the session shared by both decks.
+    if b'AudioUnit (iOS)\0' not in payload:
+        raise SystemExit(f'{name}: missing iOS AudioUnit output')
+    if b'setActive:withOptions:error:\0' in payload:
+        raise SystemExit(f'{name}: AudioUnit teardown deactivates the shared iOS audio session')
+    verify(payload, name, require_expanded=require_expanded,
+           require_steam_audio=require_steam_audio)
+
+
 def verify_ios_runtime(path, *, require_expanded=False, require_steam_audio=False):
     """Check build-apple.sh's arm64 device frameworks before staging their pods."""
     files = {}
@@ -176,8 +187,8 @@ def verify_ios_runtime(path, *, require_expanded=False, require_steam_audio=Fals
     if mpv is None:
         raise SystemExit(f'{path}: missing arm64 Mpv.xcframework executable')
     _verify_ios_link_graph(mpv, Path.read_bytes, files.get)
-    verify(mpv.read_bytes(), mpv, require_expanded=require_expanded,
-           require_steam_audio=require_steam_audio)
+    verify_ios_mpv(mpv.read_bytes(), mpv, require_expanded=require_expanded,
+                   require_steam_audio=require_steam_audio)
 
 
 def verify_ipa(path, *, require_expanded=False, require_steam_audio=False):
@@ -191,8 +202,8 @@ def verify_ipa(path, *, require_expanded=False, require_steam_audio=False):
         if len(mpv) != 1:
             raise SystemExit(f'{path}: expected one embedded Mpv.framework executable, found {mpv}')
         verify_ios_dependencies(ipa, mpv[0])
-        verify(ipa.read(mpv[0]), mpv[0], require_expanded=require_expanded,
-               require_steam_audio=require_steam_audio)
+        verify_ios_mpv(ipa.read(mpv[0]), mpv[0], require_expanded=require_expanded,
+                       require_steam_audio=require_steam_audio)
 
 
 def main():

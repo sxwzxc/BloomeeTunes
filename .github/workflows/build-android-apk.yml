@@ -12,6 +12,10 @@ on:
       - 'ghpage/**'
   workflow_dispatch:
     inputs:
+      clean_build:
+        description: Rebuild without restoring or saving workflow caches
+        type: boolean
+        default: false
       publish_release:
         description: Publish the signed Android APK and unsigned iOS IPA from main or a v* tag
         type: boolean
@@ -36,7 +40,7 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       apk-name: ${{ env.ANDROID_ARTIFACT }}.apk
     env:
-      GRADLE_OPTS: -Dorg.gradle.caching=true
+      GRADLE_OPTS: ${{ inputs.clean_build == true && '-Dorg.gradle.caching=false' || '-Dorg.gradle.caching=true' }}
       ANDROID_ARTIFACT: BloomeeTunes-arm64-release
     steps:
       - name: Check out repository
@@ -55,7 +59,7 @@ jobs:
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
-          cache: true
+          cache: ${{ inputs.clean_build != true }}
           pub-cache: 'false'
 
       - name: Select Build JDK
@@ -65,21 +69,28 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
         with:
           cache-provider: basic
+          cache-disabled: ${{ inputs.clean_build == true }}
 
       - name: Set up Rust toolchain
         uses: dtolnay/rust-toolchain@stable
 
       - name: Cache Rust dependencies
+        if: inputs.clean_build != true
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: rust -> ../build/rust_lib_Bloomee/build
+          workspaces: |
+            rust -> ../build/rust_lib_Bloomee/build
+            packages/bloomee_dsp
           key: android-release-${{ env.FLUTTER_VERSION }}
+          cache-workspace-crates: true
 
       - name: Test shared PCM effects
         run: cargo test --locked --release --manifest-path packages/bloomee_dsp/Cargo.toml
 
       - name: Prepare ARM64 DSP and Steam Audio runtime
         uses: ./.github/actions/prepare-android-dsp
+        with:
+          clean_build: ${{ inputs.clean_build == true }}
 
       - name: Static analysis
         run: flutter analyze --no-fatal-infos
@@ -162,6 +173,8 @@ jobs:
   build-ios:
     if: github.event.deleted != true
     uses: ./.github/workflows/build-ios.yml
+    with:
+      clean_build: ${{ inputs.clean_build == true }}
 
   release:
     if: >-

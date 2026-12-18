@@ -121,7 +121,7 @@ def arm64_dylib(*loads):
 def binaries(overlay_command):
     extra = ((overlay_command, OVERLAY),) if overlay_command else ()
     return {
-        MPV: arm64_dylib((0xC, '@rpath/' + SCALE)),
+        MPV: arm64_dylib((0xC, '@rpath/' + SCALE)) + b'AudioUnit (iOS)\0',
         SCALE: arm64_dylib((0xC, SYSTEM), *extra),
     }
 
@@ -161,6 +161,15 @@ class IosRuntimeTest(unittest.TestCase):
         path = self.write_ipa(binaries(0xC))
         with self.assertRaisesRegex(SystemExit, r'Swscale.*Library not loaded: @rpath/SwiftCoreMedia'):
             verify_runtime.verify_ipa(path)
+
+    def test_staging_and_export_reject_per_deck_audio_session_deactivation(self):
+        items = binaries(None)
+        items[MPV] += b'setActive:withOptions:error:\0'
+        self.write_xcframeworks(items)
+        with self.assertRaisesRegex(SystemExit, 'deactivates the shared iOS audio session'):
+            verify_runtime.verify_ios_runtime(self.root)
+        with self.assertRaisesRegex(SystemExit, 'deactivates the shared iOS audio session'):
+            verify_runtime.verify_ipa(self.write_ipa(items))
 
     def test_steam_preview_requires_capability_in_framework_and_ipa(self):
         items = binaries(None)

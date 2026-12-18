@@ -29,6 +29,11 @@ a simulator app. The playback framework dependency graph is checked both
 after building libmpv and in the exported IPA. Choose the export mode based
 on where the IPA will be signed.
 
+The iOS libmpv build keeps the shared audio session active when an individual
+playback deck stops. The app deactivates it when playback stops altogether.
+Staging and IPA verification reject the older driver that can silence the
+incoming deck during a stem switch or crossfade.
+
 If the artifact service is temporarily unreachable, the job waits 30 seconds
 and retries the verified IPA upload without rebuilding. A second upload
 failure still blocks the release. For repeated `ENOTFOUND` errors, check DNS
@@ -50,9 +55,9 @@ The destination installer performs its own signing.
 An IPA reporting `Library not loaded: @rpath/SwiftCoreMedia.framework/SwiftCoreMedia`
 from `Swscale` contains an incorrectly rewritten system dependency. The
 prepared framework set must pass `verify_runtime.py ios-runtime` before it is
-staged in CocoaPods. The public 3.4.1 build 33 passes the final IPA check;
-reimport a corrected IPA into the existing container rather than replacing
-its data or copying in a system framework.
+staged in CocoaPods. That dependency was corrected in the public 3.4.1 build
+33. Reimport a corrected IPA into the existing container rather than
+replacing its data or copying in a system framework.
 
 The Rust bridge emits only a static library for iOS, including simulator
 targets. Its ONNX Runtime symbols resolve when CocoaPods links the final

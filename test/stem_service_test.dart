@@ -42,6 +42,53 @@ Track _track(String id) => Track(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('Android prefers QNN HTP and retries inference with four-thread XNNPACK',
+      () async {
+    final f = await _TestService.create(ios: false, qnn: {
+      StemInferenceMode.qnnGpu,
+      StemInferenceMode.qnnHtp,
+    });
+    addTearDown(f.dispose);
+    expect(
+        await f.service.inferenceModes(), contains(StemInferenceMode.qnnGpu));
+    final track = _track('htp-fallback');
+    final started = f.runner.starts.stream.first;
+    await f.service.request(track, StemPriority.manual);
+    final primary = await started;
+    expect(primary.mode, StemInferenceMode.qnnHtp);
+
+    final retry = f.runner.starts.stream.first;
+    primary.fail(StemIssue.inference);
+    final backup = await retry;
+    expect(backup.mode, StemInferenceMode.xnnpack4);
+    expect(backup.id, primary.id);
+    expect(backup.work.listSync(), isEmpty);
+
+    final done = _watch(f.service, track, StemPhase.succeeded);
+    backup.release.complete();
+    await done;
+  });
+
+  test('Android without QNN HTP starts directly on four-thread XNNPACK',
+      () async {
+    final f =
+        await _TestService.create(ios: false, qnn: {StemInferenceMode.qnnGpu});
+    addTearDown(f.dispose);
+    expect(await f.service.inferenceSettings(), (
+      primary: StemInferenceMode.xnnpack4,
+      fallback: StemInferenceMode.cpu4
+    ));
+    final track = _track('no-htp');
+    final started = f.runner.starts.stream.first;
+    await f.service.request(track, StemPriority.manual);
+    final primary = await started;
+    expect(primary.mode, StemInferenceMode.xnnpack4);
+    final done = _watch(f.service, track, StemPhase.succeeded);
+    primary.release.complete();
+    await done;
+    expect(f.runner.count, 1);
+  });
+
   test('iOS uses Core ML GPU and retries failed inference on four CPU threads',
       () async {
     final f = await _TestService.create(ios: true);
@@ -241,6 +288,16 @@ void main() {
       addTearDown(ios.dispose);
       expect(await ios.service.inferenceSettings(), (
         primary: StemInferenceMode.coreMlGpu,
+        fallback: StemInferenceMode.cpu1
+      ));
+
+      final android = await _TestService.create(
+          ios: false,
+          settings: dao,
+          qnn: {StemInferenceMode.qnnGpu, StemInferenceMode.qnnHtp});
+      addTearDown(android.dispose);
+      expect(await android.service.inferenceSettings(), (
+        primary: StemInferenceMode.qnnGpu,
         fallback: StemInferenceMode.cpu1
       ));
     });
@@ -832,6 +889,7 @@ class _TestService {
       {StemSourceAccess? sources,
       StemPlatformPolicy? policy,
       bool? ios,
+      Set<StemInferenceMode>? qnn,
       SettingsDAO? settings}) async {
     final dir = await Directory.systemTemp.createTemp('bloomee_stem_queue_');
     final file = await File.fromUri(dir.uri.resolve('input.wav'))
@@ -843,6 +901,7 @@ class _TestService {
         runner: runner,
         store: StemStore(dir.path),
         ios: ios,
+        probeQnn: qnn == null ? StemInferenceMode.qnnModes : () async => qnn,
         settings: settings,
         policy: policy);
     await service.initialize();

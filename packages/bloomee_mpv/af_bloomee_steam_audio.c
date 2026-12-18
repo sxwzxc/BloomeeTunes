@@ -27,6 +27,7 @@ struct position {
 struct steam_options {
     int period;
     char *points;
+    bool preview;
 };
 
 struct priv {
@@ -46,19 +47,28 @@ struct priv {
     float right[BLOCK_SIZE];
 };
 
+static const char *parse_point(const char *text, struct position *point)
+{
+    char *slash, *end;
+    long az = strtol(text, &slash, 10);
+    if (slash == text || *slash != '/' || az < -180 || az > 180)
+        return NULL;
+    long el = strtol(slash + 1, &end, 10);
+    if (end == slash + 1 || el < -90 || el > 90)
+        return NULL;
+    *point = (struct position){az, el};
+    return end;
+}
+
 static bool parse_points(struct priv *p, const char *text)
 {
-    if (!text || !*text)
+    if (!text)
         return false;
     while (p->count < MAX_POINTS) {
-        char *slash, *end;
-        long az = strtol(text, &slash, 10);
-        if (slash == text || *slash != '/' || az < -180 || az > 180)
+        const char *end = parse_point(text, &p->points[p->count]);
+        if (!end)
             return false;
-        long el = strtol(slash + 1, &end, 10);
-        if (end == slash + 1 || el < -90 || el > 90)
-            return false;
-        p->points[p->count++] = (struct position){az, el};
+        p->count++;
         if (*end == '\0')
             return true;
         if (*end != ';' || !end[1])
@@ -66,6 +76,21 @@ static bool parse_points(struct priv *p, const char *text)
         text = end + 1;
     }
     return false;
+}
+
+static bool command(struct mp_filter *filter, struct mp_filter_command *cmd)
+{
+    struct priv *p = filter->priv;
+    if (cmd->type != MP_FILTER_COMMAND_TEXT || !p->options->preview ||
+        p->count != 1 || !cmd->cmd || strcmp(cmd->cmd, "point") || !cmd->arg)
+        return false;
+
+    struct position point;
+    const char *end = parse_point(cmd->arg, &point);
+    if (!end || *end)
+        return false;
+    p->points[0] = point;
+    return true;
 }
 
 static IPLVector3 direction(const struct priv *p, int frames)
@@ -212,6 +237,7 @@ static const struct mp_filter_info info = {
     .name = "bloomee-steam-audio",
     .priv_size = sizeof(struct priv),
     .process = process,
+    .command = command,
     .reset = reset,
     .destroy = destroy,
 };
@@ -226,7 +252,8 @@ static struct mp_filter *create(struct mp_filter *parent, void *options)
 
     struct priv *p = filter->priv;
     p->options = talloc_steal(filter, options);
-    if (!parse_points(p, p->options->points)) {
+    if (!parse_points(p, p->options->points) ||
+        (p->options->preview && p->count != 1)) {
         MP_ERR(filter, "Invalid Steam Audio position sequence.\n");
         talloc_free(filter);
         return NULL;
@@ -273,6 +300,7 @@ const struct mp_user_filter_entry af_bloomee_steam_audio = {
         .options = (const struct m_option[]){
             {"period", OPT_INT(period), M_RANGE(3, 30)},
             {"points", OPT_STRING(points)},
+            {"preview", OPT_BOOL(preview)},
             {0},
         },
     },

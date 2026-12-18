@@ -50,9 +50,12 @@ enum StemInferenceMode {
         ],
       ];
 
-  static Future<List<StemInferenceMode>> available({required bool ios}) async =>
+  static Future<List<StemInferenceMode>> available({
+    required bool ios,
+    Future<Set<StemInferenceMode>> Function() probeQnn = qnnModes,
+  }) async =>
       List.unmodifiable(
-          forPlatform(ios: ios, qnn: ios ? const {} : await qnnModes()));
+          forPlatform(ios: ios, qnn: ios ? const {} : await probeQnn()));
 
   static const _channel = MethodChannel('ls.bloomee/stem_benchmark');
 
@@ -89,10 +92,21 @@ typedef StemInferenceSettings = ({
   StemInferenceMode fallback
 });
 
-StemInferenceSettings defaultStemInference({required bool ios}) => (
-      primary: ios ? StemInferenceMode.coreMlGpu : StemInferenceMode.cpu2,
+StemInferenceSettings defaultStemInference({
+  required bool ios,
+  bool hasQnnHtp = false,
+}) {
+  if (ios) {
+    return (
+      primary: StemInferenceMode.coreMlGpu,
       fallback: StemInferenceMode.cpu4,
     );
+  }
+  return (
+    primary: hasQnnHtp ? StemInferenceMode.qnnHtp : StemInferenceMode.xnnpack4,
+    fallback: hasQnnHtp ? StemInferenceMode.xnnpack4 : StemInferenceMode.cpu4,
+  );
+}
 
 extension StoredStemInference on StemInferenceSettings {
   String encode() =>

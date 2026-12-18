@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('MusicHapticsConfig', () {
-    test('defaults match BeatVibrator profile with haptics initially off', () {
+    test('defaults to Rust Enhanced with haptics initially off', () {
       const config = MusicHapticsConfig.defaults;
       expect(config.enabled, isFalse);
       expect(config.strengthPercent, 100);
@@ -13,10 +13,11 @@ void main() {
       expect(config.outputMode, MusicHapticsOutputMode.mihapticWaveform);
       expect(config.feelMode, MusicHapticsFeelMode.beat);
       expect(config.responseCurve, MusicHapticsResponseCurve.logarithmic);
-      expect(config.analysisBackend, MusicHapticsAnalysisBackend.kotlin);
+      expect(config.analysisBackend, MusicHapticsAnalysisBackend.rustEnhanced);
       expect(config.analysisMode, MusicHapticsAnalysisMode.auto);
       expect(config.customLowHz, 80);
       expect(config.customHighHz, 1000);
+      expect(MusicHapticsConfig.fromJson(null), config);
     });
 
     test('round-trips through JSON and preserves all fields', () {
@@ -45,8 +46,7 @@ void main() {
           old.copyWith(analysisBackend: MusicHapticsAnalysisBackend.rust);
       expect(rust, isNot(old));
       expect(rust.toMap()['analysisBackend'], 'RUST');
-      expect(rust.copyWith(analysisBackend: MusicHapticsAnalysisBackend.kotlin),
-          old);
+      expect(rust.copyWith(analysisBackend: old.analysisBackend), old);
     });
 
     test(
@@ -92,11 +92,18 @@ void main() {
           )));
     });
 
-    test(
-        'old and unknown backend settings keep Kotlin and preserve the profile',
-        () {
-      for (final json in [
+    test('defaults a saved profile without an engine to Rust Enhanced', () {
+      final config = MusicHapticsConfig.fromJson(
         '{"enabled":true,"strengthPercent":145}',
+      );
+      expect(config.analysisBackend, MusicHapticsAnalysisBackend.rustEnhanced);
+      expect(config.enabled, isTrue);
+      expect(config.strengthPercent, 145);
+    });
+
+    test('keeps Kotlin for an explicit choice or unknown backend', () {
+      for (final json in [
+        '{"enabled":true,"strengthPercent":145,"analysisBackend":"KOTLIN"}',
         '{"enabled":true,"strengthPercent":145,"analysisBackend":"unknown"}',
         '{"enabled":true,"strengthPercent":145,"analysisBackend":123}',
       ]) {

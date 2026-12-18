@@ -75,4 +75,25 @@ void main() {
             dspAvailable: false, steamAudioAvailable: true),
         'scaletempo2,$native');
   });
+
+  test('auditions only the requested point without enabling the saved route',
+      () {
+    const point = SteamAudioPoint.above;
+    expect(
+      buildPlaybackAudioFilter(playback,
+          steamAudioAvailable: true,
+          steamAudioPreview: point,
+          liveSteamAudioPreview: true),
+      'scaletempo2,@bloomee-steam-preview:bloomee-steam-audio=period=8:'
+      'points=%4%0/75:preview=yes',
+    );
+    expect(
+      buildPlaybackAudioFilter(playback,
+          steamAudioAvailable: true, steamAudioPreview: point),
+      'scaletempo2,bloomee-steam-audio=period=8:points=%4%0/75',
+    );
+    expect(
+        buildPlaybackAudioFilter(playback, steamAudioPreview: point), isEmpty);
+    expect(playback.steamAudio, defaults);
+  });
 }

@@ -61,6 +61,20 @@ def verify(runtime):
         assert max(abs(x) for x in orbit) < 1.0
         print('Steam Audio: fixed directions, orbit, elevation and exact frame count passed.')
 
+        def move_source(handle):
+            assert mpv.invoke(handle, 'af-command', 'bloomee-steam-preview',
+                              'point', '90/0') >= 0
+            assert mpv.invoke(handle, 'af-command', 'bloomee-steam-preview',
+                              'point', '-90/0;90/0') < 0
+
+        preview = mpv.render(source, work / 'preview.raw',
+                             af=f"@bloomee-steam-preview:{steam('-90/0')}:preview=yes",
+                             on_loaded=move_source)
+        assert len(preview) == samples
+        left_preview, right_preview = powers(preview, rate, 2)
+        assert right_preview > left_preview * 1.2, (left_preview, right_preview)
+        print('Steam Audio: preview moved to the right ear without replacing the filter.')
+
         tempo_only = mpv.render(source, work / 'tempo.raw', af='scaletempo2')
         with_tempo = mpv.render(source, work / 'with-tempo.raw',
                                af=f"scaletempo2,{steam('90/0')}")

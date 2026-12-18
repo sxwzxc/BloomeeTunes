@@ -16,9 +16,14 @@ String steamAudioModeLabel(AppLocalizations l10n, SteamAudioMode mode) =>
     };
 
 class SteamAudioEditor extends StatefulWidget {
-  const SteamAudioEditor({super.key, required this.settings});
+  const SteamAudioEditor({
+    super.key,
+    required this.settings,
+    required this.onPreviewPoint,
+  });
 
   final SteamAudioSettings settings;
+  final ValueChanged<SteamAudioPoint?> onPreviewPoint;
 
   @override
   State<SteamAudioEditor> createState() => _SteamAudioEditorState();
@@ -28,8 +33,25 @@ class _SteamAudioEditorState extends State<SteamAudioEditor> {
   late SteamAudioSettings _draft = widget.settings;
   int _selected = 0;
 
+  @override
+  void initState() {
+    super.initState();
+    _previewSelection();
+  }
+
+  void _previewSelection() => widget.onPreviewPoint(switch (_draft.mode) {
+        SteamAudioMode.fixed => _draft.fixedPoint,
+        SteamAudioMode.custom => _draft.customPoints[_selected],
+        _ => null,
+      });
+
+  void _updatePosition(VoidCallback change) {
+    setState(change);
+    _previewSelection();
+  }
+
   void _setPoint(SteamAudioPoint point) {
-    setState(() {
+    _updatePosition(() {
       if (_draft.mode == SteamAudioMode.fixed) {
         _draft = _draft.copyWith(fixedPoint: point);
       } else if (_draft.mode == SteamAudioMode.custom) {
@@ -41,7 +63,7 @@ class _SteamAudioEditorState extends State<SteamAudioEditor> {
   }
 
   void _addPoint() {
-    setState(() {
+    _updatePosition(() {
       final points = _draft.customPoints.toList();
       final previous = points[_selected++];
       final next = points[_selected % points.length];
@@ -54,7 +76,7 @@ class _SteamAudioEditorState extends State<SteamAudioEditor> {
   }
 
   void _movePoint(int to) {
-    setState(() {
+    _updatePosition(() {
       final points = _draft.customPoints.toList();
       points.insert(to, points.removeAt(_selected));
       _selected = to;
@@ -63,7 +85,7 @@ class _SteamAudioEditorState extends State<SteamAudioEditor> {
   }
 
   void _removePoint() {
-    setState(() {
+    _updatePosition(() {
       final points = _draft.customPoints.toList()..removeAt(_selected);
       _selected = math.min(_selected, points.length - 1);
       _draft = _draft.copyWith(customPoints: points);
@@ -126,7 +148,7 @@ class _SteamAudioEditorState extends State<SteamAudioEditor> {
                             label: Text(steamAudioModeLabel(l10n, mode)),
                             materialTapTargetSize: MaterialTapTargetSize.padded,
                             selected: mode == _draft.mode,
-                            onSelected: (_) => setState(() {
+                            onSelected: (_) => _updatePosition(() {
                               _selected = 0;
                               _draft = _draft.copyWith(mode: mode);
                             }),
@@ -178,7 +200,8 @@ class _SteamAudioEditorState extends State<SteamAudioEditor> {
                               materialTapTargetSize:
                                   MaterialTapTargetSize.padded,
                               selected: i == _selected,
-                              onSelected: (_) => setState(() => _selected = i),
+                              onSelected: (_) =>
+                                  _updatePosition(() => _selected = i),
                             ),
                         ],
                       ),

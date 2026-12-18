@@ -2,6 +2,11 @@ name: "Build & Release"
 
 on:
   workflow_dispatch:
+    inputs:
+      clean_build:
+        description: Rebuild without restoring or saving workflow caches
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -17,7 +22,7 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
     env:
-      GRADLE_OPTS: -Dorg.gradle.caching=true
+      GRADLE_OPTS: ${{ inputs.clean_build == true && '-Dorg.gradle.caching=false' || '-Dorg.gradle.caching=true' }}
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
@@ -35,7 +40,7 @@ jobs:
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
-          cache: true
+          cache: ${{ inputs.clean_build != true }}
           pub-cache: 'false'
 
       - name: Select Build JDK
@@ -45,11 +50,13 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
         with:
           cache-provider: basic
+          cache-disabled: ${{ inputs.clean_build == true }}
 
       - name: Setup Rust Toolchain
         uses: dtolnay/rust-toolchain@stable
 
       - name: Cache Rust Dependencies
+        if: inputs.clean_build != true
         uses: Swatinem/rust-cache@v2
         with:
           # Cargokit does not use rust/target for Flutter builds.
@@ -61,6 +68,7 @@ jobs:
         uses: ./.github/actions/prepare-android-dsp
         with:
           abis: armeabi-v7a arm64-v8a x86_64
+          clean_build: ${{ inputs.clean_build == true }}
 
       - name: Extract version from pubspec.yaml
         id: version
@@ -157,12 +165,13 @@ jobs:
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
-          cache: true
+          cache: ${{ inputs.clean_build != true }}
 
       - name: Setup Rust Toolchain
         uses: dtolnay/rust-toolchain@stable
 
       - name: Cache Rust Dependencies
+        if: inputs.clean_build != true
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust -> ../build/windows/x64/plugins/rust_lib_Bloomee/cargokit_build
@@ -229,7 +238,7 @@ jobs:
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
-          cache: true
+          cache: ${{ inputs.clean_build != true }}
 
       - name: Install Linux Dependencies
         run: |
@@ -240,6 +249,7 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
 
       - name: Cache Rust Dependencies
+        if: inputs.clean_build != true
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust -> ../build/linux/x64/release/plugins/rust_lib_Bloomee/cargokit_build

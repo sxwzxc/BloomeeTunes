@@ -5,6 +5,9 @@ inputs:
   abis:
     description: Space-separated Android ABIs to package
     default: arm64-v8a
+  clean_build:
+    description: Rebuild the native runtime without reading or writing its cache
+    default: 'false'
 
 runs:
   using: composite
@@ -12,16 +15,8 @@ runs:
     - uses: actions/setup-python@v5
       with:
         python-version: '3.11'
-    - uses: android-actions/setup-android@v3
-      with:
-        packages: ndk;27.1.12297006
-    - name: Install native build requirements
-      shell: bash
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y autoconf libtool ninja-build pkg-config nasm unzip
-        python3 -m pip install meson jsonschema jinja2
-    - name: Build DSP-enabled libmpv and stage media_kit
+    - name: Prepare Android Rust targets and identify the toolchain
+      id: toolchain
       shell: bash
       env:
         ABIS: ${{ inputs.abis }}
@@ -29,27 +24,83 @@ runs:
         set -euo pipefail
         read -r -a abis <<< "$ABIS"
         (( ${#abis[@]} > 0 ))
-        native=$(mktemp -d "$RUNNER_TEMP/bloomee-mpv.XXXXXXXX")
-        jars="$native/runtime"
-        mkdir "$jars"
-        BLOOMEE_STEAM_AUDIO_SDK_DIR=$(bash packages/bloomee_mpv/fetch-steam-audio-sdk.sh "$native/steam-sdk")
-        export BLOOMEE_STEAM_AUDIO_SDK_DIR
-        python3 -m unittest discover -s packages/bloomee_mpv -p test_verify_runtime.py
+        targets=()
         for abi in "${abis[@]}"; do
           case "$abi" in
-            arm64-v8a) target=aarch64-linux-android ;;
-            armeabi-v7a) target=armv7-linux-androideabi ;;
-            x86_64) target=x86_64-linux-android ;;
+            arm64-v8a) targets+=(aarch64-linux-android) ;;
+            armeabi-v7a) targets+=(armv7-linux-androideabi) ;;
+            x86_64) targets+=(x86_64-linux-android) ;;
             *) echo "Unsupported Android ABI: $abi" >&2; exit 2 ;;
           esac
-          rustup target add "$target"
+        done
+        rustup target add "${targets[@]}"
+        fingerprint=$({
+          printf '%s\n' "${abis[@]}" "${RUNNER_ARCH:-}" "${ImageOS:-}" "${ImageVersion:-}"
+          rustc -Vv
+        } | sha256sum)
+        printf 'fingerprint=%s\n' "${fingerprint%% *}" >> "$GITHUB_OUTPUT"
+    - name: Restore verified Android runtime JARs
+      if: inputs.clean_build != 'true'
+      id: native-cache
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ runner.temp }}/bloomee-android-runtime
+        key: >-
+          bloomee-android-runtime-v1-${{ steps.toolchain.outputs.fingerprint }}-${{
+          hashFiles('.github/actions/prepare-android-dsp/action.yml', 'packages/bloomee_mpv/build-android.sh',
+          'packages/bloomee_mpv/fetch-steam-audio-sdk.sh', 'packages/bloomee_mpv/af_bloomee_*.c',
+          'packages/bloomee_mpv/inject_legacy_filter.py', 'packages/bloomee_mpv/verify_runtime.py',
+          'packages/bloomee_dsp/Cargo.*', 'packages/bloomee_dsp/build.rs', 'packages/bloomee_dsp/include/**',
+          'packages/bloomee_dsp/native/**', 'packages/bloomee_dsp/src/**') }}
+    - uses: android-actions/setup-android@v3
+      with:
+        packages: ${{ steps.native-cache.outputs.cache-hit == 'true' && 'platform-tools' || 'ndk;27.1.12297006' }}
+    - name: Install native build requirements
+      if: steps.native-cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y autoconf libtool ninja-build pkg-config nasm unzip
+        python3 -m pip install meson jsonschema jinja2
+    - name: Build DSP-enabled libmpv JARs
+      if: steps.native-cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        ABIS: ${{ inputs.abis }}
+      run: |
+        set -euo pipefail
+        read -r -a abis <<< "$ABIS"
+        native=$(mktemp -d "$RUNNER_TEMP/bloomee-mpv.XXXXXXXX")
+        jars="$RUNNER_TEMP/bloomee-android-runtime"
+        mkdir -- "$jars"
+        BLOOMEE_STEAM_AUDIO_SDK_DIR=$(bash packages/bloomee_mpv/fetch-steam-audio-sdk.sh "$native/steam-sdk")
+        export BLOOMEE_STEAM_AUDIO_SDK_DIR
+        for abi in "${abis[@]}"; do
           bash packages/bloomee_mpv/build-android.sh "$native/$abi" "$abi"
           cp "$native/$abi/runtime/default-$abi.jar" "$jars/"
         done
 
+    - name: Verify runtime and stage media_kit
+      shell: bash
+      env:
+        ABIS: ${{ inputs.abis }}
+      run: |
+        set -euo pipefail
+        jars="$RUNNER_TEMP/bloomee-android-runtime"
+        read -r -a abis <<< "$ABIS"
+        for abi in "${abis[@]}"; do
+          test -s "$jars/default-$abi.jar"
+        done
+        python3 -m unittest discover -s packages/bloomee_mpv -p test_verify_runtime.py
         # Keep changes to the resolved plugin out of the shared Dart cache.
         PUB_CACHE=$(mktemp -d "$RUNNER_TEMP/bloomee-pub.XXXXXXXX")
         export PUB_CACHE
         flutter pub get --enforce-lockfile
         python3 packages/bloomee_mpv/stage_media_kit.py android "$jars" --require-steam-audio
         printf 'PUB_CACHE=%s\nBLOOMEE_ANDROID_MPV_JARS_DIR=%s\n' "$PUB_CACHE" "$jars" >> "$GITHUB_ENV"
+    - name: Save verified Android runtime JARs
+      if: inputs.clean_build != 'true' && steps.native-cache.outputs.cache-hit != 'true' && steps.native-cache.outputs.cache-primary-key != ''
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ runner.temp }}/bloomee-android-runtime
+        key: ${{ steps.native-cache.outputs.cache-primary-key }}

@@ -66,7 +66,11 @@ class Mpv:
         self.logs = bind(lib, 'mpv_request_log_messages', c.c_int, c.c_void_p, c.c_char_p)
         self.destroy = bind(lib, 'mpv_terminate_destroy', None, c.c_void_p)
 
-    def render(self, source, destination, *, af='', speed=1.0):
+    def invoke(self, handle, *args):
+        argv = (c.c_char_p * (len(args) + 1))(*(os.fsencode(arg) for arg in args), None)
+        return self.command(handle, argv)
+
+    def render(self, source, destination, *, af='', speed=1.0, on_loaded=None):
         handle = self.create()
         assert handle, 'mpv_create failed'
         logs = []
@@ -77,18 +81,23 @@ class Mpv:
                 'audio-format': 'float', 'audio-channels': 'stereo',
                 'audio-pitch-correction': 'yes', 'speed': str(speed), 'af': af,
             }
+            if on_loaded:
+                options['pause'] = 'yes'
             for key, value in options.items():
                 assert self.set_option(handle, key.encode(), value.encode()) >= 0, key
             assert self.initialize(handle) >= 0
             assert self.logs(handle, b'error') >= 0
-            args = (c.c_char_p * 3)(b'loadfile', os.fsencode(source), None)
-            assert self.command(handle, args) >= 0
+            assert self.invoke(handle, 'loadfile', source) >= 0
             deadline = time.monotonic() + 10
             while time.monotonic() < deadline:
                 event = self.wait(handle, 0.25).contents
                 if event.id == 2:
                     message = c.cast(event.data, c.POINTER(LogMessage)).contents.text
                     logs.append(message.decode(errors='replace').strip())
+                if event.id == 8 and on_loaded:
+                    on_loaded(handle)
+                    on_loaded = None
+                    assert self.invoke(handle, 'set', 'pause', 'no') >= 0
                 if event.id == 7:
                     end = c.cast(event.data, c.POINTER(EndFile)).contents
                     assert end.reason == 0 and not logs, (end.reason, end.error, logs)

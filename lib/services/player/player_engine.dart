@@ -3,6 +3,7 @@ import 'dart:developer';
 import 'dart:io';
 
 import 'package:Bloomee/core/models/playback_audio_settings.dart';
+import 'package:Bloomee/core/models/steam_audio_settings.dart';
 import 'package:Bloomee/plugins/utils/media_id.dart';
 import 'package:Bloomee/services/ios_music_library.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -197,6 +198,9 @@ class PlayerEngine {
   PlaybackDspSupport _dspSupport = PlaybackDspSupport.none;
   bool _nativePreGainAvailable = false;
   bool? _nativeSteamAudioAvailable;
+  bool _nativeSteamAudioPreviewAvailable = false;
+  SteamAudioPoint? _steamAudioPreviewPoint;
+  Future<void>? _steamAudioPreviewUpdate;
   bool get _bloomeeDspAvailable => _dspSupport != PlaybackDspSupport.none;
   bool get expandedViperAvailable =>
       _dspSupport.index >= PlaybackDspSupport.expanded.index;
@@ -210,7 +214,7 @@ class PlayerEngine {
       _playerA.platform is NativePlayer &&
       _playerB.platform is NativePlayer;
   Future<void> _audioUpdate = Future.value();
-  final _appliedAudioFilters = <Player, String>{};
+  final _appliedAudioFilters = <Player, ({String graph, bool livePreview})>{};
 
   final StreamController<void> _completionController =
       StreamController<void>.broadcast();
@@ -271,6 +275,8 @@ class PlayerEngine {
       _nativePreGainAvailable = supported.every((player) => player.preGain);
       _nativeSteamAudioAvailable =
           supported.every((player) => player.steamAudio);
+      _nativeSteamAudioPreviewAvailable =
+          supported.every((player) => player.steamAudioPreview);
     }).whenComplete(() {
       _nativeSteamAudioAvailable ??= false;
       if (!_disposed) _updateAudioEffectsAvailability();
@@ -280,8 +286,13 @@ class PlayerEngine {
     _subs = _buildSubscriptions();
   }
 
-  Future<({PlaybackDspSupport dsp, bool preGain, bool steamAudio})>
-      _configureNativePlayer(Player player) async {
+  Future<
+      ({
+        PlaybackDspSupport dsp,
+        bool preGain,
+        bool steamAudio,
+        bool steamAudioPreview,
+      })> _configureNativePlayer(Player player) async {
     if (player.platform is NativePlayer) {
       final native = player.platform as NativePlayer;
       await native.observeProperty('idle-active', (value) async {
@@ -316,13 +327,32 @@ class PlayerEngine {
             name: 'PlayerEngine', error: error, stackTrace: stack);
       }
       final version = await native.getProperty('mpv-version');
+      final steamAudio = await _checkAudioFilter(native, steamAudioFilterName);
+      final steamAudioPreview = steamAudio &&
+          await _checkAudioFilter(native, '$steamAudioFilterName=preview=yes');
+      if (steamAudioPreview) {
+        await native.observeProperty('audio-out-params', (value) async {
+          if (!_disposed &&
+              value.isNotEmpty &&
+              _steamAudioPreviewPoint != null) {
+            // A new audio output chain starts with the preview's first point.
+            unawaited(_restoreNativePreviewPoint(player, native));
+          }
+        });
+      }
       return (
         dsp: detectPlaybackDspSupport(version),
         preGain: await _checkAudioFilter(native, 'lavfi-volume'),
-        steamAudio: await _checkAudioFilter(native, steamAudioFilterName),
+        steamAudio: steamAudio,
+        steamAudioPreview: steamAudioPreview,
       );
     }
-    return (dsp: PlaybackDspSupport.none, preGain: false, steamAudio: false);
+    return (
+      dsp: PlaybackDspSupport.none,
+      preGain: false,
+      steamAudio: false,
+      steamAudioPreview: false,
+    );
   }
 
   Future<bool> _checkAudioFilter(NativePlayer native, String name) async {
@@ -1286,6 +1316,24 @@ class PlayerEngine {
   Future<void> setPlaybackAudioSettings(PlaybackAudioSettings settings) =>
       _changePlaybackAudioSettings((_) => settings);
 
+  Future<void> setSteamAudioPreviewPoint(SteamAudioPoint? point) {
+    if (_disposed || (point != null && !steamAudioAvailable)) {
+      return Future.value();
+    }
+    if (point == _steamAudioPreviewPoint) {
+      return _steamAudioPreviewUpdate ?? Future.value();
+    }
+    _steamAudioPreviewPoint = point;
+    // While a native update is pending, only keep the most recent position.
+    return _steamAudioPreviewUpdate ??= _queueAudioUpdate(() async {
+      SteamAudioPoint? applied;
+      do {
+        applied = _steamAudioPreviewPoint;
+        await _applyAudioFilters(playbackAudioSettings);
+      } while (!_disposed && applied != _steamAudioPreviewPoint);
+    }).whenComplete(() => _steamAudioPreviewUpdate = null);
+  }
+
   Future<void> _changePlaybackAudioSettings(
     PlaybackAudioSettings Function(PlaybackAudioSettings) change,
   ) =>
@@ -1509,24 +1557,64 @@ class PlayerEngine {
     }
   }
 
+  Future<void> _restoreNativePreviewPoint(
+      Player player, NativePlayer native) async {
+    try {
+      await _queueAudioUpdate(() async {
+        final point = _steamAudioPreviewPoint;
+        if (point != null &&
+            _appliedAudioFilters[player]?.livePreview == true) {
+          await _sendNativePreviewPoint(native, point);
+        }
+      });
+    } catch (error, stack) {
+      log('Could not update Steam Audio preview after audio reconfiguration',
+          name: 'PlayerEngine', error: error, stackTrace: stack);
+    }
+  }
+
+  Future<void> _sendNativePreviewPoint(
+          NativePlayer native, SteamAudioPoint point) =>
+      native.command([
+        'af-command',
+        steamAudioPreviewLabel,
+        'point',
+        '${point.azimuth}/${point.elevation}',
+      ]);
+
   Future<void> _applyAudioFilters(PlaybackAudioSettings settings) async {
-    final filter = buildPlaybackAudioFilter(settings,
+    final point = steamAudioAvailable ? _steamAudioPreviewPoint : null;
+    final livePreview = point != null && _nativeSteamAudioPreviewAvailable;
+    String build(SteamAudioPoint? preview) => buildPlaybackAudioFilter(settings,
         dspAvailable: _bloomeeDspAvailable,
         expandedViper: expandedViperAvailable,
         preGainAvailable: _nativePreGainAvailable,
         oversamplingAvailable: _supportsOversampling,
         steamAudioAvailable: _nativeSteamAudioAvailable == true,
+        steamAudioPreview: preview,
+        liveSteamAudioPreview: livePreview,
         equalizer: _eqEnabled ? _equalizerFilters() : const []);
+    // A live preview's point can change without changing its filter graph.
+    final filter = (
+      graph: build(livePreview ? SteamAudioPoint.front : point),
+      livePreview: livePreview,
+    );
+    final initial = livePreview ? build(point) : filter.graph;
     for (final player in [_active, _standby]) {
       final platform = player.platform;
-      if (platform is! NativePlayer ||
-          (_appliedAudioFilters[player] ?? '') == filter) {
+      if (platform is! NativePlayer) continue;
+      final previous =
+          _appliedAudioFilters[player] ?? (graph: '', livePreview: false);
+      if (previous == filter) {
+        if (livePreview && player.state.audioParams.sampleRate != null) {
+          await _sendNativePreviewPoint(platform, point);
+        }
         continue;
       }
-      await platform.setProperty('af', filter);
+      await platform.setProperty('af', initial);
       // media_kit's setter does not propagate libmpv's return code.
       final applied = await platform.getProperty('af');
-      if (applied != filter) {
+      if (applied != initial) {
         throw StateError('mpv rejected the playback audio filter: $applied');
       }
       _appliedAudioFilters[player] = filter;

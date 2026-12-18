@@ -1,3 +1,13 @@
+## [4.3.0] - 2026-12-18
+
+### Added
+- **Steam Audio preview**: While editing a fixed position or a custom waypoint, the current song moves there immediately. Preset paths keep their motion. Leaving the editor without applying restores the saved path.
+
+### Changed
+- **Music haptics**: New setups use Rust: Enhanced. A saved engine choice stays as it is.
+- **Android separation**: New setups use XNNPACK with 4 threads. A compatible Snapdragon phone uses Hexagon HTP first and XNNPACK as the fallback. A saved engine choice stays as it is. iPhone still defaults to Core ML (CPU + GPU).
+- **iPhone playback**: Stopping tells other apps they can resume. Changing songs no longer releases the audio session from inside the playback engine.
+
 ## [4.2.4] - 2026-12-18
 
 ### Added

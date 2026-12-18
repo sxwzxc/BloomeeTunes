@@ -1,6 +1,7 @@
 import 'dart:developer';
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:Bloomee/core/adapters/track_adapter.dart';
 import 'package:Bloomee/core/models/exported.dart' hide MediaItem;
@@ -296,8 +297,24 @@ class BloomeeMusicPlayer extends BaseAudioHandler
 
   Future<void> _deactivateAudioSession() async {
     try {
-      await _audioSession?.setActive(false);
+      await _audioSession?.setActive(false,
+          avAudioSessionSetActiveOptions:
+              AVAudioSessionSetActiveOptions.notifyOthersOnDeactivation);
     } catch (_) {}
+  }
+
+  // Only terminal stops release the shared iOS session. The engine also stops
+  // its decks while moving between tracks, so it cannot own session teardown.
+  Future<void> _stopPlaybackEngine({bool releaseAudioSession = false}) async {
+    final request = _transportRequest;
+    final target = engine;
+    await target.stop();
+    if ((releaseAudioSession || Platform.isIOS) &&
+        !_isDisposed &&
+        request == _transportRequest &&
+        identical(target, engine)) {
+      await _deactivateAudioSession();
+    }
   }
 
   // ─── Engine Settings Restore ───────────────────────────────────────────────
@@ -408,7 +425,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
         processingState: AudioProcessingState.error,
         playing: false,
       ));
-      await engine.stop();
+      await _stopPlaybackEngine();
     };
 
     _recentlyPlayedTracker = RecentlyPlayedTracker(
@@ -761,8 +778,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
     _currentResolveOp?.cancel();
     playbackState.add(playbackState.value
         .copyWith(processingState: AudioProcessingState.idle));
-    await engine.stop();
-    await _deactivateAudioSession();
+    await _stopPlaybackEngine(releaseAudioSession: true);
     await super.stop();
   }
 
@@ -1130,7 +1146,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
           _clearPreloadedMarker();
           stemService?.setCurrentTrack(null);
           stemService?.setLookahead(null);
-          await engine.stop();
+          await _stopPlaybackEngine();
         }
       } finally {
         _isAdvancing = false;
@@ -1278,7 +1294,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
         _playCompleter?.operation.cancel();
         _playCompleter = null;
         _currentResolveOp?.cancel();
-        await engine.stop();
+        await _stopPlaybackEngine();
       }
     } finally {
       _isAdvancing = false;
@@ -1303,7 +1319,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
       } else {
         _playCompleter?.operation.cancel();
         _playCompleter = null;
-        await engine.stop();
+        await _stopPlaybackEngine();
       }
     } finally {
       _isAdvancing = false;

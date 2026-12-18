@@ -1,4 +1,5 @@
 import 'package:Bloomee/core/models/playback_audio_settings.dart';
+import 'package:Bloomee/core/models/steam_audio_settings.dart';
 
 enum PlaybackDspSupport { none, original, expanded, oversampling }
 
@@ -6,6 +7,7 @@ final _dspMarker =
     RegExp(r'-bloomee-dsp4(?:-viper([23]))?(?:-steam-audio1)?(?:$|\s)');
 
 const steamAudioFilterName = 'bloomee-steam-audio';
+const steamAudioPreviewLabel = 'bloomee-steam-preview';
 
 PlaybackDspSupport detectPlaybackDspSupport(String version) {
   final marker = _dspMarker.firstMatch(version);
@@ -25,6 +27,8 @@ String buildPlaybackAudioFilter(
   bool preGainAvailable = true,
   bool oversamplingAvailable = true,
   bool steamAudioAvailable = false,
+  SteamAudioPoint? steamAudioPreview,
+  bool liveSteamAudioPreview = false,
   Iterable<String> equalizer = const [],
 }) {
   final gain = settings.preGainDb;
@@ -38,7 +42,13 @@ String buildPlaybackAudioFilter(
     if (settings.floatProcessing) 'format=format=floatp',
   ];
   if (input.isNotEmpty) filters.add('lavfi=graph=%${input.length}%$input');
-  final steam = settings.steamAudio;
+  final steam = steamAudioPreview == null
+      ? settings.steamAudio
+      : SteamAudioSettings.defaults.copyWith(
+          enabled: true,
+          mode: SteamAudioMode.fixed,
+          fixedPoint: steamAudioPreview,
+        );
   final renderSteam = steamAudioAvailable && steam.enabled;
 
   final mix = switch (settings.reverb) {
@@ -83,9 +93,11 @@ String buildPlaybackAudioFilter(
     final points = steam.activePoints
         .map((point) => '${point.azimuth}/${point.elevation}')
         .join(';');
+    final live = steamAudioPreview != null && liveSteamAudioPreview;
     // Render last so other stereo processing does not change the ear cues.
-    filters.add('$steamAudioFilterName=period=${steam.periodSeconds}:'
-        'points=%${points.length}%$points');
+    filters.add('${live ? '@$steamAudioPreviewLabel:' : ''}'
+        '$steamAudioFilterName=period=${steam.periodSeconds}:'
+        'points=%${points.length}%$points${live ? ':preview=yes' : ''}');
   }
   return filters.join(',');
 }

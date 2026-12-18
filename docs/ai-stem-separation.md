@@ -37,10 +37,12 @@ the picker and file write finish.
 
 Under **Settings > Player > Expert settings > Vocal separation engine**, pick
 the default and fallback modes for new jobs. iOS defaults to Core ML (CPU +
-GPU) with four-thread CPU as fallback. Android starts with two CPU threads
-and has the same four-thread CPU fallback. An inference failure retries once
-with the selected fallback on the same input. Source, disk, and cancellation
-errors are not retried. Existing stem bundles do not have to be regenerated.
+GPU) with four-thread CPU as fallback. On Android, the default is QNN HTP
+with four-thread XNNPACK as fallback. Devices without HTP start directly on
+four-thread XNNPACK with four-thread CPU as fallback. Explicit engine settings
+are retained. An inference failure retries once with the selected fallback on
+the same input. Source, disk, and cancellation errors are not retried.
+Existing stem bundles do not have to be regenerated.
 
 Every iOS separation mode is foreground-only. When the app goes into the
 background, the current job stops and returns to the head of its queue. On

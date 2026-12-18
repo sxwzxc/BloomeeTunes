@@ -89,6 +89,19 @@ standalone **Build iOS** and the Android job in **Build & Release** use the same
 components. There is no preview build switch; to build without publishing a
 GitHub Release, dispatch **Build Android & iOS** with `publish_release` off.
 
+Normal builds reuse verified Android runtime JARs or iOS device frameworks
+when the native sources, requested ABIs and toolchain match exactly. The
+restored files still pass runtime checks before use, and the finished APK/IPA
+is verified separately. The first build of a new native cache key compiles the
+runtime from scratch and saves it before signing or packaging the app.
+
+Select `clean_build` in **Build Android & iOS**, **Build iOS**, or
+**Build & Release** to bypass workflow cache reads and writes and rebuild the
+native runtime. On iOS it also uses fresh Flutter, Pub and CocoaPods cache
+directories. This does not delete existing caches, change publishing settings,
+or replace tools preinstalled on the runner. For a diagnostic mobile build
+without publishing, also turn `publish_release` off in **Build Android & iOS**.
+
 `stage_media_kit.py` stages the outputs in an isolated pub cache, keeping the
 existing JNI or framework-loading contract. The release `apk` and `ipa`
 commands in `verify_runtime.py` reject stock mpv, missing Steam Audio or

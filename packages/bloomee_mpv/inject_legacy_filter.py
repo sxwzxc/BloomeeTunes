@@ -24,7 +24,20 @@ def copy_steam_audio_sources(source, include):
         shutil.copyfile(include / name, target / name)
 
 
-def inject(source, archive, backend, *, steam_include=None, steam_library=None):
+def keep_shared_ios_audio_session(source):
+    replace_once(
+        source / 'audio' / 'out' / 'ao_audiounit.m',
+        '\n    [AVAudioSession.sharedInstance\n'
+        '        setActive:NO\n'
+        '        withOptions:AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation\n'
+        '        error:nil];\n',
+        '\n    // The app owns session deactivation. Closing this output must not\n'
+        '    // silence another playback deck that uses the same session.\n',
+    )
+
+
+def inject(source, archive, backend, *, steam_include=None, steam_library=None,
+           shared_ios_audio_session=False):
     if (steam_include is None) != (steam_library is None):
         raise SystemExit('Steam Audio requires both its headers and its platform library')
     steam = steam_library is not None
@@ -34,6 +47,10 @@ def inject(source, archive, backend, *, steam_include=None, steam_library=None):
     version_file = source / 'VERSION'
     if version_file.read_text().strip() != version:
         raise SystemExit(f'Expected an unmodified mpv {version} source tree')
+    if shared_ios_audio_session:
+        if backend != 'meson':
+            raise SystemExit('Shared iOS audio session requires the Apple Meson build')
+        keep_shared_ios_audio_session(source)
 
     here = Path(__file__).resolve().parent
     target = source / 'audio' / 'filter'
@@ -95,7 +112,9 @@ if __name__ == '__main__':
     cli.add_argument('archive', type=Path)
     cli.add_argument('--steam-include', type=Path)
     cli.add_argument('--steam-library', type=Path)
+    cli.add_argument('--shared-ios-audio-session', action='store_true')
     args = cli.parse_args()
     inject(args.source.resolve(strict=True), args.archive.resolve(strict=True), args.backend,
            steam_include=args.steam_include and args.steam_include.resolve(strict=True),
-           steam_library=args.steam_library and args.steam_library.resolve(strict=True))
+           steam_library=args.steam_library and args.steam_library.resolve(strict=True),
+           shared_ios_audio_session=args.shared_ios_audio_session)

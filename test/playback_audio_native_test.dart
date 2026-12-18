@@ -21,6 +21,51 @@ void main() {
       Platform.environment['BLOOMEE_TEST_LIBMPV_EFFECTS'] != '0';
   final steamExpected = Platform.environment['BLOOMEE_TEST_STEAM_AUDIO'] == '1';
 
+  test('native point preview keeps the saved path and reuses the filter',
+      () async {
+    MediaKit.ensureInitialized(libmpv: libmpv);
+    final temp = await Directory.systemTemp.createTemp('bloomee_preview_test_');
+    addTearDown(() => temp.delete(recursive: true));
+    final song = File('${temp.path}/song.wav');
+    await song.writeAsBytes(_wave(220));
+    final a = Player();
+    final b = Player();
+    final engine = PlayerEngine(playerA: a, playerB: b);
+    addTearDown(engine.dispose);
+    final first = a.platform as NativePlayer;
+    final second = b.platform as NativePlayer;
+    await first.setProperty('ao', 'null');
+    await second.setProperty('ao', 'null');
+    final saved = PlaybackAudioSettings.defaults.copyWith(
+      steamAudio: SteamAudioSettings.defaults.copyWith(
+        enabled: true,
+        mode: SteamAudioMode.sweep,
+        periodSeconds: 12,
+      ),
+    );
+    await engine.setPlaybackAudioSettings(saved);
+    expect(await engine.openDirect(song.uri), isA<EngineSuccess>());
+    await _waitForAudio(first);
+    final original = await first.getProperty('af');
+    await engine.setSteamAudioPreviewPoint(SteamAudioPoint.left);
+    final preview = await first.getProperty('af');
+    expect(preview, contains('@bloomee-steam-preview:bloomee-steam-audio'));
+    expect(preview, contains('points=%5%-90/0:preview=yes'));
+    expect(await second.getProperty('af'), preview);
+
+    await Future.wait([
+      engine.setSteamAudioPreviewPoint(SteamAudioPoint.front),
+      engine.setSteamAudioPreviewPoint(SteamAudioPoint.above),
+      engine.setSteamAudioPreviewPoint(SteamAudioPoint.right),
+    ]);
+    expect(await first.getProperty('af'), preview);
+    expect(engine.playbackAudioSettings, saved);
+    await engine.setSteamAudioPreviewPoint(null);
+    expect(await first.getProperty('af'), original);
+    expect(await second.getProperty('af'), original);
+    expect(engine.playbackAudioSettings, saved);
+  }, skip: libmpv == null || !steamExpected);
+
   test('native decks retain speed and supported effects through crossfade',
       () async {
     MediaKit.ensureInitialized(libmpv: libmpv);

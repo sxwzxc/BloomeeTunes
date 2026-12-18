@@ -142,7 +142,7 @@ class MusicHapticsConfig extends Equatable {
     this.outputMode = MusicHapticsOutputMode.mihapticWaveform,
     this.feelMode = MusicHapticsFeelMode.beat,
     this.responseCurve = MusicHapticsResponseCurve.logarithmic,
-    this.analysisBackend = MusicHapticsAnalysisBackend.kotlin,
+    this.analysisBackend = MusicHapticsAnalysisBackend.rustEnhanced,
     this.analysisMode = MusicHapticsAnalysisMode.auto,
     this.customLowHz = 80,
     this.customHighHz = 1000,
@@ -256,8 +256,9 @@ class MusicHapticsConfig extends Equatable {
       feelMode: MusicHapticsFeelMode.fromWire(map['feelMode'] as String?),
       responseCurve:
           MusicHapticsResponseCurve.fromWire(map['responseCurve'] as String?),
-      analysisBackend:
-          MusicHapticsAnalysisBackend.fromWire(map['analysisBackend']),
+      analysisBackend: MusicHapticsAnalysisBackend.fromWire(
+        map['analysisBackend'] ?? defaults.analysisBackend.wireName,
+      ),
       analysisMode:
           MusicHapticsAnalysisMode.fromWire(map['analysisMode'] as String?),
       customLowHz: readInt('customLowHz', defaults.customLowHz),

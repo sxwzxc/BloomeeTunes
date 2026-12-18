@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:developer';
 
 import 'package:Bloomee/core/models/playback_audio_settings.dart';
@@ -45,18 +46,38 @@ class _PlaybackAudioSettingsSectionState
   }
 
   Future<void> _editSteamAudio(SteamAudioSettings settings) async {
-    final edited = await showDialog<SteamAudioSettings>(
-      context: context,
-      builder: (context) => SteamAudioEditor(settings: settings),
-    );
-    if (!mounted ||
-        edited == null ||
-        !widget.player.engine.steamAudioAvailable) {
-      return;
+    final engine = widget.player.engine;
+    try {
+      final edited = await showDialog<SteamAudioSettings>(
+        context: context,
+        builder: (context) => SteamAudioEditor(
+          settings: settings,
+          onPreviewPoint: (point) =>
+              unawaited(_previewSteamAudio(engine, point)),
+        ),
+      );
+      if (!mounted ||
+          edited == null ||
+          engine != widget.player.engine ||
+          !engine.steamAudioAvailable) {
+        return;
+      }
+      final current = engine.playbackAudioSettings;
+      await _apply(current.copyWith(
+          steamAudio: edited.copyWith(enabled: current.steamAudio.enabled)));
+    } finally {
+      await _previewSteamAudio(engine, null);
     }
-    final current = widget.player.engine.playbackAudioSettings;
-    await _apply(current.copyWith(
-        steamAudio: edited.copyWith(enabled: current.steamAudio.enabled)));
+  }
+
+  Future<void> _previewSteamAudio(
+      PlayerEngine engine, SteamAudioPoint? point) async {
+    try {
+      await engine.setSteamAudioPreviewPoint(point);
+    } catch (error, stack) {
+      log('Could not preview Steam Audio position',
+          name: 'PlaybackAudioControls', error: error, stackTrace: stack);
+    }
   }
 
   @override
