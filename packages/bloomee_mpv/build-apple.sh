@@ -17,6 +17,17 @@ test "$(git -C "$recipe" rev-parse HEAD)" = 4286f5557bdccc0747030e3c376ce5cd160a
 mkdir -p "$recipe/bloomee/bloomee_mpv" "$recipe/bloomee/bloomee_dsp/include" "$recipe/bloomee/archives"
 cp "$here/inject_legacy_filter.py" "$here/af_bloomee_dsp.c" "$recipe/bloomee/bloomee_mpv/"
 cp "$here/../bloomee_dsp/include/bloomee_dsp.h" "$recipe/bloomee/bloomee_dsp/include/"
+steam=0
+if [[ "$platform" == ios && -n ${BLOOMEE_STEAM_AUDIO_SDK_DIR:-} ]]; then
+  steam_sdk=$(cd -- "$BLOOMEE_STEAM_AUDIO_SDK_DIR" && pwd)
+  cp "$here/af_bloomee_steam_audio.c" "$recipe/bloomee/bloomee_mpv/"
+  mkdir -p "$recipe/bloomee/steam-audio/include"
+  cp "$steam_sdk/include/phonon.h" "$steam_sdk/include/phonon_version.h" \
+    "$recipe/bloomee/steam-audio/include/"
+  bash "$here/build-ios-steam-audio.sh" "$steam_sdk" "$out/steam-audio" \
+    "$recipe/bloomee/steam-audio/libphonon.a"
+  steam=1
+fi
 for arch in "${arches[@]}"; do
   case "$platform-$arch" in
     ios-arm64) target=aarch64-apple-ios ;;
@@ -28,18 +39,21 @@ for arch in "${arches[@]}"; do
   cp "$out/rust/$target/release/libbloomee_dsp.a" "$recipe/bloomee/archives/$platform-$arch.a"
 done
 
-python3 - "$recipe" "$(command -v python3)" "$(command -v cmake)" "$platform" <<'PY'
+python3 - "$recipe" "$(command -v python3)" "$(command -v cmake)" "$platform" "$steam" <<'PY'
 import re
 import subprocess
 import sys
 from pathlib import Path
-recipe, interpreter, cmake, platform = Path(sys.argv[1]), *sys.argv[2:]
+recipe, interpreter, cmake, platform, steam = Path(sys.argv[1]), *sys.argv[2:]
 build = recipe / 'scripts/mpv/build.sh'
 text = build.read_text()
 anchor = 'DISABLE_ALL_OPTIONS=('  # after both upstream source patches
 assert text.count(anchor) == 1
 command = (f'"{interpreter}" "${{PROJECT_DIR}}/bloomee/bloomee_mpv/inject_legacy_filter.py" '
            'meson "${SRC_DIR}" "${PROJECT_DIR}/bloomee/archives/${OS}-${ARCH}.a"')
+if steam == '1':
+    command += (' --steam-include "${PROJECT_DIR}/bloomee/steam-audio/include"'
+                ' --steam-library "${PROJECT_DIR}/bloomee/steam-audio/libphonon.a"')
 build.write_text(text.replace(anchor, command + '\n\n' + anchor))
 
 ffmpeg = recipe / 'scripts/ffmpeg/meson.build'
@@ -119,6 +133,9 @@ for cross in (recipe / 'cross-files').glob(f'{platform}-*.ini'):
     assert text.count('[binaries]\n') == 1
     text = text.replace('[binaries]\n', f'[binaries]\ncmake = {cmake!r}\n', 1)
     text = re.sub(r'/Applications/Xcode\.app/[^\']+\.sdk(?=\')', sysroot, text)
+    if steam == '1':
+        # Valve's device archive was built for iOS 11, not the recipe's iOS 9.
+        text = text.replace('-miphoneos-version-min=9.0', '-miphoneos-version-min=11.0')
     cross.write_text(text)
 PY
 
@@ -150,7 +167,9 @@ for framework in "${frameworks[@]}"; do
   xcodebuild -create-xcframework -framework "$framework" -output "$out/runtime/$name.xcframework"
 done
 if [[ "$platform" == ios ]]; then
-  python3 "$here/verify_runtime.py" ios-runtime "$out/runtime"
+  verify_args=(ios-runtime "$out/runtime")
+  if (( steam )); then verify_args+=(--require-steam-audio); fi
+  python3 "$here/verify_runtime.py" "${verify_args[@]}"
 else
   mpv=("$out/runtime/Mpv.xcframework"/*/Mpv.framework/Mpv)
   (( ${#mpv[@]} == 1 ))

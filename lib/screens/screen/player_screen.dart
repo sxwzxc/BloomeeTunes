@@ -6,7 +6,6 @@ import 'package:Bloomee/blocs/player_overlay/player_overlay_cubit.dart';
 import 'package:Bloomee/core/adapters/track_adapter.dart';
 import 'package:Bloomee/core/constants/route_paths.dart';
 import 'package:Bloomee/core/constants/sentinel_values.dart';
-import 'package:Bloomee/core/di/service_locator.dart';
 import 'package:Bloomee/screens/screen/common_views/song_info_screen.dart';
 import 'package:Bloomee/screens/screen/home_views/timer_view.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/player_setting.dart';
@@ -179,8 +178,14 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
                   },
                 ),
               IconButton(
-                onPressed: () =>
-                    showMoreBottomSheet(context, musicPlayer.currentMedia),
+                tooltip: MaterialLocalizations.of(context).moreButtonTooltip,
+                onPressed: () => showMoreBottomSheet(
+                  context,
+                  musicPlayer.currentMedia,
+                  onSleepTimer: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(builder: (_) => const TimerView()),
+                  ),
+                ),
                 icon: const Icon(MingCute.more_2_fill,
                     size: 25, color: Default_Theme.primaryColor1),
               )
@@ -349,7 +354,8 @@ class _PlayerUI extends StatelessWidget {
           child: DesktopPlayerLayout(
             compactLandscape: true,
             artwork: const PlayerArtwork(),
-            controls: PlayerCtrlWidgets(musicPlayer: musicPlayer),
+            controls:
+                PlayerCtrlWidgets(musicPlayer: musicPlayer, compact: true),
           ),
         ),
       );
@@ -375,17 +381,16 @@ class _PlayerUI extends StatelessWidget {
                       const SizedBox(height: 15),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 24),
-                        child: ServiceLocator.stemService == null
-                            ? PlayerCtrlWidgets(musicPlayer: musicPlayer)
-                            : ConstrainedBox(
-                                constraints: BoxConstraints(
-                                    maxHeight: (constraints.maxHeight - 207)
-                                        .clamp(0.0, constraints.maxHeight)),
-                                child: SingleChildScrollView(
-                                    primary: false,
-                                    child: PlayerCtrlWidgets(
-                                        musicPlayer: musicPlayer)),
-                              ),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                              maxHeight: (constraints.maxHeight - 207)
+                                  .clamp(0.0, constraints.maxHeight)),
+                          child: SingleChildScrollView(
+                            primary: false,
+                            reverse: true,
+                            child: PlayerCtrlWidgets(musicPlayer: musicPlayer),
+                          ),
+                        ),
                       ),
                       const SizedBox(height: 80),
                     ],
@@ -462,7 +467,9 @@ class _PlayerArtworkState extends State<PlayerArtwork> {
 
 class PlayerCtrlWidgets extends StatelessWidget {
   final BloomeeMusicPlayer musicPlayer;
-  const PlayerCtrlWidgets({super.key, required this.musicPlayer});
+  final bool compact;
+  const PlayerCtrlWidgets(
+      {super.key, required this.musicPlayer, this.compact = false});
 
   @override
   Widget build(BuildContext context) {
@@ -470,14 +477,9 @@ class PlayerCtrlWidgets extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         const _SongInfoRow(),
-        if (ServiceLocator.stemService case final service?)
-          Align(
-              alignment: AlignmentDirectional.centerStart,
-              child:
-                  StemPlaybackControl(player: musicPlayer, service: service)),
-        const SizedBox(height: 15),
+        SizedBox(height: compact ? 4 : 15),
         const PlayerProgressBar(),
-        const SizedBox(height: 25),
+        SizedBox(height: compact ? 8 : 25),
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 450),
           child: _PlayerControlsRow(musicPlayer: musicPlayer),
@@ -678,13 +680,7 @@ class _PlayerControlsRow extends StatelessWidget {
       children: [
         _buildControlColumn(
           top: _LoopControl(musicPlayer: musicPlayer),
-          bottom: IconButton(
-            tooltip: l10n.timerTitle,
-            icon: const Icon(MingCute.alarm_1_line,
-                color: Default_Theme.primaryColor1, size: 24),
-            onPressed: () => Navigator.push(
-                context, MaterialPageRoute(builder: (_) => const TimerView())),
-          ),
+          bottom: StemPlaybackButton(player: musicPlayer),
         ),
         _buildControlColumn(
           top: IconButton(

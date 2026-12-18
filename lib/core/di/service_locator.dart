@@ -76,7 +76,9 @@ class ServiceLocator {
           DBProvider.db, tracks, PlaylistDAO(DBProvider.db, tracks));
       final store = StemStore(DBProvider.appSuppDir);
       stemService = StemService(
-          sources: LocalStemSource(downloads),
+          sources: Platform.isIOS
+              ? LocalStemSource.ios()
+              : LocalStemSource.android(downloads),
           runner: FrbStemRunner(),
           model: EmbeddedStemModel(store.root),
           store: store,

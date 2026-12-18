@@ -3,11 +3,16 @@ import 'package:Bloomee/core/models/exported.dart' hide MediaItem;
 import 'package:Bloomee/services/bloomee_player.dart';
 import 'package:Bloomee/services/player/music_haptics.dart';
 import 'package:Bloomee/services/player/player_engine.dart';
+import 'package:Bloomee/services/stems/stem_models.dart';
+import 'package:Bloomee/services/stems/stem_service.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:rxdart/rxdart.dart';
 
 // Exercise the production screen and controls without native audio or a DB.
 class TestPlayerEngine implements PlayerEngine {
+  @override
+  bool get steamAudioAvailable => false;
+
   final positions =
       BehaviorSubject<Duration>.seeded(const Duration(seconds: 31));
   final _volumes = BehaviorSubject<double>.seeded(0.7);
@@ -47,6 +52,13 @@ class TestPlayerEngine implements PlayerEngine {
 class TestMusicPlayer implements BloomeeMusicPlayer {
   @override
   PlayerEngine engine = TestPlayerEngine();
+  @override
+  final StemService? stemService;
+  final _stemModes = BehaviorSubject.seeded(StemMode.original);
+  @override
+  StemMode get stemMode => _stemModes.value;
+  @override
+  Stream<StemMode> get stemModeStream => _stemModes.stream;
   Duration? lastSeek;
   @override
   final mediaItem = BehaviorSubject<MediaItem?>();
@@ -71,7 +83,7 @@ class TestMusicPlayer implements BloomeeMusicPlayer {
   @override
   Track get currentMedia => currentTrackInfo;
 
-  TestMusicPlayer() {
+  TestMusicPlayer({this.stemService}) {
     final current = trackToMediaItem(currentTrackInfo).copyWith(
       artUri: Uri.parse('asset:preview-artwork'),
     );
@@ -116,6 +128,12 @@ class TestMusicPlayer implements BloomeeMusicPlayer {
   @override
   Future<void> play() async {}
   @override
+  Future<EngineResult> selectStemMode(StemMode mode) async {
+    _stemModes.add(mode);
+    return EngineSuccess();
+  }
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 
   Future<void> closeStreams() async {
@@ -129,6 +147,7 @@ class TestMusicPlayer implements BloomeeMusicPlayer {
       loopMode.close(),
       shuffleMode.close(),
       isResolving.close(),
+      _stemModes.close(),
     ]);
   }
 }

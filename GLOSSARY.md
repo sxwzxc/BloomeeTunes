@@ -1,7 +1,7 @@
 # BloomeeTunes
 
-BloomeeTunes plays library tracks and can create alternative audio for an
-imported song without changing the song or its place in the library.
+BloomeeTunes plays library tracks and can create alternative audio for a
+supported local track without changing the song or its place in the library.
 
 ## Language
 
@@ -16,7 +16,7 @@ A matched pair of vocals and instrumental audio derived from the same revision
 of the same track, with identical timing.
 
 **Separation job**:
-A request to obtain a verified stem bundle for an imported track.
+A request to obtain a verified stem bundle for a supported local track.
 
 **Playback preload**:
 Audio prepared for the upcoming track without changing what is currently playing.

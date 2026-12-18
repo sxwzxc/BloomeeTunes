@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:Bloomee/core/models/exported.dart' show Track;
+import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:Bloomee/screens/widgets/stem_cache_actions.dart';
@@ -8,8 +9,124 @@ import 'package:Bloomee/services/bloomee_player.dart';
 import 'package:Bloomee/services/player/player_engine.dart';
 import 'package:Bloomee/services/stems/stem_models.dart';
 import 'package:Bloomee/services/stems/stem_service.dart';
+import 'package:audio_service/audio_service.dart' show MediaItem;
 import 'package:flutter/material.dart';
+import 'package:icons_plus/icons_plus.dart';
 import 'package:intl/intl.dart';
+
+class StemPlaybackButton extends StatelessWidget {
+  final BloomeeMusicPlayer player;
+
+  const StemPlaybackButton({super.key, required this.player});
+
+  void _showOptions(BuildContext context, StemService? service) {
+    final l10n = AppLocalizations.of(context)!;
+    showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      constraints: const BoxConstraints(maxWidth: 520),
+      sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
+      builder: (context) => SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 8, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Semantics(
+                      header: true,
+                      child: Text(l10n.stemSeparate,
+                          style: Theme.of(context).textTheme.titleLarge),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip:
+                        MaterialLocalizations.of(context).closeButtonTooltip,
+                    style: IconButton.styleFrom(
+                        minimumSize: const Size.square(48)),
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              if (service != null)
+                StemPlaybackControl(player: player, service: service)
+              else
+                Text(l10n.stemUnavailableDevice),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final service = player.stemService;
+    final platform = Theme.of(context).platform;
+    if (service == null &&
+        platform != TargetPlatform.iOS &&
+        platform != TargetPlatform.android) {
+      return const SizedBox.square(dimension: 48);
+    }
+    final l10n = AppLocalizations.of(context)!;
+    return SizedBox.square(
+      dimension: 48,
+      child: StreamBuilder<MediaItem?>(
+        stream: player.mediaItem,
+        builder: (context, _) {
+          final id = player.currentTrackInfo.id;
+          return StreamBuilder<StemPhase>(
+            key: ValueKey(id),
+            initialData: service?.jobFor(id)?.phase,
+            stream: service?.updates
+                .where((job) => job.trackId == id)
+                .map((job) => job.phase)
+                .distinct(),
+            builder: (context, job) => StreamBuilder<StemMode>(
+              stream: player.stemModeStream,
+              initialData: player.stemMode,
+              builder: (context, playback) {
+                final mode = playback.requireData;
+                final phase = job.data;
+                final working = phase != null && !phase.terminal;
+                final selected = mode != StemMode.original;
+                final icon =
+                    Icon(selected ? MingCute.mic_fill : MingCute.mic_line);
+
+                return Semantics(
+                  value: working
+                      ? _phaseLabel(l10n, phase)
+                      : _modeLabel(l10n, mode),
+                  child: IconButton(
+                    tooltip: l10n.stemSeparate,
+                    isSelected: selected,
+                    color: selected
+                        ? AppTheme.accentColor1
+                        : AppTheme.primaryColor1,
+                    icon: working
+                        ? Badge(
+                            backgroundColor: AppTheme.accentColor1, child: icon)
+                        : icon,
+                    onPressed: () => _showOptions(context, service),
+                  ),
+                );
+              },
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
 
 class StemPlaybackControl extends StatefulWidget {
   final BloomeeMusicPlayer player;
@@ -27,6 +144,7 @@ class _StemPlaybackControlState extends State<StemPlaybackControl> {
   late Track _track;
   StemJob? _job;
   StemAvailability? _availability;
+  bool _availabilityFailed = false;
   int _query = 0;
   bool _clearing = false;
 
@@ -42,6 +160,7 @@ class _StemPlaybackControlState extends State<StemPlaybackControl> {
         setState(() {
           _track = track;
           _availability = null;
+          _availabilityFailed = false;
           _job = widget.service.jobFor(track.id);
         });
         unawaited(_readAvailability());
@@ -63,9 +182,19 @@ class _StemPlaybackControlState extends State<StemPlaybackControl> {
     if (!widget.service.supports(_track)) return;
     try {
       final result = await widget.service.availability(_track);
-      if (mounted && request == _query) setState(() => _availability = result);
+      if (mounted && request == _query) {
+        setState(() {
+          _availability = result;
+          _availabilityFailed = false;
+        });
+      }
     } catch (_) {
-      if (mounted && request == _query) setState(() => _availability = null);
+      if (mounted && request == _query) {
+        setState(() {
+          _availability = null;
+          _availabilityFailed = true;
+        });
+      }
     }
   }
 
@@ -85,16 +214,23 @@ class _StemPlaybackControlState extends State<StemPlaybackControl> {
   Widget build(BuildContext context) {
     final job = _job;
     final availability = _availability;
-    if (availability?.eligible != true && (job == null || job.phase.terminal)) {
-      return const SizedBox.shrink();
-    }
     final l10n = AppLocalizations.of(context)!;
     if (job != null && !job.phase.terminal) {
       return _WorkingStem(
           job: job,
           cancel: () => unawaited(widget.service.cancel(job.trackId)));
     }
-    if (availability?.bundle != null) {
+    if (!widget.service.supports(_track)) {
+      return Text(l10n.stemUnsupportedSource);
+    }
+    if (_availabilityFailed) return Text(l10n.stemOtherError);
+    if (availability == null) {
+      return LinearProgressIndicator(semanticsLabel: l10n.stemPreparing);
+    }
+    if (!availability.eligible) {
+      return Text(_issueLabel(l10n, availability.issue));
+    }
+    if (availability.bundle != null) {
       return Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
         Expanded(
             child: StemModeSelector(
@@ -147,7 +283,7 @@ class _StemPlaybackControlState extends State<StemPlaybackControl> {
                         ? Icons.graphic_eq_rounded
                         : Icons.refresh_rounded,
                     size: 20)),
-            label: Text(status == null ? l10n.stemSeparate : l10n.stemRetry),
+            label: Text(status == null ? l10n.stemStart : l10n.stemRetry),
           ),
         ],
       ),
@@ -163,14 +299,7 @@ class _WorkingStem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final label = switch (job.phase) {
-      StemPhase.queued => l10n.stemQueued,
-      StemPhase.preparing => l10n.stemPreparing,
-      StemPhase.separating => l10n.stemSeparating,
-      StemPhase.encoding => l10n.stemEncoding,
-      StemPhase.committing => l10n.stemSaving,
-      _ => l10n.stemCancelling,
-    };
+    final label = _phaseLabel(l10n, job.phase);
     final value = job.determinate ? job.progress : null;
     final percent = value == null
         ? null
@@ -225,11 +354,7 @@ class StemModeSelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final labels = [
-      l10n.stemModeOriginal,
-      l10n.stemModeVocals,
-      l10n.stemModeInstrumental
-    ];
+    final labels = [for (final mode in StemMode.values) _modeLabel(l10n, mode)];
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
@@ -288,6 +413,21 @@ class StemModeSelector extends StatelessWidget {
   }
 }
 
+String _modeLabel(AppLocalizations l10n, StemMode mode) => switch (mode) {
+      StemMode.original => l10n.stemModeOriginal,
+      StemMode.vocals => l10n.stemModeVocals,
+      StemMode.instrumental => l10n.stemModeInstrumental,
+    };
+
+String _phaseLabel(AppLocalizations l10n, StemPhase phase) => switch (phase) {
+      StemPhase.queued => l10n.stemQueued,
+      StemPhase.preparing => l10n.stemPreparing,
+      StemPhase.separating => l10n.stemSeparating,
+      StemPhase.encoding => l10n.stemEncoding,
+      StemPhase.committing => l10n.stemSaving,
+      _ => l10n.stemCancelling,
+    };
+
 String _clock(Duration value, String locale) {
   final digits = NumberFormat('00', locale);
   final hours = value.inHours;
@@ -296,7 +436,8 @@ String _clock(Duration value, String locale) {
 }
 
 String _issueLabel(AppLocalizations l10n, StemIssue? issue) => switch (issue) {
-      StemIssue.unsupportedSource ||
+      StemIssue.unsupportedSource => l10n.stemUnsupportedSource,
+      StemIssue.sourceNotDownloaded => l10n.stemSourceNotDownloaded,
       StemIssue.sourceUnavailable ||
       StemIssue.sourceChanged =>
         l10n.stemSourceError,

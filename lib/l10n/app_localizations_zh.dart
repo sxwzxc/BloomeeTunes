@@ -24,6 +24,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get audioFloatProcessing => '32 位浮点处理';
 
   @override
+  String get audioOversampling => '非线性音效过采样';
+
+  @override
   String get audioReverb => '混响';
 
   @override
@@ -94,6 +97,84 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get audioSpatialGroup => '空间音效';
+
+  @override
+  String get audioSteamAudio => 'Steam Audio 360 环绕';
+
+  @override
+  String get audioSteamPositionPath => '声源位置与轨迹';
+
+  @override
+  String get audioSteamPath => '移动轨迹';
+
+  @override
+  String get audioSteamFixed => '固定位置';
+
+  @override
+  String get audioSteamClockwise => '顺时针环绕';
+
+  @override
+  String get audioSteamCounterclockwise => '逆时针环绕';
+
+  @override
+  String get audioSteamSweep => '左右往返';
+
+  @override
+  String get audioSteamHighOrbit => '升降环绕';
+
+  @override
+  String get audioSteamCustom => '自定义轨迹';
+
+  @override
+  String get audioSteamFront => '前方';
+
+  @override
+  String get audioSteamBack => '后方';
+
+  @override
+  String get audioSteamLeft => '左侧';
+
+  @override
+  String get audioSteamRight => '右侧';
+
+  @override
+  String get audioSteamAbove => '上方';
+
+  @override
+  String get audioSteamAzimuth => '方位角';
+
+  @override
+  String get audioSteamElevation => '仰角';
+
+  @override
+  String get audioSteamPeriod => '循环时长';
+
+  @override
+  String audioSteamSeconds(int seconds) {
+    final intl.NumberFormat secondsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String secondsString = secondsNumberFormat.format(seconds);
+
+    return '$secondsString 秒';
+  }
+
+  @override
+  String get audioSteamWaypoints => '轨迹点';
+
+  @override
+  String get audioSteamAddPoint => '添加轨迹点';
+
+  @override
+  String get audioSteamRemovePoint => '删除轨迹点';
+
+  @override
+  String get audioSteamMoveEarlier => '前移轨迹点';
+
+  @override
+  String get audioSteamMoveLater => '后移轨迹点';
+
+  @override
+  String get audioSteamApply => '应用';
 
   @override
   String get audioDynamicsGroup => '动态处理';
@@ -372,7 +453,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get viperOutputGroup => 'ViPER 输出控制';
 
   @override
-  String get viperOversampling => '过采样';
+  String get viperOversampling => '峰值检测过采样';
 
   @override
   String get viperPeak => '峰值限幅';
@@ -3271,6 +3352,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get stemSeparate => 'AI 人声分离';
 
   @override
+  String get stemStart => '开始分离';
+
+  @override
+  String get stemUnsupportedSource => '当前音源不支持人声分离。请尝试播放本机可读的音频文件。';
+
+  @override
+  String get stemUnavailableDevice => '此设备暂时无法使用人声分离。';
+
+  @override
   String get stemModeOriginal => '原曲';
 
   @override
@@ -3318,7 +3408,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get stemAutoLookahead => '提前分离下一首';
 
   @override
-  String get stemSourceError => '已导入的音频已更改或无法读取。';
+  String get stemSourceError => '原音频已更改或无法读取。';
+
+  @override
+  String get stemSourceNotDownloaded => '这首歌尚未下载。请先在「文件」App 中下载，再进行人声分离。';
 
   @override
   String get stemModelError => '无法加载内置分离模型。';

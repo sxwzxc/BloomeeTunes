@@ -1,0 +1,86 @@
+"""Render fixtures through the staged libmpv and Valve's actual HRTF library."""
+
+import array
+import os
+from pathlib import Path
+import random
+import sys
+from tempfile import TemporaryDirectory
+import wave
+
+from test_windows_pcm import Mpv
+
+
+def fixture(path, rate, level=12000):
+    rng = random.Random(2026)
+    pcm = array.array('h')
+    for _ in range(4 * rate + 73):
+        sample = rng.randint(-level, level)
+        pcm.extend((sample, sample // 2))
+    with wave.open(str(path), 'wb') as output:
+        output.setparams((2, 2, rate, 0, 'NONE', 'not compressed'))
+        output.writeframes(pcm.tobytes())
+    return len(pcm)
+
+
+def steam(points):
+    return f'bloomee-steam-audio=period=4:points=%{len(points)}%{points}'
+
+
+def powers(samples, rate, second):
+    return tuple(sum(x * x for x in samples[2 * int(rate * (second - 0.12)) + ear:
+                                            2 * int(rate * (second + 0.12)):2])
+                 for ear in (0, 1))
+
+
+def verify(runtime):
+    with os.add_dll_directory(str(runtime)), TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        mpv = Mpv(runtime / 'libmpv-2.dll')
+        rate = 48000
+        source = work / 'stereo.wav'
+        samples = fixture(source, rate)
+
+        def render(name, points=None):
+            return mpv.render(source, work / f'{name}.raw', af=steam(points) if points else '')
+
+        dry = render('off')
+        left = render('left', '-90/0')
+        right = render('right', '90/0')
+        orbit = render('orbit', '0/0;90/0;180/0;-90/0')
+        elevated = render('custom', '0/0;90/45;180/30;-90/-15')
+        assert all(len(x) == samples for x in (dry, left, right, orbit, elevated))
+        left_a, right_a = powers(left, rate, 1)
+        left_b, right_b = powers(right, rate, 1)
+        assert left_a > right_a * 1.2, (left_a, right_a)
+        assert right_b > left_b * 1.2, (left_b, right_b)
+        l1, r1 = powers(orbit, rate, 1)
+        l3, r3 = powers(orbit, rate, 3)
+        assert r1 > l1 * 1.2 and l3 > r3 * 1.2, (l1, r1, l3, r3)
+        assert dry != orbit and elevated != orbit
+        assert max(abs(x) for x in orbit) < 1.0
+        print('Steam Audio: fixed directions, orbit, elevation and exact frame count passed.')
+
+        tempo_only = mpv.render(source, work / 'tempo.raw', af='scaletempo2')
+        with_tempo = mpv.render(source, work / 'with-tempo.raw',
+                               af=f"scaletempo2,{steam('90/0')}")
+        assert len(with_tempo) == len(tempo_only)
+        fixture(source, rate, level=31000)
+        hot = render('near-full-scale', '90/0')
+        assert 0.95 < max(abs(x) for x in hot) <= 0.980001
+        print('Steam Audio: no additional samples lost after tempo, with stereo peak protection.')
+
+        for other_rate in (44100, 96000):
+            count = fixture(source, other_rate)
+            result = render(f'orbit-{other_rate}', '0/0;90/0;180/0;-90/0')
+            expected_rate = min(other_rate, 48000)
+            assert abs(len(result) - count * expected_rate / other_rate) < 4
+            l1, r1 = powers(result, expected_rate, 1)
+            assert r1 > l1 * 1.2, (other_rate, l1, r1)
+        print('Steam Audio: native 44.1 kHz and resampled 96 kHz passed.')
+
+
+if __name__ == '__main__':
+    if len(sys.argv) != 2:
+        raise SystemExit('Usage: python test_steam_audio_pcm.py RUNTIME_DIRECTORY')
+    verify(Path(sys.argv[1]).resolve(strict=True))

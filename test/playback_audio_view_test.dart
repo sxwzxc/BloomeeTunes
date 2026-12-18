@@ -1,6 +1,7 @@
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
 import 'package:Bloomee/core/models/playback_audio_settings.dart';
+import 'package:Bloomee/core/models/steam_audio_settings.dart';
 import 'package:Bloomee/core/models/viper_audio_settings.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
@@ -9,6 +10,7 @@ import 'package:Bloomee/screens/screen/home_views/setting_views/player_setting.d
 import 'package:Bloomee/screens/screen/home_views/setting_views/setting_shared_widgets.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/setting_slider_tile.dart';
 import 'package:Bloomee/screens/screen/player_views/playback_audio_view.dart';
+import 'package:Bloomee/screens/screen/player_views/steam_audio_editor.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,6 +25,10 @@ class _Engine extends TestPlayerEngine {
   bool preGainAvailable = true;
   @override
   bool floatProcessingAvailable = true;
+  @override
+  bool oversamplingAvailable = true;
+  @override
+  bool steamAudioAvailable = false;
   @override
   bool get expandedViperAvailable => true;
 
@@ -70,6 +76,83 @@ class _Settings extends Cubit<SettingsState> implements SettingsCubit {
 }
 
 void main() {
+  for (final size in [const Size(375, 667), const Size(667, 375)]) {
+    testWidgets('edits and applies a Steam Audio path at $size',
+        (tester) async {
+      final player = _Player();
+      player.audioEngine.steamAudioAvailable = true;
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(player.closeStreams);
+      await tester.pumpWidget(MaterialApp(
+        theme: size.width < size.height ? ThemeData.dark() : ThemeData.light(),
+        locale: const Locale('zh'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: const TextScaler.linear(1.6),
+            disableAnimations: true,
+          ),
+          child: child!,
+        ),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: PlaybackAudioSettingsSection(player: player),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      Future<void> tap(Finder control) async {
+        await tester.ensureVisible(control);
+        await tester.pumpAndSettle();
+        await tester.tap(control);
+        await tester.pumpAndSettle();
+      }
+
+      final toggle = find.descendant(
+        of: find.byKey(const Key('steam-audio-toggle')),
+        matching: find.byType(BloomeeSwitch),
+      );
+      final route = find.byKey(const Key('steam-audio-editor'));
+      await tap(toggle);
+      expect(player.engine.playbackAudioSettings.steamAudio.enabled, isTrue);
+      await tap(route);
+      final editor = find.byType(SteamAudioEditor);
+      expect(editor, findsOneWidget);
+      final l10n = await AppLocalizations.delegate.load(const Locale('zh'));
+      await tap(find.byKey(const Key('steam-mode-fixed')));
+      await tap(find.widgetWithText(ChoiceChip, l10n.audioSteamAbove));
+      expect(player.engine.playbackAudioSettings.steamAudio.mode,
+          SteamAudioMode.clockwise);
+      await tap(find.byKey(const Key('steam-audio-apply')));
+      expect(player.engine.playbackAudioSettings.steamAudio.fixedPoint,
+          SteamAudioPoint.above);
+
+      await tap(route);
+      await tap(find.byKey(const Key('steam-mode-custom')));
+      await tap(find.byTooltip(l10n.audioSteamAddPoint));
+      await tap(find.byTooltip(l10n.audioSteamMoveEarlier));
+      await tap(find.byKey(const Key('steam-audio-apply')));
+      final saved = player.engine.playbackAudioSettings.steamAudio;
+      expect(saved.mode, SteamAudioMode.custom);
+      expect(saved.customPoints, hasLength(5));
+      expect(saved.customPoints.first, SteamAudioPoint(45, 0));
+
+      await tap(route);
+      await tap(find.byTooltip(l10n.audioSteamRemovePoint));
+      await tap(find.byTooltip(l10n.buttonCancel));
+      expect(player.engine.playbackAudioSettings.steamAudio, saved);
+      await tap(toggle);
+      expect(player.engine.playbackAudioSettings.steamAudio,
+          saved.copyWith(enabled: false));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   for (final size in [const Size(375, 667), const Size(667, 375)]) {
     testWidgets('audio settings work at $size with large Chinese text',
         (tester) async {
@@ -174,6 +257,9 @@ void main() {
       expect(player.engine.playbackAudioSettings.floatProcessing, isFalse);
       await tapToggle(l10n.audioFloatProcessing);
       expect(player.engine.playbackAudioSettings.floatProcessing, isTrue);
+      await choosePreset('audio-oversampling', '4\u00d7');
+      expect(player.engine.playbackAudioSettings.oversampling,
+          AudioOversampling.x4);
       await adjust('audio-pre-gain', 0.65);
       expect(player.engine.playbackAudioSettings.preGainDb, lessThan(0));
       await adjust('audio-speed', 0.72);
@@ -235,6 +321,7 @@ void main() {
               .value(ViperEffect.differential, ViperControl.rightDelay),
           greaterThan(100));
 
+      player.audioEngine.oversamplingAvailable = false;
       player.audioEngine.availability.add(false);
       await tester.pumpAndSettle();
       expect(find.text('当前播放路径不支持 DSP 音效。'), findsOneWidget);
@@ -242,6 +329,7 @@ void main() {
       expect(find.text('差分环绕'), findsNothing);
       expect(find.text(l10n.audioPreGain), findsOneWidget);
       expect(find.text(l10n.audioFloatProcessing), findsOneWidget);
+      expect(find.byKey(const Key('audio-oversampling')), findsNothing);
       final reset = find.byTooltip('恢复默认音效').hitTestable();
       await tester.scrollUntilVisible(reset, -80, scrollable: scrollable);
       await tester.pumpAndSettle();
@@ -250,6 +338,8 @@ void main() {
       expect(player.engine.playbackAudioSettings.speed, 1);
       expect(player.engine.playbackAudioSettings.preGainDb, 0);
       expect(player.engine.playbackAudioSettings.floatProcessing, isFalse);
+      expect(player.engine.playbackAudioSettings.oversampling,
+          AudioOversampling.x4);
       expect(player.engine.playbackAudioSettings.stereoWidthEnabled, isTrue);
       expect(player.engine.playbackAudioSettings.stereoWidth, newWidth);
       expect(player.engine.playbackAudioSettings.crossfeed,

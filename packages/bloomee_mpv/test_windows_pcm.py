@@ -122,7 +122,7 @@ def direct_dsp(library, dry, *, viper=VIPER, active=True):
                    c.POINTER(c.c_float), c.c_size_t)
     destroy = bind(lib, 'bloomee_dsp_destroy', None, c.c_void_p)
     handle = create(RATE)
-    assert handle and version() == 4 and viper_version() >= 2
+    assert handle and version() == 4 and viper_version() >= 3
     try:
         settings = DspSettingsV3(DspSettingsV2(4, 0.85, 0, 0, 0, 5, 0.45, 220),
                                  0.65, 2, 0.60)
@@ -171,6 +171,18 @@ def verify(runtime):
         # -12 dB input, +6 dB output gain and -3 dB fine volume; no limiting.
         assert abs(max(protected) - 0.1774067) < 1e-6
         print('Global input gain attenuates the PCM before the Rust limiter.')
+
+        oversampling = '10/150;9/2;34/4'
+        viper_af = f'bloomee-dsp=viper=%{len(oversampling)}%{oversampling}'
+        bandlimited = mpv.render(impulse, work / 'oversampled.raw', af=viper_af)
+        expected = direct_dsp(runtime / 'bloomee_dsp.dll', dry,
+                              viper=oversampling, active=False)
+        baseline = direct_dsp(runtime / 'bloomee_dsp.dll', dry,
+                              viper='10/150;9/2', active=False)
+        assert len(dry) == len(bandlimited)
+        assert max(abs(a - b) for a, b in zip(bandlimited, expected)) < 1e-6
+        assert max(abs(a - b) for a, b in zip(baseline, expected)) > 1e-3
+        print('4x tube/analog PCM matches the independent Rust processor.')
 
         eq_source = work / 'near-full-scale.wav'
         signal = array.array('h', (round(23593 * math.sin(math.tau * 1000 * (n // 2) / RATE))

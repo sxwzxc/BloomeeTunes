@@ -8,7 +8,7 @@ Bloomee 要处理自己播放的采样，不接管设备上的其他应用，也
 
 - `packages/bloomee_dsp` 是独立 Cargo 包，包含 JamesDSP Progenitor 2 混响、动态低音、时域压缩、声场宽度和 BS2B 交叉反馈，以及 Bloomee 的侧声扩散和 ViPER 音效组。原有混响的 C 算法随 Rust 包一起编译；全程不依赖 Flutter、解码器、文件或系统音效 API。
 - 包可独立产出动态库和静态库。`include/bloomee_dsp.h` 定义 C 接口，不依赖播放器代码。
-- C ABI 4 保留既有入口，`-bloomee-dsp4-viper2` 标记支持扩展的 ViPER 参数。Android 和 iOS 正式工作流校验成品包含该运行库；[Windows 构建](../packages/bloomee_mpv/README.md)通过 `BLOOMEE_MPV_RUNTIME_DIR` 使用同一套 DSP。原 `-bloomee-dsp4` 运行库继续收旧参数；标准运行库仍可播放、变速和使用原均衡器。
+- C ABI 4 保留既有入口，`-bloomee-dsp4-viper3` 支持非线性过采样，`-bloomee-dsp4-viper2` 支持扩展 ViPER 参数。Android 和 iOS 正式工作流校验成品包含当前运行库；[Windows 构建](../packages/bloomee_mpv/README.md)通过 `BLOOMEE_MPV_RUNTIME_DIR` 使用同一套 DSP。原 `-bloomee-dsp4` 运行库继续收旧参数；标准运行库仍可播放、变速和使用原均衡器。
 
 ### JamesDSP 单项移植
 
@@ -21,6 +21,8 @@ Bloomee 要处理自己播放的采样，不接管设备上的其他应用，也
 从 RootlessViPER4Android 的算法与参数设计移植到同一个 PCM 内核。真正的差分环绕对左右声道各自施加 0–50 ms 延时（默认 0 / 10 ms），与保留的侧声扩散独立；它是面向耳机的立体声效果，不生成离散多声道。ViPER 混响同 JamesDSP 混响分开，包含经典、板式、音乐厅、房间及两种柔和模型。ViPER 动态低音保留 19 个预设和手动参数。Cure+ 是耳机串馈，不提供校准的声压或听力保护。AnalogX 音色为独立模拟。
 
 ViPER 音效组在旧有音效之后处理，各开关在保存设置中相互独立。峰值/软削波/ViPER Classic 限幅处于音效链尾，随后可选精细音量。详见[迁移覆盖表](viper-migration.md)、[第三方说明](../packages/bloomee_dsp/THIRD_PARTY.md)及[DSP 参数](../packages/bloomee_dsp/README.md)。
+
+「非线性音效过采样」选择关闭、2× 或 4×。相邻的谐波生成、饱和和失真可共用一次升降采样，避免把混响、EQ、声场、动态检测或整条链一起加速。内部限制为 192 kHz：例如 48 kHz 选 4× 在 192 kHz 运算，96 kHz 选 4× 则降为 2×。输出采样率和帧数不变；每组 2×/4× 分别增加 32/48 个原采样率帧的群延迟。回声从反馈延迟中补偿这一延迟，太短时自动降档。输出软削波与 Maximizer 在降采样后仍保护样本峰值，后者原有的峰值检测过采样是独立选项。关闭时保留真空管原本的局部处理；旧运行库不接收新参数。
 
 ## 模块分工
 

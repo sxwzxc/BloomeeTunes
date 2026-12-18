@@ -1,3 +1,5 @@
+use crate::{oversampling::Oversampler, Oversampling};
+
 const DEFAULT_CEILING: f32 = 0.988_553_1;
 const WINDOW: usize = 256;
 
@@ -13,6 +15,18 @@ fn peak(stereo: [f32; 2]) -> f32 {
     stereo[0].abs().max(stereo[1].abs())
 }
 
+pub(crate) fn limit_peak(
+    input: [f32; 2],
+    ceiling: f32,
+    release: f32,
+    envelope: &mut f32,
+) -> [f32; 2] {
+    let instant = peak(input).max(ceiling);
+    let next = instant.max(instant + release * (*envelope - instant));
+    *envelope = next.min(64.0 * ceiling);
+    input.map(|x| x * (ceiling / next))
+}
+
 pub(crate) fn finite(x: f32) -> f32 {
     if x.is_finite() {
         x
@@ -25,6 +39,7 @@ pub(super) struct Output {
     mode: i32,
     explicit: bool,
     classic: Option<Box<Classic>>,
+    soft: Option<Box<Oversampler>>,
     ceiling: f32,
     release: f32,
     envelope: f32,
@@ -41,6 +56,7 @@ impl Output {
             mode: 0,
             explicit: false,
             classic: None,
+            soft: None,
             ceiling: DEFAULT_CEILING,
             release: decay(rate, 60.0),
             envelope: 0.0,
@@ -52,7 +68,13 @@ impl Output {
         }
     }
 
-    pub(super) fn configure(&mut self, rate: f32, limiter: Option<&[i32]>, volume: Option<&[i32]>) {
+    pub(super) fn configure(
+        &mut self,
+        rate: f32,
+        limiter: Option<&[i32]>,
+        volume: Option<&[i32]>,
+        oversampling: Oversampling,
+    ) {
         let (mode, ceiling, release, post) = limiter.map_or((0, DEFAULT_CEILING, 60.0, 1.0), |v| {
             (
                 v[0],
@@ -64,6 +86,15 @@ impl Output {
         if self.mode != mode || self.ceiling != ceiling || self.explicit != limiter.is_some() {
             self.envelope = 0.0;
             self.classic = (mode == 3).then(|| Box::new(Classic::new()));
+        }
+        let soft_mode = if mode == 1 {
+            oversampling
+        } else {
+            Oversampling::Off
+        };
+        if self.soft.as_ref().map_or(Oversampling::Off, |os| os.mode()) != soft_mode {
+            self.soft = Oversampler::for_mode(soft_mode);
+            self.envelope = 0.0;
         }
         self.mode = mode;
         self.explicit = limiter.is_some();
@@ -90,14 +121,23 @@ impl Output {
         let out = if let Some(classic) = &mut self.classic {
             classic.process(input, ceiling, self.release)
         } else if self.mode == 1 {
-            input.map(|x| ceiling * (x / ceiling).tanh())
+            let clip = |frame: [f32; 2]| frame.map(|x| ceiling * (x / ceiling).tanh());
+            if let Some(os) = &mut self.soft {
+                // Reconstruction can overshoot the shape's ceiling. Use gain
+                // reduction here; another hard clip would reintroduce aliasing.
+                limit_peak(
+                    os.process(input, clip),
+                    ceiling,
+                    self.release,
+                    &mut self.envelope,
+                )
+            } else {
+                clip(input)
+            }
         } else if self.mode == 2 {
             input
         } else if self.explicit || has_effects {
-            let instant = peak(input).max(ceiling);
-            let envelope = instant.max(instant + self.release * (self.envelope - instant));
-            self.envelope = envelope.min(64.0 * ceiling);
-            input.map(|x| x * (ceiling / envelope))
+            limit_peak(input, ceiling, self.release, &mut self.envelope)
         } else {
             self.envelope = 0.0;
             input.map(|sample| sample.clamp(-1.0, 1.0))
@@ -117,6 +157,9 @@ impl Output {
         self.started = false;
         if let Some(classic) = &mut self.classic {
             **classic = Classic::new();
+        }
+        if let Some(os) = &mut self.soft {
+            os.reset();
         }
     }
 }

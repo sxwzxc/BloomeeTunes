@@ -33,6 +33,7 @@ enum StemPhase {
 enum StemIssue {
   unsupportedSource,
   sourceUnavailable,
+  sourceNotDownloaded,
   sourceChanged,
   model,
   decode,
@@ -66,6 +67,17 @@ class StemSource {
   final int bytes;
 
   const StemSource(this.trackId, this.uri, this.revision, this.bytes);
+}
+
+/// Keeps the original read access alive until the job no longer needs the file.
+final class PreparedStemInput {
+  final File file;
+  final Future<void> Function()? _release;
+
+  const PreparedStemInput(this.file, {Future<void> Function()? release})
+      : _release = release;
+
+  Future<void> release() async => _release?.call();
 }
 
 class StemJob {
@@ -127,7 +139,11 @@ class StemCacheStats {
   const StemCacheStats(this.tracks, this.bytes);
 }
 
-typedef StemAvailability = ({bool eligible, StemBundle? bundle});
+typedef StemAvailability = ({
+  bool eligible,
+  StemBundle? bundle,
+  StemIssue? issue
+});
 
 /// Immutable identity of a prepared playback asset (not a song identity).
 typedef PlaybackPlanKey = ({
@@ -167,8 +183,8 @@ class StemCancellation {
 abstract interface class StemSourceAccess {
   bool supports(Track track);
   Future<StemSource?> lookup(Track track);
-  Future<File> prepare(StemSource source, Directory work, String jobId,
-      StemCancellation cancellation, StemProgress progress);
+  Future<PreparedStemInput> prepare(StemSource source, Directory work,
+      String jobId, StemCancellation cancellation, StemProgress progress);
   Future<void> cancel(String jobId);
 }
 

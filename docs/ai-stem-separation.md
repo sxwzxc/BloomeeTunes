@@ -1,12 +1,18 @@
 # Offline AI vocal separation
 
-BloomeeTunes 4.0.0 can generate synchronized vocal and instrumental files for
-registered Android local audio and iOS files copied into `ImportedMusic`.
-Network/plugin items, unimported iOS linked folders, system-library tracks,
-cloud placeholders and protected audio are not inputs. They retain their
+BloomeeTunes can generate synchronized vocal and instrumental files for
+registered Android local audio, iOS managed imports, and readable local files
+in iOS linked folders. iOS cloud placeholders must be downloaded in Files
+first; separation does not request a download. Network/plugin items,
+system-library tracks, and protected audio are not inputs. They retain their
 existing playback paths. Unsupported decoders produce a localized failure;
 separator codec coverage is the Symphonia configuration in `rust/Cargo.toml`,
 not every format libmpv can play. The feature is not exposed on desktop.
+
+On Android and iOS, tap the microphone in the full player's bottom-left
+controls to start separation, check its progress, or choose Original, Vocals,
+or Instrumental. The player keeps the button visible for unsupported sources
+and explains why separation is unavailable when tapped.
 
 ## Model and signal path
 
@@ -39,8 +45,15 @@ not every format libmpv can play. The feature is not exposed on desktop.
 
 ## Ownership and scheduling
 
-`LocalStemSource` enforces eligibility and uses ContentResolver only for
-known local audio URI families. `StemService` owns the app-wide FIFO with
+`LocalStemSource` enforces eligibility and uses Android's ContentResolver
+only for known local audio URI families. On iOS a separation job takes its own
+read access using the same linked folder bookmark as playback. Rust reads the
+original path in place, with no import or temporary copy of the input. The
+job retains access until the worker is finished, even if playback releases
+its reference while changing songs. Source revisions are checked before
+publishing the result, and playback and separation release access separately.
+
+`StemService` owns the app-wide FIFO with
 manual priority. It coalesces requests, promotes the same track, and cancels
 different low-priority work when a manual job arrives. The Rust reservation
 remains exclusive until its worker exits. Progress measures bytes prepared,
@@ -92,7 +105,9 @@ inference. Completion never changes the currently audible mode on its own.
   are not inferred from host testing.
 - Cloud workflows check the actual ONNX bytes in the APK/IPA and the Android
   CPU library for each included ABI. Device acceptance should also cover
-  Android MediaStore/SAF permission loss, iOS managed imports, flight mode,
+  Android MediaStore/SAF permission loss, iOS managed imports and linked
+  folders (including changing tracks, cancelling, and cloud placeholders),
+  flight mode,
   approximately 01:35 paused/live switching, dragging and skipping during
   handoff, EQ/DSP, lock-screen transport and interruptions, long-track
   resource usage, foreground-to-background transitions and OS cancellation.

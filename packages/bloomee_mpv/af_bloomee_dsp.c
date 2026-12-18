@@ -120,7 +120,7 @@ static const struct mp_filter_info info = {
 
 static struct mp_filter *create(struct mp_filter *parent, void *options)
 {
-    struct mp_filter *filter = bloomee_dsp_viper_version() >= 2
+    struct mp_filter *filter = bloomee_dsp_viper_version() >= 3
         ? mp_filter_create(parent, &info) : NULL;
     if (!filter) {
         talloc_free(options);

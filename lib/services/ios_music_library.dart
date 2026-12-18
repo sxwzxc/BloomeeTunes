@@ -51,9 +51,15 @@ class IosMusicLibrary {
   }
 
   static Future<IosMusicFileAccess> acquireForPlayback(Uri uri,
-      {bool preloading = false}) async {
+          {bool preloading = false}) =>
+      _acquire(preloading ? 'acquirePreload' : 'acquirePlayback', uri);
+
+  static Future<IosMusicFileAccess> acquireForStem(Uri uri) =>
+      _acquire('acquireStemSource', uri);
+
+  static Future<IosMusicFileAccess> _acquire(String method, Uri uri) async {
     final result = await channel.invokeMapMethod<String, String>(
-      preloading ? 'acquirePreload' : 'acquirePlayback',
+      method,
       {'uri': uri.toString()},
     );
     if (result == null) throw const FileSystemException('File not readable');

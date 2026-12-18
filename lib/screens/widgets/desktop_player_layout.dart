@@ -39,7 +39,11 @@ class DesktopPlayerLayout extends StatelessWidget {
             SizedBox.square(dimension: artSize, child: artwork),
             SizedBox(width: gap),
             Flexible(
-              child: SingleChildScrollView(child: controlArea),
+              // Start at the transport controls when large text needs a scroll.
+              child: SingleChildScrollView(
+                reverse: compactLandscape,
+                child: controlArea,
+              ),
             ),
           ],
         );
@@ -50,6 +54,7 @@ class DesktopPlayerLayout extends StatelessWidget {
         (constraints.maxHeight - 300).clamp(200.0, 360.0),
       );
       return SingleChildScrollView(
+        reverse: compactLandscape,
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: constraints.maxHeight),
           child: Column(

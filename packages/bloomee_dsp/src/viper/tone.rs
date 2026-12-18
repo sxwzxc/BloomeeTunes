@@ -90,12 +90,13 @@ struct BassBand {
     dc: [f32; 2],
     drive: f32,
     gain: f32,
+    dc_step: f32,
 }
 
 pub(super) struct BassExciter(Vec<BassBand>);
 
 impl BassExciter {
-    pub(super) fn new(rate: f32, v: &[i32]) -> Self {
+    pub(super) fn new(base_rate: f32, rate: f32, v: &[i32]) -> Self {
         let mut bands = Vec::with_capacity(2);
         for args in [&v[..3], if v[3] != 0 { &v[4..7] } else { &[] }] {
             if args.is_empty() || args[2] == 0 {
@@ -108,6 +109,7 @@ impl BassExciter {
                 dc: [0.0; 2],
                 drive: 1.0 + 0.07 * args[1] as f32,
                 gain: 2.0 * pct(args[2]),
+                dc_step: 0.0005 * (base_rate / rate),
             });
         }
         Self(bands)
@@ -118,7 +120,7 @@ impl BassExciter {
             let low = band.low.process(dry);
             let u = from_fn(|c| {
                 let h = low[c].abs() * band.drive - band.dc[c];
-                band.dc[c] = quiet(band.dc[c] + 0.0005 * h);
+                band.dc[c] = quiet(band.dc[c] + band.dc_step * h);
                 h / (1.0 + h.abs())
             });
             let wet = band.overtones.process(u);
@@ -269,10 +271,11 @@ pub(super) struct Exciter {
 }
 
 impl Exciter {
-    pub(super) fn new(rate: f32, v: &[i32]) -> Self {
+    pub(super) fn new(base_rate: f32, rate: f32, v: &[i32]) -> Self {
         let freqs = [v[0], v[1].max(v[0]), v[2].max(v[1]).max(v[0])];
         Self {
-            splits: freqs.map(|hz| Biquad::new(rate, hz as f32, Q, Kind::Low)),
+            splits: freqs
+                .map(|hz| Biquad::new(rate, (hz as f32).min(base_rate * 0.45), Q, Kind::Low)),
             filter: [Biquad::new(rate, 12.0, Q, Kind::High); 4],
             amounts: from_fn(|i| pct(v[3 + i]) * pct(v[9])),
             mode: v[7],

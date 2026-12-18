@@ -21,34 +21,24 @@ class _TimerViewState extends State<TimerView> {
   int _currentSecond = 0;
   StreamSubscription<TimerState>? _timerBlocSubscription;
 
-  void parseDuration(int duration, int Function(int) hourCallback,
-      int Function(int) minuteCallback, int Function(int) secondCallback) {
-    final hours = (duration / 3600).floor();
-    final minutes = (duration % 3600 / 60).floor();
-    final seconds = duration % 60;
-
-    hourCallback(hours);
-    minuteCallback(minutes);
-    secondCallback(seconds);
-  }
-
   @override
   void initState() {
-    _timerBlocSubscription = context.read<TimerBloc>().stream.listen((event) {
-      if (event is TimerRunInProgress) {
-        setState(() {
-          parseDuration(event.duration, (p0) => _currentHour = p0,
-              (p1) => _currentMinute = p1, (p2) => _currentSecond = p2);
-        });
-      } else if (event is TimerInitial || event is TimerRunComplete) {
-        setState(() {
-          _currentHour = 0;
-          _currentMinute = 0;
-          _currentSecond = 0;
-        });
-      }
-    });
     super.initState();
+    final timer = context.read<TimerBloc>();
+    _readTimer(timer.state);
+    _timerBlocSubscription =
+        timer.stream.listen((state) => setState(() => _readTimer(state)));
+  }
+
+  void _readTimer(TimerState state) {
+    if (state is TimerRunInProgress ||
+        state is TimerInitial ||
+        state is TimerRunComplete) {
+      final remaining = Duration(seconds: state.duration);
+      _currentHour = remaining.inHours;
+      _currentMinute = remaining.inMinutes.remainder(60);
+      _currentSecond = remaining.inSeconds.remainder(60);
+    }
   }
 
   @override
@@ -76,135 +66,152 @@ class _TimerViewState extends State<TimerView> {
               .merge(Default_Theme.secondoryTextStyle),
         ),
       ),
-      body: Center(
-        child: BlocBuilder<TimerBloc, TimerState>(
-          builder: (context, state) {
-            return AnimatedSwitcher(
-              duration: const Duration(milliseconds: 500),
-              child: switch (state) {
-                TimerInitial() => timerInitial(),
-                TimerRunInProgress() => Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.only(
-                              bottom: 60, left: 15, right: 15),
-                          child: Text(
-                            l10n.timerInterludeMessage,
-                            maxLines: 2,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                                    color: Default_Theme.primaryColor2,
-                                    fontSize: 25,
-                                    fontWeight: FontWeight.bold)
-                                .merge(Default_Theme.secondoryTextStyle),
-                          ),
+      body: SafeArea(
+        top: false,
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 380),
+              child: _timerContent(l10n),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _timerContent(AppLocalizations l10n) =>
+      BlocBuilder<TimerBloc, TimerState>(
+        builder: (context, state) {
+          return AnimatedSwitcher(
+            duration: const Duration(milliseconds: 500),
+            child: switch (state) {
+              TimerInitial() => timerInitial(),
+              TimerRunInProgress() => Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(
+                            bottom: 60, left: 15, right: 15),
+                        child: Text(
+                          l10n.timerInterludeMessage,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                                  color: Default_Theme.primaryColor2,
+                                  fontSize: 25,
+                                  fontWeight: FontWeight.bold)
+                              .merge(Default_Theme.secondoryTextStyle),
                         ),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            timerLabel(
-                                label: l10n.timerHours, time: _currentHour),
-                            timerLabel(
-                                label: l10n.timerMinutes, time: _currentMinute),
-                            timerLabel(
-                                label: l10n.timerSeconds, time: _currentSecond),
-                          ],
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.only(top: 20, bottom: 20),
-                          child: ElevatedButton(
-                            onPressed: () {
-                              context
-                                  .read<TimerBloc>()
-                                  .add(const TimerStopped());
-                            },
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Default_Theme.accentColor2,
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 20, vertical: 8),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(25),
-                              ),
+                      ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Expanded(
+                              child: timerLabel(
+                                  label: l10n.timerHours, time: _currentHour)),
+                          Expanded(
+                              child: timerLabel(
+                                  label: l10n.timerMinutes,
+                                  time: _currentMinute)),
+                          Expanded(
+                              child: timerLabel(
+                                  label: l10n.timerSeconds,
+                                  time: _currentSecond)),
+                        ],
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 20, bottom: 20),
+                        child: ElevatedButton(
+                          onPressed: () {
+                            context.read<TimerBloc>().add(const TimerStopped());
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Default_Theme.accentColor2,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 20, vertical: 8),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(25),
                             ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Padding(
-                                  padding: EdgeInsets.only(right: 10),
-                                  child: Icon(
-                                    MingCute.stop_circle_fill,
-                                    color: Default_Theme.primaryColor2,
-                                    size: 40,
-                                  ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Padding(
+                                padding: EdgeInsets.only(right: 10),
+                                child: Icon(
+                                  MingCute.stop_circle_fill,
+                                  color: Default_Theme.primaryColor2,
+                                  size: 40,
                                 ),
-                                Text(
+                              ),
+                              Flexible(
+                                child: Text(
                                   l10n.timerStop,
+                                  textAlign: TextAlign.center,
                                   style: const TextStyle(
                                           color: Default_Theme.primaryColor2,
                                           fontSize: 20,
                                           fontWeight: FontWeight.bold)
                                       .merge(Default_Theme.secondoryTextStyle),
                                 ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
-                TimerRunPause() => Container(),
-                TimerRunStopped() => timerInitial(),
-                TimerRunComplete() => Center(
-                      child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(
-                            bottom: 60, left: 10, right: 10),
-                        child: Text(
-                          l10n.timerFinishedMessage,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                              color: Default_Theme.accentColor2,
-                              fontSize: 40,
-                              fontFamily: "Unageo",
-                              fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                      ElevatedButton(
-                        onPressed: () {
-                          context.read<TimerBloc>().add(const TimerReset());
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Default_Theme.accentColor2,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 20, vertical: 8),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                        ),
-                        child: Text(
-                          l10n.timerGotIt,
-                          style: const TextStyle(
-                                  color: Default_Theme.primaryColor2,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.bold)
-                              .merge(Default_Theme.secondoryTextStyle),
                         ),
                       ),
                     ],
-                  )),
-              },
-            );
-          },
-        ),
-      ),
-    );
-  }
+                  ),
+                ),
+              TimerRunPause() => Container(),
+              TimerRunStopped() => timerInitial(),
+              TimerRunComplete() => Center(
+                    child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(
+                          bottom: 60, left: 10, right: 10),
+                      child: Text(
+                        l10n.timerFinishedMessage,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                            color: Default_Theme.accentColor2,
+                            fontSize: 40,
+                            fontFamily: "Unageo",
+                            fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    ElevatedButton(
+                      onPressed: () {
+                        context.read<TimerBloc>().add(const TimerReset());
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Default_Theme.accentColor2,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 20, vertical: 8),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                      ),
+                      child: Text(
+                        l10n.timerGotIt,
+                        style: const TextStyle(
+                                color: Default_Theme.primaryColor2,
+                                fontSize: 15,
+                                fontWeight: FontWeight.bold)
+                            .merge(Default_Theme.secondoryTextStyle),
+                      ),
+                    ),
+                  ],
+                )),
+            },
+          );
+        },
+      );
 
   Widget timerInitial() {
     final l10n = AppLocalizations.of(context)!;
@@ -212,150 +219,25 @@ class _TimerViewState extends State<TimerView> {
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        SizedBox(
-          height: 270,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(l10n.timerHours,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                              color: Default_Theme.primaryColor2, fontSize: 25)
-                          .merge(Default_Theme.secondoryTextStyleMedium)),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.only(left: 5, right: 5),
-                      child: NumberPicker(
-                        minValue: 0,
-                        maxValue: 23,
-                        itemHeight: 80,
-                        zeroPad: true,
-                        infiniteLoop: true,
-                        value: _currentHour,
-                        textStyle: TextStyle(
-                                color: Default_Theme.primaryColor2
-                                    .withValues(alpha: 0.7),
-                                fontSize: 20)
-                            .merge(Default_Theme.secondoryTextStyle),
-                        selectedTextStyle: const TextStyle(
-                                color: Default_Theme.primaryColor2,
-                                fontSize: 40)
-                            .merge(Default_Theme.secondoryTextStyleMedium),
-                        // zeroPad: true,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.rectangle,
-                          color: Default_Theme.primaryColor2
-                              .withValues(alpha: 0.07),
-                          borderRadius: BorderRadius.circular(16),
-                          // border: Border.all(color: Default_Theme.primaryColor2),
-                        ),
-                        onChanged: (int value) {
-                          setState(() => _currentHour = value);
-                        },
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(l10n.timerMinutes,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                              color: Default_Theme.primaryColor2, fontSize: 25)
-                          .merge(Default_Theme.secondoryTextStyleMedium)),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.only(left: 5, right: 5),
-                      child: NumberPicker(
-                        minValue: 0,
-                        maxValue: 59,
-                        itemHeight: 80,
-                        zeroPad: true,
-                        infiniteLoop: true,
-                        value: _currentMinute,
-                        textStyle: TextStyle(
-                                color: Default_Theme.primaryColor2
-                                    .withValues(alpha: 0.7),
-                                fontSize: 20)
-                            .merge(Default_Theme.secondoryTextStyle),
-                        selectedTextStyle: const TextStyle(
-                                color: Default_Theme.primaryColor2,
-                                fontSize: 40)
-                            .merge(Default_Theme.secondoryTextStyleMedium),
-                        // zeroPad: true,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.rectangle,
-                          color: Default_Theme.primaryColor2
-                              .withValues(alpha: 0.07),
-                          borderRadius: BorderRadius.circular(16),
-                          // border: Border.all(color: Default_Theme.primaryColor2),
-                        ),
-                        onChanged: (int value) {
-                          setState(() => _currentMinute = value);
-                        },
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(l10n.timerSeconds,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                              color: Default_Theme.primaryColor2, fontSize: 25)
-                          .merge(Default_Theme.secondoryTextStyleMedium)),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.only(left: 5, right: 5),
-                      child: NumberPicker(
-                        minValue: 0,
-                        maxValue: 59,
-                        itemHeight: 80,
-                        zeroPad: true,
-                        infiniteLoop: true,
-                        value: _currentSecond,
-                        textStyle: TextStyle(
-                                color: Default_Theme.primaryColor2
-                                    .withValues(alpha: 0.7),
-                                fontSize: 20)
-                            .merge(Default_Theme.secondoryTextStyle),
-                        selectedTextStyle: const TextStyle(
-                                color: Default_Theme.primaryColor2,
-                                fontSize: 40)
-                            .merge(Default_Theme.secondoryTextStyleMedium),
-                        // zeroPad: true,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.rectangle,
-                          color: Default_Theme.primaryColor2
-                              .withValues(alpha: 0.07),
-                          borderRadius: BorderRadius.circular(16),
-                          // border: Border.all(color: Default_Theme.primaryColor2),
-                        ),
-                        onChanged: (int value) {
-                          setState(() => _currentSecond = value);
-                        },
-                      ),
-                    ),
-                  ),
-                ],
-              )
-            ],
-          ),
+        Row(
+          children: [
+            Expanded(
+                child: _timerPicker(l10n.timerHours, _currentHour, 23,
+                    (value) => setState(() => _currentHour = value))),
+            Expanded(
+                child: _timerPicker(l10n.timerMinutes, _currentMinute, 59,
+                    (value) => setState(() => _currentMinute = value))),
+            Expanded(
+                child: _timerPicker(l10n.timerSeconds, _currentSecond, 59,
+                    (value) => setState(() => _currentSecond = value))),
+          ],
         ),
         Padding(
           padding: const EdgeInsets.all(8.0),
           child: ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: Default_Theme.accentColor2,
-              padding: const EdgeInsets.symmetric(horizontal: 50, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
               ),
@@ -375,6 +257,7 @@ class _TimerViewState extends State<TimerView> {
             },
             child: Text(
               l10n.timerStart,
+              textAlign: TextAlign.center,
               style: const TextStyle(
                       color: Colors.white,
                       fontSize: 20,
@@ -387,6 +270,50 @@ class _TimerViewState extends State<TimerView> {
     );
   }
 
+  Widget _timerPicker(
+      String label, int value, int maxValue, ValueChanged<int> onChanged) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Column(
+        children: [
+          _unitLabel(label),
+          const SizedBox(height: 8),
+          MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.3,
+            child: NumberPicker(
+              minValue: 0,
+              maxValue: maxValue,
+              itemHeight: 80,
+              zeroPad: true,
+              infiniteLoop: true,
+              value: value,
+              textStyle: TextStyle(
+                      color: Default_Theme.primaryColor2.withValues(alpha: 0.7),
+                      fontSize: 20)
+                  .merge(Default_Theme.secondoryTextStyle),
+              selectedTextStyle: const TextStyle(
+                      color: Default_Theme.primaryColor2, fontSize: 32)
+                  .merge(Default_Theme.secondoryTextStyleMedium),
+              decoration: BoxDecoration(
+                color: Default_Theme.primaryColor2.withValues(alpha: 0.07),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              onChanged: onChanged,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _unitLabel(String label) => FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(label,
+            style: const TextStyle(
+                    color: Default_Theme.primaryColor2, fontSize: 25)
+                .merge(Default_Theme.secondoryTextStyleMedium)),
+      );
+
   Widget timerLabel({required String label, required int time}) {
     return Padding(
       padding: const EdgeInsets.all(8.0),
@@ -394,23 +321,20 @@ class _TimerViewState extends State<TimerView> {
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text(label,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                      color: Default_Theme.primaryColor2, fontSize: 25)
-                  .merge(Default_Theme.secondoryTextStyleMedium)),
+          _unitLabel(label),
           Container(
             width: 90,
+            height: 80,
             decoration: BoxDecoration(
               shape: BoxShape.rectangle,
               color: Default_Theme.primaryColor2.withValues(alpha: 0.07),
               borderRadius: BorderRadius.circular(16),
               // border: Border.all(color: Default_Theme.primaryColor2),
             ),
-            child: Padding(
-              padding: const EdgeInsets.all(20.0),
+            padding: const EdgeInsets.all(8),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
               child: Text(time.toString().padLeft(2, '0'),
-                  textAlign: TextAlign.center,
                   style: const TextStyle(
                           color: Default_Theme.primaryColor2, fontSize: 35)
                       .merge(Default_Theme.secondoryTextStyleMedium)),

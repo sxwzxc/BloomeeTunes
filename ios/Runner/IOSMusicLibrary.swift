@@ -152,14 +152,17 @@ final class IOSMusicLibrary: NSObject, UIDocumentPickerDelegate {
             if let id = args["id"] as? String { try setFolder(nil, for: id) }
             value = nil
           case "scan": value = scan()
-          case "stemSource":
-            // Unlike playback, separation must never materialize an iCloud item.
-            let lease = try resolve(args["uri"] as? String ?? "", materialize: false, managedOnly: true)
-            value = lease.url.path
           case "importInbox":
             value = try importMusic([inboxRoot()], directory: true, locallyOwned: true, rejected: 0)
-          case "acquireMetadata", "acquirePlayback", "acquirePreload":
-            let lease = try resolve(args["uri"] as? String ?? "", materialize: call.method == "acquirePlayback")
+          case "acquireMetadata", "acquirePlayback", "acquirePreload", "acquireStemSource":
+            let uri = args["uri"] as? String ?? ""
+            if call.method == "acquireStemSource" {
+              guard let url = URL(string: uri), url.scheme == "bloomee-ios",
+                    url.host == "managed" || url.host == "folder" else {
+                throw LibraryError.invalidReference
+              }
+            }
+            let lease = try resolve(uri, materialize: call.method == "acquirePlayback")
             guard lease.url.isFileURL else { throw LibraryError.invalidReference }
             let token = UUID().uuidString
             leases[token] = lease
@@ -179,6 +182,10 @@ final class IOSMusicLibrary: NSObject, UIDocumentPickerDelegate {
           default: value = FlutterMethodNotImplemented
           }
           DispatchQueue.main.async { result(value) }
+        } catch LibraryError.notDownloaded where call.method == "acquireStemSource" {
+          DispatchQueue.main.async {
+            result(FlutterError(code: "stem_source_not_downloaded", message: nil, details: nil))
+          }
         } catch {
           DispatchQueue.main.async { result(self.flutterError(error)) }
         }

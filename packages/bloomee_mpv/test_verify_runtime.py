@@ -14,6 +14,86 @@ SYSTEM = '/System/Library/Frameworks/CoreMedia.framework/CoreMedia'
 IPA_PREFIX = 'Payload/Runner.app/Frameworks/'
 DSP_MARKERS = (b'-bloomee-dsp4\0bloomee-dsp\0Bloomee PCM effects (DSP ABI 4)\0'
                b'crossfeed\0differential\0viper\0')
+VIPER3_MARKERS = DSP_MARKERS.replace(b'-bloomee-dsp4\0', b'-bloomee-dsp4-viper3\0')
+STEAM_MARKERS = (DSP_MARKERS.replace(b'-bloomee-dsp4\0', b'-bloomee-dsp4-viper3-steam-audio1\0')
+                 + b'bloomee-steam-audio\0')
+ABI = 'arm64-v8a'
+ANDROID_MPV = f'lib/{ABI}/libmpv.so'
+ANDROID_PHONON = f'lib/{ABI}/libphonon.so'
+PHONON_SYMBOLS = b'iplHRTFCreate\0iplBinauralEffectApply\0'
+
+
+class RuntimeMarkerTest(unittest.TestCase):
+    def test_packaging_requires_viper_oversampling_support(self):
+        v2 = DSP_MARKERS.replace(b'-bloomee-dsp4\0', b'-bloomee-dsp4-viper2\0')
+        verify_runtime.verify(v2, 'older runtime')
+        with self.assertRaisesRegex(SystemExit, 'missing ViPER oversampling runtime marker'):
+            verify_runtime.verify(v2, 'old package', require_expanded=True)
+        verify_runtime.verify(VIPER3_MARKERS, 'current package', require_expanded=True)
+
+    def test_requires_both_steam_version_and_registered_filter(self):
+        self.assertTrue(verify_runtime.verify(STEAM_MARKERS, 'preview', require_expanded=True,
+                                             require_steam_audio=True))
+        for markers in (VIPER3_MARKERS, STEAM_MARKERS.removesuffix(b'bloomee-steam-audio\0')):
+            with self.assertRaisesRegex(SystemExit, 'missing Steam Audio runtime marker or native filter'):
+                verify_runtime.verify(markers, 'preview', require_steam_audio=True)
+
+
+def elf(machine, data=b''):
+    ident = b'\x7fELF\x02\x01\x01' + b'\0' * 9
+    return ident + struct.pack('<HH', 3, machine) + b'\0' * 44 + data
+
+
+class AndroidRuntimeTest(unittest.TestCase):
+    def setUp(self):
+        instance = tempfile.TemporaryDirectory()
+        self.addCleanup(instance.cleanup)
+        self.root = Path(instance.name)
+        self.steam_mpv = elf(183, STEAM_MARKERS + b'libphonon.so\0')
+        self.phonon = elf(183, PHONON_SYMBOLS)
+
+    def archive(self, items, name='app.apk'):
+        path = self.root / name
+        with zipfile.ZipFile(path, 'w') as bundle:
+            for entry, payload in items.items():
+                bundle.writestr(entry, payload)
+        return path
+
+    def test_replacement_keeps_stock_jni_helpers_and_includes_the_matching_sdk(self):
+        helper = f'lib/{ABI}/libhelper.so'
+        stock = self.archive({ANDROID_MPV: elf(183), helper: b'keep this'}, 'stock.jar')
+        library, phonon = self.root / 'libmpv.so', self.root / 'libphonon.so'
+        library.write_bytes(self.steam_mpv)
+        phonon.write_bytes(self.phonon)
+        output = self.root / 'staged.jar'
+        verify_runtime.replace_jar(stock, library, ABI, output, steam_library=phonon)
+        with zipfile.ZipFile(output) as bundle:
+            self.assertEqual(bundle.read(helper), b'keep this')
+            self.assertEqual(bundle.read(ANDROID_PHONON), self.phonon)
+        verify_runtime.verify_apk(output, (ABI,), require_steam_audio=True)
+        with self.assertRaisesRegex(SystemExit, 'requires libphonon.so'):
+            verify_runtime.replace_jar(stock, library, ABI, output)
+
+    def test_verify_apk_rejects_a_missing_or_wrong_abi_sdk(self):
+        for phonon, error in ((None, 'expected 1'), (elf(62, PHONON_SYMBOLS), 'not arm64-v8a'),
+                              (elf(183), 'missing Steam Audio SDK symbols')):
+            with self.subTest(error=error):
+                entries = {ANDROID_MPV: self.steam_mpv}
+                if phonon is not None:
+                    entries[ANDROID_PHONON] = phonon
+                with self.assertRaisesRegex(SystemExit, error):
+                    verify_runtime.verify_apk(self.archive(entries), (ABI,), require_steam_audio=True)
+
+    def test_rejects_a_marker_without_linkage_and_unexpected_preview_libraries(self):
+        no_link = {ANDROID_MPV: elf(183, STEAM_MARKERS), ANDROID_PHONON: self.phonon}
+        with self.assertRaisesRegex(SystemExit, 'marker and libphonon.so link disagree'):
+            verify_runtime.verify_apk(self.archive(no_link), (ABI,), require_steam_audio=True)
+        base = {ANDROID_MPV: elf(183, VIPER3_MARKERS)}
+        verify_runtime.verify_apk(self.archive(base), (ABI,))
+        with self.assertRaisesRegex(SystemExit, 'missing Steam Audio'):
+            verify_runtime.verify_apk(self.archive(base), (ABI,), require_steam_audio=True)
+        with self.assertRaisesRegex(SystemExit, 'unexpected libphonon.so entries'):
+            verify_runtime.verify_apk(self.archive({**base, 'lib/x86_64/libphonon.so': b'stale'}), (ABI,))
 
 
 def arm64_dylib(*loads):
@@ -44,7 +124,7 @@ class IosRuntimeTest(unittest.TestCase):
         for entry, payload in items.items():
             framework, executable = entry.split('/')
             target = self.root / f'{executable}.xcframework' / 'ios-arm64' / framework / executable
-            target.parent.mkdir(parents=True)
+            target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(payload)
 
     def write_ipa(self, items):
@@ -69,6 +149,19 @@ class IosRuntimeTest(unittest.TestCase):
         path = self.write_ipa(binaries(0xC))
         with self.assertRaisesRegex(SystemExit, r'Swscale.*Library not loaded: @rpath/SwiftCoreMedia'):
             verify_runtime.verify_ipa(path)
+
+    def test_steam_preview_requires_capability_in_framework_and_ipa(self):
+        items = binaries(None)
+        items[MPV] += VIPER3_MARKERS
+        self.write_xcframeworks(items)
+        with self.assertRaisesRegex(SystemExit, 'missing Steam Audio'):
+            verify_runtime.verify_ios_runtime(self.root, require_steam_audio=True)
+        with self.assertRaisesRegex(SystemExit, 'missing Steam Audio'):
+            verify_runtime.verify_ipa(self.write_ipa(items), require_steam_audio=True)
+        items[MPV] += STEAM_MARKERS
+        self.write_xcframeworks(items)
+        verify_runtime.verify_ios_runtime(self.root, require_expanded=True, require_steam_audio=True)
+        verify_runtime.verify_ipa(self.write_ipa(items), require_expanded=True, require_steam_audio=True)
 
 
 if __name__ == '__main__':

@@ -3,18 +3,22 @@ import 'dart:io';
 
 import 'package:Bloomee/core/models/exported.dart';
 import 'package:Bloomee/plugins/utils/media_id.dart';
+import 'package:Bloomee/services/ios_music_library.dart';
 import 'package:Bloomee/services/stems/local_stem_source.dart';
 import 'package:Bloomee/services/stems/stem_model.dart';
 import 'package:Bloomee/services/stems/stem_models.dart';
 import 'package:Bloomee/services/stems/stem_service.dart';
 import 'package:Bloomee/services/stems/stem_store.dart';
-import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 const _jobA = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const _jobB = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
 const _digest =
     '0000000000000000000000000000000000000000000000000000000000000000';
+const _linked =
+    IosMusicReference(IosMusicKind.folder, ['bookmark', 'Album', 'song.wav']);
 
 Track _track(String id) => Track(
     id: 'local::$id',
@@ -24,7 +28,11 @@ Track _track(String id) => Track(
     isExplicit: false);
 
 void main() {
-  test('source policy excludes iOS system music, links, and plugin IDs', () {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test(
+      'source policy allows linked iOS folders but not system music or streams',
+      () {
     final managed =
         IosMusicReference(IosMusicKind.managed, ['a' * 64, 'song.flac']);
     const system = IosMusicReference(IosMusicKind.system, ['112']);
@@ -32,9 +40,12 @@ void main() {
         IosMusicReference(IosMusicKind.folder, ['bookmark', 'song.flac']);
     expect(LocalStemSource.eligibleMediaId(managed.mediaId, ios: true), isTrue);
     expect(LocalStemSource.eligibleMediaId(system.mediaId, ios: true), isFalse);
-    expect(LocalStemSource.eligibleMediaId(linked.mediaId, ios: true), isFalse);
+    expect(LocalStemSource.eligibleMediaId(linked.mediaId, ios: true), isTrue);
+    expect(LocalStemSource.eligibleMediaId(linked.mediaId, android: true),
+        isFalse);
     expect(
         LocalStemSource.eligibleMediaId('remote::abc', android: true), isFalse);
+    expect(LocalStemSource.eligibleMediaId('remote::abc', ios: true), isFalse);
     expect(LocalStemSource.eligibleMediaId(managed.mediaId, android: true),
         isFalse);
     expect(
@@ -79,6 +90,100 @@ void main() {
     await standby!.release();
     expect(await bundle.directory.exists(), isFalse);
     expect((await store.stats()).bytes, 0);
+  });
+
+  test('a linked iOS song separates in place after playback releases access',
+      () async {
+    final f = await _TestService.create(sources: LocalStemSource.ios());
+    final folder = _LinkedFolderAccess(f.input);
+    addTearDown(f.dispose);
+    final track = _track(localIdOf(_linked.mediaId)!);
+    expect((await f.service.availability(track)).eligible, isTrue);
+    expect(folder.openTokens, isEmpty);
+
+    final playing = await IosMusicLibrary.acquireForPlayback(_linked.uri);
+    final started = f.service.updates
+        .firstWhere((job) =>
+            job.trackId == track.id &&
+            (job.phase == StemPhase.separating || job.phase.terminal))
+        .timeout(const Duration(seconds: 10));
+    await f.service.request(track, StemPriority.manual);
+    expect((await started).phase, StemPhase.separating);
+    final run = f.runner.active!;
+    expect(run.input.path, f.input.path);
+    expect(File.fromUri(run.work.uri.resolve('source.audio')).existsSync(),
+        isFalse);
+
+    await playing.release();
+    final token = folder.openTokens.single;
+    expect(await run.input.readAsBytes(), [1, 2, 3]);
+    final released = folder.released(token);
+    final succeeded = _watch(f.service, track, StemPhase.succeeded);
+    run.release.complete();
+    await succeeded;
+    await released;
+    expect(folder.openTokens, isEmpty);
+    expect((await f.service.availability(track)).bundle, isNotNull);
+    expect(await f.input.readAsBytes(), [1, 2, 3]);
+  });
+
+  test('cancelling separation retains the source until the worker has stopped',
+      () async {
+    final f = await _TestService.create(sources: LocalStemSource.ios());
+    final folder = _LinkedFolderAccess(f.input);
+    addTearDown(f.dispose);
+    final track = _track(localIdOf(_linked.mediaId)!);
+    final started = _watch(f.service, track, StemPhase.separating);
+    await f.service.request(track, StemPriority.manual);
+    await started;
+    final run = f.runner.active!;
+    final token = folder.openTokens.single;
+    final notified = f.runner.cancels.stream.first;
+    final cancellation = f.service.cancel(track.id);
+    expect(await notified, run.id);
+    expect(folder.openTokens, {token});
+    expect(f.service.jobFor(track.id)?.phase, StemPhase.cancelling);
+    run.release.complete();
+    await cancellation;
+    expect(folder.openTokens, isEmpty);
+    expect(f.service.jobFor(track.id)?.phase, StemPhase.cancelled);
+    expect((await f.service.availability(track)).bundle, isNull);
+  });
+
+  test('a cloud-only linked song fails with a download-first reason', () async {
+    final f = await _TestService.create(sources: LocalStemSource.ios());
+    final folder = _LinkedFolderAccess(f.input, downloaded: false);
+    addTearDown(f.dispose);
+    final track = _track(localIdOf(_linked.mediaId)!);
+    final availability = await f.service.availability(track);
+    expect(availability.eligible, isFalse);
+    expect(availability.issue, StemIssue.sourceNotDownloaded);
+    final failed = _watch(f.service, track, StemPhase.failed);
+    await f.service.request(track, StemPriority.manual);
+    expect((await failed).issue, StemIssue.sourceNotDownloaded);
+    expect(folder.openTokens, isEmpty);
+    expect(f.runner.count, 0);
+  });
+
+  test('a linked file changed during separation is not published', () async {
+    final f = await _TestService.create(sources: LocalStemSource.ios());
+    final folder = _LinkedFolderAccess(f.input);
+    addTearDown(f.dispose);
+    final track = _track(localIdOf(_linked.mediaId)!);
+    final started = _watch(f.service, track, StemPhase.separating);
+    final result = f.service.updates
+        .firstWhere((job) => job.trackId == track.id && job.phase.terminal)
+        .timeout(const Duration(seconds: 10));
+    await f.service.request(track, StemPriority.manual);
+    await started;
+    final released = folder.released(folder.openTokens.single);
+    await f.input.writeAsBytes([1, 2, 3, 4]);
+    f.runner.active!.release.complete();
+
+    expect((await result).issue, StemIssue.sourceChanged);
+    await released;
+    expect(folder.openTokens, isEmpty);
+    expect((await f.service.availability(track)).bundle, isNull);
   });
 
   test('failed or cancelled staging never replaces the current pair', () async {
@@ -254,13 +359,15 @@ class _TestService {
   final _ControlledRunner runner;
   _TestService(this.service, this.dir, this.runner);
 
-  static Future<_TestService> create() async {
+  File get input => File.fromUri(dir.uri.resolve('input.wav'));
+
+  static Future<_TestService> create({StemSourceAccess? sources}) async {
     final dir = await Directory.systemTemp.createTemp('bloomee_stem_queue_');
     final file = await File.fromUri(dir.uri.resolve('input.wav'))
         .writeAsBytes([1, 2, 3]);
     final runner = _ControlledRunner();
     final service = StemService(
-        sources: _Source(file),
+        sources: sources ?? _Source(file),
         model: _Model(file),
         runner: runner,
         store: StemStore(dir.path));
@@ -280,6 +387,47 @@ class _TestService {
   }
 }
 
+class _LinkedFolderAccess {
+  final File input;
+  final bool downloaded;
+  final openTokens = <String>{};
+  final _releases = <String, Completer<void>>{};
+  int _nextToken = 0;
+
+  _LinkedFolderAccess(this.input, {this.downloaded = true}) {
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(IosMusicLibrary.channel, _handle);
+    addTearDown(() =>
+        messenger.setMockMethodCallHandler(IosMusicLibrary.channel, null));
+  }
+
+  Future<void> released(String token) =>
+      _releases[token]!.future.timeout(const Duration(seconds: 10));
+
+  Future<Object?> _handle(MethodCall call) async {
+    switch (call.method) {
+      case 'acquirePlayback':
+      case 'acquireStemSource':
+        expect(call.arguments['uri'], _linked.uri.toString());
+        if (!downloaded) {
+          throw PlatformException(code: 'stem_source_not_downloaded');
+        }
+        final token = '${++_nextToken}';
+        openTokens.add(token);
+        _releases[token] = Completer<void>();
+        return {'token': token, 'path': input.path};
+      case 'releaseAccess':
+        final token = call.arguments['token'] as String;
+        expect(openTokens.remove(token), isTrue);
+        _releases[token]!.complete();
+        return null;
+      default:
+        throw MissingPluginException(call.method);
+    }
+  }
+}
+
 class _Source implements StemSourceAccess {
   final File file;
   _Source(this.file);
@@ -289,9 +437,13 @@ class _Source implements StemSourceAccess {
   Future<StemSource> lookup(Track track) async =>
       StemSource(track.id, file.uri, 'r1', 3);
   @override
-  Future<File> prepare(StemSource source, Directory work, String jobId,
-          StemCancellation cancellation, StemProgress progress) async =>
-      file;
+  Future<PreparedStemInput> prepare(
+          StemSource source,
+          Directory work,
+          String jobId,
+          StemCancellation cancellation,
+          StemProgress progress) async =>
+      PreparedStemInput(file);
   @override
   Future<void> cancel(String jobId) async {}
 }
@@ -307,8 +459,10 @@ class _Model implements StemModel {
 
 class _ControlledRun {
   final String id;
+  final File input;
+  final Directory work;
   final release = Completer<void>();
-  _ControlledRun(this.id);
+  _ControlledRun(this.id, this.input, this.work);
 }
 
 class _ControlledRunner implements StemRunner {
@@ -341,7 +495,7 @@ class _ControlledRunner implements StemRunner {
     expect(active, isNull);
     expect(jobId, _job);
     count++;
-    final run = active = _ControlledRun(jobId);
+    final run = active = _ControlledRun(jobId, input, work);
     progress(StemPhase.separating, 1, 2);
     starts.add(run);
     try {

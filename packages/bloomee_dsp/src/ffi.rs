@@ -11,7 +11,7 @@ pub extern "C" fn bloomee_dsp_abi_version() -> u32 {
 
 #[no_mangle]
 pub extern "C" fn bloomee_dsp_viper_version() -> u32 {
-    2
+    3
 }
 
 #[no_mangle]

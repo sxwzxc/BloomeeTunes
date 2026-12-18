@@ -6,10 +6,11 @@ pub(super) struct Bass {
     sub: Biquad,
     harmonic: f32,
     dc: [f32; 2],
+    dc_step: f32,
 }
 
 impl Bass {
-    pub(super) fn new(rate: f32, v: &[i32]) -> Self {
+    pub(super) fn new(base_rate: f32, rate: f32, v: &[i32]) -> Self {
         let (mode, hz, db) = (v[0], v[1] as f32, v[2] as f32);
         let (q, kind) = if mode == 2 {
             (1.2, Kind::Peak(db))
@@ -21,6 +22,7 @@ impl Bass {
             sub: Biquad::new(rate, hz, Q, Kind::Low),
             harmonic: if mode == 1 { db * 0.03 } else { 0.0 },
             dc: [0.0; 2],
+            dc_step: 0.0005 * (base_rate / rate),
         }
     }
 
@@ -30,7 +32,7 @@ impl Bass {
             let low = self.sub.process(input);
             for c in 0..2 {
                 let h = low[c].abs() - self.dc[c];
-                self.dc[c] = quiet(self.dc[c] + 0.0005 * h);
+                self.dc[c] = quiet(self.dc[c] + self.dc_step * h);
                 output[c] += self.harmonic * h / (1.0 + h.abs());
             }
         }
@@ -181,16 +183,18 @@ pub(super) struct Spectrum {
     post: Biquad,
     strength: f32,
     dc: [f32; 2],
+    dc_step: f32,
 }
 
 impl Spectrum {
-    pub(super) fn new(rate: f32, v: &[i32]) -> Self {
-        let frequency = (v[0] as f32).min(rate * 0.45);
+    pub(super) fn new(base_rate: f32, rate: f32, v: &[i32]) -> Self {
+        let frequency = (v[0] as f32).min(base_rate * 0.45);
         Self {
             pre: Biquad::new(rate, frequency * 0.5, Q, Kind::High),
             post: Biquad::new(rate, frequency, Q, Kind::High),
             strength: pct(v[1]),
             dc: [0.0; 2],
+            dc_step: 0.001 * (base_rate / rate),
         }
     }
 
@@ -198,7 +202,7 @@ impl Spectrum {
         let filtered = self.pre.process(input);
         let harmonic = std::array::from_fn(|c| {
             let h = filtered[c].abs() - self.dc[c];
-            self.dc[c] = quiet(self.dc[c] + 0.001 * h);
+            self.dc[c] = quiet(self.dc[c] + self.dc_step * h);
             let h = h.clamp(-2.0, 2.0);
             h * (2.0 - h.abs())
         });
@@ -245,17 +249,19 @@ pub(super) struct Analog {
     presence: Biquad,
     amount: f32,
     dc: [f32; 2],
+    dc_step: f32,
 }
 
 impl Analog {
-    pub(super) fn new(rate: f32, mode: usize) -> Self {
-        let (amount, cutoff) = [(0.6, 19650.0), (1.2, 18233.0), (2.4, 16307.0)][mode];
+    pub(super) fn new(base_rate: f32, rate: f32, mode: usize) -> Self {
+        let (amount, cutoff): (f32, f32) = [(0.6, 19650.0), (1.2, 18233.0), (2.4, 16307.0)][mode];
         Self {
             pre: Biquad::new(rate, 240.0, 0.717, Kind::High),
-            low: Biquad::new(rate, cutoff, 0.717, Kind::Low),
+            low: Biquad::new(rate, cutoff.min(base_rate * 0.45), 0.717, Kind::Low),
             presence: Biquad::new(rate, 633.0, 6.28, Kind::Peak(0.58)),
             amount,
             dc: [0.0; 2],
+            dc_step: 0.001 * (base_rate / rate),
         }
     }
 
@@ -269,7 +275,7 @@ impl Analog {
             let t4 = 2.0 * t1 * t3 - t2;
             let harmonics = 0.01 * t1 + 0.02 * (t2 + 1.0) + 0.0001 * t3 + 0.001 * (t4 - 1.0);
             let ac = harmonics - self.dc[c];
-            self.dc[c] = quiet(self.dc[c] + 0.001 * ac);
+            self.dc[c] = quiet(self.dc[c] + self.dc_step * ac);
             input[c] + self.amount * ac
         });
         let toned = self.low.process(colored);
@@ -290,14 +296,19 @@ pub(super) struct Tube {
     phase: [[Biquad; 5]; 4],
     anti_alias: [Biquad; 2],
     oversample: usize,
+    direct: bool,
     previous: [f32; 2],
+    overtone_gain: f32,
     drive: f32,
     trim: f32,
 }
 
 impl Tube {
-    pub(super) fn new(rate: f32, db: f32) -> Self {
-        let factor = if rate >= 65000.0 {
+    pub(super) fn new(base_rate: f32, rate: f32, db: f32) -> Self {
+        // Keep the existing tube-only interpolator unless the graph already
+        // supplies a high-rate stream through its shared converter.
+        let at_high_rate = rate > base_rate;
+        let factor = if at_high_rate || rate >= 65000.0 {
             1
         } else if rate >= 30000.0 {
             2
@@ -320,7 +331,13 @@ impl Tube {
             anti_alias: [0.5412, 1.3066]
                 .map(|q| Biquad::new(oversampled_rate, rate * 0.42, q, Kind::Low)),
             oversample: factor,
+            direct: at_high_rate,
             previous: [0.0; 2],
+            overtone_gain: if at_high_rate || factor > 1 {
+                0.2
+            } else {
+                0.25
+            },
             drive,
             trim: drive.powf(-0.60),
         }
@@ -343,11 +360,14 @@ impl Tube {
             }
             sum += if band % 2 == 0 { low } else { -low };
         }
-        let x = sum - signal + overtones * if self.oversample > 1 { 0.2 } else { 0.25 };
+        let x = sum - signal + overtones * self.overtone_gain;
         x / (1.0 + x.abs() * if x >= 0.0 { 0.85 } else { 0.55 })
     }
 
     pub(super) fn process(&mut self, input: [f32; 2]) -> [f32; 2] {
+        if self.direct {
+            return std::array::from_fn(|c| self.saturate(c, input[c]) * self.trim);
+        }
         let mut output = [0.0; 2];
         for step in 1..=self.oversample {
             let fraction = step as f32 / self.oversample as f32;

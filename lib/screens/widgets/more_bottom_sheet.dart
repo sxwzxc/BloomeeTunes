@@ -22,6 +22,7 @@ void showMoreBottomSheet(
   bool showPlayNext = true,
   VoidCallback? onDelete,
   String? deleteLabel,
+  VoidCallback? onSleepTimer,
 }) {
   final playerCubit = context.read<BloomeePlayerCubit>();
   final libraryCubit = context.read<LibraryItemsCubit>();
@@ -54,6 +55,7 @@ void showMoreBottomSheet(
           showPlayNext: showPlayNext,
           onDelete: onDelete,
           deleteLabel: deleteLabel,
+          onSleepTimer: onSleepTimer,
         ),
       );
     },
@@ -68,6 +70,7 @@ class _TrackOptionsBottomSheet extends StatelessWidget {
   final bool showPlayNext;
   final VoidCallback? onDelete;
   final String? deleteLabel;
+  final VoidCallback? onSleepTimer;
 
   const _TrackOptionsBottomSheet({
     required this.song,
@@ -77,6 +80,7 @@ class _TrackOptionsBottomSheet extends StatelessWidget {
     required this.showPlayNext,
     this.onDelete,
     this.deleteLabel,
+    this.onSleepTimer,
   });
 
   @override
@@ -180,6 +184,15 @@ class _TrackOptionsBottomSheet extends StatelessWidget {
                         ),
                         const SizedBox(height: 8),
                       ],
+                      if (onSleepTimer case final openTimer?)
+                        _CompactTile(
+                          icon: MingCute.alarm_1_line,
+                          title: l10n.timerTitle,
+                          onTap: (ctx) {
+                            Navigator.pop(ctx);
+                            openTimer();
+                          },
+                        ),
                       _CompactTile(
                         icon: MingCute.heart_line,
                         title: l10n.playerAddToFavorites,

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:equatable/equatable.dart';
 
+import 'steam_audio_settings.dart';
 import 'viper_audio_settings.dart';
 
 enum ReverbPreset {
@@ -34,6 +35,15 @@ enum CrossfeedPreset {
   final int nativeId;
 }
 
+enum AudioOversampling {
+  off(1),
+  x2(2),
+  x4(4);
+
+  const AudioOversampling(this.factor);
+  final int factor;
+}
+
 class PlaybackAudioSettings extends Equatable {
   static const defaults = PlaybackAudioSettings._();
   static const minSpeed = 0.5;
@@ -48,6 +58,7 @@ class PlaybackAudioSettings extends Equatable {
   final double speed;
   final int preGainDb;
   final bool floatProcessing;
+  final AudioOversampling oversampling;
   final ReverbPreset reverb;
   final int reverbMix;
   final int roomSize;
@@ -61,12 +72,14 @@ class PlaybackAudioSettings extends Equatable {
   final bool compressor;
   final int compressionAmount;
   final int compressionTimeMs;
+  final SteamAudioSettings steamAudio;
   final ViperAudioSettings viper;
 
   const PlaybackAudioSettings._({
     this.speed = 1,
     this.preGainDb = 0,
     this.floatProcessing = false,
+    this.oversampling = AudioOversampling.off,
     this.reverb = ReverbPreset.off,
     this.reverbMix = 25,
     this.roomSize = 45,
@@ -80,6 +93,7 @@ class PlaybackAudioSettings extends Equatable {
     this.compressor = false,
     this.compressionAmount = 45,
     this.compressionTimeMs = 220,
+    this.steamAudio = SteamAudioSettings.defaults,
     this.viper = ViperAudioSettings.defaults,
   });
 
@@ -90,6 +104,7 @@ class PlaybackAudioSettings extends Equatable {
     double? speed,
     int? preGainDb,
     bool? floatProcessing,
+    AudioOversampling? oversampling,
     ReverbPreset? reverb,
     int? reverbMix,
     int? roomSize,
@@ -103,6 +118,7 @@ class PlaybackAudioSettings extends Equatable {
     bool? compressor,
     int? compressionAmount,
     int? compressionTimeMs,
+    SteamAudioSettings? steamAudio,
     ViperAudioSettings? viper,
   }) =>
       PlaybackAudioSettings._(
@@ -112,6 +128,7 @@ class PlaybackAudioSettings extends Equatable {
         preGainDb:
             preGainDb?.clamp(minPreGainDb, maxPreGainDb) ?? this.preGainDb,
         floatProcessing: floatProcessing ?? this.floatProcessing,
+        oversampling: oversampling ?? this.oversampling,
         reverb: reverb ?? this.reverb,
         reverbMix: reverbMix?.clamp(0, 100) ?? this.reverbMix,
         roomSize: roomSize?.clamp(0, 100) ?? this.roomSize,
@@ -128,6 +145,7 @@ class PlaybackAudioSettings extends Equatable {
             compressionAmount?.clamp(0, 100) ?? this.compressionAmount,
         compressionTimeMs:
             compressionTimeMs?.clamp(60, 300) ?? this.compressionTimeMs,
+        steamAudio: steamAudio ?? this.steamAudio,
         viper: viper ?? this.viper,
       );
 
@@ -160,6 +178,8 @@ class PlaybackAudioSettings extends Equatable {
         speed: json['speed'] is num ? (json['speed'] as num).toDouble() : null,
         preGainDb: intValue('preGainDb'),
         floatProcessing: boolValue('floatProcessing'),
+        oversampling:
+            AudioOversampling.values.asNameMap()[json['oversampling']],
         reverb: ReverbPreset.values.asNameMap()[json['reverb']],
         reverbMix: intValue('reverbMix'),
         roomSize: intValue('roomSize'),
@@ -177,6 +197,7 @@ class PlaybackAudioSettings extends Equatable {
         compressor: boolValue('compressor'),
         compressionAmount: intValue('compressionAmount'),
         compressionTimeMs: intValue('compressionTimeMs'),
+        steamAudio: SteamAudioSettings.fromJson(json['steamAudio']),
         viper: ViperAudioSettings.fromJson(json['viper']),
       );
     } on FormatException {
@@ -188,6 +209,7 @@ class PlaybackAudioSettings extends Equatable {
         'speed': speed,
         'preGainDb': preGainDb,
         'floatProcessing': floatProcessing,
+        'oversampling': oversampling.name,
         'reverb': reverb.name,
         'reverbMix': reverbMix,
         'roomSize': roomSize,
@@ -201,6 +223,7 @@ class PlaybackAudioSettings extends Equatable {
         'compressor': compressor,
         'compressionAmount': compressionAmount,
         'compressionTimeMs': compressionTimeMs,
+        'steamAudio': steamAudio.toJson(),
         'viper': viper.toJson(),
       });
 
@@ -209,6 +232,7 @@ class PlaybackAudioSettings extends Equatable {
         speed,
         preGainDb,
         floatProcessing,
+        oversampling,
         reverb,
         reverbMix,
         roomSize,
@@ -222,6 +246,7 @@ class PlaybackAudioSettings extends Equatable {
         compressor,
         compressionAmount,
         compressionTimeMs,
+        steamAudio,
         viper,
       ];
 }

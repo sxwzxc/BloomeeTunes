@@ -5,14 +5,14 @@ plugin code, pubspec and lockfile are unchanged; only native artifact sourcing
 in the resolved, disposable package cache is replaced for this build.
 """
 
+import argparse
 import json
 import shutil
-import sys
 import zipfile
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
-from verify_runtime import verify
+from verify_runtime import verify, verify_android_runtime, verify_ios_runtime
 
 
 def package_root(config, name, version):
@@ -38,7 +38,7 @@ def replace(path, old, new):
     path.write_text(source.replace(old, new), encoding='utf-8')
 
 
-def android(config, runtime):
+def android(config, runtime, *, require_steam_audio=False):
     root = package_root(config, 'media_kit_libs_android_audio', '1.3.8')
     archives = sorted(runtime.glob('default-*.jar'))
     if not archives:
@@ -46,7 +46,7 @@ def android(config, runtime):
     for path in archives:
         abi = path.stem.removeprefix('default-')
         with zipfile.ZipFile(path) as package:
-            verify(package.read(f'lib/{abi}/libmpv.so'), path, require_expanded=True)
+            verify_android_runtime(package, abi, require_steam_audio=require_steam_audio)
     anchor = 'def filesToDownload = ['
     replace(root / 'android/build.gradle', anchor, '''
         def bloomeeRuntime = System.getenv("BLOOMEE_ANDROID_MPV_JARS_DIR")
@@ -59,14 +59,17 @@ def android(config, runtime):
         ''' + anchor)
 
 
-def apple(config, runtime, platform):
+def apple(config, runtime, platform, *, require_steam_audio=False):
     name = f'media_kit_libs_{platform}_audio'
     root = package_root(config, name, '1.1.4') / platform
     libraries = list(runtime.glob('Mpv.xcframework/*/Mpv.framework/Mpv'))
     if not libraries:
         raise SystemExit('Missing packaged Mpv.xcframework')
-    for mpv in libraries:
-        verify(mpv.read_bytes(), mpv, require_expanded=True)
+    if platform == 'ios':
+        verify_ios_runtime(runtime, require_expanded=True, require_steam_audio=require_steam_audio)
+    else:
+        for mpv in libraries:
+            verify(mpv.read_bytes(), mpv, require_expanded=True)
     destination = root / 'BloomeeFrameworks'
     shutil.copytree(runtime, destination, symlinks=True, dirs_exist_ok=True)
     podspec = root / f'{name}.podspec'
@@ -77,14 +80,17 @@ def apple(config, runtime, platform):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 3:
-        raise SystemExit('Usage: stage_media_kit.py (android|ios|macos) RUNTIME_DIRECTORY')
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument('platform', choices=('android', 'ios', 'macos'))
+    cli.add_argument('runtime', type=Path)
+    cli.add_argument('--require-steam-audio', action='store_true')
+    args = cli.parse_args()
+    if args.platform == 'macos' and args.require_steam_audio:
+        cli.error('Steam Audio staging is only configured for Android and iOS')
     config = Path('.dart_tool/package_config.json').resolve(strict=True)
-    runtime = Path(sys.argv[2]).resolve(strict=True)
-    match sys.argv[1]:
+    runtime = args.runtime.resolve(strict=True)
+    match args.platform:
         case 'android':
-            android(config, runtime)
+            android(config, runtime, require_steam_audio=args.require_steam_audio)
         case 'ios' | 'macos' as platform:
-            apple(config, runtime, platform)
-        case _:
-            raise SystemExit('Unsupported platform')
+            apple(config, runtime, platform, require_steam_audio=args.require_steam_audio)

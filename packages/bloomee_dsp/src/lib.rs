@@ -2,6 +2,7 @@ mod bass;
 mod compander;
 mod ffi;
 mod output;
+mod oversampling;
 mod reverb;
 mod spatial;
 mod viper;
@@ -9,6 +10,7 @@ mod viper;
 use bass::DynamicBass;
 use compander::Compander;
 use output::{finite, Output};
+pub use oversampling::Oversampling;
 pub use reverb::RoomPreset;
 use reverb::{Delay, RoomReverb};
 pub use spatial::CrossfeedPreset;
@@ -200,6 +202,7 @@ impl StereoDsp {
             self.rate as f32,
             settings.viper.get(ViperEffect::Limiter),
             settings.viper.get(ViperEffect::FineVolume),
+            settings.viper.oversampling().at_rate(self.rate),
         );
         self.target = Gains::from(&settings);
         self.viper.configure(self.rate, settings.viper);

@@ -24,6 +24,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get audioFloatProcessing => '32 ビット浮動小数点処理';
 
   @override
+  String get audioOversampling => '非線形エフェクトのオーバーサンプリング';
+
+  @override
   String get audioReverb => 'リバーブ';
 
   @override
@@ -94,6 +97,84 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get audioSpatialGroup => '空間オーディオ';
+
+  @override
+  String get audioSteamAudio => 'Steam Audio 360';
+
+  @override
+  String get audioSteamPositionPath => 'Sound Position & Path';
+
+  @override
+  String get audioSteamPath => 'Path';
+
+  @override
+  String get audioSteamFixed => 'Fixed Position';
+
+  @override
+  String get audioSteamClockwise => 'Clockwise Orbit';
+
+  @override
+  String get audioSteamCounterclockwise => 'Counterclockwise Orbit';
+
+  @override
+  String get audioSteamSweep => 'Left–Right Sweep';
+
+  @override
+  String get audioSteamHighOrbit => 'Rising Orbit';
+
+  @override
+  String get audioSteamCustom => 'Custom Path';
+
+  @override
+  String get audioSteamFront => 'Front';
+
+  @override
+  String get audioSteamBack => 'Back';
+
+  @override
+  String get audioSteamLeft => 'Left';
+
+  @override
+  String get audioSteamRight => 'Right';
+
+  @override
+  String get audioSteamAbove => 'Above';
+
+  @override
+  String get audioSteamAzimuth => 'Azimuth';
+
+  @override
+  String get audioSteamElevation => 'Elevation';
+
+  @override
+  String get audioSteamPeriod => 'Loop Duration';
+
+  @override
+  String audioSteamSeconds(int seconds) {
+    final intl.NumberFormat secondsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String secondsString = secondsNumberFormat.format(seconds);
+
+    return '$secondsString s';
+  }
+
+  @override
+  String get audioSteamWaypoints => 'Waypoints';
+
+  @override
+  String get audioSteamAddPoint => 'Add Waypoint';
+
+  @override
+  String get audioSteamRemovePoint => 'Remove Waypoint';
+
+  @override
+  String get audioSteamMoveEarlier => 'Move Waypoint Earlier';
+
+  @override
+  String get audioSteamMoveLater => 'Move Waypoint Later';
+
+  @override
+  String get audioSteamApply => 'Apply';
 
   @override
   String get audioDynamicsGroup => 'ダイナミクス';
@@ -372,7 +453,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get viperOutputGroup => 'ViPER 出力';
 
   @override
-  String get viperOversampling => 'オーバーサンプリング';
+  String get viperOversampling => 'ピーク検出のオーバーサンプリング';
 
   @override
   String get viperPeak => 'ピークリミット';
@@ -3294,6 +3375,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get stemSeparate => 'AIボーカル分離';
 
   @override
+  String get stemStart => '分離を開始';
+
+  @override
+  String get stemUnsupportedSource =>
+      'この音源はボーカル分離に対応していません。この端末で利用可能な音声ファイルをお試しください。';
+
+  @override
+  String get stemUnavailableDevice => 'この端末ではボーカル分離を利用できません。';
+
+  @override
   String get stemModeOriginal => 'オリジナル';
 
   @override
@@ -3341,7 +3432,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get stemAutoLookahead => '次の曲を先に分離';
 
   @override
-  String get stemSourceError => 'インポートした音声が変更されたか、読み取れなくなりました。';
+  String get stemSourceError => '元の音声が変更されたか、読み取れなくなりました。';
+
+  @override
+  String get stemSourceNotDownloaded =>
+      'ボーカルを分離する前に、この曲を「ファイル」アプリでダウンロードしてください。';
 
   @override
   String get stemModelError => '内蔵の分離モデルを読み込めませんでした。';

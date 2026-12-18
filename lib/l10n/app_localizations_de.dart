@@ -25,6 +25,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get audioFloatProcessing => '32-Bit-Gleitkommaverarbeitung';
 
   @override
+  String get audioOversampling => 'Oversampling für nichtlineare Effekte';
+
+  @override
   String get audioReverb => 'Hall';
 
   @override
@@ -95,6 +98,84 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get audioSpatialGroup => 'Raumklang';
+
+  @override
+  String get audioSteamAudio => 'Steam Audio 360';
+
+  @override
+  String get audioSteamPositionPath => 'Sound Position & Path';
+
+  @override
+  String get audioSteamPath => 'Path';
+
+  @override
+  String get audioSteamFixed => 'Fixed Position';
+
+  @override
+  String get audioSteamClockwise => 'Clockwise Orbit';
+
+  @override
+  String get audioSteamCounterclockwise => 'Counterclockwise Orbit';
+
+  @override
+  String get audioSteamSweep => 'Left–Right Sweep';
+
+  @override
+  String get audioSteamHighOrbit => 'Rising Orbit';
+
+  @override
+  String get audioSteamCustom => 'Custom Path';
+
+  @override
+  String get audioSteamFront => 'Front';
+
+  @override
+  String get audioSteamBack => 'Back';
+
+  @override
+  String get audioSteamLeft => 'Left';
+
+  @override
+  String get audioSteamRight => 'Right';
+
+  @override
+  String get audioSteamAbove => 'Above';
+
+  @override
+  String get audioSteamAzimuth => 'Azimuth';
+
+  @override
+  String get audioSteamElevation => 'Elevation';
+
+  @override
+  String get audioSteamPeriod => 'Loop Duration';
+
+  @override
+  String audioSteamSeconds(int seconds) {
+    final intl.NumberFormat secondsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String secondsString = secondsNumberFormat.format(seconds);
+
+    return '$secondsString s';
+  }
+
+  @override
+  String get audioSteamWaypoints => 'Waypoints';
+
+  @override
+  String get audioSteamAddPoint => 'Add Waypoint';
+
+  @override
+  String get audioSteamRemovePoint => 'Remove Waypoint';
+
+  @override
+  String get audioSteamMoveEarlier => 'Move Waypoint Earlier';
+
+  @override
+  String get audioSteamMoveLater => 'Move Waypoint Later';
+
+  @override
+  String get audioSteamApply => 'Apply';
 
   @override
   String get audioDynamicsGroup => 'Dynamik';
@@ -374,7 +455,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get viperOutputGroup => 'ViPER-Ausgang';
 
   @override
-  String get viperOversampling => 'Oversampling';
+  String get viperOversampling => 'Oversampling zur Spitzenerkennung';
 
   @override
   String get viperPeak => 'Spitzenbegrenzung';
@@ -3471,6 +3552,17 @@ class AppLocalizationsDe extends AppLocalizations {
   String get stemSeparate => 'KI-Stimmtrennung';
 
   @override
+  String get stemStart => 'Trennung starten';
+
+  @override
+  String get stemUnsupportedSource =>
+      'Diese Quelle unterstützt keine Gesangstrennung. Versuche es mit einer Audiodatei, die auf diesem Gerät verfügbar ist.';
+
+  @override
+  String get stemUnavailableDevice =>
+      'Die Gesangstrennung ist auf diesem Gerät nicht verfügbar.';
+
+  @override
   String get stemModeOriginal => 'Original';
 
   @override
@@ -3519,7 +3611,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get stemSourceError =>
-      'Die importierte Audiodatei wurde geändert oder ist nicht mehr lesbar.';
+      'Die Originaldatei wurde geändert oder ist nicht mehr lesbar.';
+
+  @override
+  String get stemSourceNotDownloaded =>
+      'Lade diesen Titel zuerst in der Dateien-App herunter, um den Gesang zu trennen.';
 
   @override
   String get stemModelError =>

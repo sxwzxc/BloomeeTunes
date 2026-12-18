@@ -1,7 +1,7 @@
 # Bloomee playback runtime
 
 This is a build adapter for mpv, not the DSP implementation. It prepares a
-checksum-pinned mpv source tree with one native audio filter. That filter
+checksum-pinned mpv source tree with a native Bloomee DSP filter. That filter
 converts its input to packed stereo float PCM and calls the independent
 [`bloomee_dsp`](../bloomee_dsp) C ABI. The same ABI can also be statically linked
 in platform builds. The filter does not capture OS audio or use OS effects.
@@ -35,8 +35,9 @@ flutter build windows --debug --no-pub
 
 The app's Windows install step uses the staged DLLs when
 `BLOOMEE_MPV_RUNTIME_DIR` is set. Otherwise it keeps the standard media_kit
-runtime. The `-bloomee-dsp4-viper2` runtime supports the expanded effects and
-profiles; a `-bloomee-dsp4` runtime receives only the original effects. Keep
+runtime. The `-bloomee-dsp4-viper3` runtime adds global nonlinear oversampling;
+`-bloomee-dsp4-viper2` still supports the expanded effects and profiles,
+and `-bloomee-dsp4` receives only the original effects. Keep
 the rebuilt libmpv and its Rust DLL together. The playback speed and builtin
 EQ do not require either marker. Global input gain uses FFmpeg's `volume`
 filter at the start of the EQ graph. The app offers it when libmpv reports
@@ -44,19 +45,87 @@ support for that filter, independently of the Rust DSP marker. The stock
 Windows audio library can omit it; use the staged runtime above in that case.
 Use a fresh build directory when upgrading from ABI 1, 2 or 3.
 
+### Steam Audio 360 preview
+
+Extract Valve's standalone Steam Audio 4.8.1 C SDK. Point
+`BLOOMEE_STEAM_AUDIO_SDK_DIR` to the `steamaudio` directory containing `include`
+and `lib/windows-x64/phonon.dll`. In the UCRT64 shell, build into a fresh
+directory (the optional adapter does not change builds made without the SDK):
+
+```bash
+export BLOOMEE_STEAM_AUDIO_SDK_DIR=/path/to/steamaudio
+bash packages/bloomee_mpv/build-windows-ucrt64.sh build/bloomee-steam-audio
+```
+
+In PowerShell, validate the PCM output and package the staged runtime:
+
+```powershell
+$env:BLOOMEE_MPV_RUNTIME_DIR = (Resolve-Path build/bloomee-steam-audio/runtime).Path
+python packages/bloomee_mpv/test_steam_audio_pcm.py $env:BLOOMEE_MPV_RUNTIME_DIR
+$env:PATH = "$env:BLOOMEE_MPV_RUNTIME_DIR;$env:PATH"
+$env:BLOOMEE_TEST_LIBMPV = Join-Path $env:BLOOMEE_MPV_RUNTIME_DIR 'libmpv-2.dll'
+$env:BLOOMEE_TEST_STEAM_AUDIO = '1'
+flutter test --no-pub test/playback_audio_native_test.dart
+flutter build windows --debug --no-pub
+```
+
+In the app, open **Audio Effects > Spatial Audio > Steam Audio 360**. The
+switch is off by default. While enabled, the entire mix is a single moving
+point. The **Sound Position & Path** editor can place it around or above/below
+the listener, select a preset, or order up to 12 custom waypoints. Each leg
+uses an equal part of the loop; the final point connects back to the first.
+The loop is timed in rendered audio, not song timestamps, and seeks restart
+it. The filter runs after the existing effects to keep other stereo effects
+from altering its left/right ear cues. It uses the HRTF at 24, 44.1 or 48 kHz
+and converts other input rates while active. Turning the switch off removes the
+filter. A standard runtime or the iOS AVPlayer path does not run it.
+
 ## Mobile release builds
 
 GitHub Actions runs `build-android.sh` and `build-apple.sh` against pinned
 media_kit upstream recipes. `stage_media_kit.py` stages the outputs in an
 isolated pub cache, keeping the existing JNI or framework-loading contract.
 Release jobs use `verify_runtime.py` to reject a final APK or IPA with a stock
-mpv, missing expanded ViPER DSP support, or an unexpected architecture before
+mpv, missing current ViPER DSP support, or an unexpected architecture before
 uploading it.
 Both mobile build adapters enable FFmpeg's `volume` filter explicitly.
 For iOS, FFmpeg drops unused SDK dylib links, and only packaged dylib paths
 are converted to framework paths. The IPA check follows libmpv's transitive
 `@rpath` dependencies and rejects any required runtime library missing from
 the app's `Frameworks` directory.
+
+### Steam Audio mobile preview
+
+On a branch containing these changes, run **Build Android & iOS** with
+`steam_audio` enabled. The run produces the signed ARM64 Android preview and the
+unsigned arm64 device IPA as Actions artifacts; it skips the GitHub Release
+job even when `publish_release` is left enabled. For just the IPA, run
+**Build iOS** with `steam_audio` enabled. Ordinary releases and runs without the
+option keep the existing runtime. Android signing and iOS sideloading use the
+existing app workflows.
+
+For a native build on a supported host, set `BLOOMEE_STEAM_AUDIO_SDK_DIR` to
+the path printed by `bash packages/bloomee_mpv/fetch-steam-audio-sdk.sh BUILD_DIRECTORY`.
+That script verifies the pinned 4.8.1 SDK ZIP. Then run the existing
+`build-android.sh BUILD_DIRECTORY ABI` (Linux with the pinned NDK) or
+`build-apple.sh BUILD_DIRECTORY ios` (macOS with the device SDK), stage the
+result with `stage_media_kit.py ... --require-steam-audio`, and pass that same
+option to the final `verify_runtime.py apk` or `ipa` check.
+
+- Android links and packages `libphonon.so` next to `libmpv.so` for each ABI.
+  The existing release builder previews ARM64; the native adapter also supports
+  the project's ARMv7 and x86-64 targets. The build checks the shared-library
+  dependency and the final verification checks that the correct ELF and both
+  filter markers made it into the APK.
+- iOS links the SDK into the device `Mpv.xcframework`, with the pinned PFFFT
+  and libmysofa dependencies plus system zlib and libc++. There is no separate
+  Steam Audio framework to install. The link check uses the iPhoneOS SDK; this
+  preview does not target the simulator. Music-library sources on the separate
+  AVPlayer path are unchanged.
+- ARM uses nearest HRTF lookup to avoid the 4.8.1 NEON phase error in bilinear
+  lookup (ValveSoftware/steam-audio#590); the directional trajectory still
+  advances every PCM block. The same editor and settings are shared across
+  Windows, Android and iOS.
 
 ## Other targets
 

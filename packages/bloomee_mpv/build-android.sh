@@ -15,6 +15,26 @@ sdk=${ANDROID_HOME:?Set ANDROID_HOME}
 ndk="$sdk/ndk/27.1.12297006/toolchains/llvm/prebuilt/linux-x86_64/bin"
 test -x "$ndk/${clang}21-clang"
 
+steam_args=()
+verify_args=()
+jar_args=()
+if [[ -n ${BLOOMEE_STEAM_AUDIO_SDK_DIR:-} ]]; then
+  steam_sdk=$(cd -- "$BLOOMEE_STEAM_AUDIO_SDK_DIR" && pwd)
+  case "$abi" in
+    arm64-v8a) steam_arch=android-armv8 ;;
+    armeabi-v7a) steam_arch=android-armv7 ;;
+    x86_64) steam_arch=android-x64 ;;
+  esac
+  vendor="$steam_sdk/lib/$steam_arch/libphonon.so"
+  "$ndk/llvm-readelf" -d "$vendor" | grep -F 'Library soname: [libphonon.so]'
+  mkdir -p "$out/steam-audio"
+  phonon="$out/steam-audio/libphonon.so"
+  "$ndk/llvm-strip" --strip-unneeded -o "$phonon" "$vendor"
+  steam_args=(--steam-include "$steam_sdk/include" --steam-library "$phonon")
+  verify_args=(--require-steam-audio)
+  jar_args=(--steam-library "$phonon")
+fi
+
 upstream=https://github.com/media-kit/libmpv-android-audio-build
 git clone --depth 1 --branch v1.1.8 "$upstream.git" "$out/upstream"
 test "$(git -C "$out/upstream" rev-parse HEAD)" = 87744be8b337c50ed54961249b7a97c5e8cc37c9
@@ -38,16 +58,20 @@ CC="$ndk/${clang}21-clang" AR="$ndk/llvm-ar" RUSTFLAGS='-C panic=abort' \
   cargo rustc --locked --release --lib --crate-type staticlib \
   --target "$target" --manifest-path "$here/../bloomee_dsp/Cargo.toml" --target-dir "$out/rust"
 python3 "$here/inject_legacy_filter.py" waf "$recipe/deps/mpv" \
-  "$out/rust/$target/release/libbloomee_dsp.a"
+  "$out/rust/$target/release/libbloomee_dsp.a" "${steam_args[@]}"
 (cd "$recipe" && bash build.sh --arch "$arch")
 library="$recipe/prefix/$abi/lib/libmpv.so"
 "$ndk/llvm-strip" --strip-all "$library"
 "$ndk/llvm-readelf" -d "$library" | grep -F 'Library soname: [libmpv.so]'
-python3 "$here/verify_runtime.py" library "$library"
+if (( ${#steam_args[@]} )); then
+  "$ndk/llvm-readelf" -d "$library" | grep -F 'Shared library: [libphonon.so]'
+fi
+python3 "$here/verify_runtime.py" library "$library" "${verify_args[@]}"
 
 jar="default-$abi.jar"
 curl -fsSL --retry 3 -o "$out/$jar" "$upstream/releases/download/v1.1.8/$jar"
 # The stock archive is used for its helper JNI libraries, not its libmpv.
 printf '%s  %s\n' "$hash" "$out/$jar" | sha256sum -c
 mkdir -p "$out/runtime"
-python3 "$here/verify_runtime.py" replace-jar "$out/$jar" "$library" "$abi" "$out/runtime/$jar"
+python3 "$here/verify_runtime.py" replace-jar "$out/$jar" "$library" "$abi" \
+  "$out/runtime/$jar" "${jar_args[@]}"

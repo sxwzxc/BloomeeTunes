@@ -11,9 +11,9 @@ semicolon-separated list of enabled effects, each `id/value/value`. A null
 or empty string disables all ViPER stages. Invalid rows, duplicate IDs and
 out-of-range values are rejected. Units below are integral (`0.1 ms` and
 `0.1 dB` controls use tenths). The table follows wire order, not chain order.
-Rows 12 and above need `bloomee_dsp_viper_version() >= 2` (`-bloomee-dsp4-viper2`
-in libmpv); no C struct changes are required. The settings string is capped
-at 8192 bytes.
+Rows 12–33 need `bloomee_dsp_viper_version() >= 2`; row 34 needs version 3
+(`-bloomee-dsp4-viper3` in libmpv). The C ABI and structs are unchanged. The
+settings string is capped at 8192 bytes.
 
 | ID | Effect | Values in order |
 | --- | --- | --- |
@@ -51,6 +51,7 @@ at 8192 bytes.
 | 31 | Spectral Shaper | max cut 0.1 dB, sensitivity/speed %, focus, low/high bounds Hz, stereo/mid/side mode, catch tones 0/1, audition cut 0/1 |
 | 32 | Parametric EQ | preamp 0.1 dB, followed by up to 32 groups of shape, Hz, gain 0.1 dB, Q x100, channel (0 stereo, 1 left, 2 right) |
 | 33 | ViPER-DDC | concatenated 44.1 then 48 kHz banks, equal length, up to 32 sections of five VDC coefficients x100,000,000 per bank |
+| 34 | Nonlinear Oversampling | 2 or 4; omit to keep the existing processing paths |
 
 For example, `7/0/100;5/0` delays the right channel by 10 ms and enables the
 light Cure+ crossfeed. Differential Surround is intended for headphones;
@@ -67,3 +68,24 @@ the original output limiter policy remains in effect. Classic and Maximizer
 buffer PCM for lookahead; Spectral Shaper uses frame-based overlap-add. The
 fixed-size process interface does not pad EOF to emit buffered tails. Reset
 clears the buffers on seek and stream change.
+
+## Oversampling
+
+The graph combines adjacent active waveshapers into one higher-rate run;
+linear or timing-sensitive stages continue at the input rate. The shared
+polyphase FIR half-band converter returns the original number of frames, with
+32 frames of group delay per 2x run and 48 per 4x run. Converted runs are created
+at configuration time, not in the PCM loop. The internal rate never exceeds
+192 kHz. Requests fall back from 4x to 2x or to native processing as needed.
+
+Spectrum Extension, Pure Bass+, Bass Exciter, Harmonic Exciter, Tube, AnalogX,
+Multiband Distortion except Bitcrusher, and Tape with saturation share those
+runs. With global oversampling active, the Tube stage does not also run its
+legacy local converter. Echo converts its distortion branch only, subtracting
+the integer filter delay from its taps; when the delay is too short, it falls
+back to a lower factor or native processing. Echo bit-depth and sample-rate
+reduction remain unchanged. Soft clipping and Maximizer drive shaping convert
+before fine volume and use a sample-peak gain guard after reconstruction.
+Maximizer's separate peak-detection settings, reservoir and timing remain at
+the base rate. Default/classic limiting, dynamics, reverbs, EQ and spatial
+processing do not add oversampling latency.

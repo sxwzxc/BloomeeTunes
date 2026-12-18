@@ -1,3 +1,14 @@
+## [4.0.2] - 2026-12-18
+
+### Added
+- **Steam Audio 360**: When the playback runtime includes it, place the whole mix at a fixed point or move it on a clockwise, counterclockwise, left–right, rising, or custom path of up to 12 waypoints. It is off by default, follows rendered audio, and restarts after a seek. iPhone system-library playback does not use it.
+- **Nonlinear oversampling**: On a runtime that includes it, choose 2× or 4× oversampling for nonlinear effects. It stays off until selected.
+- **Word-timed lyrics**: Fullscreen lyrics fill each word as it is sung when the file includes word timings. Tap a line to jump there.
+
+### Changed
+- **iPhone linked folders**: Vocal separation can read a linked folder in place when the song is already on the device. iCloud-only songs and the system music library stay playback-only.
+- **Languages**: The new spatial-audio labels are translated.
+
 ## [4.0.1] - 2026-12-18
 
 ### Added

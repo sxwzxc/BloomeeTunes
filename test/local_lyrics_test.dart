@@ -65,11 +65,12 @@ void main() {
     expect(cubit.state, isNot(isA<LyricsNoPlugin>()));
   });
 
-  for (final (extension, text, start) in [
-    ('.lrc', '\uFEFF[ar:Example]\r\n[00:03.25]First line\r\n', 3250),
-    ('.LRC', 'First line', null),
+  for (final (extension, text, start, words) in [
+    ('.lrc', '\uFEFF[ar:Example]\r\n[00:03.25]First line\r\n', 3250, 0),
+    ('.lrc', '[00:03.25]<00:03.25>First <00:03.8>line<00:04.2>', 3250, 2),
+    ('.LRC', 'First line', null, 0),
   ]) {
-    test('offline lyrics loads $extension for the current track', () async {
+    test('offline lyrics loads $extension with $words timed words', () async {
       final folder = await Directory.systemTemp.createTemp('local-lyrics-');
       final sidecar = File(p.join(folder.path, 'Demo track$extension'));
       addTearDown(() async {
@@ -92,6 +93,8 @@ void main() {
       expect(
           cubit.state.lyrics.parsedLyrics?.lyrics.single.start.inMilliseconds,
           start);
+      expect(cubit.state.lyrics.parsedLyrics?.lyrics.single.words.length ?? 0,
+          words);
     });
   }
 }

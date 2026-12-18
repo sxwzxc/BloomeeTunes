@@ -24,9 +24,10 @@ class Lyrics {
   final String? mediaID;
   final int? offset;
 
-  bool get hasContent =>
-      lyricsPlain.trim().isNotEmpty ||
-      (parsedLyrics?.lyrics.any((line) => line.text.isNotEmpty) ?? false);
+  bool get hasSyncedContent =>
+      parsedLyrics?.lyrics.any((line) => line.text.isNotEmpty) ?? false;
+
+  bool get hasContent => lyricsPlain.trim().isNotEmpty || hasSyncedContent;
 
   Lyrics({
     required this.artist,
@@ -99,13 +100,29 @@ class LyricsSearchResults {
   });
 }
 
-class ParsedLyric {
-  String text;
-  Duration start;
+class ParsedLyricWord {
+  final int textStart;
+  final int textEnd;
+  final Duration start;
+  final Duration? end;
 
-  ParsedLyric({
+  const ParsedLyricWord({
+    required this.textStart,
+    required this.textEnd,
+    required this.start,
+    this.end,
+  });
+}
+
+class ParsedLyric {
+  final String text;
+  final Duration start;
+  final List<ParsedLyricWord> words;
+
+  const ParsedLyric({
     required this.text,
     required this.start,
+    this.words = const [],
   });
 
   @override
@@ -115,6 +132,9 @@ class ParsedLyric {
 }
 
 class ParsedLyrics {
+  static final _lineTimestamp = RegExp(r'\s*\[(\d+):(\d{2})(?:\.(\d{1,3}))?\]');
+  static final _wordTimestamp = RegExp(r'<(\d+):(\d{2})(?:\.(\d{1,3}))?>');
+
   List<ParsedLyric> lyrics = List.empty(growable: true);
   final String syncedLyrics;
   final String duration;
@@ -128,27 +148,102 @@ class ParsedLyrics {
 
   void parseLyrics(String syncedLyrics) {
     lyrics.clear();
-    final timestamp = RegExp(r'\[(\d+):(\d{2})(?:\.(\d{1,3}))?\]');
-    for (final line in syncedLyrics.split('\n')) {
-      final matches = timestamp.allMatches(line).toList();
-      if (matches.isEmpty) continue;
-      final text = line.substring(matches.last.end).trim();
-      for (final match in matches) {
-        final minutes = int.tryParse(match.group(1)!);
-        final seconds = int.tryParse(match.group(2)!);
-        if (minutes == null || seconds == null || seconds >= 60) continue;
-        final fraction = match.group(3) ?? '';
+    for (final source in syncedLyrics.split('\n')) {
+      final line = source.trim();
+      final starts = <Duration>[];
+      var cursor = 0;
+      while (true) {
+        final tag = _lineTimestamp.matchAsPrefix(line, cursor);
+        if (tag == null) break;
+        final start = _parseTimestamp(tag);
+        if (start != null) starts.add(start);
+        cursor = tag.end;
+      }
+      if (starts.isEmpty) continue;
+      final (text, words) = _parseWords(line.substring(cursor), starts.first);
+      for (final start in starts) {
+        final shift = start - starts.first;
         lyrics.add(ParsedLyric(
           text: text,
-          start: Duration(
-              minutes: minutes,
-              seconds: seconds,
-              milliseconds: int.parse(fraction.padRight(3, '0'))),
+          start: start,
+          words: shift == Duration.zero || words.isEmpty
+              ? words
+              : List.unmodifiable(words.map((word) => ParsedLyricWord(
+                    textStart: word.textStart,
+                    textEnd: word.textEnd,
+                    start: word.start + shift,
+                    end: word.end == null ? null : word.end! + shift,
+                  ))),
         ));
       }
     }
     lyrics.sort((a, b) => a.start.compareTo(b.start));
     log("ParsedLyrics: ${lyrics.length}");
+  }
+
+  static Duration? _parseTimestamp(Match tag) {
+    final minutes = int.tryParse(tag.group(1)!);
+    final seconds = int.parse(tag.group(2)!);
+    if (minutes == null || seconds >= 60) return null;
+    return Duration(
+      minutes: minutes,
+      seconds: seconds,
+      milliseconds: int.parse((tag.group(3) ?? '').padRight(3, '0')),
+    );
+  }
+
+  static (String, List<ParsedLyricWord>) _parseWords(
+      String source, Duration lineStart) {
+    final tags = _wordTimestamp.allMatches(source).iterator;
+    if (!tags.moveNext()) return (source.trim(), const []);
+
+    final text = StringBuffer();
+    final words = <ParsedLyricWord>[];
+    var cursor = 0;
+    var start = lineStart;
+    var valid = true;
+
+    void append(String part, Duration? end) {
+      final from = text.length;
+      text.write(part);
+      if (part.trim().isNotEmpty) {
+        words.add(ParsedLyricWord(
+          textStart: from + part.length - part.trimLeft().length,
+          textEnd: from + part.trimRight().length,
+          start: start,
+          end: end,
+        ));
+      }
+    }
+
+    do {
+      final tag = tags.current;
+      final end = _parseTimestamp(tag);
+      final part = source.substring(cursor, tag.start);
+      // A first tag can precede the enclosing line timestamp slightly.
+      if (end == null ||
+          (end < start && (cursor > 0 || part.trim().isNotEmpty))) {
+        valid = false;
+      }
+      append(part, end);
+      if (end != null) start = end;
+      cursor = tag.end;
+    } while (tags.moveNext());
+    append(source.substring(cursor), null);
+
+    final untrimmed = text.toString();
+    final trimmed = untrimmed.trimLeft();
+    if (!valid) return (trimmed.trimRight(), const []);
+    final leading = untrimmed.length - trimmed.length;
+    return (
+      trimmed.trimRight(),
+      List.unmodifiable(words.map((word) => ParsedLyricWord(
+            textStart: word.textStart - leading,
+            textEnd: word.textEnd - leading,
+            start: word.start,
+            end: word.end,
+          ))),
+    );
   }
 
   @override

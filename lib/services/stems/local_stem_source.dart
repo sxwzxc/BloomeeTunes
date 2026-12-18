@@ -13,29 +13,33 @@ import 'stem_models.dart';
 
 final class LocalStemSource implements StemSourceAccess {
   static const channel = MethodChannel('ls.bloomee/stem_source');
-  final DownloadDAO _downloads;
+  final DownloadDAO? _androidDownloads;
   final _copies = <String, StemProgress>{};
 
-  LocalStemSource(this._downloads) {
-    if (Platform.isAndroid) {
-      channel.setMethodCallHandler((call) async {
-        if (call.method != 'copyProgress') return;
-        final args = call.arguments as Map;
-        _copies[args['jobId']]?.call(
-            StemPhase.preparing, args['bytes'] as int, args['total'] as int);
-      });
-    }
+  LocalStemSource.ios() : _androidDownloads = null;
+
+  LocalStemSource.android(DownloadDAO downloads)
+      : _androidDownloads = downloads {
+    channel.setMethodCallHandler((call) async {
+      if (call.method != 'copyProgress') return;
+      final args = call.arguments as Map;
+      _copies[args['jobId']]?.call(
+          StemPhase.preparing, args['bytes'] as int, args['total'] as int);
+    });
   }
 
   @override
   bool supports(Track track) => eligibleMediaId(track.id,
-      ios: Platform.isIOS, android: Platform.isAndroid);
+      ios: _androidDownloads == null, android: _androidDownloads != null);
 
   static bool eligibleMediaId(String id,
       {bool ios = false, bool android = false}) {
     if (!isLocalMediaId(id)) return false;
     final ref = IosMusicReference.fromMediaId(id);
-    if (ios) return ref?.kind == IosMusicKind.managed;
+    if (ios) {
+      return ref?.kind == IosMusicKind.managed ||
+          ref?.kind == IosMusicKind.folder;
+    }
     return android &&
         ref == null &&
         !(localIdOf(id)?.startsWith('bloomee-ios:') ?? true);
@@ -45,20 +49,24 @@ final class LocalStemSource implements StemSourceAccess {
   Future<StemSource?> lookup(Track track) async {
     if (!supports(track)) return null;
     try {
-      if (Platform.isIOS) {
-        final ref = IosMusicReference.fromMediaId(track.id)!;
-        final path = await IosMusicLibrary.channel
-            .invokeMethod<String>('stemSource', {'uri': ref.uri.toString()});
-        return path == null ? null : await _file(track.id, Uri.file(path));
+      final downloads = _androidDownloads;
+      if (downloads == null) {
+        final uri = IosMusicReference.fromMediaId(track.id)!.uri;
+        final access = await _acquireIos(uri);
+        try {
+          return await _file(track.id, access.uri, sourceUri: uri);
+        } finally {
+          await access.release();
+        }
       }
 
       final localId = localIdOf(track.id)!;
       if (RegExp(r'^\d+$').hasMatch(localId)) {
-        if (!await _downloads.hasDownloadRegistration(track.id)) return null;
+        if (!await downloads.hasDownloadRegistration(track.id)) return null;
         return await _content(track.id,
             Uri.parse('content://media/external/audio/media/$localId'));
       }
-      final record = await _downloads.getDownloadRecord(track.id);
+      final record = await downloads.getDownloadRecord(track.id);
       if (record == null) return null;
       final uri = DownloadStorage.mediaUri(record.filePath, record.fileName);
       if (!isLocalPlaybackUri(uri)) return null;
@@ -72,18 +80,29 @@ final class LocalStemSource implements StemSourceAccess {
     }
   }
 
-  Future<StemSource?> _file(String id, Uri uri) async {
+  Future<IosMusicFileAccess> _acquireIos(Uri uri) async {
+    try {
+      return await IosMusicLibrary.acquireForStem(uri);
+    } on PlatformException catch (error) {
+      final issue = error.code == 'stem_source_not_downloaded'
+          ? StemIssue.sourceNotDownloaded
+          : StemIssue.sourceUnavailable;
+      throw StemException(issue, error);
+    }
+  }
+
+  Future<StemSource?> _file(String id, Uri uri, {Uri? sourceUri}) async {
     final file = File.fromUri(uri);
     final stat = await file.stat();
     if (stat.type != FileSystemEntityType.file || stat.size <= 0) return null;
-    await (await file.open()).close();
+    await (await file.open(mode: FileMode.read)).close();
     final revision = jsonEncode([
       uri.toString(),
       stat.size,
       stat.modified.microsecondsSinceEpoch,
       stat.changed.microsecondsSinceEpoch,
     ]);
-    return StemSource(id, uri, revision, stat.size);
+    return StemSource(id, sourceUri ?? uri, revision, stat.size);
   }
 
   Future<StemSource?> _content(String id, Uri uri) async {
@@ -95,10 +114,19 @@ final class LocalStemSource implements StemSourceAccess {
   }
 
   @override
-  Future<File> prepare(StemSource source, Directory work, String jobId,
-      StemCancellation cancellation, StemProgress progress) async {
+  Future<PreparedStemInput> prepare(
+      StemSource source,
+      Directory work,
+      String jobId,
+      StemCancellation cancellation,
+      StemProgress progress) async {
     cancellation.check();
-    if (source.uri.isScheme('file')) return File.fromUri(source.uri);
+    if (source.uri.isScheme(IosMusicReference.scheme)) {
+      return _prepareIos(source, cancellation);
+    }
+    if (source.uri.isScheme('file')) {
+      return PreparedStemInput(File.fromUri(source.uri));
+    }
 
     final target = File.fromUri(work.uri.resolve('source.audio'));
     _copies[jobId] = progress;
@@ -110,7 +138,7 @@ final class LocalStemSource implements StemSourceAccess {
         'bytes': source.bytes,
       });
       cancellation.check();
-      return target;
+      return PreparedStemInput(target);
     } on PlatformException catch (e) {
       cancellation.check();
       throw StemException(
@@ -125,9 +153,37 @@ final class LocalStemSource implements StemSourceAccess {
     }
   }
 
+  Future<PreparedStemInput> _prepareIos(
+      StemSource source, StemCancellation cancellation) async {
+    IosMusicFileAccess? access;
+    try {
+      access = await _acquireIos(source.uri);
+      cancellation.check();
+      final fresh =
+          await _file(source.trackId, access.uri, sourceUri: source.uri);
+      cancellation.check();
+      if (fresh?.revision != source.revision) {
+        throw const StemException(StemIssue.sourceChanged);
+      }
+      // The task owns this access even when playback moves to another file.
+      final input =
+          PreparedStemInput(File.fromUri(access.uri), release: access.release);
+      access = null;
+      return input;
+    } on StemException {
+      cancellation.check();
+      rethrow;
+    } on FileSystemException catch (error) {
+      cancellation.check();
+      throw StemException(StemIssue.sourceUnavailable, error);
+    } finally {
+      await access?.release();
+    }
+  }
+
   @override
   Future<void> cancel(String jobId) async {
-    if (Platform.isAndroid) {
+    if (_androidDownloads != null) {
       await channel.invokeMethod<void>('cancelCopy', {'jobId': jobId});
     }
   }

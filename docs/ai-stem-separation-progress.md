@@ -8,7 +8,7 @@ its media ID out of the stem store's ownership.
 | Stage | Status | Files, contracts and evidence |
 | --- | --- | --- |
 | 01 Domain and interfaces | Implemented | `GLOSSARY.md`, `lib/services/stems/stem_models.dart`: source snapshots, jobs, output bundles and playback identity. |
-| 02 Local source access | Implemented | `LocalStemSource`, Android `StemLocalSource`, iOS `stemSource` on the existing managed importer channel. MediaStore is reopened by registered row ID with cancellable bounded copying; iOS never materializes cloud data. Device access to be checked in cloud acceptance. |
+| 02 Local source access | Host tests passed | `LocalStemSource`, Android `StemLocalSource`, iOS `acquireStemSource` on the existing music library channel. MediaStore is reopened by registered row ID with cancellable bounded copying. iOS reads managed or authorized linked files in place; the separation lease survives playback changes and is released after the worker stops. Device access still needs validation. |
 | 03 Persistent store | Host tests passed | `StemStore`: manifest and pointer under Application Support, length/hash validation, atomic pointer publication, reference-counted native readers, statistics and interrupted-work recovery. Verified corrupt cache recovery and deferred deletion with two live leases. |
 | 04 Embedded model | Verified asset | The release asset is a real 59,074,342-byte ONNX binary with the expected SHA-256. `pubspec.yaml`, `THIRD_PARTY.md`, `EmbeddedStemModel`: Android streams it to private storage, iOS reads the bundled file directly, both verify before use. No network path at runtime. |
 | 05 Audio preparation | Host tests passed | `rust/src/stems/{audio,bmff,spectral}.rs`: reusable streaming decode/resample, MP4 start/duration edits, centered reflect-padded Hann analysis and normalized synthesis. Passed impulse alignment, stereo STFT, and real AAC edit-list checks (1,024 priming frames removed, 13,230 output frames). |
@@ -20,7 +20,7 @@ its media ID out of the stem store's ownership.
 | 11 Player modes | Implemented | `StemPlaybackResolver`, `BloomeeMusicPlayer.selectStemMode`: latest-request-wins, same track/metadata, same-position fallback, audio focus/noisy routing, native source leases. |
 | 12 Playback preloading | Host tests passed | Standby matches the complete `PlaybackPlanKey` plus a request generation; native host test rejects stale identity. Pending and loaded decks retain their own leases. Switches use published cache or original and never wait for inference. |
 | 13 AI lookahead | Implemented | Player schedules lookahead after ordinary preload and only after choosing a separated mode. Resource checks and native cancellation on Android media processing/data sync and iOS `BGContinuedProcessingTask`; lookahead is foreground only. Both platforms exclude stem work/results from OS cloud backup. Device acceptance deferred. |
-| 14 Player/settings UI | Host tests passed | `StemPlaybackControl`, settings toggle, real progress/ETA, cancel/retry, actual-mode selector and ready feedback. All 36 strings are translated in all 10 ARBs. Selector tested on 375 px portrait and compact landscape with large text and reduced motion. |
+| 14 Player/settings UI | Host tests passed | `StemPlaybackControl`, settings toggle, real progress/ETA, cancel/retry, actual-mode selector and ready feedback. Source failures are localized in all 10 ARBs. Selector tested on 375 px portrait and compact landscape with large text and reduced motion. |
 | 15 Cache management UI | Implemented | `stem_cache_actions.dart`, `storage_setting.dart`, per-song action beside modes: confirms deletion, shows counts/bytes, retires work safely, switches to original where possible or defers removal until the last reader closes. |
 | 16 Integration/release | Local checks complete | Version `4.0.0+0`, CHANGELOG, [technical notes](ai-stem-separation.md), host results below and model/ORT checks in the release workflows. Device/build validation is delegated to the cloud; Git records the release commit. |
 
@@ -28,8 +28,8 @@ its media ID out of the stem store's ownership.
 
 - `main` started clean at `b842a021`; `pubspec.yaml` declared `3.4.1+0`.
 - `MediaResolverService` resolves installed/downloaded tracks for playback;
-  stem eligibility must be stricter. An iOS system item or linked folder can
-  remain playable without becoming a separation input.
+  stem eligibility must be stricter. iOS system items remain playback-only.
+  Files in linked folders need a readable local original for separation.
 - `BloomeeMusicPlayer` owns song identity and policy. `PlayerEngine` owns
   the active/standby players, time, native events, effects and crossfade.
   Stem replacement must not go through the song-change or history path.

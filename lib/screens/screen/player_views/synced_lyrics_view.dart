@@ -1,0 +1,398 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:Bloomee/blocs/lyrics/lyrics_cubit.dart';
+import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
+import 'package:Bloomee/core/models/lyrics_models.dart';
+import 'package:Bloomee/core/theme/app_theme.dart';
+import 'package:Bloomee/l10n/app_localizations.dart';
+import 'package:Bloomee/screens/widgets/snackbar.dart';
+import 'package:Bloomee/utils/lyrics_timing.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
+
+import 'synced_lyric_text.dart';
+
+const _anchor = 0.32;
+const _followDuration = Duration(milliseconds: 440);
+const _interludeMinimum = Duration(seconds: 4);
+final _followCurve = _LyricSpring();
+
+class FullscreenSyncedLyrics extends StatefulWidget {
+  const FullscreenSyncedLyrics({
+    super.key,
+    required this.state,
+    required this.lyricOffset,
+    this.isDesktop = false,
+    this.showFollowButton = true,
+  });
+
+  final LyricsLoaded state;
+  final Duration lyricOffset;
+  final bool isDesktop;
+  final bool showFollowButton;
+
+  @override
+  State<FullscreenSyncedLyrics> createState() => _FullscreenSyncedLyricsState();
+}
+
+class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
+    with TickerProviderStateMixin {
+  final _scrollController = ItemScrollController();
+  final _itemPositions = ItemPositionsListener.create();
+  late final _wave =
+      AnimationController(vsync: this, duration: _followDuration);
+  late final AnimationController _clock;
+  late final StreamSubscription<Duration> _positionSubscription;
+  late final StreamSubscription<bool> _playingSubscription;
+  late List<ParsedLyric> _lines;
+  late Duration _rawPosition;
+  late int _currentIndex;
+  bool _following = true;
+  bool _playing = false;
+  bool _reducedMotion = false;
+  bool _scrollScheduled = false;
+  bool _pendingJump = false;
+  bool _pendingWave = false;
+  Size? _viewport;
+  double _waveDistance = 0;
+  int _waveAnchor = 0;
+
+  int get _target => math.max(0, _currentIndex);
+
+  @override
+  void initState() {
+    super.initState();
+    final engine = context.read<BloomeePlayerCubit>().bloomeePlayer.engine;
+    _lines = _displayLines(widget.state.lyrics.parsedLyrics!.lyrics);
+    _rawPosition = engine.position;
+    final position = _rawPosition + widget.lyricOffset;
+    _currentIndex = lyricIndexAt(_lines, position);
+    _clock = AnimationController.unbounded(
+      vsync: this,
+      value: _milliseconds(position),
+    );
+    _positionSubscription = engine.positionStream.listen(_onPosition);
+    _playingSubscription = engine.playingStream.distinct().listen((playing) {
+      _playing = playing;
+      if (!playing) {
+        _clock.value = _milliseconds(_rawPosition + widget.lyricOffset);
+      }
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reducedMotion = MediaQuery.disableAnimationsOf(context);
+    if (reducedMotion == _reducedMotion) return;
+    _reducedMotion = reducedMotion;
+    if (reducedMotion) {
+      _clock.value = _milliseconds(_rawPosition + widget.lyricOffset);
+      _scheduleScroll(jump: true);
+    }
+  }
+
+  @override
+  void didUpdateWidget(FullscreenSyncedLyrics oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final changedDocument = oldWidget.state.track.id != widget.state.track.id ||
+        oldWidget.state.lyrics.lyricsSynced != widget.state.lyrics.lyricsSynced;
+    if (changedDocument) {
+      _lines = _displayLines(widget.state.lyrics.parsedLyrics!.lyrics);
+      _following = true;
+    }
+    if (changedDocument || oldWidget.lyricOffset != widget.lyricOffset) {
+      _onPosition(_rawPosition, snap: true);
+      if (changedDocument) _scheduleScroll(jump: true);
+    }
+  }
+
+  void _onPosition(Duration rawPosition, {bool snap = false}) {
+    final delta = rawPosition - _rawPosition;
+    _rawPosition = rawPosition;
+    final position = rawPosition + widget.lyricOffset;
+    final next = lyricIndexAt(_lines, position);
+    final previous = _currentIndex;
+    final advancing =
+        delta > Duration.zero && delta <= const Duration(milliseconds: 600);
+    final time = _milliseconds(position);
+    if (next == previous &&
+        !snap &&
+        advancing &&
+        _playing &&
+        !_reducedMotion &&
+        next >= 0 &&
+        (_lines[next].words.isNotEmpty || _pauseEnd(next) != null)) {
+      // Ease between actual player samples without running ahead of a pause or seek.
+      _clock.animateTo(time,
+          duration: Duration(milliseconds: math.min(64, delta.inMilliseconds)));
+    } else if (snap || time != _clock.value) {
+      _clock.value = time;
+    }
+    if (next == previous) return;
+    setState(() => _currentIndex = next);
+    if (_following) {
+      _scheduleScroll(wave: !snap && advancing && next == previous + 1);
+    }
+  }
+
+  void _scheduleScroll({bool jump = false, bool wave = false}) {
+    _pendingJump |= jump;
+    _pendingWave = wave;
+    if (_scrollScheduled) return;
+    _scrollScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scrollScheduled = false;
+      final jump = _pendingJump;
+      final wave = _pendingWave;
+      _pendingJump = _pendingWave = false;
+      if (!mounted || !_following || !_scrollController.isAttached) return;
+      _follow(jump: jump || _reducedMotion, wave: wave);
+    });
+  }
+
+  void _follow({required bool jump, required bool wave}) {
+    final target = _target;
+    final wasMoving = _wave.isAnimating;
+    _wave.value = 1;
+    final position = _itemPositions.itemPositions.value
+        .where((item) => item.index == target)
+        .firstOrNull;
+    if (jump || position == null) {
+      // The leading padding already puts item zero on the focus line.
+      _scrollController.jumpTo(
+          index: target, alignment: target == 0 ? 0 : _anchor);
+      return;
+    }
+    final distance = (position.itemLeadingEdge - _anchor) * _viewport!.height;
+    if (distance.abs() < 1) return;
+    if (wave && !wasMoving && distance > 0 && distance <= 180) {
+      _waveAnchor = target;
+      _waveDistance = distance;
+      _wave.forward(from: 0);
+    }
+    unawaited(_scrollController.scrollTo(
+      index: target,
+      alignment: _anchor,
+      duration: _followDuration,
+      curve: _followCurve,
+    ));
+  }
+
+  double _lineLag(int index) {
+    final t = _wave.value;
+    final delay = (index - _waveAnchor).clamp(0, 4) * 0.095;
+    if (t == 0 || t == 1 || delay == 0) return 0;
+    final delayed = ((t - delay) / (1 - delay)).clamp(0.0, 1.0);
+    // Compensate the list's movement so upcoming lines start in sequence.
+    return _waveDistance *
+        (_followCurve.transform(t) - _followCurve.transform(delayed));
+  }
+
+  void _resume() {
+    if (!_following) setState(() => _following = true);
+    _scheduleScroll();
+  }
+
+  Future<void> _seek(int index) async {
+    final player = context.read<BloomeePlayerCubit>().bloomeePlayer;
+    final position = lyricSeekPosition(
+      _lines[index].start,
+      widget.lyricOffset,
+      player.mediaItem.valueOrNull?.duration ?? Duration.zero,
+    );
+    _resume();
+    await player.seek(position);
+  }
+
+  Future<void> _copyLyrics() {
+    final lyrics = widget.state.lyrics;
+    final plain = lyrics.lyricsPlain.trim();
+    final text = plain.isNotEmpty
+        ? plain
+        : lyrics.parsedLyrics!.lyrics
+            .map((line) => line.text)
+            .join('\n')
+            .trim();
+    return SnackbarService.copyText(context, text);
+  }
+
+  Duration? _pauseEnd(int index) {
+    if (index + 1 >= _lines.length || _lines[index].text.isNotEmpty) {
+      return null;
+    }
+    final end = _lines[index + 1].start;
+    return end - _lines[index].start >= _interludeMinimum ? end : null;
+  }
+
+  @override
+  void dispose() {
+    _positionSubscription.cancel();
+    _playingSubscription.cancel();
+    _clock.dispose();
+    _wave.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final highContrast = MediaQuery.highContrastOf(context);
+    return LayoutBuilder(builder: (context, constraints) {
+      final size = constraints.biggest;
+      if (size != _viewport) {
+        _viewport = size;
+        _scheduleScroll(jump: true);
+      }
+      final horizontal =
+          math.max(size.width < 480 ? 16.0 : 24.0, (size.width - 800) / 2);
+      final list = ScrollablePositionedList.builder(
+        itemScrollController: _scrollController,
+        itemPositionsListener: _itemPositions,
+        initialScrollIndex: _target,
+        initialAlignment: _target == 0 ? 0 : _anchor,
+        itemCount: _lines.length,
+        padding: EdgeInsets.fromLTRB(
+          horizontal,
+          size.height * _anchor,
+          horizontal,
+          size.height * (1 - _anchor),
+        ),
+        itemBuilder: (context, index) {
+          final line = _lines[index];
+          final active = index == _currentIndex;
+          final distance = (index - _target).abs();
+          final next =
+              index + 1 < _lines.length ? _lines[index + 1].start : null;
+          final pauseEnd = _pauseEnd(index);
+          final child = line.text.isEmpty
+              ? SizedBox(
+                  height: pauseEnd == null ? 28 : 48,
+                  child: active && pauseEnd != null
+                      ? LyricInterludeDots(
+                          clock: _clock,
+                          start: line.start,
+                          end: pauseEnd,
+                          reducedMotion: _reducedMotion,
+                        )
+                      : null,
+                )
+              : SyncedLyricLine(
+                  line: line,
+                  clock: _clock,
+                  nextStart: next,
+                  textStyle: AppTheme.secondoryTextStyle.copyWith(
+                    fontSize: widget.isDesktop ? 40 : 30,
+                    fontWeight: FontWeight.w700,
+                    height: 1.2,
+                  ),
+                  active: active,
+                  distance: distance,
+                  following: _following,
+                  reducedMotion: _reducedMotion,
+                  highContrast: highContrast,
+                  onSeek: () => _seek(index),
+                  onCopy: _copyLyrics,
+                  copyHint: l10n.tooltipCopyToClipboard,
+                );
+          if (_reducedMotion) return child;
+          return AnimatedBuilder(
+            animation: _wave,
+            child: child,
+            builder: (context, child) => Transform.translate(
+              offset: Offset(0, _following ? _lineLag(index) : 0),
+              child: child,
+            ),
+          );
+        },
+      );
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          NotificationListener<ScrollNotification>(
+            onNotification: (notification) {
+              if (notification.depth == 0 &&
+                  notification is UserScrollNotification &&
+                  notification.direction != ScrollDirection.idle &&
+                  _following) {
+                setState(() => _following = false);
+              }
+              return false;
+            },
+            child: ShaderMask(
+              blendMode: _following && !_reducedMotion && !highContrast
+                  ? BlendMode.dstIn
+                  : BlendMode.dst,
+              shaderCallback: (rect) => const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.transparent,
+                  Colors.white,
+                  Colors.white,
+                  Colors.transparent
+                ],
+                stops: [0, 0.12, 0.86, 1],
+              ).createShader(rect),
+              child: list,
+            ),
+          ),
+          if (!_following && widget.showFollowButton)
+            PositionedDirectional(
+              end: 24,
+              bottom: 16,
+              child: IconButton.filledTonal(
+                onPressed: _resume,
+                icon: const Icon(Icons.my_location_rounded, size: 18),
+                tooltip: l10n.lyricsFollowPlayback,
+              ),
+            ),
+        ],
+      );
+    });
+  }
+}
+
+double _milliseconds(Duration time) => time.inMicroseconds / 1000;
+
+List<ParsedLyric> _displayLines(List<ParsedLyric> lines) {
+  final firstLyric = lines.firstWhere((line) => line.text.isNotEmpty);
+  final result = <ParsedLyric>[
+    if (firstLyric.start >= _interludeMinimum &&
+        lines.first.start > Duration.zero)
+      const ParsedLyric(text: '', start: Duration.zero),
+  ];
+  for (var i = 0; i < lines.length; i++) {
+    final line = lines[i];
+    if (line.text.isEmpty && result.lastOrNull?.text.isEmpty == true) continue;
+    result.add(line);
+    // Ordinary LRC has no line end: only infer a pause from an explicit word end.
+    final end = line.words.lastOrNull?.end;
+    if (end != null &&
+        end > line.start &&
+        i + 1 < lines.length &&
+        lines[i + 1].text.isNotEmpty &&
+        lines[i + 1].start - end >= _interludeMinimum) {
+      result.add(ParsedLyric(text: '', start: end));
+    }
+  }
+  return result;
+}
+
+class _LyricSpring extends Curve {
+  final _spring = SpringSimulation(
+    const SpringDescription(mass: 1, stiffness: 190, damping: 28),
+    0,
+    1,
+    0,
+  );
+  static final _seconds = _followDuration.inMilliseconds / 1000;
+  late final _end = _spring.x(_seconds);
+
+  @override
+  double transformInternal(double t) => _spring.x(t * _seconds) / _end;
+}

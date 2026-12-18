@@ -2,8 +2,17 @@ name: Build iOS
 
 on:
   workflow_call:
+    inputs:
+      steam_audio:
+        description: Build a Steam Audio device preview
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
+      steam_audio:
+        description: Build a Steam Audio device preview
+        type: boolean
+        default: false
       runner:
         description: macOS runner label with Xcode 27 installed
         type: string
@@ -39,6 +48,8 @@ jobs:
     env:
       IOS_EXPORT_METHOD: ${{ inputs.ipa_export || 'none' }}
       IOS_BUNDLE_ID: ${{ inputs.bundle_id }}
+      STEAM_AUDIO: ${{ inputs.steam_audio == true }}
+      IOS_PACKAGE_PREFIX: ${{ inputs.steam_audio == true && 'Bloomee-iOS-steam-audio' || 'Bloomee-iOS' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -88,6 +99,11 @@ jobs:
         run: |
           brew install go meson ninja nasm coreutils pkgconf cmake
           native=$(mktemp -d "$RUNNER_TEMP/bloomee-mpv.XXXXXXXX")
+          unset BLOOMEE_STEAM_AUDIO_SDK_DIR
+          if [[ "$STEAM_AUDIO" == true ]]; then
+            BLOOMEE_STEAM_AUDIO_SDK_DIR=$(bash packages/bloomee_mpv/fetch-steam-audio-sdk.sh "$native/steam-sdk")
+            export BLOOMEE_STEAM_AUDIO_SDK_DIR
+          fi
           bash packages/bloomee_mpv/build-apple.sh "$native" ios
           printf 'BLOOMEE_IOS_MPV_RUNTIME_DIR=%s/runtime\n' "$native" >> "$GITHUB_ENV"
       - name: Install Flutter dependencies and stage media_kit frameworks
@@ -98,7 +114,9 @@ jobs:
           # The mobile media_kit framework replacement is wired through CocoaPods.
           flutter config --no-enable-swift-package-manager
           flutter pub get --enforce-lockfile
-          python3 packages/bloomee_mpv/stage_media_kit.py ios "$BLOOMEE_IOS_MPV_RUNTIME_DIR"
+          verify_args=(ios "$BLOOMEE_IOS_MPV_RUNTIME_DIR")
+          if [[ "$STEAM_AUDIO" == true ]]; then verify_args+=(--require-steam-audio); fi
+          python3 packages/bloomee_mpv/stage_media_kit.py "${verify_args[@]}"
           printf 'PUB_CACHE=%s\n' "$PUB_CACHE" >> "$GITHUB_ENV"
       - name: Build unsigned device app
         if: env.IOS_EXPORT_METHOD == 'none'
@@ -128,18 +146,20 @@ jobs:
           ditto build/ios/iphoneos/Runner.app "$app"
           # --no-codesign does not remove Flutter's embedded framework signatures.
           python3 .github/scripts/ios-unsigned.py strip "$app"
-          ipa="$stage/Bloomee-iOS-unsigned.ipa"
+          ipa="$stage/${IOS_PACKAGE_PREFIX}-unsigned.ipa"
           ditto -c -k --norsrc --keepParent "$stage/Payload" "$ipa"
           python3 .github/scripts/ios-unsigned.py verify "$ipa"
-          python3 packages/bloomee_mpv/verify_runtime.py ipa "$ipa"
+          verify_args=(ipa "$ipa")
+          if [[ "$STEAM_AUDIO" == true ]]; then verify_args+=(--require-steam-audio); fi
+          python3 packages/bloomee_mpv/verify_runtime.py "${verify_args[@]}"
           python3 .github/scripts/verify-stem-assets.py ipa "$ipa"
-          mv -f -- "$ipa" "$GITHUB_WORKSPACE/Bloomee-iOS-unsigned.ipa"
+          mv -f -- "$ipa" "$GITHUB_WORKSPACE/${IOS_PACKAGE_PREFIX}-unsigned.ipa"
       - name: Upload unsigned IPA
         if: env.IOS_EXPORT_METHOD == 'none'
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: Bloomee-iOS-unsigned.ipa
-          path: Bloomee-iOS-unsigned.ipa
+          name: ${{ env.IOS_PACKAGE_PREFIX }}-unsigned.ipa
+          path: ${{ env.IOS_PACKAGE_PREFIX }}-unsigned.ipa
           if-no-files-found: error
           archive: false
           overwrite: true
@@ -173,9 +193,11 @@ jobs:
           executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "${apps[0]}/Info.plist")
           bash .github/scripts/verify-ios-rust-exports.sh "${apps[0]}/$executable"
           codesign --verify --deep --strict "${apps[0]}"
-          python3 packages/bloomee_mpv/verify_runtime.py ipa "${packages[0]}"
+          verify_args=(ipa "${packages[0]}")
+          if [[ "$STEAM_AUDIO" == true ]]; then verify_args+=(--require-steam-audio); fi
+          python3 packages/bloomee_mpv/verify_runtime.py "${verify_args[@]}"
           python3 .github/scripts/verify-stem-assets.py ipa "${packages[0]}"
-          mv -f -- "${packages[0]}" "$GITHUB_WORKSPACE/Bloomee-iOS-${IOS_EXPORT_METHOD}.ipa"
+          mv -f -- "${packages[0]}" "$GITHUB_WORKSPACE/${IOS_PACKAGE_PREFIX}-${IOS_EXPORT_METHOD}.ipa"
       - name: Clean up signing credentials
         if: ${{ always() && env.IOS_EXPORT_METHOD != 'none' }}
         run: bash .github/scripts/ios-signing.sh cleanup
@@ -183,6 +205,6 @@ jobs:
         if: env.IOS_EXPORT_METHOD != 'none'
         uses: actions/upload-artifact@v7.0.2
         with:
-          path: Bloomee-iOS-${{ env.IOS_EXPORT_METHOD }}.ipa
+          path: ${{ env.IOS_PACKAGE_PREFIX }}-${{ env.IOS_EXPORT_METHOD }}.ipa
           if-no-files-found: error
           archive: false

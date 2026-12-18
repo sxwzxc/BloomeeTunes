@@ -13,6 +13,7 @@ void main() {
       speed: 1.35,
       preGainDb: -9,
       floatProcessing: true,
+      oversampling: AudioOversampling.x4,
       reverb: ReverbPreset.hall,
       reverbMix: 70,
       roomSize: 65,
@@ -38,6 +39,8 @@ void main() {
     expect(PlaybackAudioSettings.fromJson('[]'), defaults);
     expect(PlaybackAudioSettings.fromJson('{}').preGainDb, 0);
     expect(PlaybackAudioSettings.fromJson('{}').floatProcessing, isFalse);
+    expect(PlaybackAudioSettings.fromJson('{"oversampling":"8x"}').oversampling,
+        AudioOversampling.off);
     expect(defaults.copyWith(preGainDb: 15).preGainDb, 0);
     expect(PlaybackAudioSettings.fromJson('{"preGainDb":-500}').preGainDb, -30);
     expect(defaults.copyWith(speed: double.nan).speed, 1);
@@ -218,14 +221,36 @@ void main() {
         PlaybackDspSupport.original);
     expect(detectPlaybackDspSupport('mpv 0.35.1-bloomee-dsp4-viper2'),
         PlaybackDspSupport.expanded);
+    expect(detectPlaybackDspSupport('mpv 0.36.0-bloomee-dsp4-viper3'),
+        PlaybackDspSupport.oversampling);
     for (final version in [
       '0.42.0-bloomee-dsp3',
       '0.42.0',
       '0.42.0-bloomee-dsp40',
-      '0.42.0-bloomee-dsp4-viper20'
+      '0.42.0-bloomee-dsp4-viper20',
+      '0.42.0-bloomee-dsp4-viper30',
     ]) {
       expect(detectPlaybackDspSupport('mpv $version'), PlaybackDspSupport.none);
     }
+  });
+
+  test('sends 2x or 4x only to a capable DSP with effects active', () {
+    final explicit = defaults.copyWith(oversampling: AudioOversampling.x4);
+    expect(buildPlaybackAudioFilter(explicit), isEmpty);
+    final tube = explicit.copyWith(
+        viper: ViperAudioSettings.defaults.withEnabled(ViperEffect.tube, true));
+    expect(buildPlaybackAudioFilter(tube), endsWith('viper=%10%10/20;34/4'));
+    expect(
+        buildPlaybackAudioFilter(
+            tube.copyWith(oversampling: AudioOversampling.x2)),
+        endsWith('viper=%10%10/20;34/2'));
+    expect(buildPlaybackAudioFilter(tube, oversamplingAvailable: false),
+        endsWith('viper=%5%10/20'));
+    expect(buildPlaybackAudioFilter(tube, dspAvailable: false), isEmpty);
+    expect(
+        buildPlaybackAudioFilter(
+            tube.copyWith(oversampling: AudioOversampling.off)),
+        endsWith('viper=%5%10/20'));
   });
 
   test('passes JamesDSP preset, bass gain and compander controls to the ABI',

@@ -1,16 +1,21 @@
+import 'dart:io';
+
 import 'package:Bloomee/blocs/add_to_playlist/cubit/add_to_playlist_cubit.dart';
 import 'package:Bloomee/blocs/library/cubit/library_items_cubit.dart';
 import 'package:Bloomee/blocs/lyrics/lyrics_cubit.dart';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/blocs/mini_player/mini_player_cubit.dart';
 import 'package:Bloomee/blocs/player_overlay/player_overlay_cubit.dart';
+import 'package:Bloomee/blocs/timer/timer_bloc.dart';
 import 'package:Bloomee/core/constants/route_paths.dart';
 import 'package:Bloomee/core/constants/sentinel_values.dart';
 import 'package:Bloomee/core/models/exported.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
+import 'package:Bloomee/plugins/utils/media_id.dart';
 import 'package:Bloomee/screens/screen/common_views/add_to_playlist_screen.dart';
 import 'package:Bloomee/screens/screen/common_views/song_info_screen.dart';
+import 'package:Bloomee/screens/screen/home_views/timer_view.dart';
 import 'package:Bloomee/screens/screen/player_screen.dart';
 import 'package:Bloomee/screens/screen/player_views/fullscreen_lyrics_view.dart';
 import 'package:Bloomee/screens/widgets/player_overlay_wrapper.dart';
@@ -18,12 +23,19 @@ import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:Bloomee/screens/widgets/up_next_panel.dart';
 import 'package:Bloomee/screens/widgets/volume_slider.dart';
 import 'package:Bloomee/services/player/player_engine.dart';
+import 'package:Bloomee/services/stems/local_stem_source.dart';
+import 'package:Bloomee/services/stems/stem_model.dart';
+import 'package:Bloomee/services/stems/stem_models.dart';
+import 'package:Bloomee/services/stems/stem_service.dart';
+import 'package:Bloomee/services/stems/stem_store.dart';
+import 'package:Bloomee/utils/ticker.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icons_plus/icons_plus.dart';
+import 'package:numberpicker/numberpicker.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 
 import 'support/clipboard_test_fixture.dart';
@@ -61,6 +73,23 @@ class _Library extends Cubit<LibraryItemsState> implements LibraryItemsCubit {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _IosStemSource implements StemSourceAccess {
+  @override
+  bool supports(Track track) =>
+      LocalStemSource.eligibleMediaId(track.id, ios: true);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _UnusedStemRunner implements StemRunner {
+  @override
+  Future<void> releaseIdleSession() async {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 void main() {
   Future<TestMusicPlayer> mount(
     WidgetTester tester,
@@ -68,9 +97,12 @@ void main() {
     Locale locale = const Locale('en'),
     double textScale = 1,
     bool reduceMotion = false,
+    TargetPlatform platform = TargetPlatform.android,
+    StemService? stemService,
   }) async {
-    final player = TestMusicPlayer();
+    final player = TestMusicPlayer(stemService: stemService);
     final cubit = BloomeePlayerCubit(player);
+    final timer = TimerBloc(ticker: const Ticker(), bloomeePlayer: cubit);
     final mini = MiniPlayerCubit(playerCubit: cubit);
     final overlay = PlayerOverlayCubit()..showPlayer();
     final lyrics = _Lyrics(LyricsNoPlugin(player.currentTrackInfo));
@@ -97,6 +129,7 @@ void main() {
       await lyrics.close();
       await overlay.close();
       await mini.close();
+      await timer.close();
       await cubit.close();
       await player.closeStreams();
       await addToPlaylist.close();
@@ -109,13 +142,14 @@ void main() {
         BlocProvider.value(value: cubit),
         BlocProvider.value(value: mini),
         BlocProvider.value(value: overlay),
+        BlocProvider.value(value: timer),
         BlocProvider<LyricsCubit>.value(value: lyrics),
         BlocProvider.value(value: addToPlaylist),
         BlocProvider<LibraryItemsCubit>.value(value: library),
       ],
       child: MaterialApp.router(
         routerConfig: router,
-        theme: AppTheme().defaultThemeData,
+        theme: AppTheme().defaultThemeData.copyWith(platform: platform),
         locale: locale,
         scaffoldMessengerKey: SnackbarService.messengerKey,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -329,9 +363,9 @@ void main() {
       (tester) async {
     final player = await mount(tester, const Size(375, 800), textScale: 1.6);
     final repeat = find.byTooltip('Repeat off');
-    final timer = find.byTooltip('Sleep Timer');
-    expect(tester.getCenter(repeat).dx, closeTo(tester.getCenter(timer).dx, 1));
-    expect(tester.getCenter(repeat).dy, lessThan(tester.getCenter(timer).dy));
+    final stem = find.byTooltip('AI vocal separation');
+    expect(tester.getCenter(repeat).dx, closeTo(tester.getCenter(stem).dx, 1));
+    expect(tester.getCenter(repeat).dy, lessThan(tester.getCenter(stem).dy));
     expect(find.byIcon(Icons.repeat_rounded), findsOneWidget);
     expect(find.byTooltip('Audio Effects'), findsNothing);
 
@@ -354,6 +388,118 @@ void main() {
     await tester.tap(find.byTooltip('Lyrics'));
     await tester.pumpAndSettle();
     expect(lyricsPage, findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('iOS shows the vocal separation entry for system music',
+      (tester) async {
+    final temp = Directory.systemTemp.createTempSync('bloomee_stem_button_');
+    final store = StemStore(temp.path);
+    final service = StemService(
+      sources: _IosStemSource(),
+      runner: _UnusedStemRunner(),
+      model: EmbeddedStemModel(store.root),
+      store: store,
+    );
+    addTearDown(() async {
+      await service.dispose();
+      temp.deleteSync();
+    });
+    const insets = FakeViewPadding(top: 44, bottom: 34);
+    tester.view.padding = insets;
+    tester.view.viewPadding = insets;
+    addTearDown(tester.view.resetPadding);
+    addTearDown(tester.view.resetViewPadding);
+
+    final player = await mount(tester, const Size(375, 812),
+        locale: const Locale('zh'),
+        textScale: 2,
+        reduceMotion: true,
+        platform: TargetPlatform.iOS,
+        stemService: service);
+    const reference = IosMusicReference(IosMusicKind.system, ['112']);
+    player.setCurrentTrack(Track(
+      id: reference.mediaId,
+      title: 'System music',
+      artists: const [],
+      thumbnail: const Artwork(url: '', layout: ImageLayout.square),
+      isExplicit: false,
+    ));
+    await tester.pumpAndSettle();
+
+    final l10n = AppLocalizations.of(tester.element(playerScreen))!;
+    final stem = find.byTooltip(l10n.stemSeparate);
+    expect(stem.hitTestable(), findsOneWidget);
+    expect(tester.getSize(stem), const Size.square(48));
+    expect(find.byIcon(MingCute.mic_line).hitTestable(), findsOneWidget);
+    expect(find.byIcon(MingCute.alarm_1_line), findsNothing);
+
+    await tester.tap(stem);
+    await tester.pumpAndSettle();
+    final reason = find.text(l10n.stemUnsupportedSource);
+    expect(reason.hitTestable(), findsOneWidget);
+    expect(tester.getBottomLeft(reason).dy, lessThan(812 - insets.bottom));
+    expect(find.text(l10n.stemStart), findsNothing);
+    final close =
+        MaterialLocalizations.of(tester.element(reason)).closeButtonTooltip;
+    await tester.tap(find.byTooltip(close));
+    await tester.pumpAndSettle();
+    expect(stem.hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('iOS landscape keeps the vocal button when service is missing',
+      (tester) async {
+    await mount(tester, const Size(740, 400),
+        platform: TargetPlatform.iOS, textScale: 2.2, reduceMotion: true);
+    final l10n = AppLocalizations.of(tester.element(playerScreen))!;
+    await tester.tap(find.byTooltip(l10n.stemSeparate));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.stemUnavailableDevice).hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('player overflow opens and controls the sleep timer',
+      (tester) async {
+    await mount(tester, const Size(375, 800), platform: TargetPlatform.iOS);
+    final playerContext = tester.element(playerScreen);
+    final timer = playerContext.read<TimerBloc>();
+    final l10n = AppLocalizations.of(playerContext)!;
+    final more = find
+        .byTooltip(MaterialLocalizations.of(playerContext).moreButtonTooltip);
+    final timerPage = find.byType(TimerView);
+    final start = find.text(l10n.timerStart);
+    final stop = find.text(l10n.timerStop);
+
+    Future<void> openTimer() async {
+      expect(find.text(l10n.timerTitle), findsNothing);
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.timerTitle).hitTestable());
+      await tester.pumpAndSettle();
+      expect(timerPage, findsOneWidget);
+    }
+
+    await openTimer();
+    tester.widget<NumberPicker>(find.byType(NumberPicker).at(1)).onChanged(5);
+    await tester.pump();
+    await tester.tap(start);
+    await tester.pumpAndSettle();
+    expect(timer.state, isA<TimerRunInProgress>());
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(timerPage, findsNothing);
+
+    await openTimer();
+    await tester.pump(const Duration(seconds: 1));
+    expect(timer.state.duration, lessThan(300));
+    await tester.tap(stop);
+    await tester.pumpAndSettle();
+    expect(timer.state, isA<TimerRunStopped>());
+    expect(start, findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });

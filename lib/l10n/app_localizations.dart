@@ -144,6 +144,12 @@ abstract class AppLocalizations {
   /// **'32-bit Float Processing'**
   String get audioFloatProcessing;
 
+  /// No description provided for @audioOversampling.
+  ///
+  /// In en, this message translates to:
+  /// **'Nonlinear Oversampling'**
+  String get audioOversampling;
+
   /// No description provided for @audioReverb.
   ///
   /// In en, this message translates to:
@@ -287,6 +293,150 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Spatial Audio'**
   String get audioSpatialGroup;
+
+  /// No description provided for @audioSteamAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Steam Audio 360'**
+  String get audioSteamAudio;
+
+  /// No description provided for @audioSteamPositionPath.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound Position & Path'**
+  String get audioSteamPositionPath;
+
+  /// No description provided for @audioSteamPath.
+  ///
+  /// In en, this message translates to:
+  /// **'Path'**
+  String get audioSteamPath;
+
+  /// No description provided for @audioSteamFixed.
+  ///
+  /// In en, this message translates to:
+  /// **'Fixed Position'**
+  String get audioSteamFixed;
+
+  /// No description provided for @audioSteamClockwise.
+  ///
+  /// In en, this message translates to:
+  /// **'Clockwise Orbit'**
+  String get audioSteamClockwise;
+
+  /// No description provided for @audioSteamCounterclockwise.
+  ///
+  /// In en, this message translates to:
+  /// **'Counterclockwise Orbit'**
+  String get audioSteamCounterclockwise;
+
+  /// No description provided for @audioSteamSweep.
+  ///
+  /// In en, this message translates to:
+  /// **'Left–Right Sweep'**
+  String get audioSteamSweep;
+
+  /// No description provided for @audioSteamHighOrbit.
+  ///
+  /// In en, this message translates to:
+  /// **'Rising Orbit'**
+  String get audioSteamHighOrbit;
+
+  /// No description provided for @audioSteamCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom Path'**
+  String get audioSteamCustom;
+
+  /// No description provided for @audioSteamFront.
+  ///
+  /// In en, this message translates to:
+  /// **'Front'**
+  String get audioSteamFront;
+
+  /// No description provided for @audioSteamBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get audioSteamBack;
+
+  /// No description provided for @audioSteamLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Left'**
+  String get audioSteamLeft;
+
+  /// No description provided for @audioSteamRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Right'**
+  String get audioSteamRight;
+
+  /// No description provided for @audioSteamAbove.
+  ///
+  /// In en, this message translates to:
+  /// **'Above'**
+  String get audioSteamAbove;
+
+  /// No description provided for @audioSteamAzimuth.
+  ///
+  /// In en, this message translates to:
+  /// **'Azimuth'**
+  String get audioSteamAzimuth;
+
+  /// No description provided for @audioSteamElevation.
+  ///
+  /// In en, this message translates to:
+  /// **'Elevation'**
+  String get audioSteamElevation;
+
+  /// No description provided for @audioSteamPeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'Loop Duration'**
+  String get audioSteamPeriod;
+
+  /// No description provided for @audioSteamSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} s'**
+  String audioSteamSeconds(int seconds);
+
+  /// No description provided for @audioSteamWaypoints.
+  ///
+  /// In en, this message translates to:
+  /// **'Waypoints'**
+  String get audioSteamWaypoints;
+
+  /// No description provided for @audioSteamAddPoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Waypoint'**
+  String get audioSteamAddPoint;
+
+  /// No description provided for @audioSteamRemovePoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove Waypoint'**
+  String get audioSteamRemovePoint;
+
+  /// No description provided for @audioSteamMoveEarlier.
+  ///
+  /// In en, this message translates to:
+  /// **'Move Waypoint Earlier'**
+  String get audioSteamMoveEarlier;
+
+  /// No description provided for @audioSteamMoveLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Move Waypoint Later'**
+  String get audioSteamMoveLater;
+
+  /// No description provided for @audioSteamApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get audioSteamApply;
 
   /// No description provided for @audioDynamicsGroup.
   ///
@@ -843,7 +993,7 @@ abstract class AppLocalizations {
   /// No description provided for @viperOversampling.
   ///
   /// In en, this message translates to:
-  /// **'Oversampling'**
+  /// **'Peak-detection oversampling'**
   String get viperOversampling;
 
   /// No description provided for @viperPeak.
@@ -6296,6 +6446,24 @@ abstract class AppLocalizations {
   /// **'AI vocal separation'**
   String get stemSeparate;
 
+  /// No description provided for @stemStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start separation'**
+  String get stemStart;
+
+  /// No description provided for @stemUnsupportedSource.
+  ///
+  /// In en, this message translates to:
+  /// **'This source doesn\'t support vocal separation. Try an audio file available on this device.'**
+  String get stemUnsupportedSource;
+
+  /// No description provided for @stemUnavailableDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Vocal separation is unavailable on this device.'**
+  String get stemUnavailableDevice;
+
   /// No description provided for @stemModeOriginal.
   ///
   /// In en, this message translates to:
@@ -6389,8 +6557,14 @@ abstract class AppLocalizations {
   /// No description provided for @stemSourceError.
   ///
   /// In en, this message translates to:
-  /// **'The imported audio changed or is no longer readable.'**
+  /// **'The original audio changed or is no longer readable.'**
   String get stemSourceError;
+
+  /// No description provided for @stemSourceNotDownloaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Download this song in the Files app before separating vocals.'**
+  String get stemSourceNotDownloaded;
 
   /// No description provided for @stemModelError.
   ///

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:Bloomee/core/models/playback_audio_settings.dart';
+import 'package:Bloomee/core/models/steam_audio_settings.dart';
 import 'package:Bloomee/core/models/viper_audio_settings.dart';
 import 'package:Bloomee/services/player/player_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +13,7 @@ void main() {
   final libmpv = Platform.environment['BLOOMEE_TEST_LIBMPV'];
   final effectsExpected =
       Platform.environment['BLOOMEE_TEST_LIBMPV_EFFECTS'] != '0';
+  final steamExpected = Platform.environment['BLOOMEE_TEST_STEAM_AUDIO'] == '1';
 
   test('native decks retain speed and supported effects through crossfade',
       () async {
@@ -34,9 +36,11 @@ void main() {
     }
 
     final configs = PlaybackAudioSettings.defaults.copyWith(
+      steamAudio: SteamAudioSettings.defaults.copyWith(enabled: steamExpected),
       speed: 1.5,
       preGainDb: -6,
       floatProcessing: true,
+      oversampling: AudioOversampling.x4,
       reverb: ReverbPreset.cathedral,
       stereoWidthEnabled: true,
       stereoWidth: 65,
@@ -47,6 +51,7 @@ void main() {
       compressor: true,
       viper: ViperAudioSettings.defaults
           .withEnabled(ViperEffect.differential, true)
+          .withEnabled(ViperEffect.tube, true)
           .withEnabled(ViperEffect.limiter, true)
           .withValue(ViperEffect.limiter, ViperControl.limiterCeiling, -60),
     );
@@ -56,10 +61,14 @@ void main() {
     }
     await engine.setPlaybackAudioSettings(configs);
     expect(engine.audioEffectsAvailable, effectsExpected);
+    if (steamExpected) expect(engine.steamAudioAvailable, isTrue);
     expect(engine.floatProcessingAvailable, isTrue);
     if (Platform.environment['BLOOMEE_TEST_LIBMPV_EXPANDED'] == '1') {
       expect(engine.expandedViperAvailable, isTrue);
       expect(engine.preGainAvailable, isTrue);
+    }
+    if (Platform.environment['BLOOMEE_TEST_LIBMPV_OVERSAMPLING'] == '1') {
+      expect(engine.oversamplingAvailable, isTrue);
     }
 
     expect(await engine.openDirect(first.uri), isA<EngineSuccess>());
@@ -69,6 +78,12 @@ void main() {
     for (final native in [aNative, bNative]) {
       expect(double.parse(await native.getProperty('speed')), 1.5);
       final af = await native.getProperty('af');
+      if (steamExpected) expect(af, contains('bloomee-steam-audio=period=8'));
+      expect(
+          af,
+          engine.oversamplingAvailable
+              ? contains(';34/4')
+              : isNot(contains(';34/4')));
       const format = 'format=format=floatp';
       expect(af, anyOf(format, startsWith('$format,')));
       const gain = 'volume=volume=-6dB:precision=float';

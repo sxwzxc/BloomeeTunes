@@ -1,9 +1,11 @@
 import 'dart:developer';
 
 import 'package:Bloomee/core/models/playback_audio_settings.dart';
+import 'package:Bloomee/core/models/steam_audio_settings.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/setting_shared_widgets.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/setting_slider_tile.dart';
+import 'package:Bloomee/screens/screen/player_views/steam_audio_editor.dart';
 import 'package:Bloomee/screens/screen/player_views/viper_audio_controls.dart';
 import 'package:Bloomee/services/bloomee_player.dart';
 import 'package:flutter/material.dart';
@@ -41,6 +43,21 @@ class _PlaybackAudioSettingsSectionState
     }
   }
 
+  Future<void> _editSteamAudio(SteamAudioSettings settings) async {
+    final edited = await showDialog<SteamAudioSettings>(
+      context: context,
+      builder: (context) => SteamAudioEditor(settings: settings),
+    );
+    if (!mounted ||
+        edited == null ||
+        !widget.player.engine.steamAudioAvailable) {
+      return;
+    }
+    final current = widget.player.engine.playbackAudioSettings;
+    await _apply(current.copyWith(
+        steamAudio: edited.copyWith(enabled: current.steamAudio.enabled)));
+  }
+
   @override
   Widget build(BuildContext context) {
     final engine = widget.player.engine;
@@ -56,6 +73,8 @@ class _PlaybackAudioSettingsSectionState
           effectsAvailable: availability.requireData,
           preGainAvailable: engine.preGainAvailable,
           floatProcessingAvailable: engine.floatProcessingAvailable,
+          oversamplingAvailable: engine.oversamplingAvailable,
+          steamAudioAvailable: engine.steamAudioAvailable,
         ),
       ),
     );
@@ -64,7 +83,9 @@ class _PlaybackAudioSettingsSectionState
   Widget _buildSettings(BuildContext context, PlaybackAudioSettings settings,
       {required bool effectsAvailable,
       required bool preGainAvailable,
-      required bool floatProcessingAvailable}) {
+      required bool floatProcessingAvailable,
+      required bool oversamplingAvailable,
+      required bool steamAudioAvailable}) {
     final l10n = AppLocalizations.of(context)!;
     final decimals = NumberFormat('0.##', l10n.localeName);
     final percent = NumberFormat.percentPattern(l10n.localeName);
@@ -74,6 +95,11 @@ class _PlaybackAudioSettingsSectionState
         .copyWith(
       preGainDb: preGainAvailable ? 0 : settings.preGainDb,
       floatProcessing: !floatProcessingAvailable && settings.floatProcessing,
+      oversampling:
+          oversamplingAvailable ? AudioOversampling.off : settings.oversampling,
+      steamAudio: steamAudioAvailable
+          ? SteamAudioSettings.defaults
+          : settings.steamAudio,
     );
 
     String rate(double value) => '${decimals.format(value)}\u00d7';
@@ -122,6 +148,27 @@ class _PlaybackAudioSettingsSectionState
             ),
             const SettingDivider(),
           ],
+          if (oversamplingAvailable) ...[
+            SettingDropdownTile<AudioOversampling>(
+              key: const Key('audio-oversampling'),
+              icon: Icons.multiline_chart_rounded,
+              title: l10n.audioOversampling,
+              value: settings.oversampling,
+              items: [
+                for (final mode in AudioOversampling.values)
+                  SettingDropdownItem(
+                    value: mode,
+                    label: mode == AudioOversampling.off
+                        ? l10n.audioOff
+                        : '${mode.factor}\u00d7',
+                  ),
+              ],
+              onChanged: _saving
+                  ? null
+                  : (value) => _apply(settings.copyWith(oversampling: value)),
+            ),
+            const SettingDivider(),
+          ],
           if (preGainAvailable) ...[
             SettingSliderTile(
               key: const Key('audio-pre-gain'),
@@ -164,6 +211,36 @@ class _PlaybackAudioSettingsSectionState
           const SizedBox(height: 24),
           SettingSectionHeader(label: l10n.audioSpatialGroup),
           SettingCard(children: [
+            if (steamAudioAvailable) ...[
+              SettingToggleTile(
+                key: const Key('steam-audio-toggle'),
+                icon: Icons.headphones_rounded,
+                title: l10n.audioSteamAudio,
+                value: settings.steamAudio.enabled,
+                optimistic: false,
+                onChanged: _saving
+                    ? null
+                    : (enabled) => _apply(settings.copyWith(
+                        steamAudio:
+                            settings.steamAudio.copyWith(enabled: enabled))),
+              ),
+              Material(
+                type: MaterialType.transparency,
+                child: ListTile(
+                  key: const Key('steam-audio-editor'),
+                  leading: const Icon(Icons.route_outlined),
+                  title: Text(l10n.audioSteamPositionPath),
+                  subtitle:
+                      Text(steamAudioModeLabel(l10n, settings.steamAudio.mode)),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  enabled: !_saving,
+                  onTap: _saving
+                      ? null
+                      : () => _editSteamAudio(settings.steamAudio),
+                ),
+              ),
+              const SettingDivider(),
+            ],
             SettingDropdownTile<ReverbPreset>(
               key: const Key('audio-reverb-preset'),
               icon: Icons.waves_rounded,

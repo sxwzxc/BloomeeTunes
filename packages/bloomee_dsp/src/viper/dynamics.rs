@@ -1,5 +1,6 @@
 use super::filters::{pct, quiet, Biquad, Kind, Line};
-use crate::output::{db_gain, decay};
+use crate::output::{db_gain, decay, limit_peak};
+use crate::{oversampling::Oversampler, Oversampling};
 use std::array::from_fn;
 use std::collections::VecDeque;
 use std::f32::consts::FRAC_1_SQRT_2;
@@ -318,12 +319,14 @@ pub(super) struct Maximizer {
     release: f32,
     character: f32,
     link: f32,
-    oversample: usize,
+    detector_points: usize,
     shape: i32,
+    clip_rate: Option<Box<Oversampler>>,
+    clip_envelope: f32,
 }
 
 impl Maximizer {
-    pub(super) fn new(rate: f32, v: &[i32]) -> Self {
+    pub(super) fn new(rate: f32, oversampling: Oversampling, v: &[i32]) -> Self {
         let mode = v[0] as usize;
         let look = (rate * 0.001 * [3.0, 1.5, 4.0, 0.7][mode] * (1.0 - 0.75 * pct(v[5]))).max(4.0)
             as usize;
@@ -340,8 +343,10 @@ impl Maximizer {
             release: decay(rate, (v[3] as f32 * [1.0, 0.35, 1.6, 0.2][mode]).max(0.5)),
             character: pct(v[4]),
             link: pct(v[6]),
-            oversample: [1, 2, 4][v[8] as usize].max(if v[7] != 0 { 2 } else { 1 }),
+            detector_points: [1, 2, 4][v[8] as usize].max(if v[7] != 0 { 2 } else { 1 }),
             shape: v[9],
+            clip_rate: Oversampler::for_mode(oversampling),
+            clip_envelope: 0.0,
         }
     }
     pub(super) fn process(&mut self, input: [f32; 2]) -> [f32; 2] {
@@ -357,11 +362,11 @@ impl Maximizer {
             }
             let mut pk = input[c].abs();
             let [a, b, d] = self.history[c];
-            if self.oversample > 1 {
+            if self.detector_points > 1 {
                 // Cubic interpolation estimates the inter-sample peak. The observation
                 // is one frame late, still inside even the shortest lookahead.
-                for step in 1..self.oversample {
-                    let t = step as f32 / self.oversample as f32;
+                for step in 1..self.detector_points {
+                    let t = step as f32 / self.detector_points as f32;
                     let y = b + 0.5
                         * t
                         * ((d - a)
@@ -392,19 +397,34 @@ impl Maximizer {
         });
         self.count = self.count.wrapping_add(1);
         let link = self.previous[0].min(self.previous[1]);
-        from_fn(|c| {
-            let y = delayed[c] * (self.link * link + (1.0 - self.link) * self.previous[c]);
-            let u = y / ceiling;
-            let shaped = match self.shape {
-                1 => u.tanh() / 0.761_594_2,
-                2 => {
-                    let k = (u.abs() - 0.5).clamp(0.0, 1.0);
-                    u.signum() * (u.abs().min(0.5) + k - k * k * k / 3.0).min(1.0) / 0.958_333_3
-                }
-                _ => u.hypot(1.0).recip() * u * std::f32::consts::SQRT_2,
-            };
-            (y + self.character * (ceiling * shaped - y)).clamp(-ceiling, ceiling)
-        })
+        let gained =
+            from_fn(|c| delayed[c] * (self.link * link + (1.0 - self.link) * self.previous[c]));
+        let shape = self.shape;
+        let character = self.character;
+        let clip = |frame: [f32; 2]| {
+            frame.map(|y| {
+                let u = y / ceiling;
+                let shaped = match shape {
+                    1 => u.tanh() / 0.761_594_2,
+                    2 => {
+                        let k = (u.abs() - 0.5).clamp(0.0, 1.0);
+                        u.signum() * (u.abs().min(0.5) + k - k * k * k / 3.0).min(1.0) / 0.958_333_3
+                    }
+                    _ => u.hypot(1.0).recip() * u * std::f32::consts::SQRT_2,
+                };
+                (y + character * (ceiling * shaped - y)).clamp(-ceiling, ceiling)
+            })
+        };
+        if let Some(os) = &mut self.clip_rate {
+            limit_peak(
+                os.process(gained, clip),
+                ceiling,
+                self.release,
+                &mut self.clip_envelope,
+            )
+        } else {
+            clip(gained)
+        }
     }
     pub(super) fn reset(&mut self) {
         self.lines.iter_mut().for_each(Line::reset);
@@ -412,5 +432,9 @@ impl Maximizer {
         self.history = [[0.0; 3]; 2];
         self.count = 0;
         self.previous = [1.0; 2];
+        self.clip_envelope = 0.0;
+        if let Some(os) = &mut self.clip_rate {
+            os.reset();
+        }
     }
 }

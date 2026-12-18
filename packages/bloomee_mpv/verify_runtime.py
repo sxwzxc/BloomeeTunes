@@ -9,47 +9,97 @@ from pathlib import Path, PurePosixPath
 ARM64_MACHO = b'\xcf\xfa\xed\xfe\x0c\x00\x00\x01'
 LC_LOAD_WEAK_DYLIB = 0x80000018
 DYLIB_COMMANDS = {0xC, LC_LOAD_WEAK_DYLIB, 0x8000001F, 0x80000023, 0x20}
+VIPER_VERSION = b'-bloomee-dsp4-viper3'
+STEAM_VERSION = VIPER_VERSION + b'-steam-audio1\0'
+STEAM_FILTER = b'bloomee-steam-audio\0'
+PHONON = 'libphonon.so'
 
 
-def verify(payload, name, *, require_expanded=False):
+def verify(payload, name, *, require_expanded=False, require_steam_audio=False):
     for marker in (b'-bloomee-dsp4', b'bloomee-dsp\0', b'Bloomee PCM effects (DSP ABI 4)',
                    b'crossfeed\0', b'differential\0', b'viper\0'):
         if marker not in payload:
             raise SystemExit(f'{name}: missing native DSP marker {marker!r}')
-    if require_expanded and b'-bloomee-dsp4-viper2\0' not in payload:
-        raise SystemExit(f'{name}: missing expanded ViPER runtime marker')
+    steam = STEAM_VERSION in payload
+    if require_expanded and VIPER_VERSION + b'\0' not in payload and not steam:
+        raise SystemExit(f'{name}: missing ViPER oversampling runtime marker')
+    if (require_steam_audio and not steam) or steam != (STEAM_FILTER in payload):
+        raise SystemExit(f'{name}: missing Steam Audio runtime marker or native filter')
+    return steam
 
 
 def abi_check(payload, abi, name):
     # e_machine from the little-endian ELF header.
     ids = {'armeabi-v7a': 40, 'arm64-v8a': 183, 'x86_64': 62}
-    if payload[:4] != b'\x7fELF' or struct.unpack_from('<H', payload, 18)[0] != ids[abi]:
+    if (len(payload) < 20 or payload[:4] != b'\x7fELF'
+            or struct.unpack_from('<H', payload, 18)[0] != ids[abi]):
         raise SystemExit(f'{name}: native library architecture is not {abi}')
 
 
-def replace_jar(stock, library, abi, output):
+def verify_phonon(payload, abi, name):
+    abi_check(payload, abi, name)
+    if not all(symbol in payload for symbol in (b'iplHRTFCreate\0', b'iplBinauralEffectApply\0')):
+        raise SystemExit(f'{name}: missing Steam Audio SDK symbols')
+
+
+def verify_android_mpv(payload, abi, name, *, require_steam_audio=False):
+    steam = verify(payload, name, require_expanded=True, require_steam_audio=require_steam_audio)
+    abi_check(payload, abi, name)
+    if steam != (b'libphonon.so\0' in payload):
+        raise SystemExit(f'{name}: Steam Audio marker and libphonon.so link disagree')
+    return steam
+
+
+def verify_android_runtime(bundle, abi, *, require_steam_audio=False):
+    mpv = f'lib/{abi}/libmpv.so'
+    phonon = f'lib/{abi}/{PHONON}'
+    names = bundle.namelist()
+    if names.count(mpv) != 1:
+        raise SystemExit(f'{bundle.filename}: expected one {mpv}')
+    steam = verify_android_mpv(bundle.read(mpv), abi, mpv,
+                               require_steam_audio=require_steam_audio)
+    if names.count(phonon) != int(steam):
+        raise SystemExit(f'{bundle.filename}: expected {int(steam)} {phonon} entries')
+    if steam:
+        verify_phonon(bundle.read(phonon), abi, phonon)
+        return phonon
+    return None
+
+
+def replace_jar(stock, library, abi, output, *, steam_library=None):
     target = f'lib/{abi}/libmpv.so'
     payload = library.read_bytes()
-    verify(payload, library, require_expanded=True)
-    abi_check(payload, abi, library)
-    with zipfile.ZipFile(stock) as base, zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED) as jar:
+    steam = verify_android_mpv(payload, abi, library, require_steam_audio=steam_library is not None)
+    if steam and steam_library is None:
+        raise SystemExit(f'{library}: Steam Audio runtime requires libphonon.so')
+    phonon = f'lib/{abi}/{PHONON}'
+    phonon_payload = steam_library.read_bytes() if steam_library is not None else None
+    if phonon_payload is not None:
+        verify_phonon(phonon_payload, abi, steam_library)
+    with zipfile.ZipFile(stock) as base:
         if base.namelist().count(target) != 1:
             raise SystemExit(f'{stock}: expected one {target}')
-        for entry in base.infolist():
-            jar.writestr(entry, payload if entry.filename == target else base.read(entry))
+        if any(PurePosixPath(name).name == PHONON for name in base.namelist()):
+            raise SystemExit(f'{stock}: unexpected Steam Audio library in stock JAR')
+        with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED) as jar:
+            for entry in base.infolist():
+                jar.writestr(entry, payload if entry.filename == target else base.read(entry))
+            if phonon_payload is not None:
+                jar.writestr(phonon, phonon_payload)
 
 
-def verify_apk(path, abis):
+def verify_apk(path, abis, *, require_steam_audio=False):
     with zipfile.ZipFile(path) as apk:
         targets = {f'lib/{abi}/libmpv.so': abi for abi in abis}
         paths = sorted(name for name in apk.namelist()
                        if PurePosixPath(name).name == 'libmpv.so')
         if paths != sorted(targets):
             raise SystemExit(f'{path}: expected {sorted(targets)}, found {paths}')
-        for target, abi in targets.items():
-            payload = apk.read(target)
-            verify(payload, target, require_expanded=True)
-            abi_check(payload, abi, target)
+        phonon_paths = [verify_android_runtime(apk, abi, require_steam_audio=require_steam_audio)
+                        for abi in abis]
+        present = sorted(name for name in apk.namelist() if PurePosixPath(name).name == PHONON)
+        if present != sorted(path for path in phonon_paths if path):
+            raise SystemExit(f'{path}: unexpected {PHONON} entries: {present}')
 
 
 def macho_dependencies(payload, name):
@@ -111,7 +161,7 @@ def verify_ios_dependencies(ipa, mpv):
     _verify_ios_link_graph(mpv, ipa.read, locate)
 
 
-def verify_ios_runtime(path, *, require_expanded=False):
+def verify_ios_runtime(path, *, require_expanded=False, require_steam_audio=False):
     """Check build-apple.sh's arm64 device frameworks before staging their pods."""
     files = {}
     for framework in path.glob('*.xcframework/ios-arm64/*.framework'):
@@ -126,10 +176,11 @@ def verify_ios_runtime(path, *, require_expanded=False):
     if mpv is None:
         raise SystemExit(f'{path}: missing arm64 Mpv.xcframework executable')
     _verify_ios_link_graph(mpv, Path.read_bytes, files.get)
-    verify(mpv.read_bytes(), mpv, require_expanded=require_expanded)
+    verify(mpv.read_bytes(), mpv, require_expanded=require_expanded,
+           require_steam_audio=require_steam_audio)
 
 
-def verify_ipa(path, *, require_expanded=False):
+def verify_ipa(path, *, require_expanded=False, require_steam_audio=False):
     with zipfile.ZipFile(path) as ipa:
         mpv = []
         for name in ipa.namelist():
@@ -140,35 +191,45 @@ def verify_ipa(path, *, require_expanded=False):
         if len(mpv) != 1:
             raise SystemExit(f'{path}: expected one embedded Mpv.framework executable, found {mpv}')
         verify_ios_dependencies(ipa, mpv[0])
-        verify(ipa.read(mpv[0]), mpv[0], require_expanded=require_expanded)
+        verify(ipa.read(mpv[0]), mpv[0], require_expanded=require_expanded,
+               require_steam_audio=require_steam_audio)
 
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     commands = cli.add_subparsers(dest='command', required=True)
-    commands.add_parser('library').add_argument('path', type=Path)
+    library = commands.add_parser('library')
+    library.add_argument('path', type=Path)
     apk = commands.add_parser('apk')
     apk.add_argument('path', type=Path)
     apk.add_argument('abis', nargs='+', choices=('armeabi-v7a', 'arm64-v8a', 'x86_64'))
-    commands.add_parser('ipa').add_argument('path', type=Path)
-    commands.add_parser('ios-runtime').add_argument('path', type=Path)
+    ipa = commands.add_parser('ipa')
+    ipa.add_argument('path', type=Path)
+    ios = commands.add_parser('ios-runtime')
+    ios.add_argument('path', type=Path)
+    for command in (library, apk, ipa, ios):
+        command.add_argument('--require-steam-audio', action='store_true')
     jar = commands.add_parser('replace-jar')
     jar.add_argument('stock', type=Path)
     jar.add_argument('library', type=Path)
     jar.add_argument('abi')
     jar.add_argument('output', type=Path)
+    jar.add_argument('--steam-library', type=Path)
     args = cli.parse_args()
     match args.command:
         case 'library':
-            verify(args.path.read_bytes(), args.path, require_expanded=True)
+            verify(args.path.read_bytes(), args.path, require_expanded=True,
+                   require_steam_audio=args.require_steam_audio)
         case 'apk':
-            verify_apk(args.path, args.abis)
+            verify_apk(args.path, args.abis, require_steam_audio=args.require_steam_audio)
         case 'ipa':
-            verify_ipa(args.path, require_expanded=True)
+            verify_ipa(args.path, require_expanded=True, require_steam_audio=args.require_steam_audio)
         case 'ios-runtime':
-            verify_ios_runtime(args.path, require_expanded=True)
+            verify_ios_runtime(args.path, require_expanded=True,
+                               require_steam_audio=args.require_steam_audio)
         case 'replace-jar':
-            replace_jar(args.stock, args.library, args.abi, args.output)
+            replace_jar(args.stock, args.library, args.abi, args.output,
+                        steam_library=args.steam_library)
 
 
 if __name__ == '__main__':

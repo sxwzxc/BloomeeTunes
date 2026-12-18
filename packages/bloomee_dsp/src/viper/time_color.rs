@@ -1,5 +1,6 @@
 use super::filters::{lowpass_step, pct, quiet, Biquad, Kind, Line};
 use crate::output::{decay, finite};
+use crate::{oversampling::Oversampler, Oversampling};
 use std::array::from_fn;
 use std::f32::consts::{FRAC_1_SQRT_2 as Q, TAU};
 
@@ -33,6 +34,7 @@ pub(super) struct Echo {
     tone_step: f32,
     distortion: i32,
     drive: f32,
+    distortion_rate: Option<Box<Oversampler>>,
 }
 
 fn filter_kind(mode: i32) -> Kind {
@@ -44,14 +46,25 @@ fn filter_kind(mode: i32) -> Kind {
 }
 
 impl Echo {
-    pub(super) fn new(rate: f32, v: &[i32]) -> Self {
+    pub(super) fn new(rate: f32, oversampling: Oversampling, v: &[i32]) -> Self {
         let frames = |ms: i32| (f64::from(rate) * f64::from(ms) / 1000.0) as f32;
         let base = frames(v[1]);
-        let taps = [
+        let mut taps = [
             base,
             (base * (1.0 + 0.35 * pct(v[4])) + frames(v[2])).max(2.0),
         ];
         let modulation = pct(v[12]) * 0.004 * rate;
+        let distortion_mode = if v[16] != 0 && v[17] != 0 && v[19] != 0 {
+            // The latency belongs to the feedback loop as well as the audible
+            // echo. Shorten both taps, allowing room for the full delay sweep.
+            let budget = (taps[0].min(taps[1]) - modulation - 2.0).max(0.0) as usize;
+            oversampling.within_delay(budget)
+        } else {
+            Oversampling::Off
+        };
+        for tap in &mut taps {
+            *tap -= distortion_mode.delay() as f32;
+        }
         let capacity = (taps[0].max(taps[1]) + modulation).ceil() as usize;
         let frequency = v[6] as f32;
         let q = 0.5 + v[7] as f32 * 0.045;
@@ -95,6 +108,7 @@ impl Echo {
             tone_step: lowpass_step(rate, 1600.0),
             distortion: v[16],
             drive: 8.0 * pct(v[17]),
+            distortion_rate: Oversampler::for_mode(distortion_mode),
         }
     }
 
@@ -146,16 +160,24 @@ impl Echo {
             echos = echos.map(|x| (x * self.resolution).round() / self.resolution);
         }
         if self.distortion != 0 && self.drive > 0.0 {
-            echos = echos.map(|x| {
-                let drive = 1.0 + self.drive;
-                let v = x * drive;
-                let y = match self.distortion {
-                    1 => v.tanh(),
-                    2 => v.clamp(-1.0, 1.0),
-                    _ => super::tone::shape(3, v),
-                };
-                y / drive
-            });
+            let drive = 1.0 + self.drive;
+            let mode = self.distortion;
+            let shape = |frame: [f32; 2]| {
+                frame.map(|x| {
+                    let v = x * drive;
+                    let y = match mode {
+                        1 => v.tanh(),
+                        2 => v.clamp(-1.0, 1.0),
+                        _ => super::tone::shape(3, v),
+                    };
+                    y / drive
+                })
+            };
+            echos = if let Some(os) = &mut self.distortion_rate {
+                os.process(echos, shape)
+            } else {
+                shape(echos)
+            };
         }
         if self.mode == 0 {
             echos = [0.5 * (echos[0] + echos[1]); 2];
@@ -191,6 +213,9 @@ impl Echo {
         self.crush_phase = 0.0;
         self.crush = [0.0; 2];
         self.tone_state = [0.0; 2];
+        if let Some(os) = &mut self.distortion_rate {
+            os.reset();
+        }
     }
 }
 
@@ -391,9 +416,10 @@ pub(super) struct Multiband {
 }
 
 impl Multiband {
-    pub(super) fn new(rate: f32, v: &[i32]) -> Self {
+    pub(super) fn new(base_rate: f32, rate: f32, v: &[i32]) -> Self {
         Self {
-            filters: [v[1], v[2]].map(|hz| Biquad::new(rate, hz as f32, Q, Kind::Low)),
+            filters: [v[1], v[2]]
+                .map(|hz| Biquad::new(rate, (hz as f32).min(base_rate * 0.45), Q, Kind::Low)),
             blockers: [Biquad::new(rate, 13.0, Q, Kind::High); 3],
             strengths: from_fn(|i| pct(v[3 + i])),
             model: v[0],

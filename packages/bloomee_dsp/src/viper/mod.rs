@@ -2,21 +2,16 @@ mod color;
 mod correction;
 mod dynamics;
 mod filters;
+mod graph;
 mod room;
 mod spatial;
 mod spectral;
 mod time_color;
 mod tone;
 
-use crate::Error;
-use color::{Analog, Bass, Clarity, DynamicBass, Speaker, Spectrum, Tube};
-use correction::{Ddc, DdcProfile, ParametricEq, ParametricProfile};
-use dynamics::{Agc, Balance, Fet, Imaging, Impact, Lufs, Maximizer};
-use room::Reverb;
-use spatial::{Cure, Differential, Field, Headphone};
-use spectral::SpectralShaper;
-use time_color::{Echo, Multiband, Tape, Vinyl};
-use tone::{BassExciter, DynamicEq, Exciter, SubHarmonic, Tone};
+use crate::{Error, Oversampling};
+use correction::{DdcProfile, ParametricProfile};
+use graph::Graph;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
@@ -307,9 +302,18 @@ pub struct ViperSettings {
     params: [[i32; MAX_PARAMETERS]; ViperEffect::ALL.len()],
     peq: Option<ParametricProfile>,
     ddc: Option<DdcProfile>,
+    oversampling: Oversampling,
 }
 
 impl ViperSettings {
+    pub fn set_oversampling(&mut self, mode: Oversampling) {
+        self.oversampling = mode;
+    }
+
+    pub(super) fn oversampling(&self) -> Oversampling {
+        self.oversampling
+    }
+
     pub fn set_parametric_eq(&mut self, values: &[i32]) -> Result<(), Error> {
         self.peq = Some(ParametricProfile::parse(values)?);
         Ok(())
@@ -355,6 +359,21 @@ impl ViperSettings {
                 .next()
                 .and_then(|s| s.parse().ok())
                 .ok_or(Error::Settings)?;
+            if id == 34 {
+                if settings.oversampling != Oversampling::Off {
+                    return Err(Error::Settings);
+                }
+                let mode = match tokens.next() {
+                    Some("2") => Oversampling::X2,
+                    Some("4") => Oversampling::X4,
+                    _ => return Err(Error::Settings),
+                };
+                if tokens.next().is_some() {
+                    return Err(Error::Settings);
+                }
+                settings.set_oversampling(mode);
+                continue;
+            }
             if id == 32 || id == 33 {
                 let maximum = if id == 32 { 161 } else { 320 };
                 let values = tokens
@@ -421,44 +440,10 @@ impl ViperDsp {
     }
 }
 
-struct Graph {
-    headphone: Option<Headphone>,
-    spectrum: Option<Spectrum>,
-    field: Option<Field>,
-    differential: Option<Differential>,
-    reverb: Option<Reverb>,
-    speaker: Option<Speaker>,
-    dynamic_bass: Option<DynamicBass>,
-    bass: Option<Bass>,
-    clarity: Option<Clarity>,
-    cure: Option<Cure>,
-    tube: Option<Tube>,
-    analog: Option<Analog>,
-    agc: Option<Agc>,
-    fet: Option<Fet>,
-    impact: Option<Impact>,
-    imaging: Option<Imaging>,
-    balance: Option<Balance>,
-    maximizer: Option<Maximizer>,
-    lufs: Option<Lufs>,
-    loudness: Option<Tone>,
-    bass_exciter: Option<BassExciter>,
-    sub_harmonic: Option<SubHarmonic>,
-    exciter: Option<Exciter>,
-    dynamic_eq: Option<DynamicEq>,
-    echo: Option<Echo>,
-    tape: Option<Tape>,
-    vinyl: Option<Vinyl>,
-    multiband: Option<Multiband>,
-    low_end: Option<Tone>,
-    peq: Option<ParametricEq>,
-    ddc: Option<Ddc>,
-    shaper: Option<SpectralShaper>,
-}
-
 #[cfg(test)]
 mod tests {
     use super::{ViperEffect, ViperSettings};
+    use crate::{Oversampling, Settings, StereoDsp};
 
     #[test]
     fn accepts_app_default_rows_and_validates_profile_rows() {
@@ -477,8 +462,66 @@ mod tests {
             "33/0/0/0",
             "33/0/0/0/100000000/0/0/0/0/0/0",
             "12/0/-1/5001/0",
+            "34/0",
+            "34/1",
+            "34/3",
+            "34/8",
+            "34/2/4",
+            "34/2;34/4",
         ] {
             assert!(ViperSettings::parse(invalid).is_err(), "{invalid}");
+        }
+    }
+
+    #[test]
+    fn the_full_chain_survives_all_oversampling_modes_and_chunk_sizes() {
+        let defaults = include_str!("../../../../test/fixtures/viper_default.wire").trim();
+        for rate in [8_000, 44_100, 48_000, 96_000, 192_000] {
+            for (row, mode) in [("34/2", Oversampling::X2), ("34/4", Oversampling::X4)] {
+                let mut viper = ViperSettings::parse(&format!("{defaults};{row}")).unwrap();
+                assert_eq!(viper.oversampling(), mode);
+                viper.set_parametric_eq(&[0, 0, 1000, -10, 100, 0]).unwrap();
+                viper
+                    .set_ddc(&[100_000_000, 0, 0, 0, 0, 100_000_000, 0, 0, 0, 0])
+                    .unwrap();
+                let settings = Settings {
+                    reverb_mix: 0.4,
+                    bass_gain_db: 5.0,
+                    compression: 0.45,
+                    stereo_width: 0.65,
+                    differential_strength: 0.4,
+                    viper,
+                    ..Settings::default()
+                };
+                let mut native_settings = settings.clone();
+                native_settings.viper.set_oversampling(Oversampling::Off);
+                let mut dsp = StereoDsp::new(rate).unwrap();
+                dsp.configure(settings).unwrap();
+                dsp.reset();
+                let mut input: Vec<f32> = (0..10800)
+                    .map(|i| {
+                        let x = (i / 2) as f32 * 0.054;
+                        0.3 * (x + (i % 2) as f32 * 0.3).sin() + 0.35 * (x * 13.0).cos()
+                    })
+                    .collect();
+                input[17] = f32::NAN;
+                let mut all = input.clone();
+                dsp.process(&mut all).unwrap();
+                assert!(all.iter().all(|s| s.is_finite() && s.abs() <= 0.989));
+                let mut native = StereoDsp::new(rate).unwrap();
+                native.configure(native_settings).unwrap();
+                native.reset();
+                let mut dry_rate = input.clone();
+                native.process(&mut dry_rate).unwrap();
+                let peak = |pcm: &[f32]| pcm.iter().map(|s| s.abs()).fold(0.0, f32::max);
+                assert!(peak(&dry_rate) > 1e-4);
+                assert!(peak(&all) > 0.1 * peak(&dry_rate), "{rate} Hz, {mode:?}");
+                dsp.reset();
+                for block in input.chunks_mut(382) {
+                    dsp.process(block).unwrap();
+                }
+                assert_eq!(all, input, "{rate} Hz, {mode:?}");
+            }
         }
     }
 
@@ -502,218 +545,5 @@ mod tests {
         ] {
             assert!(ViperSettings::parse(invalid).is_err(), "{invalid}");
         }
-    }
-}
-
-impl Graph {
-    fn new(sample_rate: u32, settings: &ViperSettings) -> Self {
-        use ViperEffect::*;
-        let rate = sample_rate as f32;
-        let get = |effect| settings.get(effect);
-        Self {
-            headphone: get(Headphone)
-                .filter(|v| v[0] != 0 || v[1] != 0)
-                .map(|v| spatial::Headphone::new(rate, v)),
-            spectrum: get(Spectrum)
-                .filter(|v| v[1] > 0)
-                .map(|v| color::Spectrum::new(rate, v)),
-            field: get(Field)
-                .filter(|v| v[0] != 0 || v[1] != 50)
-                .map(spatial::Field::new),
-            differential: get(Differential)
-                .filter(|v| v[0] != 0 || v[1] != 0)
-                .map(|v| spatial::Differential::new(rate, v)),
-            reverb: get(Reverb)
-                .filter(|v| v[10] != 0 || v[11] != 100)
-                .map(|v| room::Reverb::new(rate, v)),
-            speaker: get(Speaker)
-                .filter(|v| v[0] != 0)
-                .map(|v| color::Speaker::new(rate, v[0])),
-            dynamic_bass: get(DynamicBass).map(|v| color::DynamicBass::new(rate, v)),
-            bass: get(Bass)
-                .filter(|v| v[2] != 0)
-                .map(|v| color::Bass::new(rate, v)),
-            clarity: get(Clarity)
-                .filter(|v| v[1] != 0)
-                .map(|v| color::Clarity::new(rate, v)),
-            cure: get(Cure).map(|v| spatial::Cure::new(rate, v[0])),
-            tube: get(Tube).map(|v| color::Tube::new(rate, v[0] as f32 * 0.1)),
-            analog: get(Analog).map(|v| color::Analog::new(rate, v[0] as usize)),
-            agc: get(Agc).map(|v| dynamics::Agc::new(rate, v)),
-            fet: get(Fet)
-                .filter(|v| v[1] != 10 || v[4] != 0)
-                .map(|v| dynamics::Fet::new(rate, v)),
-            impact: get(Impact)
-                .filter(|v| v[9] != 0 && v[8] != 0 && v[2..8].iter().any(|x| *x != 0))
-                .map(|v| dynamics::Impact::new(rate, v)),
-            imaging: get(Imaging)
-                .filter(|v| v[7] != 0 && (v[0] >= 20 || v[4..7] != [100; 3]))
-                .map(|v| dynamics::Imaging::new(rate, v)),
-            balance: get(Balance)
-                .filter(|v| v.iter().any(|x| *x != 0))
-                .map(dynamics::Balance::new),
-            maximizer: get(Maximizer).map(|v| dynamics::Maximizer::new(rate, v)),
-            lufs: get(Lufs)
-                .filter(|v| v[1] != 0 || v[2] != 0)
-                .map(|v| dynamics::Lufs::new(rate, v)),
-            loudness: get(Loudness)
-                .filter(|v| {
-                    v[10] != 0 || (v[1] - v[2] != v[0] && v[3] != 0 && (v[6] != 0 || v[9] != 0))
-                })
-                .map(|v| Tone::loudness(rate, v)),
-            bass_exciter: get(BassExciter)
-                .filter(|v| v[2] != 0 || (v[3] != 0 && v[6] != 0))
-                .map(|v| tone::BassExciter::new(rate, v)),
-            sub_harmonic: get(SubHarmonic)
-                .filter(|v| v[11] != 0 || (v[10] != 0 && v[..9].iter().any(|x| *x != 0)))
-                .map(|v| tone::SubHarmonic::new(rate, v)),
-            exciter: get(Exciter)
-                .filter(|v| v[9] != 0 && v[3..7].iter().any(|x| *x != 0))
-                .map(|v| tone::Exciter::new(rate, v)),
-            dynamic_eq: get(DynamicEq)
-                .filter(|v| v[0] != 0 && v[2..].chunks_exact(8).any(|b| b[6] != 0 && b[3] != 10))
-                .map(|v| tone::DynamicEq::new(rate, v)),
-            echo: get(Echo)
-                .filter(|v| v[20] != 100 || (v[19] != 0 && v[0] != 0))
-                .map(|v| time_color::Echo::new(rate, v)),
-            tape: get(Tape)
-                .filter(|v| v[5] != 0 && v[..5].iter().any(|x| *x != 0))
-                .map(|v| time_color::Tape::new(rate, v)),
-            vinyl: get(Vinyl)
-                .filter(|v| {
-                    v[11] != 0 && [0, 1, 3, 4, 5, 6, 7, 8, 9].into_iter().any(|i| v[i] != 0)
-                })
-                .map(|v| time_color::Vinyl::new(rate, v)),
-            multiband: get(Multiband)
-                .filter(|v| v[11] != 0 && v[3..6].iter().any(|x| *x != 0))
-                .map(|v| time_color::Multiband::new(rate, v)),
-            low_end: get(LowEnd)
-                .filter(|v| v[5] != 0 && (v[0] >= 10 || v[2] != 0 || v[4] != 0))
-                .map(|v| Tone::low_end(rate, v)),
-            peq: settings
-                .peq
-                .as_ref()
-                .and_then(|v| ParametricEq::new(rate, v)),
-            ddc: settings.ddc.as_ref().map(|v| Ddc::new(sample_rate, v)),
-            shaper: get(SpectralShaper)
-                .filter(|v| v[0] != 0 || v[8] != 0)
-                .map(|v| spectral::SpectralShaper::new(rate, v)),
-        }
-    }
-
-    fn enabled(&self) -> bool {
-        self.headphone.is_some()
-            || self.spectrum.is_some()
-            || self.field.is_some()
-            || self.differential.is_some()
-            || self.reverb.is_some()
-            || self.speaker.is_some()
-            || self.dynamic_bass.is_some()
-            || self.bass.is_some()
-            || self.clarity.is_some()
-            || self.cure.is_some()
-            || self.tube.is_some()
-            || self.analog.is_some()
-            || self.agc.is_some()
-            || self.fet.is_some()
-            || self.impact.is_some()
-            || self.imaging.is_some()
-            || self.balance.is_some()
-            || self.maximizer.is_some()
-            || self.lufs.is_some()
-            || self.loudness.is_some()
-            || self.bass_exciter.is_some()
-            || self.sub_harmonic.is_some()
-            || self.exciter.is_some()
-            || self.dynamic_eq.is_some()
-            || self.echo.is_some()
-            || self.tape.is_some()
-            || self.vinyl.is_some()
-            || self.multiband.is_some()
-            || self.low_end.is_some()
-            || self.peq.is_some()
-            || self.ddc.is_some()
-            || self.shaper.is_some()
-    }
-
-    fn process(&mut self, mut signal: [f32; 2]) -> [f32; 2] {
-        macro_rules! run {
-            ($($stage:ident),+) => {$(if let Some(stage) = &mut self.$stage { signal = stage.process(signal); })+};
-        }
-        // Preserve the order of the original stages. New synthesis precedes
-        // channel delays; LUFS measures before listening trims and limiting.
-        run!(
-            fet,
-            impact,
-            sub_harmonic,
-            headphone,
-            spectrum,
-            imaging,
-            field,
-            differential,
-            reverb,
-            echo,
-            speaker,
-            agc,
-            dynamic_bass,
-            bass,
-            bass_exciter,
-            low_end,
-            exciter,
-            peq,
-            ddc,
-            dynamic_eq,
-            shaper,
-            clarity,
-            cure,
-            tube,
-            analog,
-            multiband,
-            tape,
-            vinyl,
-            lufs,
-            loudness,
-            balance,
-            maximizer
-        );
-        signal
-    }
-
-    fn reset(&mut self) {
-        macro_rules! clear {
-            ($($stage:ident),+) => {$(if let Some(stage) = &mut self.$stage { stage.reset(); })+};
-        }
-        clear!(
-            headphone,
-            spectrum,
-            differential,
-            reverb,
-            speaker,
-            dynamic_bass,
-            bass,
-            clarity,
-            cure,
-            tube,
-            analog,
-            agc,
-            fet,
-            impact,
-            imaging,
-            maximizer,
-            lufs,
-            loudness,
-            bass_exciter,
-            sub_harmonic,
-            exciter,
-            dynamic_eq,
-            echo,
-            tape,
-            vinyl,
-            multiband,
-            low_end,
-            peq,
-            ddc,
-            shaper
-        );
     }
 }

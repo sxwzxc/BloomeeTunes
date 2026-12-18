@@ -185,8 +185,14 @@ class PlayerEngine {
   final _audioEffectsAvailable = BehaviorSubject.seeded(false);
   PlaybackDspSupport _dspSupport = PlaybackDspSupport.none;
   bool _nativePreGainAvailable = false;
+  bool _nativeSteamAudioAvailable = false;
+  bool get steamAudioAvailable =>
+      _iosPlayback == null && _nativeSteamAudioAvailable;
   bool get _bloomeeDspAvailable => _dspSupport != PlaybackDspSupport.none;
-  bool get expandedViperAvailable => _dspSupport == PlaybackDspSupport.expanded;
+  bool get expandedViperAvailable =>
+      _dspSupport.index >= PlaybackDspSupport.expanded.index;
+  bool get _supportsOversampling => _dspSupport == PlaybackDspSupport.oversampling;
+  bool get oversamplingAvailable => _iosPlayback == null && _supportsOversampling;
   bool get preGainAvailable => _iosPlayback == null && _nativePreGainAvailable;
   bool get floatProcessingAvailable =>
       _iosPlayback == null &&
@@ -248,6 +254,8 @@ class PlayerEngine {
           .map((player) => player.dsp)
           .reduce((a, b) => a.index < b.index ? a : b);
       _nativePreGainAvailable = supported.every((player) => player.preGain);
+      _nativeSteamAudioAvailable =
+          supported.every((player) => player.steamAudio);
       if (!_disposed) _updateAudioEffectsAvailability();
     });
 
@@ -255,7 +263,8 @@ class PlayerEngine {
     _subs = _buildSubscriptions();
   }
 
-  Future<({PlaybackDspSupport dsp, bool preGain})> _configureNativePlayer(
+  Future<({PlaybackDspSupport dsp, bool preGain, bool steamAudio})>
+      _configureNativePlayer(
       Player player) async {
     if (player.platform is NativePlayer) {
       final native = player.platform as NativePlayer;
@@ -290,12 +299,14 @@ class PlayerEngine {
         log('Could not configure native playback buffering',
             name: 'PlayerEngine', error: error, stackTrace: stack);
       }
+      final version = await native.getProperty('mpv-version');
       return (
-        dsp: detectPlaybackDspSupport(await native.getProperty('mpv-version')),
+        dsp: detectPlaybackDspSupport(version),
         preGain: await _checkPreGainFilter(native),
+        steamAudio: detectPlaybackSteamAudioSupport(version),
       );
     }
-    return (dsp: PlaybackDspSupport.none, preGain: false);
+    return (dsp: PlaybackDspSupport.none, preGain: false, steamAudio: false);
   }
 
   Future<bool> _checkPreGainFilter(NativePlayer native) async {
@@ -1462,6 +1473,8 @@ class PlayerEngine {
         dspAvailable: _bloomeeDspAvailable,
         expandedViper: expandedViperAvailable,
         preGainAvailable: _nativePreGainAvailable,
+        oversamplingAvailable: _supportsOversampling,
+        steamAudioAvailable: _nativeSteamAudioAvailable,
         equalizer: _eqEnabled ? _equalizerFilters() : const []);
     for (final player in [_active, _standby]) {
       final platform = player.platform;

@@ -98,13 +98,27 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
   }
 
   Future<StemAvailability> availability(Track track) async {
-    if (!supports(track)) return (eligible: false, bundle: null);
+    if (!supports(track)) {
+      return (
+        eligible: false,
+        bundle: null,
+        issue: StemIssue.unsupportedSource
+      );
+    }
     await initialize();
-    final source = await _sources.lookup(track);
-    return (
-      eligible: source != null,
-      bundle: source == null ? null : await _store.lookup(source)
-    );
+    try {
+      final source = await _sources.lookup(track);
+      if (source == null) {
+        return (
+          eligible: false,
+          bundle: null,
+          issue: StemIssue.sourceUnavailable
+        );
+      }
+      return (eligible: true, bundle: await _store.lookup(source), issue: null);
+    } on StemException catch (error) {
+      return (eligible: false, bundle: null, issue: error.issue);
+    }
   }
 
   Future<StemLease?> acquire(StemBundle bundle) => _store.acquire(bundle);
@@ -209,6 +223,7 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
 
   Future<void> _run(_Job job) async {
     Directory? work;
+    PreparedStemInput? input;
     Timer? monitor;
     try {
       _phase(job, StemPhase.preparing, 0, determinate: false);
@@ -243,7 +258,7 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
             const Duration(seconds: 6), (_) => unawaited(_checkPressure(job)));
       }
       work = await _store.createWork(job.id, job: job.snapshot);
-      final input = await _sources.prepare(
+      input = await _sources.prepare(
           source,
           work,
           job.id,
@@ -252,7 +267,7 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
               _progress(job, StemPhase.preparing, done, total, 0, 0.025));
       final digest = await _runner.fingerprint(
           job.id,
-          input,
+          input.file,
           job.token,
           (_, done, total) =>
               _progress(job, StemPhase.preparing, done, total, 0.025, 0.05));
@@ -263,7 +278,7 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
         final output = await _runner.run(
             jobId: job.id,
             model: model,
-            input: input,
+            input: input.file,
             work: work,
             cancellation: job.token,
             progress: (phase, done, total) {
@@ -308,6 +323,7 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
       monitor?.cancel();
       job.token.nativeCancelled = null;
       if (job.reserved) await _ignore(() => _runner.finish(job.id));
+      if (input != null) await _ignore(input.release);
       if (job.backgroundRequest != null) {
         await job.backgroundRequest;
         await _ignore(

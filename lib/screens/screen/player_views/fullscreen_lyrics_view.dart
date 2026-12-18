@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:Bloomee/blocs/lyrics/lyrics_cubit.dart';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/blocs/mini_player/mini_player_cubit.dart';
@@ -13,14 +11,15 @@ import 'package:Bloomee/screens/widgets/play_pause_widget.dart';
 import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:Bloomee/screens/widgets/up_next_panel.dart';
 import 'package:Bloomee/screens/widgets/window_frame.dart';
-import 'package:Bloomee/utils/lyrics_timing.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:icons_plus/icons_plus.dart';
-import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
+
+import 'synced_lyrics_view.dart';
+
+export 'synced_lyrics_view.dart' show FullscreenSyncedLyrics;
 
 class FullscreenLyricsView extends StatefulWidget {
   const FullscreenLyricsView({super.key});
@@ -129,8 +128,7 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
       constraints: const BoxConstraints(maxWidth: 560),
       builder: (context) => _LyricsSettingsMenu(
         loaded: loaded,
-        synced:
-            loaded && (state.lyrics.parsedLyrics?.lyrics.isNotEmpty ?? false),
+        synced: loaded && state.lyrics.hasSyncedContent,
       ),
     );
     if (!mounted || action == null) return;
@@ -362,7 +360,7 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
             state.lyrics.id,
             state.lyrics.lyricsSynced ?? state.lyrics.lyricsPlain
           ));
-          if (state.lyrics.parsedLyrics?.lyrics.isNotEmpty ?? false) {
+          if (state.lyrics.hasSyncedContent) {
             return FullscreenSyncedLyrics(
               key: key,
               state: state,
@@ -599,210 +597,6 @@ class _PlainLyrics extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-class FullscreenSyncedLyrics extends StatefulWidget {
-  final LyricsLoaded state;
-  final Duration lyricOffset;
-  final bool isDesktop;
-  final bool showFollowButton;
-
-  const FullscreenSyncedLyrics({
-    super.key,
-    required this.state,
-    required this.lyricOffset,
-    this.isDesktop = false,
-    this.showFollowButton = true,
-  });
-
-  @override
-  State<FullscreenSyncedLyrics> createState() => _FullscreenSyncedLyricsState();
-}
-
-class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics> {
-  final _scrollController = ItemScrollController();
-  StreamSubscription<Duration>? _positionSubscription;
-  int _currentIndex = -1;
-  bool _following = true;
-  Size? _viewport;
-
-  @override
-  void initState() {
-    super.initState();
-    final engine = context.read<BloomeePlayerCubit>().bloomeePlayer.engine;
-    _currentIndex = lyricIndexAt(widget.state.lyrics.parsedLyrics!.lyrics,
-        engine.position + widget.lyricOffset);
-    _positionSubscription = engine.positionStream.listen(_onPosition);
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final size = MediaQuery.sizeOf(context);
-    if (_viewport != size) {
-      _viewport = size;
-      _scheduleScroll(jump: true);
-    }
-  }
-
-  @override
-  void didUpdateWidget(FullscreenSyncedLyrics oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.state.track.id != widget.state.track.id ||
-        oldWidget.state.lyrics.lyricsSynced !=
-            widget.state.lyrics.lyricsSynced) {
-      _following = true;
-    }
-    final position =
-        context.read<BloomeePlayerCubit>().bloomeePlayer.engine.position;
-    _onPosition(position);
-  }
-
-  void _onPosition(Duration rawPosition) {
-    if (!mounted) return;
-    final next = lyricIndexAt(widget.state.lyrics.parsedLyrics!.lyrics,
-        rawPosition + widget.lyricOffset);
-    if (next == _currentIndex) return;
-    setState(() => _currentIndex = next);
-    _scheduleScroll();
-  }
-
-  void _scheduleScroll({bool jump = false}) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_following || !_scrollController.isAttached) return;
-      final target = _currentIndex < 0 ? 0 : _currentIndex;
-      if (jump || MediaQuery.disableAnimationsOf(context)) {
-        _scrollController.jumpTo(index: target, alignment: 0.35);
-      } else {
-        _scrollController.scrollTo(
-            index: target,
-            alignment: 0.35,
-            duration: const Duration(milliseconds: 280),
-            curve: Curves.easeOutCubic);
-      }
-    });
-  }
-
-  void _resume() {
-    setState(() => _following = true);
-    _scheduleScroll();
-  }
-
-  Future<void> _seek(int index) async {
-    final player = context.read<BloomeePlayerCubit>().bloomeePlayer;
-    final position = lyricSeekPosition(
-        widget.state.lyrics.parsedLyrics!.lyrics[index].start,
-        widget.lyricOffset,
-        player.mediaItem.valueOrNull?.duration ?? Duration.zero);
-    _resume();
-    await player.seek(position);
-    if (mounted) _onPosition(position);
-  }
-
-  Future<void> _copyLyrics() {
-    final lyrics = widget.state.lyrics;
-    final plain = lyrics.lyricsPlain.trim();
-    final text = plain.isNotEmpty
-        ? plain
-        : lyrics.parsedLyrics!.lyrics
-            .map((line) => line.text)
-            .join('\n')
-            .trim();
-    return SnackbarService.copyText(context, text);
-  }
-
-  @override
-  void dispose() {
-    _positionSubscription?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final lines = widget.state.lyrics.parsedLyrics!.lyrics;
-    final l10n = AppLocalizations.of(context)!;
-    return LayoutBuilder(builder: (context, constraints) {
-      final horizontal =
-          ((constraints.maxWidth - 800) / 2).clamp(24.0, double.infinity);
-      return Stack(
-        children: [
-          NotificationListener<ScrollNotification>(
-            onNotification: (notification) {
-              if (notification is UserScrollNotification &&
-                  notification.direction != ScrollDirection.idle &&
-                  _following) {
-                setState(() => _following = false);
-              }
-              return false;
-            },
-            child: ScrollablePositionedList.builder(
-              itemScrollController: _scrollController,
-              initialScrollIndex: _currentIndex < 0 ? 0 : _currentIndex,
-              initialAlignment: 0.35,
-              itemCount: lines.length,
-              padding: EdgeInsets.fromLTRB(
-                  horizontal,
-                  constraints.maxHeight * 0.35,
-                  horizontal,
-                  constraints.maxHeight * 0.6),
-              itemBuilder: (context, index) {
-                final active = index == _currentIndex;
-                if (lines[index].text.trim().isEmpty) {
-                  return const SizedBox(height: 28);
-                }
-                return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Semantics(
-                    selected: active,
-                    onLongPressHint: l10n.tooltipCopyToClipboard,
-                    child: Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        onTap: () => _seek(index),
-                        onLongPress: _copyLyrics,
-                        borderRadius: BorderRadius.circular(10),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 12),
-                          child: AnimatedDefaultTextStyle(
-                            duration: MediaQuery.disableAnimationsOf(context)
-                                ? Duration.zero
-                                : const Duration(milliseconds: 160),
-                            style: Default_Theme.secondoryTextStyle.copyWith(
-                              fontSize: widget.isDesktop ? 34 : 26,
-                              fontWeight: FontWeight.w600,
-                              height: 1.45,
-                              color: Colors.white.withValues(
-                                  alpha: active
-                                      ? 1
-                                      : index < _currentIndex
-                                          ? 0.4
-                                          : 0.55),
-                            ),
-                            child: Text(lines[index].text),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-          if (!_following && widget.showFollowButton)
-            Positioned(
-              right: 24,
-              bottom: 16,
-              child: IconButton(
-                onPressed: _resume,
-                icon: const Icon(Icons.my_location_rounded, size: 18),
-                tooltip: AppLocalizations.of(context)!.lyricsFollowPlayback,
-              ),
-            ),
-        ],
-      );
-    });
   }
 }
 
