@@ -26,6 +26,8 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
   final _random = Random.secure();
   final _queue = <String, _Job>{};
   final _jobs = <String, StemJob>{};
+  final _retryable = <String, StemQueueItem>{};
+  final _queueState = BehaviorSubject.seeded(const StemQueueState());
   final _autoBlocked = <String>{};
   final _updates = StreamController<StemJob>.broadcast();
   final _bundles = StreamController<String?>.broadcast();
@@ -33,11 +35,13 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
   Future<void>? _initializing;
   Timer? _sessionTimer;
   _Job? _active;
+  String? _currentTrackId;
   String? _desiredLookahead;
   Track? _desiredTrack;
   StreamSubscription<String>? _expirySub;
   int _clearing = 0;
   bool _foreground = true;
+  bool _screenAwakeRequested = false;
   bool _disposed = false;
   bool _observing = false;
 
@@ -67,6 +71,13 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
   Stream<String?> get bundleChanges => _bundles.stream;
   Stream<void> get cacheChanges => _store.changes;
   ValueStream<bool> get lookahead => _auto.stream;
+  ValueStream<StemQueueState> get queueState => _queueState.stream;
+
+  void setCurrentTrack(String? trackId) {
+    if (_disposed || _currentTrackId == trackId) return;
+    _currentTrackId = trackId;
+    _publishQueue();
+  }
 
   @override
   StemJob? jobFor(String trackId) => _jobs[trackId];
@@ -133,6 +144,11 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
     return _store.stats();
   }
 
+  Future<List<StemBundle>> cachedBundles() async {
+    await initialize();
+    return _store.bundles();
+  }
+
   Future<void> setLookaheadEnabled(bool enabled) async {
     await initialize();
     if (_disposed || enabled == _auto.value) return;
@@ -142,36 +158,55 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
   }
 
   void setLookahead(Track? next, {String? currentTrackId}) {
+    if (_disposed) return;
     final desired = _auto.value && next != null && supports(next) ? next : null;
-    if (desired != null && desired.id == _desiredLookahead) return;
+    final previous = _desiredLookahead;
     _desiredLookahead = desired?.id;
     _desiredTrack = desired;
+    final keepCurrent = _auto.value ? currentTrackId : null;
+    bool obsolete(_Job job) =>
+        job.priority == StemPriority.lookahead &&
+        job.track.id != _desiredLookahead &&
+        job.track.id != keepCurrent;
     for (final job in _queue.values.toList()) {
-      if (job.priority == StemPriority.lookahead &&
-          job.track.id != _desiredLookahead) {
-        unawaited(_stop(job, reason: StemIssue.background));
-      }
+      if (obsolete(job)) unawaited(_stop(job, reason: StemIssue.background));
     }
     final active = _active;
-    if (active?.priority == StemPriority.lookahead &&
-        active!.track.id != _desiredLookahead &&
-        active.track.id != currentTrackId) {
+    if (active != null && obsolete(active)) {
       unawaited(_stop(active, reason: StemIssue.background));
     }
-    if (desired != null) unawaited(request(desired, StemPriority.lookahead));
+    if (desired != null && desired.id != previous) {
+      unawaited(request(desired, StemPriority.lookahead));
+    }
   }
 
   @override
   Future<void> request(Track track, StemPriority priority,
       {StemNotice? notice}) async {
     await initialize();
-    if (_disposed || _clearing > 0 || !supports(track)) return;
+    if (_enqueue(track, priority, notice)) _startWaiting();
+  }
+
+  /// Enqueue the whole selection before starting work, so the current song
+  /// can take priority even when it was selected last.
+  Future<int> requestBatch(Iterable<Track> tracks, {StemNotice? notice}) async {
+    await initialize();
+    var accepted = 0;
+    for (final track in tracks) {
+      if (_enqueue(track, StemPriority.manual, notice)) accepted++;
+    }
+    if (accepted > 0) _startWaiting();
+    return accepted;
+  }
+
+  bool _enqueue(Track track, StemPriority priority, StemNotice? notice) {
+    if (_disposed || _clearing > 0 || !supports(track)) return false;
     if (priority == StemPriority.lookahead &&
         (!_auto.value ||
             !_foreground ||
             _autoBlocked.contains(track.id) ||
             track.id != _desiredLookahead)) {
-      return;
+      return false;
     }
 
     final existing = _running(track.id) ?? _queue[track.id];
@@ -185,10 +220,12 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
         if (existing == _active && existing.reserved) {
           unawaited(_retainBackground(existing));
         }
+        return true;
       }
-      return;
+      return false;
     }
 
+    _retryable.remove(track.id);
     if (priority == StemPriority.manual) _autoBlocked.remove(track.id);
     final id = List.generate(
             16, (_) => _random.nextInt(256).toRadixString(16).padLeft(2, '0'))
@@ -196,11 +233,80 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
     final job = _Job(id, track, priority, notice);
     _queue[track.id] = job;
     _record(job.snapshot);
-    if (priority == StemPriority.manual &&
-        _active?.priority == StemPriority.lookahead) {
-      unawaited(_stop(_active!, reason: StemIssue.background));
+    return true;
+  }
+
+  void _startWaiting() {
+    final active = _active;
+    if (active?.priority == StemPriority.lookahead &&
+        active!.track.id != _currentTrackId &&
+        _queue.values.any((job) => job.priority == StemPriority.manual)) {
+      unawaited(_stop(active, reason: StemIssue.background));
+    } else {
+      _drain();
     }
-    _drain();
+    _publishQueue();
+  }
+
+  /// Reorder manually queued songs. Active, current and automatic jobs are
+  /// intentionally not movable by the list.
+  void movePending(String trackId, {String? beforeTrackId}) {
+    if (_disposed || trackId == beforeTrackId) return;
+    final candidates = _queue.values
+        .where((job) =>
+            job.priority == StemPriority.manual &&
+            job.track.id != _currentTrackId)
+        .toList();
+    final index = candidates.indexWhere((job) => job.track.id == trackId);
+    if (index < 0) return;
+    final job = candidates.removeAt(index);
+    final target = beforeTrackId == null
+        ? candidates.length
+        : candidates.indexWhere((job) => job.track.id == beforeTrackId);
+    if (target < 0) return;
+    candidates.insert(target, job);
+    for (final item in candidates) {
+      _queue.remove(item.track.id);
+      _queue[item.track.id] = item;
+    }
+    _publishQueue();
+  }
+
+  void _publishQueue() {
+    if (_disposed) return;
+    final active = _active;
+    final current = _queue[_currentTrackId];
+    final rest = _queue.values.where((job) => job != current);
+    _queueState.add(StemQueueState(
+      currentTrackId: _currentTrackId,
+      active: active != null && !active.phase.terminal ? active.item : null,
+      waiting: List.unmodifiable([
+        if (current != null) current.item,
+        for (final job in rest)
+          if (job.priority == StemPriority.manual) job.item,
+        for (final job in rest)
+          if (job.priority == StemPriority.lookahead) job.item,
+      ]),
+      retryable: List.unmodifiable(_retryable.values.toList().reversed),
+    ));
+    unawaited(_syncScreenAwake());
+  }
+
+  Future<void> _syncScreenAwake() async {
+    final policy = _policy;
+    if (policy == null) return;
+    final queue = _queueState.value;
+    final awake = !_disposed &&
+        _foreground &&
+        (queue.active != null || queue.waiting.isNotEmpty);
+    if (awake == _screenAwakeRequested) return;
+    _screenAwakeRequested = awake;
+    try {
+      await policy.setScreenAwake(awake);
+    } catch (error) {
+      log('Could not update screen wake state',
+          name: 'StemService', error: error);
+    }
   }
 
   void _drain() {
@@ -211,9 +317,9 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
         _queue.isEmpty) {
       return;
     }
-    final job = _queue.values.firstWhere(
-        (e) => e.priority == StemPriority.manual,
-        orElse: () => _queue.values.first);
+    final job = _queue[_currentTrackId] ??
+        _queue.values.firstWhere((e) => e.priority == StemPriority.manual,
+            orElse: () => _queue.values.first);
     _queue.remove(job.track.id);
     _sessionTimer?.cancel();
     _active = job;
@@ -296,6 +402,7 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
             sourceSha256: digest,
             work: work,
             output: output,
+            trackTitle: job.track.title,
             cancellation: job.token);
       }
       // After the pointer rename, publication wins if cancellation races it.
@@ -336,6 +443,7 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
         _sessionTimer = Timer(const Duration(minutes: 2),
             () => unawaited(_ignore(_runner.releaseIdleSession)));
         _drain();
+        _publishQueue();
       }
     }
   }
@@ -415,7 +523,15 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
     job.determinate = determinate;
     job.issue = issue;
     job.remaining = remaining;
-    if (!_disposed) _record(job.snapshot);
+    if (!_disposed) {
+      if (job.priority == StemPriority.manual &&
+          (phase == StemPhase.failed || phase == StemPhase.interrupted)) {
+        _retryable[job.track.id] = job.item;
+        if (_retryable.length > 128) _retryable.remove(_retryable.keys.first);
+      }
+      _record(job.snapshot);
+      _publishQueue();
+    }
     final units = determinate ? (job.progress * 1000).floor() : -1;
     if (job.background &&
         !phase.terminal &&
@@ -448,6 +564,7 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
     _autoBlocked.add(trackId);
     final job = _running(trackId) ?? _queue[trackId];
     if (job != null) await _stop(job);
+    if (_retryable.remove(trackId) != null) _publishQueue();
   }
 
   _Job? _running(String trackId) {
@@ -507,6 +624,7 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
     _foreground = state == AppLifecycleState.resumed ||
         state == AppLifecycleState.inactive;
     if (_foreground == before) return;
+    unawaited(_syncScreenAwake());
     if (_foreground) {
       _drain();
       final desired = _desiredTrack;
@@ -550,6 +668,7 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
     _disposed = true;
     _sessionTimer?.cancel();
     if (_observing) WidgetsBinding.instance.removeObserver(this);
+    await _syncScreenAwake();
     _queue.clear();
     if (_active case final job?) {
       await _stop(job);
@@ -561,6 +680,7 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
     await _store.dispose();
     await _updates.close();
     await _bundles.close();
+    await _queueState.close();
     await _auto.close();
   }
 }
@@ -586,6 +706,8 @@ class _Job {
   Future<bool>? backgroundRequest;
 
   _Job(this.id, this.track, this.priority, this.notice);
+
+  StemQueueItem get item => (track: track, job: snapshot);
 
   StemJob get snapshot => StemJob(
       id: id,

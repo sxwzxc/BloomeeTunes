@@ -7,6 +7,7 @@ import 'package:Bloomee/services/ios_music_library.dart';
 import 'package:Bloomee/services/stems/local_stem_source.dart';
 import 'package:Bloomee/services/stems/stem_model.dart';
 import 'package:Bloomee/services/stems/stem_models.dart';
+import 'package:Bloomee/services/stems/stem_platform_policy.dart';
 import 'package:Bloomee/services/stems/stem_service.dart';
 import 'package:Bloomee/services/stems/stem_store.dart';
 import 'package:flutter/services.dart';
@@ -78,8 +79,10 @@ void main() {
     expect((await store.stats()).bytes, greaterThan(200));
     final moved = StemSource(source.trackId, source.uri, 'two', source.bytes);
     expect(await store.lookup(moved), isNull);
+    final rebinding = store.changes.first.timeout(const Duration(seconds: 5));
     expect(
         (await store.reuse(moved, _digest, StemCancellation()))?.id, bundle.id);
+    await rebinding;
     expect(await store.lookup(source), isNull);
     expect((await store.lookup(moved))?.id, bundle.id);
     expect(await store.clear(trackId: source.trackId), 1);
@@ -288,6 +291,73 @@ void main() {
     expect(f.runner.count, 2);
   });
 
+  test('batch requests prioritize the current song and preserve manual order',
+      () async {
+    final f = await _TestService.create();
+    addTearDown(f.dispose);
+    final a = _track('lake');
+    final b = _track('mountain');
+    final c = _track('valley');
+    final current = _track('current');
+    f.service.setCurrentTrack(current.id);
+    final started = f.runner.starts.stream.first;
+    expect(await f.service.requestBatch([a, b, c, current, a]), 4);
+    final first = await started;
+    expect(f.service.queueState.value.active?.track.id, current.id);
+
+    Iterable<String> waiting() =>
+        f.service.queueState.value.waiting.map((item) => item.track.id);
+    expect(waiting(), [a.id, b.id, c.id]);
+    f.service.movePending(c.id, beforeTrackId: a.id);
+    expect(waiting(), [c.id, a.id, b.id]);
+    f.service.setCurrentTrack(b.id);
+    f.service.movePending(b.id);
+    expect(waiting(), [b.id, c.id, a.id]);
+    expect(f.runner.active, same(first));
+    expect(f.service.queueState.value.active?.track.id, current.id);
+    await f.service.cancel(a.id);
+    expect(waiting(), [b.id, c.id]);
+
+    final next = f.runner.starts.stream.first;
+    first.release.complete();
+    await next;
+    expect(f.service.queueState.value.active?.track.id, b.id);
+    final bundles = await f.service.cachedBundles();
+    expect(bundles.single.trackId, current.id);
+    expect(bundles.single.trackTitle, current.title);
+  });
+
+  test('the playing song keeps queued lookahead ahead of other waiting work',
+      () async {
+    final f = await _TestService.create();
+    addTearDown(f.dispose);
+    final active = _track('already-running');
+    final previousNext = _track('now-playing');
+    final newNext = _track('new-next');
+    final manual = _track('manual-waiting');
+    final first = f.runner.starts.stream.first;
+    await f.service.request(active, StemPriority.manual);
+    final running = await first;
+    await f.service.requestBatch([manual]);
+
+    final waiting = _watch(f.service, previousNext, StemPhase.queued);
+    f.service.setLookahead(previousNext);
+    await waiting;
+    f.service.setCurrentTrack(previousNext.id);
+    final nextQueued = _watch(f.service, newNext, StemPhase.queued);
+    f.service.setLookahead(newNext, currentTrackId: previousNext.id);
+    await nextQueued;
+    expect(f.service.queueState.value.waiting.map((item) => item.track.id),
+        [previousNext.id, manual.id, newNext.id]);
+
+    final next = f.runner.starts.stream.first;
+    running.release.complete();
+    await next;
+    expect(f.service.queueState.value.active?.track.id, previousNext.id);
+    expect(f.service.queueState.value.active?.job.priority,
+        StemPriority.lookahead);
+  });
+
   test(
       'promotion deduplicates and cancellation does not restart the same lookahead',
       () async {
@@ -312,6 +382,110 @@ void main() {
     expect((await f.service.availability(track)).bundle, isNull);
   });
 
+  test('foreground separation keeps the screen awake until the job completes',
+      () async {
+    final platform = _StemDevice();
+    final f = await _TestService.create(policy: StemPlatformPolicy());
+    addTearDown(f.dispose);
+    f.service.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    expect(platform.screenAwake, isFalse);
+
+    final track = _track('keep-awake');
+    final started = f.runner.starts.stream.first;
+    await f.service.request(track, StemPriority.manual);
+    final run = await started;
+    expect(platform.screenAwake, isTrue);
+
+    final succeeded = _watch(f.service, track, StemPhase.succeeded);
+    run.release.complete();
+    await succeeded;
+    expect(platform.screenAwake, isFalse);
+  });
+
+  test('the screen stays awake between jobs until the queue is cancelled',
+      () async {
+    final platform = _StemDevice();
+    final f = await _TestService.create(policy: StemPlatformPolicy());
+    addTearDown(f.dispose);
+    final first = _track('wake-current');
+    final second = _track('wake-next');
+    final third = _track('wake-later');
+    final started = f.runner.starts.stream.first;
+    await f.service.requestBatch([first, second, third]);
+    final job = await started;
+    expect(platform.screenAwake, isTrue);
+
+    final next = f.runner.starts.stream.first;
+    job.release.complete();
+    final nextJob = await next;
+    expect(platform.screenAwakeChanges, [true]);
+
+    await f.service.cancel(third.id);
+    expect(platform.screenAwake, isTrue);
+    final cancelling = f.service.cancel(second.id);
+    nextJob.release.complete();
+    await cancelling;
+    expect(platform.screenAwake, isFalse);
+  });
+
+  test('background processing never holds the screen awake', () async {
+    final platform = _StemDevice();
+    final f = await _TestService.create(policy: StemPlatformPolicy());
+    addTearDown(f.dispose);
+    final track = _track('wake-background');
+    final started = f.runner.starts.stream.first;
+    await f.service.request(track, StemPriority.manual,
+        notice: const StemNotice(title: 'Separation', cancel: 'Cancel'));
+    final run = await started;
+
+    f.service.didChangeAppLifecycleState(AppLifecycleState.inactive);
+    expect(platform.screenAwake, isTrue);
+    f.service.didChangeAppLifecycleState(AppLifecycleState.hidden);
+    f.service.didChangeAppLifecycleState(AppLifecycleState.paused);
+    expect(platform.screenAwake, isFalse);
+    expect(f.service.jobFor(track.id)?.phase, StemPhase.separating);
+
+    f.service.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    expect(platform.screenAwake, isTrue);
+    final succeeded = _watch(f.service, track, StemPhase.succeeded);
+    run.release.complete();
+    await succeeded;
+    expect(platform.screenAwake, isFalse);
+  });
+
+  test('a failed job waiting for manual retry does not hold the screen awake',
+      () async {
+    final platform = _StemDevice(denied: StemIssue.thermal);
+    final f = await _TestService.create(policy: StemPlatformPolicy());
+    addTearDown(f.dispose);
+    final track = _track('wake-retry-only');
+    final failed = _watch(f.service, track, StemPhase.failed);
+    await f.service.request(track, StemPriority.manual);
+    await failed;
+
+    expect(f.service.queueState.value.retryable.single.track.id, track.id);
+    expect(platform.screenAwake, isFalse);
+    f.service.didChangeAppLifecycleState(AppLifecycleState.hidden);
+    f.service.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    expect(platform.screenAwake, isFalse);
+  });
+
+  test('disposing the separation queue restores the screen timeout', () async {
+    final platform = _StemDevice();
+    final f = await _TestService.create(policy: StemPlatformPolicy());
+    addTearDown(f.dispose);
+    final track = _track('wake-dispose');
+    final started = f.runner.starts.stream.first;
+    await f.service.request(track, StemPriority.manual);
+    final run = await started;
+    expect(platform.screenAwake, isTrue);
+
+    final stopped = f.service.dispose();
+    run.release.complete();
+    await stopped;
+    expect(platform.screenAwake, isFalse);
+  });
+
   test(
       'foreground-only work is interrupted in background and manually retryable',
       () async {
@@ -327,10 +501,12 @@ void main() {
     final interrupted = _watch(f.service, track, StemPhase.interrupted);
     first.release.complete();
     expect((await interrupted).issue, StemIssue.background);
+    expect(f.service.queueState.value.retryable.single.track.id, track.id);
     f.service.didChangeAppLifecycleState(AppLifecycleState.resumed);
     started = f.runner.starts.stream.first;
     await f.service.request(track, StemPriority.manual);
     final retry = await started;
+    expect(f.service.queueState.value.retryable, isEmpty);
     expect(retry.id, isNot(first.id));
     final succeeded = _watch(f.service, track, StemPhase.succeeded);
     retry.release.complete();
@@ -361,7 +537,8 @@ class _TestService {
 
   File get input => File.fromUri(dir.uri.resolve('input.wav'));
 
-  static Future<_TestService> create({StemSourceAccess? sources}) async {
+  static Future<_TestService> create(
+      {StemSourceAccess? sources, StemPlatformPolicy? policy}) async {
     final dir = await Directory.systemTemp.createTemp('bloomee_stem_queue_');
     final file = await File.fromUri(dir.uri.resolve('input.wav'))
         .writeAsBytes([1, 2, 3]);
@@ -370,7 +547,8 @@ class _TestService {
         sources: sources ?? _Source(file),
         model: _Model(file),
         runner: runner,
-        store: StemStore(dir.path));
+        store: StemStore(dir.path),
+        policy: policy);
     await service.initialize();
     return _TestService(service, dir, runner);
   }
@@ -384,6 +562,36 @@ class _TestService {
     await runner.starts.close();
     await runner.cancels.close();
     await dir.delete(recursive: true);
+  }
+}
+
+class _StemDevice {
+  final screenAwakeChanges = <bool>[];
+  bool get screenAwake => screenAwakeChanges.lastOrNull ?? false;
+
+  _StemDevice({StemIssue? denied}) {
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    const policy = MethodChannel('ls.bloomee/stem_policy');
+    const display = MethodChannel('ls.bloomee/stem_display');
+    messenger.setMockMethodCallHandler(
+        policy,
+        (call) async => switch (call.method) {
+              'check' => denied?.name,
+              'begin' => true,
+              'progress' || 'end' => null,
+              _ => throw MissingPluginException(call.method),
+            });
+    messenger.setMockMethodCallHandler(display, (call) async {
+      if (call.method != 'setAwake') throw MissingPluginException(call.method);
+      final awake = call.arguments as bool;
+      if (awake != screenAwake) screenAwakeChanges.add(awake);
+      return null;
+    });
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(policy, null);
+      messenger.setMockMethodCallHandler(display, null);
+    });
   }
 }
 

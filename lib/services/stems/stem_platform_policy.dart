@@ -6,6 +6,7 @@ import 'stem_models.dart';
 
 final class StemPlatformPolicy {
   static const _channel = MethodChannel('ls.bloomee/stem_policy');
+  static const _display = MethodChannel('ls.bloomee/stem_display');
   final _expirations = StreamController<String>.broadcast();
 
   StemPlatformPolicy() {
@@ -40,6 +41,9 @@ final class StemPlatformPolicy {
 
   Future<void> end(String id, bool success) =>
       _channel.invokeMethod<void>('end', {'id': id, 'success': success});
+
+  Future<void> setScreenAwake(bool enabled) =>
+      _display.invokeMethod<void>('setAwake', enabled);
 
   Future<void> dispose() async {
     _channel.setMethodCallHandler(null);

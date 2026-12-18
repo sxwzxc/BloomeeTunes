@@ -3545,6 +3545,59 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stemModeInstrumental => 'Instrumental';
 
   @override
+  String get stemQueueTitle => 'Separation queue';
+
+  @override
+  String get stemQueueWaiting => 'Queue';
+
+  @override
+  String get stemQueueReady => 'Separated';
+
+  @override
+  String get stemQueueWaitingEmpty => 'No songs waiting for separation';
+
+  @override
+  String get stemQueueReadyEmpty => 'No separated songs yet';
+
+  @override
+  String get stemQueueAdd => 'Add songs';
+
+  @override
+  String stemQueueAddSelected(int count) {
+    return 'Add to queue ($count)';
+  }
+
+  @override
+  String get stemQueueCurrent => 'Current song · priority';
+
+  @override
+  String get stemQueueMoveUp => 'Move up';
+
+  @override
+  String get stemQueueMoveDown => 'Move down';
+
+  @override
+  String get stemQueueRemove => 'Remove from queue';
+
+  @override
+  String get stemQueueUnknownTrack => 'Unknown song';
+
+  @override
+  String get stemQueueLoadError => 'Could not load songs. Try again.';
+
+  @override
+  String get stemExportVocals => 'Save vocals as…';
+
+  @override
+  String get stemExportInstrumental => 'Save instrumental as…';
+
+  @override
+  String get stemExportSaved => 'Audio file saved.';
+
+  @override
+  String get stemExportError => 'Could not save the separated audio file.';
+
+  @override
   String get stemQueued => 'Queued';
 
   @override

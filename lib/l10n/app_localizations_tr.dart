@@ -103,52 +103,52 @@ class AppLocalizationsTr extends AppLocalizations {
   String get audioSteamAudio => 'Steam Audio 360';
 
   @override
-  String get audioSteamPositionPath => 'Sound Position & Path';
+  String get audioSteamPositionPath => 'Ses konumu ve hareket yolu';
 
   @override
-  String get audioSteamPath => 'Path';
+  String get audioSteamPath => 'Hareket yolu';
 
   @override
-  String get audioSteamFixed => 'Fixed Position';
+  String get audioSteamFixed => 'Sabit konum';
 
   @override
-  String get audioSteamClockwise => 'Clockwise Orbit';
+  String get audioSteamClockwise => 'Saat yönünde dönüş';
 
   @override
-  String get audioSteamCounterclockwise => 'Counterclockwise Orbit';
+  String get audioSteamCounterclockwise => 'Saat yönünün tersine dönüş';
 
   @override
-  String get audioSteamSweep => 'Left–Right Sweep';
+  String get audioSteamSweep => 'Sola ve sağa salınım';
 
   @override
-  String get audioSteamHighOrbit => 'Rising Orbit';
+  String get audioSteamHighOrbit => 'Yüksekliği değişen dönüş';
 
   @override
-  String get audioSteamCustom => 'Custom Path';
+  String get audioSteamCustom => 'Özel hareket yolu';
 
   @override
-  String get audioSteamFront => 'Front';
+  String get audioSteamFront => 'Ön';
 
   @override
-  String get audioSteamBack => 'Back';
+  String get audioSteamBack => 'Arka';
 
   @override
-  String get audioSteamLeft => 'Left';
+  String get audioSteamLeft => 'Sol';
 
   @override
-  String get audioSteamRight => 'Right';
+  String get audioSteamRight => 'Sağ';
 
   @override
-  String get audioSteamAbove => 'Above';
+  String get audioSteamAbove => 'Üst';
 
   @override
-  String get audioSteamAzimuth => 'Azimuth';
+  String get audioSteamAzimuth => 'Azimut';
 
   @override
-  String get audioSteamElevation => 'Elevation';
+  String get audioSteamElevation => 'Yükselme açısı';
 
   @override
-  String get audioSteamPeriod => 'Loop Duration';
+  String get audioSteamPeriod => 'Döngü süresi';
 
   @override
   String audioSteamSeconds(int seconds) {
@@ -156,26 +156,26 @@ class AppLocalizationsTr extends AppLocalizations {
         intl.NumberFormat.decimalPattern(localeName);
     final String secondsString = secondsNumberFormat.format(seconds);
 
-    return '$secondsString s';
+    return '$secondsString sn';
   }
 
   @override
-  String get audioSteamWaypoints => 'Waypoints';
+  String get audioSteamWaypoints => 'Yol noktaları';
 
   @override
-  String get audioSteamAddPoint => 'Add Waypoint';
+  String get audioSteamAddPoint => 'Nokta ekle';
 
   @override
-  String get audioSteamRemovePoint => 'Remove Waypoint';
+  String get audioSteamRemovePoint => 'Noktayı kaldır';
 
   @override
-  String get audioSteamMoveEarlier => 'Move Waypoint Earlier';
+  String get audioSteamMoveEarlier => 'Noktayı bir sıra öne al';
 
   @override
-  String get audioSteamMoveLater => 'Move Waypoint Later';
+  String get audioSteamMoveLater => 'Noktayı bir sıra geriye al';
 
   @override
-  String get audioSteamApply => 'Apply';
+  String get audioSteamApply => 'Uygula';
 
   @override
   String get audioDynamicsGroup => 'Dinamikler';
@@ -3507,6 +3507,59 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get stemModeInstrumental => 'Enstrümantal';
+
+  @override
+  String get stemQueueTitle => 'Ayırma kuyruğu';
+
+  @override
+  String get stemQueueWaiting => 'Kuyruk';
+
+  @override
+  String get stemQueueReady => 'Ayrılanlar';
+
+  @override
+  String get stemQueueWaitingEmpty => 'Ayrılmayı bekleyen şarkı yok';
+
+  @override
+  String get stemQueueReadyEmpty => 'Henüz ayrılan şarkı yok';
+
+  @override
+  String get stemQueueAdd => 'Şarkı ekle';
+
+  @override
+  String stemQueueAddSelected(int count) {
+    return 'Kuyruğa ekle ($count)';
+  }
+
+  @override
+  String get stemQueueCurrent => 'Mevcut şarkı · öncelikli';
+
+  @override
+  String get stemQueueMoveUp => 'Yukarı taşı';
+
+  @override
+  String get stemQueueMoveDown => 'Aşağı taşı';
+
+  @override
+  String get stemQueueRemove => 'Kuyruktan kaldır';
+
+  @override
+  String get stemQueueUnknownTrack => 'Bilinmeyen şarkı';
+
+  @override
+  String get stemQueueLoadError => 'Şarkılar yüklenemedi. Tekrar deneyin.';
+
+  @override
+  String get stemExportVocals => 'Vokalleri farklı kaydet…';
+
+  @override
+  String get stemExportInstrumental => 'Enstrümantal parçayı farklı kaydet…';
+
+  @override
+  String get stemExportSaved => 'Ses dosyası kaydedildi.';
+
+  @override
+  String get stemExportError => 'Ayrılan ses dosyası kaydedilemedi.';
 
   @override
   String get stemQueued => 'Sırada';

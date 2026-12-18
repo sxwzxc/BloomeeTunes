@@ -111,8 +111,10 @@ final class StemStore {
             sourceRevision: source.revision,
             sourceSha256: digest,
             directory: found.bundle.directory,
-            output: found.bundle.output);
+            output: found.bundle.output,
+            trackTitle: found.bundle.trackTitle);
         await _publish(track, bundle, token);
+        _notify();
         return bundle;
       });
 
@@ -122,6 +124,7 @@ final class StemStore {
     required String sourceSha256,
     required Directory work,
     required StemOutput output,
+    String? trackTitle,
     required StemCancellation cancellation,
   }) async {
     if (!_idPattern.hasMatch(jobId) ||
@@ -133,6 +136,9 @@ final class StemStore {
       throw const StemException(StemIssue.corrupt);
     }
     cancellation.check();
+    final title = trackTitle == null
+        ? null
+        : String.fromCharCodes(trackTitle.runes.take(256));
     final staging = await Directory(p.join(work.path, 'bundle')).create();
     final lengths = <int>[];
     for (final name in _names) {
@@ -147,7 +153,8 @@ final class StemStore {
         sourceRevision: source.revision,
         sourceSha256: sourceSha256,
         directory: staging,
-        output: output);
+        output: output,
+        trackTitle: title);
     final checked = await _entry(candidate, lengths);
     // Hash the private staging files before taking the publication lock. A
     // large completed job cannot hold up readers of existing bundles.
@@ -164,6 +171,7 @@ final class StemStore {
         'modelSha256': stemModelSha256,
         'algorithm': stemAlgorithm,
         'format': stemFormat,
+        if (title != null) 'trackTitle': title,
         'frames': output.frames,
         'bytes': lengths,
         'sha256': [output.vocalsSha256, output.instrumentalSha256],
@@ -181,7 +189,8 @@ final class StemStore {
           sourceRevision: source.revision,
           sourceSha256: sourceSha256,
           directory: await staging.rename(p.join(objects.path, jobId)),
-          output: output);
+          output: output,
+          trackTitle: title);
       try {
         final entry = await _entry(bundle, lengths);
         if (entry == null) {
@@ -273,6 +282,15 @@ final class StemStore {
   }
 
   Future<void> dispose() => _changes.close();
+
+  /// Published results remain manageable even if the original is unavailable.
+  Future<List<StemBundle>> bundles() async {
+    final results = <StemBundle>[];
+    for (final track in await _tracks()) {
+      if ((await _read(track))?.bundle case final bundle?) results.add(bundle);
+    }
+    return results;
+  }
 
   Future<StemCacheStats> stats() => _serial.run(() async {
         var count = 0;
@@ -400,7 +418,8 @@ final class StemStore {
               sourceRevision: pointer.revision,
               sourceSha256: source,
               directory: dir,
-              output: StemOutput(frames, hashes[0], hashes[1])),
+              output: StemOutput(frames, hashes[0], hashes[1]),
+              trackTitle: json['trackTitle'] as String?),
           (json['bytes'] as List).cast<int>());
     } on Object {
       return null;

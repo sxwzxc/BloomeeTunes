@@ -1,3 +1,12 @@
+## [4.1.0] - 2026-12-18
+
+### Added
+- **Separation queue**: Open a queue that is separate from playback. Add songs, keep the current song first, and move or remove the others while they wait. Finished songs stay in a Separated list.
+- **Save separated audio**: Save the vocals or instrumental of a finished song as its own audio file on Android or iPhone. The original stays in the library.
+
+### Changed
+- **Languages**: The separation queue and save labels are translated.
+
 ## [4.0.2] - 2026-12-18
 
 ### Added

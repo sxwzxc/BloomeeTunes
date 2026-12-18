@@ -1,0 +1,147 @@
+import 'package:Bloomee/core/models/exported.dart'
+    show Artwork, ImageLayout, Track;
+import 'package:Bloomee/l10n/app_localizations.dart';
+import 'package:Bloomee/screens/screen/player_views/stem_queue_view.dart';
+import 'package:Bloomee/screens/widgets/snackbar.dart';
+import 'package:Bloomee/services/stems/stem_exporter.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'support/player_test_fixture.dart';
+import 'support/stem_cache_fixture.dart';
+
+Track _track(String name) => Track(
+      id: 'local::$name',
+      title: name,
+      artists: const [],
+      thumbnail: const Artwork(url: '', layout: ImageLayout.square),
+      isExplicit: false,
+    );
+
+Future<void> _until(WidgetTester tester, bool Function() ready) async {
+  for (var i = 0; i < 100; i++) {
+    await tester.pump(const Duration(milliseconds: 16));
+    if (ready()) return;
+    await tester
+        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+  }
+  fail('Separation queue did not reach the expected state');
+}
+
+void main() {
+  for (final size in [const Size(375, 812), const Size(740, 400)]) {
+    testWidgets('batch add, reorder, export and delete stems at $size',
+        (tester) async {
+      final a = _track('Alpha');
+      final b = _track('Beta');
+      final c = _track('Gamma');
+      final cache = (await tester
+          .runAsync(() => TestStemCache.create(otherTracks: [a, b, c])))!;
+      addTearDown(cache.close);
+      cache.service.didChangeAppLifecycleState(AppLifecycleState.hidden);
+      cache.service.setCurrentTrack(b.id);
+      final player = TestMusicPlayer(stemService: cache.service)
+        ..setCurrentTrack(b);
+      addTearDown(player.closeStreams);
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      final exports = <MethodCall>[];
+      messenger.setMockMethodCallHandler(StemExporter.channel, (call) async {
+        exports.add(call);
+        return true;
+      });
+      addTearDown(
+          () => messenger.setMockMethodCallHandler(StemExporter.channel, null));
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(MaterialApp(
+        theme: ThemeData(
+            useMaterial3: true,
+            brightness:
+                size.width < size.height ? Brightness.dark : Brightness.light,
+            platform: TargetPlatform.iOS),
+        locale: const Locale('zh'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        scaffoldMessengerKey: SnackbarService.messengerKey,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+              textScaler: const TextScaler.linear(2), disableAnimations: true),
+          child: child!,
+        ),
+        home: StemQueueView(
+          player: player,
+          service: cache.service,
+          loadTracks: () async =>
+              [a, b, c, testStemSong, _track('Unsupported')],
+          findTracks: (_) async => {},
+        ),
+      ));
+      await tester.pumpAndSettle();
+      final context = tester.element(find.byType(StemQueueView));
+      final l10n = AppLocalizations.of(context)!;
+      final more = MaterialLocalizations.of(context).moreButtonTooltip;
+      await tester.tap(find.byTooltip(l10n.stemQueueAdd));
+      await _until(
+          tester, () => find.byType(CheckboxListTile).evaluate().length == 3);
+      await tester.pumpAndSettle();
+      expect(find.text(testStemSong.title), findsNothing);
+      expect(find.text('Unsupported'), findsNothing);
+      await tester.tap(find.text(a.title));
+      await tester.enterText(find.byType(TextField), c.title);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(CheckboxListTile, c.title));
+      await tester.enterText(find.byType(TextField), b.title);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(CheckboxListTile, b.title));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.stemQueueAddSelected(3)));
+      Iterable<String> waiting() =>
+          cache.service.queueState.value.waiting.map((item) => item.track.id);
+      await _until(tester, () => waiting().length == 3);
+      await tester.pumpAndSettle();
+      expect(waiting(), [b.id, a.id, c.id]);
+      expect(find.text(l10n.stemQueueCurrent), findsOneWidget);
+
+      final gamma = find.widgetWithText(ListTile, c.title);
+      await tester.ensureVisible(gamma);
+      await tester
+          .tap(find.descendant(of: gamma, matching: find.byTooltip(more)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.stemQueueMoveUp));
+      await tester.pumpAndSettle();
+      expect(waiting(), [b.id, c.id, a.id]);
+
+      await tester.tap(find.text(l10n.stemQueueReady));
+      final result = find.widgetWithText(ListTile, testStemSong.title);
+      await _until(tester, () => result.hitTestable().evaluate().isNotEmpty);
+      Future<void> resultMenu() async {
+        await tester
+            .tap(find.descendant(of: result, matching: find.byTooltip(more)));
+        await tester.pumpAndSettle();
+      }
+
+      await resultMenu();
+      await tester.tap(find.text(l10n.stemExportVocals));
+      await _until(
+          tester, () => find.text(l10n.stemExportSaved).evaluate().isNotEmpty);
+      expect(exports.single.arguments['path'], endsWith('vocals.flac'));
+
+      await resultMenu();
+      await tester.tap(find.text(l10n.stemClearTrack));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.stemClearTrackConfirm), findsOneWidget);
+      await tester.tap(find.text(l10n.buttonDelete));
+      await _until(tester,
+          () => find.text(l10n.stemQueueReadyEmpty).evaluate().isNotEmpty);
+      expect(cache.original.readAsBytesSync(), TestStemCache.originalBytes);
+      expect(waiting(), [b.id, c.id, a.id]);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+}

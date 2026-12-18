@@ -57,6 +57,12 @@ final class IOSMusicLibrary: NSObject, UIDocumentPickerDelegate {
     super.init()
     FlutterMethodChannel(name: "ls.bloomee/ios_music", binaryMessenger: messenger)
       .setMethodCallHandler { [self] call, result in handle(call, result) }
+    FlutterMethodChannel(name: "ls.bloomee/stem_export", binaryMessenger: messenger)
+      .setMethodCallHandler { [self] call, result in
+        guard call.method == "save" else { result(FlutterMethodNotImplemented); return }
+        let args = call.arguments as? [String: String] ?? [:]
+        exportStem(args["path"], result: result)
+      }
   }
 
   private func bookmarksFile() throws -> URL {
@@ -235,6 +241,36 @@ final class IOSMusicLibrary: NSObject, UIDocumentPickerDelegate {
   }
 
   private func pick(_ mode: String, replacement: String?, result: @escaping FlutterResult) {
+    let files = mode == "importFiles"
+    let types = files ? [.audio] + extensions.compactMap { UTType(filenameExtension: $0) } : [.folder]
+    // Songs are imported copies, not bookmarks to the provider's originals.
+    let picker = UIDocumentPickerViewController(forOpeningContentTypes: types, asCopy: files)
+    picker.allowsMultipleSelection = files
+    presentPicker(picker, mode: mode, replacement: replacement, result: result)
+  }
+
+  private func exportStem(_ path: String?, result: @escaping FlutterResult) {
+    do {
+      guard let path else { throw LibraryError.invalidReference }
+      let root = try fm.url(for: .cachesDirectory, in: .userDomainMask,
+                            appropriateFor: nil, create: false).resolvingSymlinksInPath()
+      let file = URL(fileURLWithPath: path).resolvingSymlinksInPath()
+      let stage = file.deletingLastPathComponent()
+      guard stage.deletingLastPathComponent().path == root.path,
+            stage.lastPathComponent.hasPrefix("bloomee_stem_export_"),
+            file.pathExtension == "flac",
+            try file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
+        throw LibraryError.invalidReference
+      }
+      let picker = UIDocumentPickerViewController(forExporting: [file], asCopy: true)
+      presentPicker(picker, mode: "exportStem", replacement: nil, result: result)
+    } catch {
+      result(flutterError(error))
+    }
+  }
+
+  private func presentPicker(_ picker: UIDocumentPickerViewController, mode: String,
+                             replacement: String?, result: @escaping FlutterResult) {
     guard pendingPicker == nil else {
       result(FlutterError(code: "picker_busy", message: nil, details: nil))
       return
@@ -246,11 +282,6 @@ final class IOSMusicLibrary: NSObject, UIDocumentPickerDelegate {
       return
     }
     while let presented = presenter.presentedViewController { presenter = presented }
-    let files = mode == "importFiles"
-    let types = files ? [.audio] + extensions.compactMap { UTType(filenameExtension: $0) } : [.folder]
-    // Songs are imported copies, not bookmarks to the provider's originals.
-    let picker = UIDocumentPickerViewController(forOpeningContentTypes: types, asCopy: files)
-    picker.allowsMultipleSelection = files
     picker.delegate = self
     pendingPicker = PickerRequest(controller: picker, mode: mode, replacement: replacement, result: result)
     presenter.present(picker, animated: true)
@@ -300,6 +331,10 @@ final class IOSMusicLibrary: NSObject, UIDocumentPickerDelegate {
     let mode = request.mode
     let replacement = request.replacement
     let result = request.result
+    if mode == "exportStem" {
+      result(!urls.isEmpty)
+      return
+    }
     let files = mode == "importFiles"
     let sources = urls.compactMap { url -> IOSMusicLease? in
       guard url.isFileURL else { return nil }

@@ -1,9 +1,29 @@
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/services/bloomee_player.dart';
+import 'package:Bloomee/services/stems/stem_exporter.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import 'snackbar.dart';
+
+Future<void> reportStemExport(
+    BuildContext context, Future<StemExportResult> export) async {
+  final l10n = AppLocalizations.of(context)!;
+  try {
+    final result = await export;
+    if (!context.mounted) return;
+    switch (result) {
+      case StemExportResult.saved:
+        SnackbarService.showMessage(l10n.stemExportSaved);
+      case StemExportResult.unavailable:
+        SnackbarService.showMessage(l10n.stemCacheError);
+      case StemExportResult.cancelled:
+        break;
+    }
+  } catch (_) {
+    if (context.mounted) SnackbarService.showMessage(l10n.stemExportError);
+  }
+}
 
 Future<void> confirmStemCacheClear(
     BuildContext context, BloomeeMusicPlayer player,

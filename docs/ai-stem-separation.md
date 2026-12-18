@@ -14,6 +14,25 @@ controls to start separation, check its progress, or choose Original, Vocals,
 or Instrumental. The player keeps the button visible for unsupported sources
 and explains why separation is unavailable when tapped.
 
+Open **Separation queue** from the full player's overflow menu or player
+settings. The queue accepts a searchable multi-selection from eligible local
+songs, shows running progress and interrupted manual work, and lets users
+reorder or remove waiting jobs. The current song moves ahead of other
+waiting jobs without stopping a manual job that has already started. The
+Separated tab lists saved results and supports deleting or exporting either
+stem. It can still manage a saved pair when its original is unavailable.
+Waiting jobs are held for the app session; completed results persist on disk.
+While BloomeeTunes is visible, running or queued separation keeps the display
+from timing out. Going to the background or running out of pending work
+restores the normal timeout. The app does not set the brightness or prevent
+manual dimming or locking.
+
+After separation, the full player's overflow menu can save the vocals or
+instrumental as an individual FLAC through the system file picker. Delete
+removes only that song's cached pair after confirmation, not the original or
+any copies already saved elsewhere. Export holds a cache read lease until
+the picker and file write finish.
+
 ## Model and signal path
 
 - The bundled `UVR-MDX-NET-Inst_HQ_4.onnx` is the original 59,074,342-byte
@@ -53,9 +72,9 @@ job retains access until the worker is finished, even if playback releases
 its reference while changing songs. Source revisions are checked before
 publishing the result, and playback and separation release access separately.
 
-`StemService` owns the app-wide FIFO with
-manual priority. It coalesces requests, promotes the same track, and cancels
-different low-priority work when a manual job arrives. The Rust reservation
+`StemService` owns the app-wide order: the queued current song first, then
+manual jobs in user order, then lookahead. It coalesces requests, promotes the
+same track, and can cancel unrelated lookahead for manual work. The Rust reservation
 remains exclusive until its worker exits. Progress measures bytes prepared,
 frames emitted and frames encoded/checked. Estimates are extrapolated only
 when a work total is known. The token reaches native copies, decode, resample,
@@ -85,7 +104,9 @@ history or completion event. Song preloading matches track, URI, source
 revision, mode, bundle and request generation. Choosing a separated mode
 arms optional lookahead; switching to Original disarms it. If a result is not
 ready, ordinary preload and playback use the original without waiting for
-inference. Completion never changes the currently audible mode on its own.
+inference. That fallback does not change the selected preference; the next
+prepared song uses it again, even if its original was preloaded earlier.
+Separation finishing mid-song never changes the currently audible mode.
 
 ## Mobile runtimes and cloud acceptance
 

@@ -154,15 +154,6 @@ jobs:
           python3 packages/bloomee_mpv/verify_runtime.py "${verify_args[@]}"
           python3 .github/scripts/verify-stem-assets.py ipa "$ipa"
           mv -f -- "$ipa" "$GITHUB_WORKSPACE/${IOS_PACKAGE_PREFIX}-unsigned.ipa"
-      - name: Upload unsigned IPA
-        if: env.IOS_EXPORT_METHOD == 'none'
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: ${{ env.IOS_PACKAGE_PREFIX }}-unsigned.ipa
-          path: ${{ env.IOS_PACKAGE_PREFIX }}-unsigned.ipa
-          if-no-files-found: error
-          archive: false
-          overwrite: true
       - name: Prepare IPA signing
         if: env.IOS_EXPORT_METHOD != 'none'
         env:
@@ -201,10 +192,39 @@ jobs:
       - name: Clean up signing credentials
         if: ${{ always() && env.IOS_EXPORT_METHOD != 'none' }}
         run: bash .github/scripts/ios-signing.sh cleanup
-      - name: Upload signed IPA
-        if: env.IOS_EXPORT_METHOD != 'none'
+      - name: Check IPA for artifact upload
+        id: ipa
+        shell: bash
+        env:
+          IPA_NAME: ${{ env.IOS_PACKAGE_PREFIX }}-${{ env.IOS_EXPORT_METHOD == 'none' && 'unsigned' || env.IOS_EXPORT_METHOD }}.ipa
+        run: |
+          if [[ ! -s "$IPA_NAME" ]]; then
+            echo "::error::Expected a nonempty IPA at $IPA_NAME."
+            exit 1
+          fi
+          printf 'file=%s\n' "$IPA_NAME" >> "$GITHUB_OUTPUT"
+      - name: Upload IPA
+        id: upload_ipa
+        continue-on-error: true
         uses: actions/upload-artifact@v7.0.2
         with:
-          path: ${{ env.IOS_PACKAGE_PREFIX }}-${{ env.IOS_EXPORT_METHOD }}.ipa
+          name: ${{ steps.ipa.outputs.file }}
+          path: ${{ steps.ipa.outputs.file }}
           if-no-files-found: error
           archive: false
+          overwrite: true
+      - name: Wait before retrying IPA upload
+        if: steps.upload_ipa.outcome == 'failure'
+        shell: bash
+        run: |
+          echo '::warning::IPA upload failed. Retrying the same verified IPA in 30 seconds.'
+          sleep 30
+      - name: Retry IPA upload
+        if: steps.upload_ipa.outcome == 'failure'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ${{ steps.ipa.outputs.file }}
+          path: ${{ steps.ipa.outputs.file }}
+          if-no-files-found: error
+          archive: false
+          overwrite: true

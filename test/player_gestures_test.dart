@@ -18,12 +18,14 @@ import 'package:Bloomee/screens/screen/common_views/song_info_screen.dart';
 import 'package:Bloomee/screens/screen/home_views/timer_view.dart';
 import 'package:Bloomee/screens/screen/player_screen.dart';
 import 'package:Bloomee/screens/screen/player_views/fullscreen_lyrics_view.dart';
+import 'package:Bloomee/screens/screen/player_views/stem_queue_view.dart';
 import 'package:Bloomee/screens/widgets/player_overlay_wrapper.dart';
 import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:Bloomee/screens/widgets/up_next_panel.dart';
 import 'package:Bloomee/screens/widgets/volume_slider.dart';
 import 'package:Bloomee/services/player/player_engine.dart';
 import 'package:Bloomee/services/stems/local_stem_source.dart';
+import 'package:Bloomee/services/stems/stem_exporter.dart';
 import 'package:Bloomee/services/stems/stem_model.dart';
 import 'package:Bloomee/services/stems/stem_models.dart';
 import 'package:Bloomee/services/stems/stem_service.dart';
@@ -31,6 +33,7 @@ import 'package:Bloomee/services/stems/stem_store.dart';
 import 'package:Bloomee/utils/ticker.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -40,6 +43,7 @@ import 'package:responsive_framework/responsive_framework.dart';
 
 import 'support/clipboard_test_fixture.dart';
 import 'support/player_test_fixture.dart';
+import 'support/stem_cache_fixture.dart';
 
 class _Lyrics extends Cubit<LyricsState> implements LyricsCubit {
   _Lyrics(super.initialState);
@@ -88,6 +92,17 @@ class _UnusedStemRunner implements StemRunner {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+Future<void> _pumpWhileFilesSettle(
+    WidgetTester tester, bool Function() ready) async {
+  for (var i = 0; i < 100; i++) {
+    await tester.pump(const Duration(milliseconds: 16));
+    if (ready()) return;
+    await tester
+        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+  }
+  fail('The file-backed player action did not finish');
 }
 
 void main() {
@@ -503,6 +518,108 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
+
+  for (final size in [const Size(375, 812), const Size(740, 400)]) {
+    testWidgets(
+        'player overflow exports and removes only the selected stems at $size',
+        (tester) async {
+      final cache =
+          (await tester.runAsync(() => TestStemCache.create(ready: false)))!;
+      addTearDown(cache.close);
+      final saves = <MethodCall>[];
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(StemExporter.channel, (call) async {
+        saves.add(call);
+        return true;
+      });
+      addTearDown(
+          () => messenger.setMockMethodCallHandler(StemExporter.channel, null));
+      final player = await mount(tester, size,
+          locale: const Locale('zh'),
+          textScale: 1.8,
+          reduceMotion: true,
+          platform: TargetPlatform.iOS,
+          stemService: cache.service);
+      final context = tester.element(playerScreen);
+      final l10n = AppLocalizations.of(context)!;
+      final material = MaterialLocalizations.of(context);
+      final more = find.byTooltip(material.moreButtonTooltip);
+      final vocals = find.text(l10n.stemExportVocals);
+      final instrumental = find.text(l10n.stemExportInstrumental);
+      final remove = find.text(l10n.stemClearTrack);
+      final other = player.currentTrackInfo;
+      player.setCurrentTrack(testStemSong);
+      await tester.pumpAndSettle();
+
+      Future<void> openMenu() async {
+        await tester.tap(more);
+        await tester.pumpAndSettle();
+      }
+
+      await openMenu();
+      expect(vocals, findsNothing);
+      expect(instrumental, findsNothing);
+      expect(remove, findsNothing);
+      final queue = find.text(l10n.stemQueueTitle);
+      await tester.ensureVisible(queue);
+      await tester.tap(queue);
+      await tester.pumpAndSettle();
+      final queuePage = find.byType(StemQueueView);
+      expect(queuePage, findsOneWidget);
+      await tester.tap(find.descendant(
+        of: queuePage,
+        matching: find.byTooltip(material.backButtonTooltip),
+      ));
+      await tester.pumpAndSettle();
+
+      final bundle = (await tester.runAsync(cache.publish))!;
+      await openMenu();
+      await _pumpWhileFilesSettle(tester, () => vocals.evaluate().isNotEmpty);
+      expect(instrumental, findsOneWidget);
+      expect(remove, findsOneWidget);
+      player.setCurrentTrack(other);
+      await tester.pumpAndSettle();
+      final portrait = size.width < size.height;
+      final saveAs = portrait ? vocals : instrumental;
+      await tester.ensureVisible(saveAs);
+      await tester.tap(saveAs);
+      await _pumpWhileFilesSettle(tester, () => saves.isNotEmpty);
+      final mode = portrait ? StemMode.vocals : StemMode.instrumental;
+      expect(saves.single.arguments['path'], bundle.file(mode).path);
+      await _pumpWhileFilesSettle(
+          tester, () => find.text(l10n.stemExportSaved).evaluate().isNotEmpty);
+
+      Future<void> askToDelete() async {
+        player.setCurrentTrack(testStemSong);
+        await tester.pumpAndSettle();
+        await openMenu();
+        await _pumpWhileFilesSettle(tester, () => remove.evaluate().isNotEmpty);
+        await tester.ensureVisible(remove);
+        await tester.tap(remove);
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.stemClearTrackConfirm), findsOneWidget);
+      }
+
+      await askToDelete();
+      await tester.tap(find.text(l10n.buttonCancel));
+      await tester.pumpAndSettle();
+      expect(bundle.file(StemMode.vocals).existsSync(), isTrue);
+
+      await askToDelete();
+      player.setCurrentTrack(other);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.buttonDelete));
+      await _pumpWhileFilesSettle(
+          tester, () => find.text(l10n.stemCacheCleared).evaluate().isNotEmpty);
+      expect(bundle.file(StemMode.vocals).existsSync(), isFalse);
+      expect(bundle.file(StemMode.instrumental).existsSync(), isFalse);
+      expect(cache.original.readAsBytesSync(), TestStemCache.originalBytes);
+      expect(player.currentTrackInfo, same(other));
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
 
   testWidgets('the plus opens the playlist picker for the displayed song',
       (tester) async {

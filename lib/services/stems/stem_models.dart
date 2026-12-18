@@ -102,6 +102,22 @@ class StemJob {
   });
 }
 
+typedef StemQueueItem = ({Track track, StemJob job});
+
+class StemQueueState {
+  final String? currentTrackId;
+  final StemQueueItem? active;
+  final List<StemQueueItem> waiting;
+  final List<StemQueueItem> retryable;
+
+  const StemQueueState({
+    this.currentTrackId,
+    this.active,
+    this.waiting = const [],
+    this.retryable = const [],
+  });
+}
+
 class StemOutput {
   final int frames;
   final String vocalsSha256;
@@ -117,6 +133,7 @@ class StemBundle {
   final String sourceSha256;
   final Directory directory;
   final StemOutput output;
+  final String? trackTitle;
 
   const StemBundle({
     required this.trackId,
@@ -125,6 +142,7 @@ class StemBundle {
     required this.sourceSha256,
     required this.directory,
     required this.output,
+    this.trackTitle,
   });
 
   File file(StemMode mode) {

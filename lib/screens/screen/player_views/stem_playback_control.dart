@@ -216,7 +216,7 @@ class _StemPlaybackControlState extends State<StemPlaybackControl> {
     final availability = _availability;
     final l10n = AppLocalizations.of(context)!;
     if (job != null && !job.phase.terminal) {
-      return _WorkingStem(
+      return StemJobProgress(
           job: job,
           cancel: () => unawaited(widget.service.cancel(job.trackId)));
     }
@@ -228,7 +228,7 @@ class _StemPlaybackControlState extends State<StemPlaybackControl> {
       return LinearProgressIndicator(semanticsLabel: l10n.stemPreparing);
     }
     if (!availability.eligible) {
-      return Text(_issueLabel(l10n, availability.issue));
+      return Text(stemIssueLabel(l10n, availability.issue));
     }
     if (availability.bundle != null) {
       return Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -257,10 +257,10 @@ class _StemPlaybackControlState extends State<StemPlaybackControl> {
       ]);
     }
     final status = switch (job?.phase) {
-      StemPhase.failed => _issueLabel(l10n, job!.issue),
+      StemPhase.failed => stemIssueLabel(l10n, job!.issue),
       StemPhase.interrupted => job!.issue == StemIssue.background
           ? l10n.stemInterrupted
-          : _issueLabel(l10n, job.issue),
+          : stemIssueLabel(l10n, job.issue),
       StemPhase.cancelled => l10n.stemCancelled,
       _ => null,
     };
@@ -291,10 +291,10 @@ class _StemPlaybackControlState extends State<StemPlaybackControl> {
   }
 }
 
-class _WorkingStem extends StatelessWidget {
+class StemJobProgress extends StatelessWidget {
   final StemJob job;
   final VoidCallback cancel;
-  const _WorkingStem({required this.job, required this.cancel});
+  const StemJobProgress({super.key, required this.job, required this.cancel});
 
   @override
   Widget build(BuildContext context) {
@@ -435,7 +435,8 @@ String _clock(Duration value, String locale) {
   return '$prefix${digits.format(value.inMinutes.remainder(60))}:${digits.format(value.inSeconds.remainder(60))}';
 }
 
-String _issueLabel(AppLocalizations l10n, StemIssue? issue) => switch (issue) {
+String stemIssueLabel(AppLocalizations l10n, StemIssue? issue) =>
+    switch (issue) {
       StemIssue.unsupportedSource => l10n.stemUnsupportedSource,
       StemIssue.sourceNotDownloaded => l10n.stemSourceNotDownloaded,
       StemIssue.sourceUnavailable ||

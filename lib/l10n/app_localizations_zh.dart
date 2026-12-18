@@ -3370,6 +3370,59 @@ class AppLocalizationsZh extends AppLocalizations {
   String get stemModeInstrumental => '伴奏';
 
   @override
+  String get stemQueueTitle => '分离队列';
+
+  @override
+  String get stemQueueWaiting => '待分离';
+
+  @override
+  String get stemQueueReady => '已分离';
+
+  @override
+  String get stemQueueWaitingEmpty => '没有待分离的歌曲';
+
+  @override
+  String get stemQueueReadyEmpty => '还没有已分离的歌曲';
+
+  @override
+  String get stemQueueAdd => '添加歌曲';
+
+  @override
+  String stemQueueAddSelected(int count) {
+    return '加入队列（$count）';
+  }
+
+  @override
+  String get stemQueueCurrent => '当前歌曲 · 优先分离';
+
+  @override
+  String get stemQueueMoveUp => '上移';
+
+  @override
+  String get stemQueueMoveDown => '下移';
+
+  @override
+  String get stemQueueRemove => '移出分离队列';
+
+  @override
+  String get stemQueueUnknownTrack => '未知歌曲';
+
+  @override
+  String get stemQueueLoadError => '无法加载歌曲，请重试。';
+
+  @override
+  String get stemExportVocals => '另存为人声';
+
+  @override
+  String get stemExportInstrumental => '另存为伴奏';
+
+  @override
+  String get stemExportSaved => '音频文件已保存。';
+
+  @override
+  String get stemExportError => '无法另存分离后的音频文件。';
+
+  @override
   String get stemQueued => '等待分离';
 
   @override

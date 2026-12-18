@@ -9,6 +9,7 @@ import 'package:Bloomee/screens/screen/home_views/setting_views/setting_slider_t
 import 'package:Bloomee/screens/screen/player_views/equalizer_view.dart';
 import 'package:Bloomee/screens/screen/player_views/music_haptics_view.dart';
 import 'package:Bloomee/screens/screen/player_views/playback_audio_view.dart';
+import 'package:Bloomee/screens/screen/player_views/stem_queue_view.dart';
 import 'package:Bloomee/services/player/music_haptics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -139,6 +140,15 @@ class PlayerSettings extends StatelessWidget {
                 const SizedBox(height: 20),
                 SettingSectionHeader(label: l10n.stemSeparate),
                 SettingCard(children: [
+                  SettingNavTile(
+                    icon: Icons.playlist_play_rounded,
+                    title: l10n.stemQueueTitle,
+                    subtitle:
+                        '${l10n.stemQueueWaiting} \u00b7 ${l10n.stemQueueReady}',
+                    onTap: () => openStemQueue(context,
+                        context.read<BloomeePlayerCubit>().bloomeePlayer),
+                  ),
+                  const SettingDivider(),
                   StreamBuilder<bool>(
                     stream: service.lookahead,
                     initialData: service.lookahead.value,

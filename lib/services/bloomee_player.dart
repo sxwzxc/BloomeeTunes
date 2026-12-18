@@ -33,7 +33,6 @@ import 'package:rxdart/rxdart.dart';
 enum PlaylistPlayAction { resume, resyncAndResume, load }
 
 typedef _PreparedPlan = ({PlaybackPlan plan, int generation});
-typedef _TrackPlans = ({PlaybackPlan original, PlaybackPlan selected});
 
 /// BloomeeTunes main audio player.
 ///
@@ -94,7 +93,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
   CancelableCompleter<void>? _playCompleter;
   bool _playRequested = false;
   Duration _retryPosition = Duration.zero;
-  CancelableOperation<_TrackPlans>? _currentResolveOp;
+  CancelableOperation<StemPlaybackPlans>? _currentResolveOp;
   bool _isAdvancing = false;
 
   // ── Preload identity ───────────────────────────────────────────────────────
@@ -545,6 +544,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
 
   void _updateCurrentTrack(Track track) {
     _currentTrack = track;
+    stemService?.setCurrentTrack(isTrackNull(track) ? null : track.id);
     mediaItem.add(trackToMediaItem(track));
   }
 
@@ -749,6 +749,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
   Future<void> stop() async {
     _transportRequest++;
     _resetAudibleStem();
+    stemService?.setCurrentTrack(null);
     stemService?.setLookahead(null);
     _playRequested = false;
     _retryPosition = Duration.zero;
@@ -860,7 +861,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
 
     if (!alive()) return;
 
-    final prepared = _preloadedPlan;
+    var prepared = _preloadedPlan;
     _clearPreloadedMarker();
 
     try {
@@ -881,20 +882,44 @@ class BloomeeMusicPlayer extends BaseAudioHandler
       isResolving.add(true);
 
       _currentResolveOp = CancelableOperation.fromFuture(
-          _resolvePlans(track, _preferredStemMode));
+          _stemResolver.forPlayback(track, _preferredStemMode));
       final resolved = await _currentResolveOp!.valueOrCancellation();
       if (resolved == null || !alive()) return;
       var plan = resolved.selected;
-      if (prepared?.plan.key == resolved.original.key &&
-          !_timeToReplacePreload &&
-          engine.preloadMatches((prepared!.plan.key, prepared.generation))) {
-        plan = resolved.original;
+      final originalStandby = prepared;
+      final bundle = plan.bundle;
+      if (bundle != null &&
+          originalStandby?.plan.key == resolved.original.key &&
+          engine.playing &&
+          engine.position < engine.duration &&
+          engine.crossfadeDuration > Duration.zero &&
+          _playRequested &&
+          (initialPosition ?? Duration.zero) == Duration.zero &&
+          engine.preloadMatches(
+              (originalStandby!.plan.key, originalStandby.generation))) {
+        // A stem that finished near the transition can still use the standby
+        // deck. Never play the original just because it was preloaded first.
+        final lease = await stemService?.acquire(bundle);
+        if (!alive()) {
+          await lease?.release();
+          return;
+        }
+        if (lease != null) {
+          final generation = ++_preloadGeneration;
+          final ok = await engine.preloadNext(plan.uri,
+              analysisUri: plan.analysisUri,
+              identity: (plan.key, generation),
+              release: lease.release);
+          if (!alive()) return;
+          if (ok) prepared = (plan: plan, generation: generation);
+        }
       }
       var faded = false;
       Future<EngineResult> open(PlaybackPlan target) async {
         if (!alive()) return EngineCanceled();
-        if (prepared?.plan.key == target.key) {
-          final identity = (prepared!.plan.key, prepared.generation);
+        final standby = prepared;
+        if (standby?.plan.key == target.key) {
+          final identity = (standby!.plan.key, standby.generation);
           if (engine.preloadMatches(identity)) {
             faded = engine.crossfadeDuration > Duration.zero &&
                 _playRequested &&
@@ -994,20 +1019,6 @@ class BloomeeMusicPlayer extends BaseAudioHandler
       (engine.duration - engine.position).inMilliseconds >
       (engine.crossfadeDuration.inMilliseconds + 3000) * engine.speed;
 
-  Future<_TrackPlans> _resolvePlans(Track track, StemMode mode) async {
-    final original = await _stemResolver.original(track);
-    if (mode == StemMode.original || stemService?.supports(track) != true) {
-      return (original: original, selected: original);
-    }
-    try {
-      final separated = await _stemResolver.separated(track, mode, original);
-      return (original: original, selected: separated ?? original);
-    } catch (error) {
-      log('Stem cache lookup failed', name: 'BloomeeMusicPlayer', error: error);
-      return (original: original, selected: original);
-    }
-  }
-
   Future<void> _invalidateStem(StemBundle bundle) async {
     try {
       await stemService?.invalidate(bundle);
@@ -1058,7 +1069,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
         _queueManager.peekNext(loopMode: loopMode.value)?.id == next.id;
     unawaited(() async {
       try {
-        final candidates = await _resolvePlans(next, preferred);
+        final candidates = await _stemResolver.forPlayback(next, preferred);
         if (!isCurrent()) return;
         Future<bool> prepare(PlaybackPlan plan) async {
           final bundle = plan.bundle;
@@ -1117,6 +1128,8 @@ class BloomeeMusicPlayer extends BaseAudioHandler
         } else {
           _resetAudibleStem();
           _clearPreloadedMarker();
+          stemService?.setCurrentTrack(null);
+          stemService?.setLookahead(null);
           await engine.stop();
         }
       } finally {

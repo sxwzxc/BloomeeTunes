@@ -102,52 +102,52 @@ class AppLocalizationsHi extends AppLocalizations {
   String get audioSteamAudio => 'Steam Audio 360';
 
   @override
-  String get audioSteamPositionPath => 'Sound Position & Path';
+  String get audioSteamPositionPath => 'ध्वनि की स्थिति और पथ';
 
   @override
-  String get audioSteamPath => 'Path';
+  String get audioSteamPath => 'पथ';
 
   @override
-  String get audioSteamFixed => 'Fixed Position';
+  String get audioSteamFixed => 'स्थिर स्थिति';
 
   @override
-  String get audioSteamClockwise => 'Clockwise Orbit';
+  String get audioSteamClockwise => 'घड़ी की दिशा में घुमाव';
 
   @override
-  String get audioSteamCounterclockwise => 'Counterclockwise Orbit';
+  String get audioSteamCounterclockwise => 'घड़ी की विपरीत दिशा में घुमाव';
 
   @override
-  String get audioSteamSweep => 'Left–Right Sweep';
+  String get audioSteamSweep => 'बाएँ-दाएँ आवागमन';
 
   @override
-  String get audioSteamHighOrbit => 'Rising Orbit';
+  String get audioSteamHighOrbit => 'बदलती ऊँचाई पर घुमाव';
 
   @override
-  String get audioSteamCustom => 'Custom Path';
+  String get audioSteamCustom => 'अपना पथ';
 
   @override
-  String get audioSteamFront => 'Front';
+  String get audioSteamFront => 'सामने';
 
   @override
-  String get audioSteamBack => 'Back';
+  String get audioSteamBack => 'पीछे';
 
   @override
-  String get audioSteamLeft => 'Left';
+  String get audioSteamLeft => 'बाएँ';
 
   @override
-  String get audioSteamRight => 'Right';
+  String get audioSteamRight => 'दाएँ';
 
   @override
-  String get audioSteamAbove => 'Above';
+  String get audioSteamAbove => 'ऊपर';
 
   @override
-  String get audioSteamAzimuth => 'Azimuth';
+  String get audioSteamAzimuth => 'दिगंश';
 
   @override
-  String get audioSteamElevation => 'Elevation';
+  String get audioSteamElevation => 'उन्नयन कोण';
 
   @override
-  String get audioSteamPeriod => 'Loop Duration';
+  String get audioSteamPeriod => 'लूप की अवधि';
 
   @override
   String audioSteamSeconds(int seconds) {
@@ -155,26 +155,26 @@ class AppLocalizationsHi extends AppLocalizations {
         intl.NumberFormat.decimalPattern(localeName);
     final String secondsString = secondsNumberFormat.format(seconds);
 
-    return '$secondsString s';
+    return '$secondsString सेकंड';
   }
 
   @override
-  String get audioSteamWaypoints => 'Waypoints';
+  String get audioSteamWaypoints => 'पथ बिंदु';
 
   @override
-  String get audioSteamAddPoint => 'Add Waypoint';
+  String get audioSteamAddPoint => 'बिंदु जोड़ें';
 
   @override
-  String get audioSteamRemovePoint => 'Remove Waypoint';
+  String get audioSteamRemovePoint => 'बिंदु हटाएँ';
 
   @override
-  String get audioSteamMoveEarlier => 'Move Waypoint Earlier';
+  String get audioSteamMoveEarlier => 'बिंदु पहले ले जाएँ';
 
   @override
-  String get audioSteamMoveLater => 'Move Waypoint Later';
+  String get audioSteamMoveLater => 'बिंदु बाद में ले जाएँ';
 
   @override
-  String get audioSteamApply => 'Apply';
+  String get audioSteamApply => 'लागू करें';
 
   @override
   String get audioDynamicsGroup => 'डायनैमिक्स';
@@ -3555,6 +3555,59 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get stemModeInstrumental => 'वाद्य संगीत';
+
+  @override
+  String get stemQueueTitle => 'पृथक्करण कतार';
+
+  @override
+  String get stemQueueWaiting => 'कतार';
+
+  @override
+  String get stemQueueReady => 'अलग किए गए';
+
+  @override
+  String get stemQueueWaitingEmpty => 'कोई गाना कतार में नहीं है';
+
+  @override
+  String get stemQueueReadyEmpty => 'अभी तक कोई गाना अलग नहीं किया गया है';
+
+  @override
+  String get stemQueueAdd => 'गाने जोड़ें';
+
+  @override
+  String stemQueueAddSelected(int count) {
+    return 'कतार में जोड़ें ($count)';
+  }
+
+  @override
+  String get stemQueueCurrent => 'मौजूदा गाना · प्राथमिकता';
+
+  @override
+  String get stemQueueMoveUp => 'ऊपर ले जाएँ';
+
+  @override
+  String get stemQueueMoveDown => 'नीचे ले जाएँ';
+
+  @override
+  String get stemQueueRemove => 'कतार से हटाएँ';
+
+  @override
+  String get stemQueueUnknownTrack => 'अज्ञात गाना';
+
+  @override
+  String get stemQueueLoadError => 'गाने लोड नहीं हो सके। फिर से कोशिश करें।';
+
+  @override
+  String get stemExportVocals => 'स्वर अलग फ़ाइल में सहेजें';
+
+  @override
+  String get stemExportInstrumental => 'वाद्य संगीत अलग फ़ाइल में सहेजें';
+
+  @override
+  String get stemExportSaved => 'ऑडियो फ़ाइल सहेजी गई।';
+
+  @override
+  String get stemExportError => 'अलग की गई ऑडियो फ़ाइल सहेजी नहीं जा सकी।';
 
   @override
   String get stemQueued => 'कतार में';

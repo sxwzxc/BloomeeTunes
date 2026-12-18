@@ -1,3 +1,4 @@
+import 'dart:developer';
 import 'dart:io';
 
 import 'package:Bloomee/core/models/exported.dart' show Track;
@@ -6,11 +7,27 @@ import 'package:Bloomee/services/player/media_resolver_service.dart';
 import 'stem_models.dart';
 import 'stem_service.dart';
 
+typedef StemPlaybackPlans = ({PlaybackPlan original, PlaybackPlan selected});
+
 final class StemPlaybackResolver {
   final MediaResolverService _original;
   final StemService? _stems;
 
   const StemPlaybackResolver(this._original, this._stems);
+
+  Future<StemPlaybackPlans> forPlayback(Track track, StemMode preferred) async {
+    final fallback = await original(track);
+    if (preferred != StemMode.original && _stems?.supports(track) == true) {
+      try {
+        final selected = await separated(track, preferred, fallback);
+        if (selected != null) return (original: fallback, selected: selected);
+      } catch (error) {
+        log('Stem cache lookup failed',
+            name: 'StemPlaybackResolver', error: error);
+      }
+    }
+    return (original: fallback, selected: fallback);
+  }
 
   Future<PlaybackPlan> original(Track track) async {
     final resolved = await _original.resolve(track);

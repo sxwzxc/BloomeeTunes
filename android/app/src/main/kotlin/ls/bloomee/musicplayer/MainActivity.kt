@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.view.WindowManager
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -17,9 +18,11 @@ import java.util.concurrent.ConcurrentLinkedQueue
 /** Consume document URIs while their grants are valid; Flutter receives private files. */
 class MainActivity : AudioServiceActivity() {
     private val downloadStorage by lazy { DownloadStorage(this) }
+    private val stemExport by lazy { StemExport(this) }
     private val io = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private var channel: MethodChannel? = null
+    private var stemDisplay: MethodChannel? = null
     private val errors = ConcurrentLinkedQueue<String>()
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -31,7 +34,18 @@ class MainActivity : AudioServiceActivity() {
             .setMethodCallHandler(musicHaptics::handle)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         StemLocalSource.register(applicationContext, messenger)
+        stemExport.register(messenger)
         StemProcessingService.register(applicationContext, messenger)
+        stemDisplay = MethodChannel(messenger, "ls.bloomee/stem_display").apply {
+            setMethodCallHandler { call, result ->
+                if (call.method == "setAwake") {
+                    setStemScreenAwake(call.arguments == true)
+                    result.success(null)
+                } else {
+                    result.notImplemented()
+                }
+            }
+        }
         MethodChannel(
             messenger,
             "ls.bloomee/local_music",
@@ -77,6 +91,25 @@ class MainActivity : AudioServiceActivity() {
             }
         }
         receive(intent)
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        stemDisplay?.setMethodCallHandler(null)
+        stemDisplay = null
+        setStemScreenAwake(false)
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    private fun setStemScreenAwake(enabled: Boolean) {
+        val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        window.setFlags(if (enabled) flag else 0, flag)
+    }
+
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (!stemExport.onActivityResult(requestCode, resultCode, data)) {
+            super.onActivityResult(requestCode, resultCode, data)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

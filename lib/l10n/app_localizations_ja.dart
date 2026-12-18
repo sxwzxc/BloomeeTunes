@@ -102,52 +102,52 @@ class AppLocalizationsJa extends AppLocalizations {
   String get audioSteamAudio => 'Steam Audio 360';
 
   @override
-  String get audioSteamPositionPath => 'Sound Position & Path';
+  String get audioSteamPositionPath => '音源の位置と軌道';
 
   @override
-  String get audioSteamPath => 'Path';
+  String get audioSteamPath => '軌道';
 
   @override
-  String get audioSteamFixed => 'Fixed Position';
+  String get audioSteamFixed => '位置を固定';
 
   @override
-  String get audioSteamClockwise => 'Clockwise Orbit';
+  String get audioSteamClockwise => '時計回り';
 
   @override
-  String get audioSteamCounterclockwise => 'Counterclockwise Orbit';
+  String get audioSteamCounterclockwise => '反時計回り';
 
   @override
-  String get audioSteamSweep => 'Left–Right Sweep';
+  String get audioSteamSweep => '左右に往復';
 
   @override
-  String get audioSteamHighOrbit => 'Rising Orbit';
+  String get audioSteamHighOrbit => '高さを変えながら周回';
 
   @override
-  String get audioSteamCustom => 'Custom Path';
+  String get audioSteamCustom => 'カスタム軌道';
 
   @override
-  String get audioSteamFront => 'Front';
+  String get audioSteamFront => '前';
 
   @override
-  String get audioSteamBack => 'Back';
+  String get audioSteamBack => '後ろ';
 
   @override
-  String get audioSteamLeft => 'Left';
+  String get audioSteamLeft => '左';
 
   @override
-  String get audioSteamRight => 'Right';
+  String get audioSteamRight => '右';
 
   @override
-  String get audioSteamAbove => 'Above';
+  String get audioSteamAbove => '上';
 
   @override
-  String get audioSteamAzimuth => 'Azimuth';
+  String get audioSteamAzimuth => '方位角';
 
   @override
-  String get audioSteamElevation => 'Elevation';
+  String get audioSteamElevation => '仰角';
 
   @override
-  String get audioSteamPeriod => 'Loop Duration';
+  String get audioSteamPeriod => 'ループの長さ';
 
   @override
   String audioSteamSeconds(int seconds) {
@@ -155,26 +155,26 @@ class AppLocalizationsJa extends AppLocalizations {
         intl.NumberFormat.decimalPattern(localeName);
     final String secondsString = secondsNumberFormat.format(seconds);
 
-    return '$secondsString s';
+    return '$secondsString秒';
   }
 
   @override
-  String get audioSteamWaypoints => 'Waypoints';
+  String get audioSteamWaypoints => '経由点';
 
   @override
-  String get audioSteamAddPoint => 'Add Waypoint';
+  String get audioSteamAddPoint => '経由点を追加';
 
   @override
-  String get audioSteamRemovePoint => 'Remove Waypoint';
+  String get audioSteamRemovePoint => '経由点を削除';
 
   @override
-  String get audioSteamMoveEarlier => 'Move Waypoint Earlier';
+  String get audioSteamMoveEarlier => '経由点を前に移動';
 
   @override
-  String get audioSteamMoveLater => 'Move Waypoint Later';
+  String get audioSteamMoveLater => '経由点を後ろに移動';
 
   @override
-  String get audioSteamApply => 'Apply';
+  String get audioSteamApply => '適用';
 
   @override
   String get audioDynamicsGroup => 'ダイナミクス';
@@ -3392,6 +3392,59 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get stemModeInstrumental => '伴奏';
+
+  @override
+  String get stemQueueTitle => '分離キュー';
+
+  @override
+  String get stemQueueWaiting => '待機中';
+
+  @override
+  String get stemQueueReady => '分離済み';
+
+  @override
+  String get stemQueueWaitingEmpty => '分離を待っている曲はありません';
+
+  @override
+  String get stemQueueReadyEmpty => '分離済みの曲はまだありません';
+
+  @override
+  String get stemQueueAdd => '曲を追加';
+
+  @override
+  String stemQueueAddSelected(int count) {
+    return 'キューに追加（$count曲）';
+  }
+
+  @override
+  String get stemQueueCurrent => '現在の曲・優先';
+
+  @override
+  String get stemQueueMoveUp => '上へ移動';
+
+  @override
+  String get stemQueueMoveDown => '下へ移動';
+
+  @override
+  String get stemQueueRemove => 'キューから削除';
+
+  @override
+  String get stemQueueUnknownTrack => '不明な曲';
+
+  @override
+  String get stemQueueLoadError => '曲を読み込めませんでした。もう一度お試しください。';
+
+  @override
+  String get stemExportVocals => 'ボーカルを別名で保存';
+
+  @override
+  String get stemExportInstrumental => '伴奏を別名で保存';
+
+  @override
+  String get stemExportSaved => '音声ファイルを保存しました。';
+
+  @override
+  String get stemExportError => '分離した音声ファイルを保存できませんでした。';
 
   @override
   String get stemQueued => '待機中';

@@ -103,52 +103,52 @@ class AppLocalizationsFr extends AppLocalizations {
   String get audioSteamAudio => 'Steam Audio 360';
 
   @override
-  String get audioSteamPositionPath => 'Sound Position & Path';
+  String get audioSteamPositionPath => 'Position et trajectoire du son';
 
   @override
-  String get audioSteamPath => 'Path';
+  String get audioSteamPath => 'Trajectoire';
 
   @override
-  String get audioSteamFixed => 'Fixed Position';
+  String get audioSteamFixed => 'Position fixe';
 
   @override
-  String get audioSteamClockwise => 'Clockwise Orbit';
+  String get audioSteamClockwise => 'Orbite dans le sens horaire';
 
   @override
-  String get audioSteamCounterclockwise => 'Counterclockwise Orbit';
+  String get audioSteamCounterclockwise => 'Orbite dans le sens antihoraire';
 
   @override
-  String get audioSteamSweep => 'Left–Right Sweep';
+  String get audioSteamSweep => 'Va-et-vient gauche-droite';
 
   @override
-  String get audioSteamHighOrbit => 'Rising Orbit';
+  String get audioSteamHighOrbit => 'Orbite à hauteur variable';
 
   @override
-  String get audioSteamCustom => 'Custom Path';
+  String get audioSteamCustom => 'Trajectoire personnalisée';
 
   @override
-  String get audioSteamFront => 'Front';
+  String get audioSteamFront => 'Devant';
 
   @override
-  String get audioSteamBack => 'Back';
+  String get audioSteamBack => 'Derrière';
 
   @override
-  String get audioSteamLeft => 'Left';
+  String get audioSteamLeft => 'À gauche';
 
   @override
-  String get audioSteamRight => 'Right';
+  String get audioSteamRight => 'À droite';
 
   @override
-  String get audioSteamAbove => 'Above';
+  String get audioSteamAbove => 'Au-dessus';
 
   @override
-  String get audioSteamAzimuth => 'Azimuth';
+  String get audioSteamAzimuth => 'Azimut';
 
   @override
-  String get audioSteamElevation => 'Elevation';
+  String get audioSteamElevation => 'Élévation';
 
   @override
-  String get audioSteamPeriod => 'Loop Duration';
+  String get audioSteamPeriod => 'Durée de la boucle';
 
   @override
   String audioSteamSeconds(int seconds) {
@@ -160,22 +160,22 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get audioSteamWaypoints => 'Waypoints';
+  String get audioSteamWaypoints => 'Points de passage';
 
   @override
-  String get audioSteamAddPoint => 'Add Waypoint';
+  String get audioSteamAddPoint => 'Ajouter un point';
 
   @override
-  String get audioSteamRemovePoint => 'Remove Waypoint';
+  String get audioSteamRemovePoint => 'Supprimer le point';
 
   @override
-  String get audioSteamMoveEarlier => 'Move Waypoint Earlier';
+  String get audioSteamMoveEarlier => 'Avancer le point';
 
   @override
-  String get audioSteamMoveLater => 'Move Waypoint Later';
+  String get audioSteamMoveLater => 'Reculer le point';
 
   @override
-  String get audioSteamApply => 'Apply';
+  String get audioSteamApply => 'Appliquer';
 
   @override
   String get audioDynamicsGroup => 'Dynamique';
@@ -3596,6 +3596,61 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get stemModeInstrumental => 'Instrumental';
+
+  @override
+  String get stemQueueTitle => 'File de séparation';
+
+  @override
+  String get stemQueueWaiting => 'En attente';
+
+  @override
+  String get stemQueueReady => 'Séparés';
+
+  @override
+  String get stemQueueWaitingEmpty => 'Aucun morceau en attente de séparation';
+
+  @override
+  String get stemQueueReadyEmpty => 'Aucun morceau séparé pour l’instant';
+
+  @override
+  String get stemQueueAdd => 'Ajouter des morceaux';
+
+  @override
+  String stemQueueAddSelected(int count) {
+    return 'Ajouter à la file ($count)';
+  }
+
+  @override
+  String get stemQueueCurrent => 'Morceau actuel · prioritaire';
+
+  @override
+  String get stemQueueMoveUp => 'Monter';
+
+  @override
+  String get stemQueueMoveDown => 'Descendre';
+
+  @override
+  String get stemQueueRemove => 'Retirer de la file';
+
+  @override
+  String get stemQueueUnknownTrack => 'Morceau inconnu';
+
+  @override
+  String get stemQueueLoadError =>
+      'Impossible de charger les morceaux. Réessayez.';
+
+  @override
+  String get stemExportVocals => 'Enregistrer la voix sous…';
+
+  @override
+  String get stemExportInstrumental => 'Enregistrer l’instrumental sous…';
+
+  @override
+  String get stemExportSaved => 'Fichier audio enregistré.';
+
+  @override
+  String get stemExportError =>
+      'Impossible d’enregistrer le fichier audio séparé.';
 
   @override
   String get stemQueued => 'En attente';

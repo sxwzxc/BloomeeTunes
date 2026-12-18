@@ -25,6 +25,12 @@ a simulator app. The playback framework dependency graph is checked both
 after building libmpv and in the exported IPA. Choose the export mode based
 on where the IPA will be signed.
 
+If the artifact service is temporarily unreachable, the job waits 30 seconds
+and retries the verified IPA upload without rebuilding. A second upload
+failure still blocks the release. For repeated `ENOTFOUND` errors, check DNS
+and HTTPS access from the macOS runner to the GitHub Actions artifact endpoints
+listed in [GitHub's self-hosted runner networking documentation](https://docs.github.com/en/actions/hosting-your-own-runners/managing-self-hosted-runners/about-self-hosted-runners#communication-between-self-hosted-runners-and-github).
+
 ### Unsigned IPA for SideStore or LiveContainer
 
 Leave `ipa_export: none` (the default). No Apple signing secrets are needed

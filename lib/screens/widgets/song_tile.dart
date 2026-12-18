@@ -24,6 +24,7 @@ class SongCardWidget extends StatelessWidget {
   final bool showCopyBtn;
   final bool delDownBtn;
   final bool isWide;
+  final bool growToFitText;
   final String? subtitleOverride;
   final VoidCallback? onOptionsTap;
   final VoidCallback? onInfoTap;
@@ -50,6 +51,7 @@ class SongCardWidget extends StatelessWidget {
     this.onDelDownTap,
     this.showCopyBtn = false,
     this.isWide = false,
+    this.growToFitText = false,
     this.subtitleOverride,
     this.trailing,
     this.isCurrentTrack,
@@ -77,7 +79,8 @@ class SongCardWidget extends StatelessWidget {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 350),
       curve: Curves.easeOutCubic,
-      height: 66,
+      height: growToFitText ? null : 66,
+      constraints: const BoxConstraints(minHeight: 66),
       margin: const EdgeInsets.symmetric(vertical: 2),
       decoration: BoxDecoration(
         color: isPlaying

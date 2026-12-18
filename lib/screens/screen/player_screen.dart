@@ -182,6 +182,7 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
                 onPressed: () => showMoreBottomSheet(
                   context,
                   musicPlayer.currentMedia,
+                  showStemActions: true,
                   onSleepTimer: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(builder: (_) => const TimerView()),
                   ),

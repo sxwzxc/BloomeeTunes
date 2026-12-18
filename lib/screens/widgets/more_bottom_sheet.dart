@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icons_plus/icons_plus.dart';
+import 'package:rxdart/rxdart.dart';
 
 import 'package:Bloomee/blocs/add_to_playlist/cubit/add_to_playlist_cubit.dart';
 import 'package:Bloomee/blocs/library/cubit/library_items_cubit.dart';
@@ -10,10 +11,16 @@ import 'package:Bloomee/core/constants/route_paths.dart';
 import 'package:Bloomee/core/models/exported.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
+import 'package:Bloomee/screens/screen/player_views/stem_queue_view.dart';
 import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:Bloomee/screens/widgets/song_tile.dart';
+import 'package:Bloomee/screens/widgets/stem_cache_actions.dart';
+import 'package:Bloomee/services/stems/stem_exporter.dart';
+import 'package:Bloomee/services/stems/stem_models.dart';
 
-void showMoreBottomSheet(
+enum _StemAction { queue, saveVocals, saveInstrumental, delete }
+
+Future<void> showMoreBottomSheet(
   BuildContext context,
   Track song, {
   bool showDelete = false,
@@ -23,12 +30,21 @@ void showMoreBottomSheet(
   VoidCallback? onDelete,
   String? deleteLabel,
   VoidCallback? onSleepTimer,
-}) {
+  bool showStemActions = false,
+}) async {
   final playerCubit = context.read<BloomeePlayerCubit>();
   final libraryCubit = context.read<LibraryItemsCubit>();
   final playlistCubit = context.read<AddToPlaylistCubit>();
+  final player = playerCubit.bloomeePlayer;
+  final service = showStemActions ? player.stemService : null;
+  final availability = service != null && service.supports(song)
+      ? service.bundleChanges
+          .where((id) => id == null || id == song.id)
+          .startWith(null)
+          .switchMap((_) => Stream.fromFuture(service.availability(song)))
+      : null;
 
-  showModalBottomSheet(
+  final action = await showModalBottomSheet<_StemAction>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
@@ -56,10 +72,33 @@ void showMoreBottomSheet(
           onDelete: onDelete,
           deleteLabel: deleteLabel,
           onSleepTimer: onSleepTimer,
+          showStemQueue: service != null,
+          stemAvailability: availability,
         ),
       );
     },
   );
+
+  if (!context.mounted || action == null || service == null) return;
+  if (action == _StemAction.queue) {
+    await openStemQueue(context, player);
+    return;
+  }
+  if (action == _StemAction.delete) {
+    await confirmStemCacheClear(context, player, trackId: song.id);
+    return;
+  }
+
+  final l10n = AppLocalizations.of(context)!;
+  final vocals = action == _StemAction.saveVocals;
+  await reportStemExport(
+      context,
+      const StemExporter().saveAs(
+        service,
+        song,
+        vocals ? StemMode.vocals : StemMode.instrumental,
+        modeLabel: vocals ? l10n.stemModeVocals : l10n.stemModeInstrumental,
+      ));
 }
 
 class _TrackOptionsBottomSheet extends StatelessWidget {
@@ -71,6 +110,8 @@ class _TrackOptionsBottomSheet extends StatelessWidget {
   final VoidCallback? onDelete;
   final String? deleteLabel;
   final VoidCallback? onSleepTimer;
+  final bool showStemQueue;
+  final Stream<StemAvailability>? stemAvailability;
 
   const _TrackOptionsBottomSheet({
     required this.song,
@@ -81,6 +122,8 @@ class _TrackOptionsBottomSheet extends StatelessWidget {
     this.onDelete,
     this.deleteLabel,
     this.onSleepTimer,
+    required this.showStemQueue,
+    this.stemAvailability,
   });
 
   @override
@@ -123,6 +166,7 @@ class _TrackOptionsBottomSheet extends StatelessWidget {
                   showOptions: false,
                   showCopyBtn: true,
                   showInfoBtn: true,
+                  growToFitText: true,
                 ),
               ),
               Flexible(
@@ -193,6 +237,12 @@ class _TrackOptionsBottomSheet extends StatelessWidget {
                             openTimer();
                           },
                         ),
+                      if (showStemQueue)
+                        _CompactTile(
+                          icon: Icons.playlist_play_rounded,
+                          title: l10n.stemQueueTitle,
+                          onTap: (ctx) => Navigator.pop(ctx, _StemAction.queue),
+                        ),
                       _CompactTile(
                         icon: MingCute.heart_line,
                         title: l10n.playerAddToFavorites,
@@ -215,6 +265,41 @@ class _TrackOptionsBottomSheet extends StatelessWidget {
                           router.pushNamed(RoutePaths.addToPlaylistScreen);
                         },
                       ),
+                      if (stemAvailability case final availability?)
+                        StreamBuilder<StemAvailability>(
+                          stream: availability,
+                          builder: (context, snapshot) {
+                            if (snapshot.data?.bundle == null) {
+                              return const SizedBox.shrink();
+                            }
+                            final error = Theme.of(context).colorScheme.error;
+                            return Column(
+                              children: [
+                                const Divider(height: 16),
+                                _CompactTile(
+                                  icon: MingCute.mic_line,
+                                  title: l10n.stemExportVocals,
+                                  onTap: (ctx) => Navigator.pop(
+                                      ctx, _StemAction.saveVocals),
+                                ),
+                                _CompactTile(
+                                  icon: MingCute.music_2_line,
+                                  title: l10n.stemExportInstrumental,
+                                  onTap: (ctx) => Navigator.pop(
+                                      ctx, _StemAction.saveInstrumental),
+                                ),
+                                _CompactTile(
+                                  icon: MingCute.delete_2_line,
+                                  title: l10n.stemClearTrack,
+                                  iconColor: error,
+                                  titleColor: error,
+                                  onTap: (ctx) =>
+                                      Navigator.pop(ctx, _StemAction.delete),
+                                ),
+                              ],
+                            );
+                          },
+                        ),
                       if (showDelete) ...[
                         const SizedBox(height: 8),
                         _CompactTile(
@@ -392,12 +477,9 @@ class _CompactTile extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: effectiveTitleColor,
                         fontWeight: FontWeight.w600,
-                        letterSpacing: -0.2,
                       ),
                 ),
               ),

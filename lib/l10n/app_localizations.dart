@@ -6482,6 +6482,108 @@ abstract class AppLocalizations {
   /// **'Instrumental'**
   String get stemModeInstrumental;
 
+  /// No description provided for @stemQueueTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Separation queue'**
+  String get stemQueueTitle;
+
+  /// No description provided for @stemQueueWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Queue'**
+  String get stemQueueWaiting;
+
+  /// No description provided for @stemQueueReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Separated'**
+  String get stemQueueReady;
+
+  /// No description provided for @stemQueueWaitingEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No songs waiting for separation'**
+  String get stemQueueWaitingEmpty;
+
+  /// No description provided for @stemQueueReadyEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No separated songs yet'**
+  String get stemQueueReadyEmpty;
+
+  /// No description provided for @stemQueueAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add songs'**
+  String get stemQueueAdd;
+
+  /// No description provided for @stemQueueAddSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to queue ({count})'**
+  String stemQueueAddSelected(int count);
+
+  /// No description provided for @stemQueueCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Current song · priority'**
+  String get stemQueueCurrent;
+
+  /// No description provided for @stemQueueMoveUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Move up'**
+  String get stemQueueMoveUp;
+
+  /// No description provided for @stemQueueMoveDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Move down'**
+  String get stemQueueMoveDown;
+
+  /// No description provided for @stemQueueRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from queue'**
+  String get stemQueueRemove;
+
+  /// No description provided for @stemQueueUnknownTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown song'**
+  String get stemQueueUnknownTrack;
+
+  /// No description provided for @stemQueueLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load songs. Try again.'**
+  String get stemQueueLoadError;
+
+  /// No description provided for @stemExportVocals.
+  ///
+  /// In en, this message translates to:
+  /// **'Save vocals as…'**
+  String get stemExportVocals;
+
+  /// No description provided for @stemExportInstrumental.
+  ///
+  /// In en, this message translates to:
+  /// **'Save instrumental as…'**
+  String get stemExportInstrumental;
+
+  /// No description provided for @stemExportSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio file saved.'**
+  String get stemExportSaved;
+
+  /// No description provided for @stemExportError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the separated audio file.'**
+  String get stemExportError;
+
   /// No description provided for @stemQueued.
   ///
   /// In en, this message translates to:
