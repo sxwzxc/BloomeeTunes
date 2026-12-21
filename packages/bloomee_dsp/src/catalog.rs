@@ -1,10 +1,13 @@
-use crate::Error;
+use crate::{oversampling::Oversampler, Error, Oversampling};
 use std::{
     ffi::{c_char, c_void, CStr, CString},
+    ops::Range,
     ptr::NonNull,
 };
 
 pub const MAX_CATALOG_STAGES: usize = 8;
+// At 4x, one block fits the native host's 256-frame buffer.
+const BLOCK_FRAMES: usize = 64;
 
 extern "C" {
     fn bfx_id(index: usize) -> *const c_char;
@@ -71,27 +74,39 @@ pub fn catalog_parameters(id: &str) -> Result<Vec<(String, f32)>, Error> {
 struct Slot {
     id: CString,
     values: Vec<f32>,
+    shaper: bool,
     effect: Effect,
 }
 
+struct Run {
+    slots: Range<usize>,
+    converter: Box<Oversampler>,
+}
+
 #[derive(Default)]
-pub(super) struct CatalogChain(Vec<Slot>);
+pub(super) struct CatalogChain {
+    slots: Vec<Slot>,
+    oversampling: Oversampling,
+    runs: Vec<Run>,
+}
 
 impl CatalogChain {
-    pub(super) fn parse(text: &str, rate: u32) -> Result<Self, Error> {
+    pub(super) fn configure(&mut self, text: &str, rate: u32) -> Result<(), Error> {
         if text.is_empty() {
-            return Ok(Self::default());
+            self.slots.clear();
+            self.runs.clear();
+            return Ok(());
         }
         if text.len() > 8192 {
             return Err(Error::Settings);
         }
-        let mut chain: Vec<Slot> = Vec::new();
+        let mut slots: Vec<Slot> = Vec::new();
         for stage in text.split(';') {
             let Some((key, fields)) = stage.split_once('=') else {
                 return Err(Error::Settings);
             };
             let id = CString::new(key).map_err(|_| Error::Settings)?;
-            if chain.len() >= MAX_CATALOG_STAGES || chain.iter().any(|slot| slot.id == id) {
+            if slots.len() >= MAX_CATALOG_STAGES || slots.iter().any(|slot| slot.id == id) {
                 return Err(Error::Settings);
             }
             let values = if fields.is_empty() {
@@ -107,30 +122,157 @@ impl CatalogChain {
                     })
                     .collect::<Result<Vec<_>, _>>()?
             };
-            let effect = Effect::new(&id, rate, &values)?;
-            chain.push(Slot { id, values, effect });
+            let shaper = rate_independent_shaper(key, &values);
+            let slot_rate = processing_rate(rate, self.oversampling, shaper);
+            let effect = Effect::new(&id, slot_rate, &values)?;
+            slots.push(Slot {
+                id,
+                values,
+                shaper,
+                effect,
+            });
         }
-        Ok(Self(chain))
+        self.slots = slots;
+        self.build_runs();
+        Ok(())
+    }
+
+    pub(super) fn set_oversampling(&mut self, rate: u32, mode: Oversampling) -> Result<(), Error> {
+        if self.oversampling == mode {
+            return Ok(());
+        }
+        let updated = self
+            .slots
+            .iter()
+            .filter(|slot| slot.shaper)
+            .map(|slot| Effect::new(&slot.id, rate * mode.factor(), &slot.values))
+            .collect::<Result<Vec<_>, _>>()?;
+        for (slot, effect) in self
+            .slots
+            .iter_mut()
+            .filter(|slot| slot.shaper)
+            .zip(updated)
+        {
+            slot.effect = effect;
+        }
+        self.oversampling = mode;
+        self.build_runs();
+        Ok(())
+    }
+
+    fn build_runs(&mut self) {
+        self.runs.clear();
+        if self.oversampling == Oversampling::Off {
+            return;
+        }
+        let mut start = 0;
+        for slots in self.slots.chunk_by(|a, b| a.shaper == b.shaper) {
+            let end = start + slots.len();
+            if slots[0].shaper {
+                let converter = Oversampler::for_mode(self.oversampling).unwrap();
+                self.runs.push(Run {
+                    slots: start..end,
+                    converter,
+                });
+            }
+            start = end;
+        }
     }
 
     pub(super) fn active(&self) -> bool {
-        !self.0.is_empty()
+        !self.slots.is_empty()
     }
 
     pub(super) fn reset(&mut self, rate: u32) {
-        self.0.retain_mut(|slot| {
-            if let Ok(effect) = Effect::new(&slot.id, rate, &slot.values) {
+        let mode = self.oversampling;
+        let previous_count = self.slots.len();
+        self.slots.retain_mut(|slot| {
+            let slot_rate = processing_rate(rate, mode, slot.shaper);
+            if let Ok(effect) = Effect::new(&slot.id, slot_rate, &slot.values) {
                 slot.effect = effect;
                 true
             } else {
                 false
             }
         });
+        if self.slots.len() == previous_count {
+            for run in &mut self.runs {
+                run.converter.reset();
+            }
+        } else {
+            self.build_runs();
+        }
     }
 
     pub(super) fn process(&mut self, pcm: &mut [f32]) {
-        for slot in &mut self.0 {
+        if self.runs.is_empty() {
+            for slot in &mut self.slots {
+                slot.effect.process(pcm);
+            }
+            return;
+        }
+        let mut scratch = [[0.0; 2]; BLOCK_FRAMES * 4];
+        let mut next = 0;
+        for run in &mut self.runs {
+            for slot in &mut self.slots[next..run.slots.start] {
+                slot.effect.process(pcm);
+            }
+            let slots = &mut self.slots[run.slots.clone()];
+            for chunk in pcm.chunks_mut(BLOCK_FRAMES * 2) {
+                run.converter
+                    .process_block(chunk, &mut scratch, |expanded| {
+                        for slot in &mut *slots {
+                            slot.effect.process(expanded);
+                        }
+                    });
+            }
+            next = run.slots.end;
+        }
+        for slot in &mut self.slots[next..] {
             slot.effect.process(pcm);
         }
+    }
+}
+
+fn processing_rate(rate: u32, mode: Oversampling, shaper: bool) -> u32 {
+    if shaper {
+        rate * mode.factor()
+    } else {
+        rate
+    }
+}
+
+fn rate_independent_shaper(id: &str, values: &[f32]) -> bool {
+    // Only verified shapers belong here. Leave rate-dependent state and
+    // upstream oversampling alone, and skip known dry/neutral settings.
+    let on = |index| values.get(index).is_none_or(|&value| value > 0.0);
+    let value = |index| values.get(index).copied().unwrap_or(0.0);
+    let unfiltered = || value(1) == 0.0 && on(2) && on(3);
+    let harmonics = |knobs: usize| {
+        values
+            .get(..knobs)
+            .is_some_and(|gains| gains.iter().any(|&gain| gain != 0.5))
+            && value(knobs) != 0.5
+    };
+    match id {
+        "daisysp.overdrive" | "airwindows.purestsaturation" => on(0) && on(1),
+        "daisysp.wavefolder" | "airwindows.inflamer" => on(2),
+        "airwindows.fracture" => on(0) && on(2) && on(3),
+        "airwindows.density" => values.first().copied().unwrap_or(0.2) != 0.2 && unfiltered(),
+        "airwindows.density3" => value(0) != 0.2 && unfiltered(),
+        "airwindows.drive" => value(0) > 0.0 && unfiltered(),
+        "airwindows.pafnuty" => harmonics(12),
+        "airwindows.pafnuty2" => harmonics(9),
+        "airwindows.singleendedtriode" => {
+            value(3) > 0.0 && (value(0) > 0.0 || value(1) > 0.0 || value(2) > 0.0)
+        }
+        "airwindows.dyno"
+        | "airwindows.mojo"
+        | "airwindows.purestconsole3buss"
+        | "airwindows.purestconsole3channel"
+        | "airwindows.purestconsolebuss"
+        | "airwindows.purestconsolechannel"
+        | "airwindows.spiral" => true,
+        _ => false,
     }
 }

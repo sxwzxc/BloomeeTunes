@@ -2,23 +2,35 @@ use bloomee_dsp::{Oversampling, Settings, StereoDsp, ViperEffect as Fx, ViperSet
 use std::f64::consts::TAU;
 
 fn deck(rate: u32, mode: Oversampling, effects: &[(Fx, &[i32])]) -> StereoDsp {
+    let mut dsp = StereoDsp::new(rate).unwrap();
+    configure(&mut dsp, mode, effects);
+    dsp
+}
+
+fn configure(dsp: &mut StereoDsp, mode: Oversampling, effects: &[(Fx, &[i32])]) {
     let mut viper = ViperSettings::default();
     viper.set_oversampling(mode);
     for (effect, args) in effects {
         viper.set(*effect, args).unwrap();
     }
-    let mut dsp = StereoDsp::new(rate).unwrap();
     dsp.configure(Settings {
         viper,
         ..Settings::default()
     })
     .unwrap();
-    dsp
 }
 
 fn render(rate: u32, mode: Oversampling, effects: &[(Fx, &[i32])], input: &[f32]) -> Vec<f32> {
     let mut pcm = input.to_vec();
     deck(rate, mode, effects).process(&mut pcm).unwrap();
+    pcm
+}
+
+fn render_rack(rate: u32, mode: Oversampling, rack: &str, input: &[f32]) -> Vec<f32> {
+    let mut dsp = deck(rate, mode, &[]);
+    dsp.configure_catalog(rack).unwrap();
+    let mut pcm = input.to_vec();
+    dsp.process(&mut pcm).unwrap();
     pcm
 }
 
@@ -38,6 +50,123 @@ fn magnitude(pcm: &[f32], hz: f64) -> f64 {
             (re + c * f64::from(frame[0]), im + s * f64::from(frame[0]))
         });
     2.0 * re.hypot(im) / count as f64
+}
+
+#[test]
+fn rack_waveshapers_in_both_libraries_reduce_folded_harmonics() {
+    let cases = [
+        ("daisysp.overdrive=0.8/1", 0.55),
+        ("daisysp.wavefolder=.65/.5/.9", 0.55),
+        ("airwindows.density=.7/0/.75/1", 0.55),
+        ("airwindows.density3=.65/0/.75/1", 0.55),
+        ("airwindows.drive=.8/0/.65/1", 0.55),
+        ("airwindows.dyno=.70", 0.55),
+        ("airwindows.fracture=.25/.5/.7/1", 0.55),
+        ("airwindows.inflamer=.36/.5/.75", 0.55),
+        ("airwindows.mojo=.66", 0.55),
+        (
+            "airwindows.pafnuty=.5/.9/.5/.5/.5/.5/.5/.5/.5/.5/.5/.5/.9",
+            0.55,
+        ),
+        ("airwindows.pafnuty2=.5/.9/.5/.5/.5/.5/.5/.5/.5/.9", 0.55),
+        ("airwindows.purestconsolebuss=", 0.75),
+        ("airwindows.purestconsolechannel=", 0.75),
+        ("airwindows.purestconsole3buss=", 0.72),
+        ("airwindows.purestconsole3channel=", 0.75),
+        ("airwindows.purestsaturation=.35/.7", 0.55),
+        ("airwindows.singleendedtriode=.53/.3/.25/1", 0.55),
+        ("airwindows.spiral=", 0.87),
+    ];
+    for (rack, level) in cases {
+        let input = sine(48_000, 15_000.0, 12_288, level);
+        let [base, x2, x4] = [Oversampling::Off, Oversampling::X2, Oversampling::X4].map(|mode| {
+            let pcm = render_rack(48_000, mode, rack, &input);
+            assert_eq!(pcm.len(), input.len());
+            assert!(pcm.iter().all(|x| x.is_finite() && x.abs() <= 1.0));
+            let stable = &pcm[2 * 4096..];
+            let fund = magnitude(stable, 15_000.0);
+            assert!(fund > 0.1, "{rack}: {mode:?} lost the input tone");
+            // 15 kHz has no in-band harmonics except the fundamental and DC.
+            // At 48 kHz its aliased harmonics land on these bins.
+            let power = [3000.0, 6000.0, 9000.0, 12000.0, 18000.0, 21000.0]
+                .iter()
+                .map(|&hz| magnitude(stable, hz).powi(2))
+                .sum::<f64>()
+                + 0.5 * magnitude(stable, 24000.0).powi(2);
+            power.sqrt() / fund
+        });
+        assert!(
+            base > 0.01,
+            "{rack}: source must produce measurable aliasing"
+        );
+        assert!(x2 < base * 0.8, "{rack}: {base:.5} -> {x2:.5} (2x)");
+        assert!(x4 < base * 0.25, "{rack}: {base:.5} -> {x4:.5} (4x)");
+    }
+}
+
+#[test]
+fn rack_does_not_resample_time_effects_internal_oversampling_or_dry_waveshapers() {
+    let input = sine(48_000, 3_100.0, 4_800, 0.3);
+    let rack = "daisysp.ladder=;daisysp.delayline=0/.5/.7;daisysp.decimator=;\
+                daisysp.overdrive=.8/0;daisysp.wavefolder=.65/.5/0";
+    assert_eq!(
+        render_rack(48_000, Oversampling::X4, rack, &input),
+        render_rack(48_000, Oversampling::Off, rack, &input)
+    );
+}
+
+#[test]
+fn adjacent_rack_shapers_share_latency_and_clear_their_history_on_seek() {
+    let overdrive = "daisysp.overdrive=.3/1";
+    let wavefolder = "daisysp.wavefolder=.4/.5/1";
+    let delay = "daisysp.delayline=0/0/1";
+    let together = format!("{overdrive};{wavefolder};{delay}");
+    let separated = format!("{overdrive};{delay};{wavefolder}");
+    let mut input = [0.0; 2 * 512];
+    input[0] = 0.06;
+    let peak = |pcm: &[f32]| {
+        pcm.chunks_exact(2)
+            .enumerate()
+            .max_by(|(_, a), (_, b)| a[0].abs().total_cmp(&b[0].abs()))
+            .unwrap()
+            .0
+    };
+    let native = peak(&render_rack(48_000, Oversampling::Off, &together, &input));
+    assert_eq!(native, 240);
+    for (rack, extra) in [(&together, 48), (&separated, 96)] {
+        // Changing the mode after setting up the rack works too.
+        let mut dsp = StereoDsp::new(48_000).unwrap();
+        dsp.configure_catalog(rack).unwrap();
+        configure(&mut dsp, Oversampling::X4, &[]);
+        let mut pcm = input;
+        for chunk in pcm.chunks_mut(2 * 103) {
+            dsp.process(chunk).unwrap();
+        }
+        assert_eq!(peak(&pcm), native + extra);
+        assert_eq!(
+            pcm.as_slice(),
+            render_rack(48_000, Oversampling::X4, rack, &input)
+        );
+
+        let mut partial = input;
+        dsp.process(&mut partial[..200]).unwrap();
+        dsp.reset();
+        let mut silence = [0.0; 1024];
+        dsp.process(&mut silence).unwrap();
+        assert_eq!(silence, [0.0; 1024]);
+    }
+}
+
+#[test]
+fn rack_oversampling_obeys_the_internal_rate_ceiling() {
+    let rack = "daisysp.wavefolder=.65/.5/1";
+    for (rate, equivalent) in [(96_000, Oversampling::X2), (192_000, Oversampling::Off)] {
+        let input = sine(rate, 22_000.0, 2_048, 0.4);
+        assert_eq!(
+            render_rack(rate, Oversampling::X4, rack, &input),
+            render_rack(rate, equivalent, rack, &input)
+        );
+    }
 }
 
 #[test]

@@ -171,6 +171,8 @@ impl StereoDsp {
         {
             return Err(Error::Settings);
         }
+        let oversampling = settings.viper.oversampling().at_rate(self.rate);
+        self.catalog.set_oversampling(self.rate, oversampling)?;
         if settings.reverb_mix > 0.0 {
             if let Some(reverb) = &mut self.reverb {
                 reverb.configure(
@@ -201,7 +203,7 @@ impl StereoDsp {
             self.rate as f32,
             settings.viper.get(ViperEffect::Limiter),
             settings.viper.get(ViperEffect::FineVolume),
-            settings.viper.oversampling().at_rate(self.rate),
+            oversampling,
         );
         self.target = Gains::from(&settings);
         self.viper.configure(self.rate, settings.viper);
@@ -209,8 +211,7 @@ impl StereoDsp {
     }
 
     pub fn configure_catalog(&mut self, settings: &str) -> Result<(), Error> {
-        self.catalog = CatalogChain::parse(settings, self.rate)?;
-        Ok(())
+        self.catalog.configure(settings, self.rate)
     }
 
     pub fn reset(&mut self) {

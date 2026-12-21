@@ -28,13 +28,25 @@ is disabled. Resetting the built-in effects does not reset the library rack.
 ## Playback
 
 The portable catalog compiles into `bloomee_dsp` behind its C interface. The
-mpv filter opts into an ordered list with its `catalog` option. Processing uses
-the input sample rate and preserves frame count. Each deck has independent
-instance state, and seeks and track changes clear that state. The rack runs
-after the built-in DSP and before its output limiter and fine volume (Steam
-Audio, when enabled, still renders last). The existing ViPER nonlinear
-oversampling setting does not resample Airwindows/DaisySP effects. Upstream
-algorithms that implement their own oversampling retain it.
+mpv filter opts into an ordered list with its `catalog` option. Processing
+preserves the input rate and frame count at the rack output. Each deck has
+independent instance state, and seeks and track changes clear that state. The
+rack runs after the built-in DSP and before its output limiter and fine volume
+(Steam Audio, when enabled, still renders last).
+
+The global **Nonlinear Oversampling** option also covers these rack effects:
+
+- **DaisySP:** Overdrive and Wavefolder, when their wet path is active.
+- **Airwindows:** Dyno, Fracture, Inflamer, Mojo, Pafnuty, Pafnuty2, PurestConsole
+  Buss and Channel (original and version 3), PurestSaturation, SingleEndedTriode
+  and Spiral. Density, Density3 and Drive are eligible only with their high-pass
+  filter off. Neutral settings that need no shaping stay at the input rate.
+
+Adjacent eligible stages share one up/down conversion at 2x or 4x (up to an
+internal 192 kHz). Other plugins run unchanged, including time-based effects,
+intentional sample-rate/bit-depth reduction, and effects with their own
+oversampling. Catalog PCM is already Float32; upstream internal calculations
+keep their original precision.
 
 The `-catalog1` capability marker protects older libmpv builds; saved settings
 are retained but do not change the audio when the runtime lacks the option or
@@ -72,8 +84,9 @@ cargo test --locked --manifest-path packages/bloomee_dsp/Cargo.toml --target-dir
 flutter test test/catalog_effect_settings_test.dart test/playback_audio_view_test.dart
 ```
 
-The PCM test instantiates every factory and processes a stereo sample at
-44.1, 48 and 192 kHz. The UI tests exercise the setup path with enlarged text
+The PCM tests exercise every factory at 44.1, 48 and 192 kHz, and measure
+folded harmonics, latency, bypass and stream resets for oversampled racks.
+The UI tests exercise the setup path with enlarged text
 in portrait, landscape and a wide window. Mobile device audition still needs
 to check CPU load, unusually expensive combinations and the audio obtained
 from device-specific paths.

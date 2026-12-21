@@ -1,3 +1,8 @@
+## [5.0.2] - 2026-12-21
+
+### Changed
+- **Nonlinear oversampling**: The existing 2× or 4× setting now also covers selected DaisySP and Airwindows waveshapers. Adjacent eligible effects share one conversion. Other library effects, and settings that do no shaping, stay at the original rate.
+
 ## [5.0.1] - 2026-12-21
 
 ### Added

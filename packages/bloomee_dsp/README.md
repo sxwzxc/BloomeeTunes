@@ -89,3 +89,7 @@ before fine volume and use a sample-peak gain guard after reconstruction.
 Maximizer's separate peak-detection settings, reservoir and timing remain at
 the base rate. Default/classic limiting, dynamics, reverbs, EQ and spatial
 processing do not add oversampling latency.
+
+The same setting covers an [allowlist of catalog waveshapers](../../docs/audio-effect-catalog.md#playback).
+Adjacent eligible rack effects share a separate conversion. Unlisted effects
+and ineligible parameter modes retain their original processing rate.

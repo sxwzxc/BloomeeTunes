@@ -179,6 +179,39 @@ impl Oversampler {
         self.outer.decimate(pair)
     }
 
+    pub(crate) fn process_block(
+        &mut self,
+        pcm: &mut [f32],
+        scratch: &mut [Frame],
+        shape: impl FnOnce(&mut [f32]),
+    ) {
+        let factor = self.mode().factor() as usize;
+        let expanded = &mut scratch[..pcm.len() / 2 * factor];
+        // Interpolation and decimation have independent histories. Separate
+        // the phases to give the block-based effects contiguous PCM.
+        for (input, points) in pcm.chunks_exact(2).zip(expanded.chunks_exact_mut(factor)) {
+            let [a, b] = self.outer.interpolate([input[0], input[1]]);
+            if let Some(inner) = &mut self.inner {
+                points[..2].copy_from_slice(&inner.interpolate(a));
+                points[2..].copy_from_slice(&inner.interpolate(b));
+            } else {
+                points.copy_from_slice(&[a, b]);
+            }
+        }
+        shape(expanded.as_flattened_mut());
+        for (points, output) in expanded.chunks_exact(factor).zip(pcm.chunks_exact_mut(2)) {
+            let pair = if let Some(inner) = &mut self.inner {
+                [
+                    inner.decimate([points[0], points[1]]),
+                    inner.decimate([points[2], points[3]]),
+                ]
+            } else {
+                [points[0], points[1]]
+            };
+            output.copy_from_slice(&self.outer.decimate(pair));
+        }
+    }
+
     pub(crate) fn reset(&mut self) {
         self.outer = HalfBand::new();
         if let Some(inner) = &mut self.inner {
