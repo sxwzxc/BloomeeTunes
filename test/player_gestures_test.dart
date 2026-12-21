@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:Bloomee/blocs/add_to_playlist/cubit/add_to_playlist_cubit.dart';
@@ -6,6 +7,7 @@ import 'package:Bloomee/blocs/lyrics/lyrics_cubit.dart';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/blocs/mini_player/mini_player_cubit.dart';
 import 'package:Bloomee/blocs/player_overlay/player_overlay_cubit.dart';
+import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
 import 'package:Bloomee/blocs/timer/timer_bloc.dart';
 import 'package:Bloomee/core/constants/route_paths.dart';
 import 'package:Bloomee/core/constants/sentinel_values.dart';
@@ -15,10 +17,13 @@ import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/plugins/utils/media_id.dart';
 import 'package:Bloomee/screens/screen/common_views/add_to_playlist_screen.dart';
 import 'package:Bloomee/screens/screen/common_views/song_info_screen.dart';
+import 'package:Bloomee/screens/screen/home_views/setting_views/audio_effects_setting.dart';
+import 'package:Bloomee/screens/screen/home_views/setting_views/player_setting.dart';
 import 'package:Bloomee/screens/screen/home_views/timer_view.dart';
 import 'package:Bloomee/screens/screen/player_screen.dart';
 import 'package:Bloomee/screens/screen/player_views/fullscreen_lyrics_view.dart';
 import 'package:Bloomee/screens/screen/player_views/stem_queue_view.dart';
+import 'package:Bloomee/screens/widgets/more_bottom_sheet.dart';
 import 'package:Bloomee/screens/widgets/player_overlay_wrapper.dart';
 import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:Bloomee/screens/widgets/up_next_panel.dart';
@@ -123,6 +128,7 @@ void main() {
     final lyrics = _Lyrics(LyricsNoPlugin(player.currentTrackInfo));
     final addToPlaylist = AddToPlaylistCubit();
     final library = _Library();
+    final settings = TestSettingsCubit();
     final router = GoRouter(routes: [
       GoRoute(
         path: '/',
@@ -149,6 +155,7 @@ void main() {
       await player.closeStreams();
       await addToPlaylist.close();
       await library.close();
+      await settings.close();
       router.dispose();
     });
 
@@ -161,6 +168,7 @@ void main() {
         BlocProvider<LyricsCubit>.value(value: lyrics),
         BlocProvider.value(value: addToPlaylist),
         BlocProvider<LibraryItemsCubit>.value(value: library),
+        BlocProvider<SettingsCubit>.value(value: settings),
       ],
       child: MaterialApp.router(
         routerConfig: router,
@@ -399,8 +407,15 @@ void main() {
       expect(button.hitTestable(), findsOneWidget);
     }
 
-    expect(find.text('\u8bcd'), findsOneWidget);
-    await tester.tap(find.byTooltip('Lyrics'));
+    final lyricsButton = find.byTooltip('Lyrics');
+    final glyph =
+        find.descendant(of: lyricsButton, matching: find.text('\u8bcd'));
+    expect(glyph, findsOneWidget);
+    expect(tester.getSize(glyph).longestSide, lessThan(24));
+    final target = tester.getRect(lyricsButton);
+    expect(target.width, closeTo(48, 0.01));
+    expect(target.height, closeTo(48, 0.01));
+    await tester.tapAt(Offset(target.center.dx, target.bottom - 6));
     await tester.pumpAndSettle();
     expect(lyricsPage, findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -476,6 +491,74 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
+
+  for (final size in [
+    const Size(375, 667),
+    const Size(740, 400),
+    const Size(1280, 800),
+  ]) {
+    testWidgets('player settings shortcuts and menu are distinct at $size',
+        (tester) async {
+      final player = await mount(tester, size,
+          locale: const Locale('zh'),
+          textScale: size.width > 800 ? 1.6 : 1.8,
+          reduceMotion: true);
+      final playerContext = tester.element(playerScreen);
+      final l10n = AppLocalizations.of(playerContext)!;
+      final material = MaterialLocalizations.of(playerContext);
+      Future<void> backFrom(Finder page) async {
+        await tester.tap(find.descendant(
+          of: page,
+          matching: find.byTooltip(material.backButtonTooltip),
+        ));
+        await tester.pumpAndSettle();
+      }
+
+      final more = find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byTooltip(material.moreButtonTooltip),
+      );
+      final audioShortcut = find.byTooltip(l10n.audioSettingsTitle);
+      expect(
+          tester.getSize(audioShortcut).shortestSide, greaterThanOrEqualTo(48));
+      await tester.tap(audioShortcut);
+      await tester.pumpAndSettle();
+      expect(find.byType(AudioEffectsSettings), findsOneWidget);
+      expect(find.text(l10n.playerSettingCrossfade), findsOneWidget);
+      expect(find.byType(PlayerSettings), findsNothing);
+      await backFrom(find.byType(AudioEffectsSettings));
+
+      final sheet = find.byType(BottomSheet);
+      Finder action(String label) =>
+          find.descendant(of: sheet, matching: find.text(label));
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      expect(action(l10n.playerPlayNext), findsNothing);
+      expect(action(l10n.playerAddToQueue), findsNothing);
+      expect(action(l10n.playerAddToFavorites), findsNothing);
+      expect(action(l10n.timerTitle), findsOneWidget);
+      expect(action(l10n.menuAddToPlaylist), findsOneWidget);
+      final playerSettings = action(l10n.playerSettingTitle);
+      await tester.ensureVisible(playerSettings);
+      await tester.tap(playerSettings);
+      await tester.pumpAndSettle();
+      expect(find.byType(PlayerSettings), findsOneWidget);
+      expect(find.text(l10n.playerSettingNoOptions), findsOneWidget);
+      expect(sheet, findsNothing);
+      await backFrom(find.byType(PlayerSettings));
+      expect(playerScreen.hitTestable(), findsOneWidget);
+      expect(sheet, findsNothing);
+
+      unawaited(showMoreBottomSheet(playerContext, player.currentTrackInfo));
+      await tester.pumpAndSettle();
+      expect(action(l10n.playerPlayNext), findsOneWidget);
+      expect(action(l10n.playerAddToQueue), findsOneWidget);
+      expect(action(l10n.playerAddToFavorites), findsOneWidget);
+      expect(action(l10n.playerSettingTitle), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
 
   testWidgets('player overflow opens and controls the sleep timer',
       (tester) async {

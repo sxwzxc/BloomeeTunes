@@ -7,8 +7,9 @@ import 'package:Bloomee/core/adapters/track_adapter.dart';
 import 'package:Bloomee/core/constants/route_paths.dart';
 import 'package:Bloomee/core/constants/sentinel_values.dart';
 import 'package:Bloomee/screens/screen/common_views/song_info_screen.dart';
-import 'package:Bloomee/screens/screen/home_views/timer_view.dart';
+import 'package:Bloomee/screens/screen/home_views/setting_views/audio_effects_setting.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/player_setting.dart';
+import 'package:Bloomee/screens/screen/home_views/timer_view.dart';
 import 'package:Bloomee/screens/widgets/player_progress_bar.dart';
 import 'package:Bloomee/screens/widgets/desktop_player_layout.dart';
 import 'package:Bloomee/screens/widgets/artwork_ambient_background.dart';
@@ -182,7 +183,13 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
                 onPressed: () => showMoreBottomSheet(
                   context,
                   musicPlayer.currentMedia,
+                  showPlayNext: false,
+                  showAddToQueue: false,
+                  showAddToFavorites: false,
                   showStemActions: true,
+                  onPlayerSettings: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute(builder: (_) => const PlayerSettings()),
+                  ),
                   onSleepTimer: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(builder: (_) => const TimerView()),
                   ),
@@ -691,15 +698,17 @@ class _PlayerControlsRow extends StatelessWidget {
           ),
           bottom: IconButton(
             tooltip: l10n.lyricsTitle,
-            icon: const ExcludeSemantics(
+            constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+            icon: ExcludeSemantics(
               child: Text(
                 '\u8bcd',
                 textScaler: TextScaler.noScaling,
                 style: TextStyle(
-                  color: Default_Theme.primaryColor1,
-                  fontSize: 24,
-                  fontWeight: FontWeight.w600,
+                  color: Default_Theme.primaryColor1.withValues(alpha: 0.9),
+                  fontSize: 20,
+                  fontWeight: FontWeight.w500,
                   height: 1,
+                  letterSpacing: 0,
                 ),
               ),
             ),
@@ -717,11 +726,15 @@ class _PlayerControlsRow extends StatelessWidget {
             onPressed: musicPlayer.skipToNext,
           ),
           bottom: IconButton(
-            tooltip: l10n.playerSettingTitle,
-            icon: const Icon(MingCute.settings_6_line,
+            tooltip: l10n.audioSettingsTitle,
+            constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+            icon: const Icon(Icons.graphic_eq_rounded,
                 color: Default_Theme.primaryColor1, size: 24),
-            onPressed: () => Navigator.push(context,
-                MaterialPageRoute(builder: (_) => const PlayerSettings())),
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(
+                builder: (_) => AudioEffectsSettings(player: musicPlayer),
+              ),
+            ),
           ),
         ),
         _buildControlColumn(

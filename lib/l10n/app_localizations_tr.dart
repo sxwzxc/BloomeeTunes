@@ -1131,8 +1131,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get settingsPlayer => 'Oynatıcı ayarları';
 
   @override
-  String get settingsPlayerSubtitle =>
-      'Çapraz geçiş, ekolayzır ve müzik titreşimi.';
+  String get settingsPlayerSubtitle => 'Müzik titreşimi ve vokal ayırma.';
 
   @override
   String get settingsPluginDefaults => 'Varsayılan eklentiler';
@@ -1529,6 +1528,10 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get playerSettingTitle => 'Oynatıcı ayarları';
+
+  @override
+  String get playerSettingNoOptions =>
+      'Bu cihazda kullanılabilir oynatıcı ayarı yok.';
 
   @override
   String get playerSettingStreamingHeader => 'Çevrimiçi ses';

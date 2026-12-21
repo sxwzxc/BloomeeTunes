@@ -1,3 +1,10 @@
+## [5.0.3] - 2026-12-21
+
+### Changed
+- **Player controls**: The player button now opens Audio effects, including crossfade. Player settings moved to the song menu and now covers music haptics and vocal separation.
+- **Steam Audio motion**: Moving paths blend between nearby directions over about 100 ms, so the sound changes more smoothly as it travels.
+- **Languages**: The player settings labels are translated.
+
 ## [5.0.2] - 2026-12-21
 
 ### Changed

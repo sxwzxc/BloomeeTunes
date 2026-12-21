@@ -4,7 +4,6 @@ import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
 import 'package:Bloomee/core/di/service_locator.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/setting_shared_widgets.dart';
-import 'package:Bloomee/screens/screen/home_views/setting_views/setting_slider_tile.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/stem_expert_setting.dart';
 import 'package:Bloomee/screens/screen/player_views/music_haptics_view.dart';
 import 'package:Bloomee/screens/screen/player_views/stem_benchmark_view.dart';
@@ -21,6 +20,7 @@ class PlayerSettings extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final stemService = ServiceLocator.stemService;
     return Scaffold(
       backgroundColor: Default_Theme.themeColor,
       appBar: AppBar(
@@ -32,6 +32,7 @@ class PlayerSettings extends StatelessWidget {
           padding: const EdgeInsets.only(left: 12.0),
           child: Center(
             child: IconButton(
+              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
               icon: const Icon(
                 Icons.arrow_back_rounded,
                 color: Default_Theme.primaryColor1,
@@ -51,73 +52,46 @@ class PlayerSettings extends StatelessWidget {
           ).merge(Default_Theme.secondoryTextStyleMedium),
         ),
       ),
-      body: BlocBuilder<SettingsCubit, SettingsState>(
-        buildWhen: (prev, curr) =>
-            prev.crossfadeDuration != curr.crossfadeDuration ||
-            prev.musicHapticsEnabled != curr.musicHapticsEnabled ||
-            prev.musicHapticsConfig != curr.musicHapticsConfig,
-        builder: (context, state) {
+      body: FutureBuilder<bool>(
+        future: MusicHaptics.isMobile ? MusicHaptics.available : null,
+        builder: (context, snapshot) {
+          final showHaptics = snapshot.data == true;
           return ListView(
             physics: const BouncingScrollPhysics(),
             padding: settingsPagePadding(context),
             children: [
-              // ─── Playback ──────────────────────────────────────────────
-              SettingSectionHeader(label: l10n.playerSettingPlaybackHeader),
-              SettingCard(
-                children: [
-                  _CrossfadeSlider(
-                    value: state.crossfadeDuration,
-                    onChanged: (v) {
-                      context.read<SettingsCubit>().setCrossfadeDuration(v);
-                      context
-                          .read<BloomeePlayerCubit>()
-                          .bloomeePlayer
-                          .setCrossfadeDuration(Duration(seconds: v));
-                    },
-                  ),
-                  if (MusicHaptics.isMobile)
-                    FutureBuilder<bool>(
-                      future: MusicHaptics.available,
-                      builder: (context, snapshot) {
-                        if (snapshot.data != true) {
-                          return const SizedBox.shrink();
-                        }
-                        final haptics = state.musicHapticsConfig;
-                        final feelLabel =
-                            haptics.feelMode == MusicHapticsFeelMode.melody
-                                ? l10n.hapticsFeelMelody
-                                : l10n.hapticsFeelBeat;
-                        return Column(
-                          children: [
-                            const SettingDivider(),
-                            SettingNavTile(
-                              icon: MingCute.cellphone_vibration_line,
-                              title: l10n.playerSettingMusicHaptics,
-                              subtitle: haptics.enabled
-                                  ? l10n.playerSettingMusicHapticsActiveSummary(
-                                      feelLabel,
-                                      haptics.strengthPercent,
-                                    )
-                                  : l10n.playerSettingMusicHapticsSubtitle,
-                              badge: haptics.enabled
-                                  ? l10n.playerSettingMusicHapticsActive
-                                  : null,
-                              onTap: () => Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => const MusicHapticsView(),
-                                ),
-                              ),
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                ],
-              ),
-
-              if (ServiceLocator.stemService case final service?) ...[
-                const SizedBox(height: 20),
+              if (showHaptics) ...[
+                SettingSectionHeader(label: l10n.playerSettingPlaybackHeader),
+                BlocSelector<SettingsCubit, SettingsState, MusicHapticsConfig>(
+                  selector: (state) => state.musicHapticsConfig,
+                  builder: (context, haptics) {
+                    final feelLabel =
+                        haptics.feelMode == MusicHapticsFeelMode.melody
+                            ? l10n.hapticsFeelMelody
+                            : l10n.hapticsFeelBeat;
+                    return SettingCard(children: [
+                      SettingNavTile(
+                        icon: MingCute.cellphone_vibration_line,
+                        title: l10n.playerSettingMusicHaptics,
+                        subtitle: haptics.enabled
+                            ? l10n.playerSettingMusicHapticsActiveSummary(
+                                feelLabel, haptics.strengthPercent)
+                            : l10n.playerSettingMusicHapticsSubtitle,
+                        badge: haptics.enabled
+                            ? l10n.playerSettingMusicHapticsActive
+                            : null,
+                        onTap: () => Navigator.of(context).push<void>(
+                          MaterialPageRoute(
+                            builder: (_) => const MusicHapticsView(),
+                          ),
+                        ),
+                      ),
+                    ]);
+                  },
+                ),
+              ],
+              if (stemService case final service?) ...[
+                if (showHaptics) const SizedBox(height: 20),
                 SettingSectionHeader(label: l10n.stemSeparate),
                 SettingCard(children: [
                   SettingNavTile(
@@ -171,40 +145,16 @@ class PlayerSettings extends StatelessWidget {
                   ),
                 ]),
               ],
+              if (!showHaptics && stemService == null)
+                if (snapshot.connectionState == ConnectionState.waiting)
+                  const LinearProgressIndicator()
+                else
+                  SettingInfoText(text: l10n.playerSettingNoOptions),
               const SizedBox(height: 40),
             ],
           );
         },
       ),
-    );
-  }
-}
-
-// ─── Crossfade Slider ────────────────────────────────────────────────────────
-
-class _CrossfadeSlider extends StatelessWidget {
-  const _CrossfadeSlider({required this.value, required this.onChanged});
-
-  final int value;
-  final ValueChanged<int> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    return SettingSliderTile(
-      icon: Icons.graphic_eq_rounded,
-      title: l10n.playerSettingCrossfade,
-      value: value.toDouble(),
-      min: 0,
-      max: 12,
-      divisions: 6,
-      ticks: const [0, 2, 4, 6, 8, 10, 12],
-      subtitle: (value) => value == 0
-          ? l10n.playerSettingCrossfadeInstant
-          : l10n.playerSettingCrossfadeBlend(value.round()),
-      format: (value) =>
-          value == 0 ? l10n.playerSettingCrossfadeOff : '${value.round()}s',
-      onChanged: (value) => onChanged(value.round()),
     );
   }
 }

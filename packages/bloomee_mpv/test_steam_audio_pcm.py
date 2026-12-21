@@ -1,6 +1,7 @@
 """Render fixtures through the staged libmpv and Valve's actual HRTF library."""
 
 import array
+import math
 import os
 from pathlib import Path
 import random
@@ -23,14 +24,46 @@ def fixture(path, rate, level=12000):
     return len(pcm)
 
 
-def steam(points):
-    return f'bloomee-steam-audio=period=4:points=%{len(points)}%{points}'
+def steam(points, period=4):
+    return f'bloomee-steam-audio=period={period}:points=%{len(points)}%{points}'
 
 
 def powers(samples, rate, second):
     return tuple(sum(x * x for x in samples[2 * int(rate * (second - 0.12)) + ear:
                                             2 * int(rate * (second + 0.12)):2])
                  for ear in (0, 1))
+
+
+def verify_clockwise_motion(mpv, work, rate, period):
+    block = 256
+    rng = random.Random(918273)
+    motif = [rng.randint(-1100, 1100) for _ in range(block)]
+    repeat = array.array('h', (x for x in motif for _ in range(2)))
+    pcm = repeat * ((rate * period * 2 + block - 1) // block)
+    source = work / 'repeated.wav'
+    with wave.open(str(source), 'wb') as output:
+        output.setparams((2, 2, rate, 0, 'NONE', 'not compressed'))
+        output.writeframes(pcm.tobytes())
+    tempo = mpv.render(source, work / 'repeated-tempo.raw', af='scaletempo2')
+    orbit = steam('0/0;90/0;180/0;-90/0', period)
+    samples = mpv.render(source, work / 'clockwise.raw', af=f'scaletempo2,{orbit}')
+    assert len(samples) == len(tempo)
+
+    # The input is identical from block to block, so changes reflect the HRTF.
+    stride = 2 * block
+    start = rate // (4 * block) * stride
+    worst, at = 0.0, 0
+    for offset in range(start, len(samples) - stride + 1, stride):
+        previous = samples[offset - stride:offset]
+        current = samples[offset:offset + stride]
+        delta = math.sqrt(sum((a - b)**2 for a, b in zip(current, previous)) /
+                          sum(x*x for x in previous))
+        if delta > worst:
+            worst, at = delta, offset // 2
+    seconds = (at + block / 2) / rate
+    case = f'clockwise motion at {rate} Hz, {period}s per lap'
+    assert worst < 0.25, f'{case}: HRTF changed by {worst:.3f} at {seconds:.3f}s'
+    print(f'Steam Audio: {case}, maximum block change over two laps {worst:.3f}.')
 
 
 def verify(runtime):
@@ -60,6 +93,8 @@ def verify(runtime):
         assert dry != orbit and elevated != orbit
         assert max(abs(x) for x in orbit) < 1.0
         print('Steam Audio: fixed directions, orbit, elevation and exact frame count passed.')
+        verify_clockwise_motion(mpv, work, 48000, 8)
+        verify_clockwise_motion(mpv, work, 44100, 3)
 
         def move_source(handle):
             assert mpv.invoke(handle, 'af-command', 'bloomee-steam-preview',

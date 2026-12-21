@@ -2265,7 +2265,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsPlayerSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Crossfade, equalizer, and music haptics.'**
+  /// **'Music haptics and vocal separation.'**
   String get settingsPlayerSubtitle;
 
   /// No description provided for @settingsPluginDefaults.
@@ -2987,6 +2987,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Player Settings'**
   String get playerSettingTitle;
+
+  /// No description provided for @playerSettingNoOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'No player settings are available on this device.'**
+  String get playerSettingNoOptions;
 
   /// No description provided for @playerSettingStreamingHeader.
   ///

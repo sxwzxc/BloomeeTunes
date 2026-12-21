@@ -1144,7 +1144,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get settingsPlayerSubtitle =>
-      'Fondu enchaîné, égaliseur et haptique musicale.';
+      'Haptique musicale et séparation des voix.';
 
   @override
   String get settingsPluginDefaults => 'Extensions par défaut';
@@ -1544,6 +1544,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get playerSettingTitle => 'Paramètres de lecture';
+
+  @override
+  String get playerSettingNoOptions =>
+      'Aucun paramètre de lecture n\'est disponible sur cet appareil.';
 
   @override
   String get playerSettingStreamingHeader => 'Audio en ligne';

@@ -1137,8 +1137,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get settingsPlayer => 'Player-Einstellungen';
 
   @override
-  String get settingsPlayerSubtitle =>
-      'Überblenden, Equalizer und Musikhaptik.';
+  String get settingsPlayerSubtitle => 'Musikhaptik und Gesangstrennung.';
 
   @override
   String get settingsPluginDefaults => 'Plugin-Standards';
@@ -1536,6 +1535,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get playerSettingTitle => 'Player-Einstellungen';
+
+  @override
+  String get playerSettingNoOptions =>
+      'Auf diesem Gerät sind keine Player-Einstellungen verfügbar.';
 
   @override
   String get playerSettingStreamingHeader => 'Streaming';

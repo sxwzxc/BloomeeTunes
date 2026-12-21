@@ -1119,7 +1119,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingsPlayer => '플레이어 설정';
 
   @override
-  String get settingsPlayerSubtitle => '크로스페이드, 이퀄라이저 및 음악 햅틱.';
+  String get settingsPlayerSubtitle => '음악 햅틱 및 보컬 분리.';
 
   @override
   String get settingsPluginDefaults => '기본 플러그인';
@@ -1496,6 +1496,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get playerSettingTitle => '플레이어 설정';
+
+  @override
+  String get playerSettingNoOptions => '이 기기에서 사용할 수 있는 플레이어 설정이 없습니다.';
 
   @override
   String get playerSettingStreamingHeader => '스트리밍';

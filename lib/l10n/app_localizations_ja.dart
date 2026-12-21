@@ -1120,7 +1120,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsPlayer => 'プレイヤー設定';
 
   @override
-  String get settingsPlayerSubtitle => 'クロスフェード、イコライザー、音楽の触覚フィードバック。';
+  String get settingsPlayerSubtitle => '音楽の触覚フィードバックとボーカル分離。';
 
   @override
   String get settingsPluginDefaults => 'プラグインのデフォルト';
@@ -1497,6 +1497,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get playerSettingTitle => 'プレイヤー設定';
+
+  @override
+  String get playerSettingNoOptions => 'このデバイスで利用できるプレイヤー設定はありません。';
 
   @override
   String get playerSettingStreamingHeader => 'ストリーミング';

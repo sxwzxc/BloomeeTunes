@@ -1134,8 +1134,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsPlayer => 'Player Settings';
 
   @override
-  String get settingsPlayerSubtitle =>
-      'Crossfade, equalizer, and music haptics.';
+  String get settingsPlayerSubtitle => 'Music haptics and vocal separation.';
 
   @override
   String get settingsPluginDefaults => 'Plugin Defaults';
@@ -1531,6 +1530,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get playerSettingTitle => 'Player Settings';
+
+  @override
+  String get playerSettingNoOptions =>
+      'No player settings are available on this device.';
 
   @override
   String get playerSettingStreamingHeader => 'Streaming';

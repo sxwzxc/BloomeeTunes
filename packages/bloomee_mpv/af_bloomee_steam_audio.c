@@ -16,6 +16,7 @@
 
 #define BLOCK_SIZE 256
 #define MAX_POINTS 12
+#define DIRECTION_BLEND_HZ 10
 #define DEG_TO_RAD 0.01745329251994329577f
 #define OUTPUT_CEILING 0.98f
 
@@ -30,21 +31,29 @@ struct steam_options {
     bool preview;
 };
 
+struct stereo_buffer {
+    float left[BLOCK_SIZE];
+    float right[BLOCK_SIZE];
+};
+
 struct priv {
     struct mp_pin *input;
     struct steam_options *options;
     IPLContext context;
     IPLHRTF hrtf;
     IPLBinauralEffect effect;
+    IPLBinauralEffect next_effect;
     struct position points[MAX_POINTS];
     int count;
     int rate;
     int phase;
+    int blend_length;
+    int blend_offset;
     float output_gain;
     float release_step;
     float mono[BLOCK_SIZE];
-    float left[BLOCK_SIZE];
-    float right[BLOCK_SIZE];
+    struct stereo_buffer wet;
+    struct stereo_buffer next_wet;
 };
 
 static const char *parse_point(const char *text, struct position *point)
@@ -93,13 +102,12 @@ static bool command(struct mp_filter *filter, struct mp_filter_command *cmd)
     return true;
 }
 
-static IPLVector3 direction(const struct priv *p, int frames)
+static IPLVector3 direction(const struct priv *p, int phase)
 {
     struct position from = p->points[0];
     if (p->count > 1) {
         int cycle = p->rate * p->options->period;
-        double segment = ((p->phase + frames / 2) % cycle) *
-                         (double)p->count / cycle;
+        double segment = (phase % cycle) * (double)p->count / cycle;
         int index = (int)segment;
         float t = segment - index;
         from = p->points[index];
@@ -121,6 +129,8 @@ static IPLVector3 direction(const struct priv *p, int frames)
 
 static void release_effect(struct priv *p)
 {
+    if (p->next_effect)
+        iplBinauralEffectRelease(&p->next_effect);
     if (p->effect)
         iplBinauralEffectRelease(&p->effect);
     if (p->hrtf)
@@ -131,9 +141,12 @@ static void reset(struct mp_filter *filter)
 {
     struct priv *p = filter->priv;
     p->phase = 0;
+    p->blend_offset = 0;
     p->output_gain = 1;
     if (p->effect)
         iplBinauralEffectReset(p->effect);
+    if (p->next_effect)
+        iplBinauralEffectReset(p->next_effect);
 }
 
 static void destroy(struct mp_filter *filter)
@@ -153,6 +166,10 @@ static void update_rate(struct mp_filter *filter, int rate)
     release_effect(p);
     p->rate = rate;
     p->phase = 0;
+    p->blend_offset = 0;
+    // Round the roughly 100 ms transition to whole SDK blocks.
+    p->blend_length = BLOCK_SIZE * ((rate + DIRECTION_BLEND_HZ * BLOCK_SIZE / 2) /
+                                    (DIRECTION_BLEND_HZ * BLOCK_SIZE));
     p->output_gain = 1;
     p->release_step = 1.0f - expf(-1.0f / (0.06f * rate));
     IPLAudioSettings audio = {.samplingRate = rate, .frameSize = BLOCK_SIZE};
@@ -160,11 +177,34 @@ static void update_rate(struct mp_filter *filter, int rate)
     if (iplHRTFCreate(p->context, &audio, &hrtf, &p->hrtf) == IPL_STATUS_SUCCESS) {
         IPLBinauralEffectSettings binaural = {.hrtf = p->hrtf};
         if (iplBinauralEffectCreate(p->context, &audio, &binaural,
-                                   &p->effect) == IPL_STATUS_SUCCESS)
+                                   &p->effect) == IPL_STATUS_SUCCESS) {
+            if (p->count > 1 &&
+                iplBinauralEffectCreate(p->context, &audio, &binaural,
+                                       &p->next_effect) != IPL_STATUS_SUCCESS) {
+                if (p->next_effect)
+                    iplBinauralEffectRelease(&p->next_effect);
+                MP_WARN(filter, "Could not initialise Steam Audio motion smoothing.\n");
+            }
             return;
+        }
     }
     MP_WARN(filter, "Could not initialise Steam Audio at %d Hz; bypassing.\n", rate);
     release_effect(p);
+}
+
+static void render(struct priv *p, IPLBinauralEffect effect,
+                   IPLVector3 position, IPLHRTFInterpolation interpolation,
+                   IPLAudioBuffer *in, struct stereo_buffer *wet)
+{
+    float *channels[] = {wet->left, wet->right};
+    IPLAudioBuffer out = {.numChannels = 2, .numSamples = BLOCK_SIZE, .data = channels};
+    IPLBinauralEffectParams settings = {
+        .direction = position,
+        .interpolation = interpolation,
+        .spatialBlend = 1,
+        .hrtf = p->hrtf,
+    };
+    iplBinauralEffectApply(effect, &settings, in, &out);
 }
 
 static void spatialize(struct priv *p, float *pcm, int frames)
@@ -176,26 +216,39 @@ static void spatialize(struct priv *p, float *pcm, int frames)
     // Pad the last SDK block without adding samples to the playback timeline.
     memset(p->mono + frames, 0, (BLOCK_SIZE - frames) * sizeof(float));
     float *in_channels[] = {p->mono};
-    float *out_channels[] = {p->left, p->right};
     IPLAudioBuffer in = {.numChannels = 1, .numSamples = BLOCK_SIZE, .data = in_channels};
-    IPLAudioBuffer out = {.numChannels = 2, .numSamples = BLOCK_SIZE, .data = out_channels};
-    // Steam Audio 4.8.1's NEON phase wrapping is broken for bilinear HRTFs (#590).
+    int cycle = p->rate * p->options->period;
+    bool moving = p->next_effect != NULL;
+    if (moving) {
+        // Hold the HRTFs at two nearby points on the route. Mixing by sample
+        // avoids audible changes when the SDK crosses an HRTF measurement.
+        int start = p->phase + cycle - p->blend_offset;
+        render(p, p->effect, direction(p, start), IPL_HRTFINTERPOLATION_NEAREST,
+               &in, &p->wet);
+        render(p, p->next_effect, direction(p, start + p->blend_length),
+               IPL_HRTFINTERPOLATION_NEAREST, &in, &p->next_wet);
+    } else {
+        // Steam Audio 4.8.1's NEON path cannot safely wrap bilinear HRTF phases.
 #if defined(__arm__) || defined(__aarch64__)
-    const IPLHRTFInterpolation interpolation = IPL_HRTFINTERPOLATION_NEAREST;
+        const IPLHRTFInterpolation interpolation = IPL_HRTFINTERPOLATION_NEAREST;
 #else
-    const IPLHRTFInterpolation interpolation = IPL_HRTFINTERPOLATION_BILINEAR;
+        const IPLHRTFInterpolation interpolation = IPL_HRTFINTERPOLATION_BILINEAR;
 #endif
-    IPLBinauralEffectParams settings = {
-        .direction = direction(p, frames),
-        .interpolation = interpolation,
-        .spatialBlend = 1,
-        .hrtf = p->hrtf,
-    };
-    iplBinauralEffectApply(p->effect, &settings, &in, &out);
+        render(p, p->effect, direction(p, p->phase + frames / 2), interpolation,
+               &in, &p->wet);
+    }
+    float blend_step = moving ? 1.0f / p->blend_length : 0.0f;
     // Keep both ears at the same gain when a directional filter boosts peaks.
     for (int i = 0; i < frames; i++) {
-        float left = isfinite(p->left[i]) ? p->left[i] : 0;
-        float right = isfinite(p->right[i]) ? p->right[i] : 0;
+        float left = p->wet.left[i];
+        float right = p->wet.right[i];
+        if (moving) {
+            float t = fminf((p->blend_offset + i) * blend_step, 1.0f);
+            left += t * (p->next_wet.left[i] - left);
+            right += t * (p->next_wet.right[i] - right);
+        }
+        left = isfinite(left) ? left : 0;
+        right = isfinite(right) ? right : 0;
         float peak = fmaxf(fabsf(left), fabsf(right));
         p->output_gain += (1 - p->output_gain) * p->release_step;
         if (peak * p->output_gain > OUTPUT_CEILING)
@@ -203,7 +256,14 @@ static void spatialize(struct priv *p, float *pcm, int frames)
         pcm[2 * i] = left * p->output_gain;
         pcm[2 * i + 1] = right * p->output_gain;
     }
-    p->phase = (p->phase + frames) % (p->rate * p->options->period);
+    p->phase = (p->phase + frames) % cycle;
+    if (moving && (p->blend_offset += frames) >= p->blend_length) {
+        p->blend_offset = 0;
+        // Carry the destination's convolution history into the next blend.
+        IPLBinauralEffect previous = p->effect;
+        p->effect = p->next_effect;
+        p->next_effect = previous;
+    }
 }
 
 static void process(struct mp_filter *filter)

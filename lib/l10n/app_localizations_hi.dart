@@ -1134,8 +1134,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get settingsPlayer => 'प्लेयर सेटिंग्स';
 
   @override
-  String get settingsPlayerSubtitle =>
-      'क्रॉसफ़ेड, इक्वलाइज़र और संगीत हैप्टिक्स।';
+  String get settingsPlayerSubtitle => 'संगीत हैप्टिक्स और स्वर पृथक्करण।';
 
   @override
   String get settingsPluginDefaults => 'प्लगइन डिफ़ॉल्ट्स';
@@ -1533,6 +1532,10 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get playerSettingTitle => 'प्लेयर सेटिंग्स';
+
+  @override
+  String get playerSettingNoOptions =>
+      'इस डिवाइस पर प्लेयर की कोई सेटिंग उपलब्ध नहीं है।';
 
   @override
   String get playerSettingStreamingHeader => 'स्ट्रीमिंग';

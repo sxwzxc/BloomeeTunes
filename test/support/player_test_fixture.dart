@@ -1,15 +1,35 @@
+import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
 import 'package:Bloomee/core/adapters/track_adapter.dart';
 import 'package:Bloomee/core/models/exported.dart' hide MediaItem;
+import 'package:Bloomee/core/models/playback_audio_settings.dart';
 import 'package:Bloomee/services/bloomee_player.dart';
 import 'package:Bloomee/services/player/music_haptics.dart';
 import 'package:Bloomee/services/player/player_engine.dart';
 import 'package:Bloomee/services/stems/stem_models.dart';
 import 'package:Bloomee/services/stems/stem_service.dart';
 import 'package:audio_service/audio_service.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:rxdart/rxdart.dart';
+
+class TestSettingsCubit extends Cubit<SettingsState> implements SettingsCubit {
+  TestSettingsCubit() : super(SettingsInitial());
+
+  @override
+  void setCrossfadeDuration(int seconds) =>
+      emit(state.copyWith(crossfadeDuration: seconds));
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 // Exercise the production screen and controls without native audio or a DB.
 class TestPlayerEngine implements PlayerEngine {
+  @override
+  PlaybackAudioSettings get playbackAudioSettings =>
+      PlaybackAudioSettings.defaults;
+  @override
+  Stream<PlaybackAudioSettings> get playbackAudioSettingsStream =>
+      Stream.value(playbackAudioSettings);
   @override
   SteamAudioAvailability get steamAudioAvailability =>
       SteamAudioAvailability.unsupportedRuntime;

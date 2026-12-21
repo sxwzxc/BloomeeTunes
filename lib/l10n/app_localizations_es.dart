@@ -1142,8 +1142,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get settingsPlayer => 'Ajustes del reproductor';
 
   @override
-  String get settingsPlayerSubtitle =>
-      'Fundido, ecualizador y háptica musical.';
+  String get settingsPlayerSubtitle => 'Háptica musical y separación vocal.';
 
   @override
   String get settingsPluginDefaults => 'Complementos predeterminados';
@@ -1541,6 +1540,10 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get playerSettingTitle => 'Ajustes del reproductor';
+
+  @override
+  String get playerSettingNoOptions =>
+      'No hay ajustes del reproductor disponibles en este dispositivo.';
 
   @override
   String get playerSettingStreamingHeader => 'Audio en línea';

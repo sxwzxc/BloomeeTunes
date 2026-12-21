@@ -1140,8 +1140,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get settingsPlayer => 'Configurações de reprodução';
 
   @override
-  String get settingsPlayerSubtitle =>
-      'Transição suave, equalizador e háptica musical.';
+  String get settingsPlayerSubtitle => 'Háptica musical e separação de vocais.';
 
   @override
   String get settingsPluginDefaults => 'Plugins padrão';
@@ -1541,6 +1540,10 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get playerSettingTitle => 'Configurações de reprodução';
+
+  @override
+  String get playerSettingNoOptions =>
+      'Não há configurações de reprodução disponíveis neste dispositivo.';
 
   @override
   String get playerSettingStreamingHeader => 'Áudio online';

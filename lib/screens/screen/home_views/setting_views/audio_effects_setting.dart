@@ -1,3 +1,4 @@
+import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
 import 'package:Bloomee/core/models/catalog_effect_settings.dart';
 import 'package:Bloomee/core/models/effect_catalog.dart';
 import 'package:Bloomee/core/models/playback_audio_settings.dart';
@@ -7,6 +8,7 @@ import 'package:Bloomee/screens/screen/player_views/equalizer_view.dart';
 import 'package:Bloomee/screens/screen/player_views/playback_audio_view.dart';
 import 'package:Bloomee/services/bloomee_player.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 
 import 'audio_effects_export_view.dart';
@@ -132,6 +134,9 @@ class _AudioEffectsSettingsState extends State<AudioEffectsSettings> {
                 ]);
             final showEq =
                 library == null && _matchesEntry(query, [equalizer, 'EQ']);
+            final showCrossfade = library == null &&
+                _matchesEntry(
+                    query, [l10n.playerSettingCrossfade, 'Crossfade']);
             final padding = settingsPagePadding(context);
             return CustomScrollView(
               controller: _scroll,
@@ -165,6 +170,14 @@ class _AudioEffectsSettingsState extends State<AudioEffectsSettings> {
                       ],
                       _searchField(l10n),
                       const SizedBox(height: 16),
+                      if (showCrossfade) ...[
+                        SettingSectionHeader(
+                            label: l10n.playerSettingPlaybackHeader),
+                        SettingCard(children: [
+                          _CrossfadeSlider(player: widget.player),
+                        ]),
+                        const SizedBox(height: 16),
+                      ],
                       if (library != null && names.isNotEmpty) ...[
                         SettingCard(children: [
                           SettingDropdownTile<String>(
@@ -241,7 +254,8 @@ class _AudioEffectsSettingsState extends State<AudioEffectsSettings> {
                       else if (browsing &&
                           matches.isEmpty &&
                           !showBuiltIn &&
-                          !showEq)
+                          !showEq &&
+                          !showCrossfade)
                         SettingInfoText(text: l10n.audioEffectNoResults),
                     ],
                   )),
@@ -343,6 +357,38 @@ class _AudioEffectsSettingsState extends State<AudioEffectsSettings> {
           ),
         ],
       ],
+    );
+  }
+}
+
+class _CrossfadeSlider extends StatelessWidget {
+  final BloomeeMusicPlayer player;
+  const _CrossfadeSlider({required this.player});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return BlocSelector<SettingsCubit, SettingsState, int>(
+      selector: (state) => state.crossfadeDuration,
+      builder: (context, seconds) => SettingSliderTile(
+        icon: Icons.graphic_eq_rounded,
+        title: l10n.playerSettingCrossfade,
+        value: seconds.toDouble(),
+        min: 0,
+        max: 12,
+        divisions: 6,
+        ticks: const [0, 2, 4, 6, 8, 10, 12],
+        subtitle: (value) => value == 0
+            ? l10n.playerSettingCrossfadeInstant
+            : l10n.playerSettingCrossfadeBlend(value.round()),
+        format: (value) =>
+            value == 0 ? l10n.playerSettingCrossfadeOff : '${value.round()}s',
+        onChanged: (value) {
+          final duration = value.round();
+          context.read<SettingsCubit>().setCrossfadeDuration(duration);
+          player.setCrossfadeDuration(Duration(seconds: duration));
+        },
+      ),
     );
   }
 }

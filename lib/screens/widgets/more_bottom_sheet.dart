@@ -18,7 +18,13 @@ import 'package:Bloomee/screens/widgets/stem_cache_actions.dart';
 import 'package:Bloomee/services/stems/stem_exporter.dart';
 import 'package:Bloomee/services/stems/stem_models.dart';
 
-enum _StemAction { queue, saveVocals, saveInstrumental, delete }
+enum _TrackMenuAction {
+  playerSettings,
+  queue,
+  saveVocals,
+  saveInstrumental,
+  delete
+}
 
 Future<void> showMoreBottomSheet(
   BuildContext context,
@@ -27,9 +33,11 @@ Future<void> showMoreBottomSheet(
   bool showSinglePlay = false,
   bool showAddToQueue = true,
   bool showPlayNext = true,
+  bool showAddToFavorites = true,
   VoidCallback? onDelete,
   String? deleteLabel,
   VoidCallback? onSleepTimer,
+  VoidCallback? onPlayerSettings,
   bool showStemActions = false,
 }) async {
   final playerCubit = context.read<BloomeePlayerCubit>();
@@ -44,7 +52,7 @@ Future<void> showMoreBottomSheet(
           .switchMap((_) => Stream.fromFuture(service.availability(song)))
       : null;
 
-  final action = await showModalBottomSheet<_StemAction>(
+  final action = await showModalBottomSheet<_TrackMenuAction>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
@@ -69,9 +77,11 @@ Future<void> showMoreBottomSheet(
           showSinglePlay: showSinglePlay,
           showAddToQueue: showAddToQueue,
           showPlayNext: showPlayNext,
+          showAddToFavorites: showAddToFavorites,
           onDelete: onDelete,
           deleteLabel: deleteLabel,
           onSleepTimer: onSleepTimer,
+          showPlayerSettings: onPlayerSettings != null,
           showStemQueue: service != null,
           stemAvailability: availability,
         ),
@@ -79,18 +89,23 @@ Future<void> showMoreBottomSheet(
     },
   );
 
-  if (!context.mounted || action == null || service == null) return;
-  if (action == _StemAction.queue) {
+  if (!context.mounted || action == null) return;
+  if (action == _TrackMenuAction.playerSettings) {
+    onPlayerSettings?.call();
+    return;
+  }
+  if (service == null) return;
+  if (action == _TrackMenuAction.queue) {
     await openStemQueue(context, player);
     return;
   }
-  if (action == _StemAction.delete) {
+  if (action == _TrackMenuAction.delete) {
     await confirmStemCacheClear(context, player, trackId: song.id);
     return;
   }
 
   final l10n = AppLocalizations.of(context)!;
-  final vocals = action == _StemAction.saveVocals;
+  final vocals = action == _TrackMenuAction.saveVocals;
   await reportStemExport(
       context,
       const StemExporter().saveAs(
@@ -107,9 +122,11 @@ class _TrackOptionsBottomSheet extends StatelessWidget {
   final bool showSinglePlay;
   final bool showAddToQueue;
   final bool showPlayNext;
+  final bool showAddToFavorites;
   final VoidCallback? onDelete;
   final String? deleteLabel;
   final VoidCallback? onSleepTimer;
+  final bool showPlayerSettings;
   final bool showStemQueue;
   final Stream<StemAvailability>? stemAvailability;
 
@@ -119,9 +136,11 @@ class _TrackOptionsBottomSheet extends StatelessWidget {
     required this.showSinglePlay,
     required this.showAddToQueue,
     required this.showPlayNext,
+    required this.showAddToFavorites,
     this.onDelete,
     this.deleteLabel,
     this.onSleepTimer,
+    required this.showPlayerSettings,
     required this.showStemQueue,
     this.stemAvailability,
   });
@@ -228,6 +247,13 @@ class _TrackOptionsBottomSheet extends StatelessWidget {
                         ),
                         const SizedBox(height: 8),
                       ],
+                      if (showPlayerSettings)
+                        _CompactTile(
+                          icon: MingCute.settings_6_line,
+                          title: l10n.playerSettingTitle,
+                          onTap: (ctx) => Navigator.pop(
+                              ctx, _TrackMenuAction.playerSettings),
+                        ),
                       if (onSleepTimer case final openTimer?)
                         _CompactTile(
                           icon: MingCute.alarm_1_line,
@@ -241,20 +267,22 @@ class _TrackOptionsBottomSheet extends StatelessWidget {
                         _CompactTile(
                           icon: Icons.playlist_play_rounded,
                           title: l10n.stemQueueTitle,
-                          onTap: (ctx) => Navigator.pop(ctx, _StemAction.queue),
+                          onTap: (ctx) =>
+                              Navigator.pop(ctx, _TrackMenuAction.queue),
                         ),
-                      _CompactTile(
-                        icon: MingCute.heart_line,
-                        title: l10n.playerAddToFavorites,
-                        onTap: (ctx) {
-                          ctx
-                              .read<LibraryItemsCubit>()
-                              .setTrackLiked(song, true);
-                          Navigator.pop(ctx);
-                          SnackbarService.showMessage(
-                              l10n.snackbarAddedToLiked(song.title));
-                        },
-                      ),
+                      if (showAddToFavorites)
+                        _CompactTile(
+                          icon: MingCute.heart_line,
+                          title: l10n.playerAddToFavorites,
+                          onTap: (ctx) {
+                            ctx
+                                .read<LibraryItemsCubit>()
+                                .setTrackLiked(song, true);
+                            Navigator.pop(ctx);
+                            SnackbarService.showMessage(
+                                l10n.snackbarAddedToLiked(song.title));
+                          },
+                        ),
                       _CompactTile(
                         icon: MingCute.add_circle_line,
                         title: l10n.menuAddToPlaylist,
@@ -280,21 +308,21 @@ class _TrackOptionsBottomSheet extends StatelessWidget {
                                   icon: MingCute.mic_line,
                                   title: l10n.stemExportVocals,
                                   onTap: (ctx) => Navigator.pop(
-                                      ctx, _StemAction.saveVocals),
+                                      ctx, _TrackMenuAction.saveVocals),
                                 ),
                                 _CompactTile(
                                   icon: MingCute.music_2_line,
                                   title: l10n.stemExportInstrumental,
                                   onTap: (ctx) => Navigator.pop(
-                                      ctx, _StemAction.saveInstrumental),
+                                      ctx, _TrackMenuAction.saveInstrumental),
                                 ),
                                 _CompactTile(
                                   icon: MingCute.delete_2_line,
                                   title: l10n.stemClearTrack,
                                   iconColor: error,
                                   titleColor: error,
-                                  onTap: (ctx) =>
-                                      Navigator.pop(ctx, _StemAction.delete),
+                                  onTap: (ctx) => Navigator.pop(
+                                      ctx, _TrackMenuAction.delete),
                                 ),
                               ],
                             );

@@ -1104,7 +1104,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsPlayer => '播放器设置';
 
   @override
-  String get settingsPlayerSubtitle => '交叉淡入淡出、均衡器和音乐触感。';
+  String get settingsPlayerSubtitle => '音乐触感和人声分离。';
 
   @override
   String get settingsPluginDefaults => '插件默认项';
@@ -1480,6 +1480,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get playerSettingTitle => '播放器设置';
+
+  @override
+  String get playerSettingNoOptions => '此设备没有可用的播放器设置。';
 
   @override
   String get playerSettingStreamingHeader => '串流';

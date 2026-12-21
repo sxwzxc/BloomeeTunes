@@ -83,17 +83,6 @@ class _Player extends TestMusicPlayer {
   void setCrossfadeDuration(Duration duration) => crossfade = duration;
 }
 
-class _Settings extends Cubit<SettingsState> implements SettingsCubit {
-  _Settings() : super(SettingsInitial());
-
-  @override
-  void setCrossfadeDuration(int seconds) =>
-      emit(state.copyWith(crossfadeDuration: seconds));
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
 void main() {
   for (final size in [
     const Size(375, 667),
@@ -103,23 +92,28 @@ void main() {
     testWidgets('library effects can be searched, enabled, and edited at $size',
         (tester) async {
       final player = _Player();
+      final settings = TestSettingsCubit();
       addTearDown(player.closeStreams);
+      addTearDown(settings.close);
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = size;
       addTearDown(tester.view.reset);
       await tester.runAsync(CatalogEffect.load);
-      await tester.pumpWidget(MaterialApp(
-        theme: AppTheme().defaultThemeData,
-        locale: const Locale('zh'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(
-              textScaler: const TextScaler.linear(1.8),
-              disableAnimations: true),
-          child: child!,
+      await tester.pumpWidget(BlocProvider<SettingsCubit>.value(
+        value: settings,
+        child: MaterialApp(
+          theme: AppTheme().defaultThemeData,
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+                textScaler: const TextScaler.linear(1.8),
+                disableAnimations: true),
+            child: child!,
+          ),
+          home: AudioEffectsSettings(player: player),
         ),
-        home: AudioEffectsSettings(player: player),
       ));
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pumpAndSettle();
@@ -130,8 +124,15 @@ void main() {
       final export = find.byKey(const ValueKey('audio-effects-export'));
       expect(tester.getBottomLeft(export).dy,
           lessThan(tester.getTopLeft(search).dy));
+      await tester.enterText(search, l10n.playerSettingCrossfade);
+      await tester.pumpAndSettle();
+      expect(
+          find.widgetWithText(SettingSliderTile, l10n.playerSettingCrossfade),
+          findsOneWidget);
+      expect(find.text(l10n.audioEffectNoResults), findsNothing);
       await tester.enterText(search, 'DaisySP 自动哇音');
       await tester.pumpAndSettle();
+      expect(find.text(l10n.playerSettingCrossfade), findsNothing);
       final result = find.byKey(const ValueKey('daisysp.autowah'));
       expect(result, findsOneWidget);
       await tester.ensureVisible(result);
@@ -358,7 +359,7 @@ void main() {
         (tester) async {
       final player = _Player();
       final playerCubit = BloomeePlayerCubit(player);
-      final settingsCubit = _Settings();
+      final settingsCubit = TestSettingsCubit()..setCrossfadeDuration(4);
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = size;
       addTearDown(tester.view.resetDevicePixelRatio);
@@ -395,21 +396,24 @@ void main() {
       expect(find.byType(PlayerSettings), findsOneWidget);
       expect(find.byType(PlaybackAudioSettingsSection), findsNothing);
       expect(find.text(l10n.playerSettingEqualizer), findsNothing);
+      expect(find.text(l10n.playerSettingCrossfade), findsNothing);
+      await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text(l10n.audioSettingsTitle));
+      await tester.tap(find.text(l10n.audioSettingsTitle));
+      await tester.pumpAndSettle();
+      expect(find.byType(AudioEffectsSettings), findsOneWidget);
       final crossfade = find.descendant(
         of: find.widgetWithText(SettingSliderTile, l10n.playerSettingCrossfade),
         matching: find.byType(Slider),
       );
+      expect(tester.widget<Slider>(crossfade).value, 4);
       await tester.ensureVisible(crossfade);
       await tester.pumpAndSettle();
       await tester.tap(crossfade);
       await tester.pumpAndSettle();
       expect(settingsCubit.state.crossfadeDuration, 6);
       expect(player.crossfade, const Duration(seconds: 6));
-      await tester.tap(find.byIcon(Icons.arrow_back_rounded));
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text(l10n.audioSettingsTitle));
-      await tester.tap(find.text(l10n.audioSettingsTitle));
-      await tester.pumpAndSettle();
       await tester.ensureVisible(find.text(l10n.audioBuiltInEffects));
       await tester.tap(find.text(l10n.audioBuiltInEffects));
       await tester.pumpAndSettle();
