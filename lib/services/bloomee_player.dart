@@ -1,6 +1,5 @@
 import 'dart:developer';
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:Bloomee/core/adapters/track_adapter.dart';
@@ -9,7 +8,12 @@ import 'package:Bloomee/core/models/media_playlist_model.dart';
 import 'package:Bloomee/core/models/playback_audio_settings.dart';
 import 'package:Bloomee/core/constants/sentinel_values.dart';
 import 'package:Bloomee/core/constants/setting_keys.dart';
-import 'package:Bloomee/screens/widgets/snackbar.dart';
+import 'package:Bloomee/repository/bloomee/settings_repository.dart';
+import 'package:Bloomee/services/db/dao/history_dao.dart';
+import 'package:Bloomee/services/db/dao/track_dao.dart';
+import 'package:Bloomee/services/player/playback_preferences.dart';
+import 'package:Bloomee/services/player/playback_session.dart';
+import 'package:Bloomee/services/player/playback_slice.dart';
 import 'package:Bloomee/services/backup/serial_executor.dart';
 import 'package:Bloomee/services/db/db_provider.dart';
 import 'package:Bloomee/services/db/dao/settings_dao.dart';
@@ -25,7 +29,6 @@ import 'package:Bloomee/services/stems/stem_service.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
 import 'package:async/async.dart';
-import 'package:easy_debounce/easy_debounce.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:rxdart/rxdart.dart';
 
@@ -54,17 +57,24 @@ typedef _PreparedPlan = ({PlaybackPlan plan, int generation});
 ///   - AudioInterruptionType.unknown END → do NOT auto-resume (user must press play)
 /// The `_shouldResumeAfterInterruption` bool is a single field encoding one decision.
 ///
-/// ## Concurrency
-/// All play/resolve operations use [CancelableCompleter] / [CancelableOperation]
-/// so that rapid track skipping never leaves orphaned network requests.
+/// Track loads are cancelable. Leases and deck generations additionally guard
+/// operations already submitted to native players.
 class BloomeeMusicPlayer extends BaseAudioHandler
     with SeekHandler, QueueHandler {
   late PlayerEngine engine;
-
-  late PlayerErrorHandler _errorHandler;
-  late QueueManager _queueManager;
+  final _engines = BehaviorSubject<PlayerEngine>();
+  ValueStream<PlayerEngine> get engines => _engines.stream;
+  final _notices = StreamController<PlaybackNotice>.broadcast();
+  Stream<PlaybackNotice> get notices => _notices.stream;
+  late final PlayerErrorHandler _errorHandler = PlayerErrorHandler(notify: _notices.add);
+  final QueueManager _queueManager;
+  final SettingsRepository _settings;
+  final Future<void> Function(Track) _recordPlay;
+  late final PlaybackSession _session;
+  ValueStream<ResumeOptions> get resumeOptions => _session.options;
+  Future<void> setResumeOptions(ResumeOptions options) => _session.setOptions(options);
   late RecentlyPlayedTracker _recentlyPlayedTracker;
-  late MediaResolverService _resolver;
+  final MediaResolverService _resolver;
   late StemPlaybackResolver _stemResolver;
   final StemService? stemService;
   final _stemCommands = SerialExecutor();
@@ -105,6 +115,9 @@ class BloomeeMusicPlayer extends BaseAudioHandler
   // ── Stream subscriptions ───────────────────────────────────────────────────
   StreamSubscription? _engineStateSub;
   StreamSubscription? _completionSub;
+  StreamSubscription? _opportunitySub;
+  StreamSubscription? _volumeSub;
+  StreamSubscription? _outputSub;
   StreamSubscription? _errorSub;
   StreamSubscription? _queueSyncSub;
   StreamSubscription? _positionSuccessSub;
@@ -115,15 +128,13 @@ class BloomeeMusicPlayer extends BaseAudioHandler
 
   // ── Audio session state ────────────────────────────────────────────────────
   AudioSession? _audioSession;
-  // Volume before duck — restored when duck ends.
-  double? _volumeBeforeDuck;
   // True only when we paused due to an interruption with AudioInterruptionType.pause.
   // Per audio_session docs: only resume automatically on 'pause' end, never on 'unknown'.
   bool _shouldResumeAfterInterruption = false;
   int _transportRequest = 0;
 
-  // ── M-12 ──────────────────────────────────────────────────────────────────
-  Duration _savedPositionForRevive = Duration.zero;
+  Future<void>? _revival;
+  Future<void>? _shutdown;
 
   // ── Modular component accessors ───────────────────────────────────────────
   BehaviorSubject<bool> get shuffleMode => _queueManager.shuffleMode;
@@ -141,7 +152,17 @@ class BloomeeMusicPlayer extends BaseAudioHandler
 
   // ─── Constructor ───────────────────────────────────────────────────────────
 
-  BloomeeMusicPlayer({this.stemService}) {
+  BloomeeMusicPlayer({this.stemService, QueueManager? queueManager,
+      SettingsDAO? settings, MediaResolverService? resolver,
+      Future<void> Function(Track)? recordPlay})
+      : _queueManager = queueManager ?? QueueManager(),
+        _settings = SettingsRepository(settings ?? SettingsDAO(DBProvider.db)),
+        _resolver = resolver ?? MediaResolverService.create(),
+        _recordPlay = recordPlay ?? HistoryDAO(DBProvider.db, TrackDAO(DBProvider.db)).recordPlay {
+    _session = PlaybackSession(settings ?? SettingsDAO(DBProvider.db),
+        capture: _checkpoint,
+        saveQueue: () => _queueManager.persistQueueState(loopMode: loopMode.value),
+        onFailure: () => _notices.add(const PlaybackNotice(PlaybackNoticeKind.sessionWrite)));
     _initEngine();
     _initModules();
     _initSubscriptions();
@@ -150,7 +171,12 @@ class BloomeeMusicPlayer extends BaseAudioHandler
   }
 
   Future<void> _restorePlayerPreferencesAndSession() async {
-    await Future.wait([_restoreEngineSettings(), _restoreLastSession()]);
+    _restoringSession = true;
+    try {
+      await Future.wait([_restoreEngineSettings(), _restoreLastSession()]);
+    } finally {
+      _restoringSession = false;
+    }
   }
 
   /// Restores the last queue and playback modes before the player is exposed.
@@ -159,17 +185,28 @@ class BloomeeMusicPlayer extends BaseAudioHandler
   /// Guarded by [_isDisposed] so a rapid dispose() during cold start is safe.
   Future<void> _restoreLastSession() async {
     if (_isDisposed) return;
-    _restoringSession = true;
     try {
       final mode = await _queueManager.restoreQueueState();
-      if (_isDisposed || mode == null) return;
+      if (_isDisposed) return;
       final track = _queueManager.currentTrack;
       if (track != null) _updateCurrentTrack(track);
-      await _applyLoopMode(mode);
+      if (mode != null) await _applyLoopMode(mode);
+      final cursor = await _session.restore();
+      if (_isDisposed) return;
+      _retryPosition = Duration.zero;
+      if (cursor != null) {
+        await engine.restoreVolume(cursor.volume, muted: cursor.muted);
+        if (_isDisposed) return;
+        if (track != null && track.id == cursor.id) {
+          final duration = Duration(milliseconds: track.durationMs?.toInt() ?? 0);
+          if (duration <= Duration.zero || cursor.position < duration) {
+            _retryPosition = cursor.position;
+          }
+          engine.restoreProgress(_retryPosition, duration);
+        }
+      }
     } catch (e) {
       log('Session restore failed: $e', name: 'BloomeeMusicPlayer');
-    } finally {
-      _restoringSession = false;
     }
   }
 
@@ -177,7 +214,8 @@ class BloomeeMusicPlayer extends BaseAudioHandler
 
   void _initEngine() {
     _isDisposed = false;
-    engine = PlayerEngine();
+    engine = PlayerEngine(outputSettings: _settings);
+    _engines.add(engine);
   }
 
   /// Attaches to the already-configured AudioSession singleton and subscribes
@@ -226,9 +264,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
     if (event.begin) {
       switch (event.type) {
         case AudioInterruptionType.duck:
-          // Lower volume to 35% for notifications/navigation. Restore on end.
-          _volumeBeforeDuck ??= engine.volume;
-          engine.setVolume((engine.volume * 0.35).clamp(0.0, 1.0));
+          unawaited(engine.setDucked(true));
 
         case AudioInterruptionType.pause:
         case AudioInterruptionType.unknown:
@@ -245,9 +281,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
     // — Interruption ended —
     switch (event.type) {
       case AudioInterruptionType.duck:
-        final prev = _volumeBeforeDuck;
-        _volumeBeforeDuck = null;
-        if (prev != null) engine.setVolume(prev.clamp(0.0, 1.0));
+        unawaited(engine.setDucked(false));
 
       case AudioInterruptionType.pause:
         // e.g. short phone call ended, alarm finished → auto-resume.
@@ -308,7 +342,10 @@ class BloomeeMusicPlayer extends BaseAudioHandler
   Future<void> _stopPlaybackEngine({bool releaseAudioSession = false}) async {
     final request = _transportRequest;
     final target = engine;
+    _retryPosition = Duration.zero;
+    _playRequested = false;
     await target.stop();
+    if (!_isDisposed && request == _transportRequest) _session.changed();
     if ((releaseAudioSession || Platform.isIOS) &&
         !_isDisposed &&
         request == _transportRequest &&
@@ -319,14 +356,15 @@ class BloomeeMusicPlayer extends BaseAudioHandler
 
   // ─── Engine Settings Restore ───────────────────────────────────────────────
 
-  Future<void> reloadPreferences() => _restoreEngineSettings();
+  Future<void> reloadPreferences() async {
+    await _audioSettingsWrite;
+    if (!_isDisposed) await _restoreEngineSettings();
+  }
 
   Future<void> _restoreEngineSettings() async {
     final target = engine;
     try {
-      final dao = SettingsDAO(DBProvider.db);
-      final audioSettings =
-          await dao.getSettingStr(SettingKeys.playbackAudioSettings);
+      final audioSettings = await _settings.getSettingStr(SettingKeys.playbackAudioSettings);
       if (_isDisposed || engine != target) return;
       await target.setPlaybackAudioSettings(
         PlaybackAudioSettings.fromJson(audioSettings),
@@ -337,44 +375,12 @@ class BloomeeMusicPlayer extends BaseAudioHandler
     }
     if (_isDisposed || engine != target) return;
     try {
-      final dao = SettingsDAO(DBProvider.db);
-
-      final cfStr = await dao.getSettingStr(SettingKeys.crossfadeDuration);
-      engine.crossfadeDuration =
-          Duration(seconds: int.tryParse(cfStr ?? '0') ?? 0);
-
-      final hapticsEnabled =
-          await dao.getSettingBool(SettingKeys.musicHapticsEnabled) ?? false;
-      final hapticsJson =
-          await dao.getSettingStr(SettingKeys.musicHapticsConfig);
-      engine.setMusicHapticsConfig(
-        MusicHapticsConfig.fromJson(
-          hapticsJson,
-          fallbackEnabled: hapticsEnabled,
-        ).copyWith(enabled: hapticsEnabled),
-      );
-
-      final eqSource = await dao.getSettingStr(SettingKeys.eqSource);
-      if (eqSource == EqSourceValues.device) {
-        // Device EQ mode: in-app EQ must stay off.
-        await engine.setEqualizerEnabled(false);
-        return;
-      }
-
-      final gainsJson = await dao.getSettingStr(SettingKeys.eqBandGains);
-      if (gainsJson != null) {
-        try {
-          final gains = (jsonDecode(gainsJson) as List)
-              .map((e) => (e as num).toDouble())
-              .toList();
-          if (gains.length == 10) {
-            await engine.setEqualizerBandGains(gains, immediate: true);
-          }
-        } catch (_) {}
-      }
-
-      final eqOn = await dao.getSettingBool(SettingKeys.eqEnabled) ?? false;
-      await engine.setEqualizerEnabled(eqOn);
+      final prefs = await PlaybackPreferences.read(_settings);
+      if (_isDisposed || engine != target) return;
+      setCrossfadeDuration(Duration(seconds: prefs.crossfade));
+      target.setMusicHapticsConfig(prefs.haptics);
+      await target.configureEqualizer(prefs.gains,
+          enabled: prefs.enabled && prefs.source == EqSourceValues.builtin);
     } catch (e) {
       log('restoreEngineSettings failed: $e', name: 'BloomeeMusicPlayer');
     }
@@ -396,7 +402,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
       await sessionReady;
       if (_isDisposed || engine != target) return;
       await update(target);
-      await SettingsDAO(DBProvider.db).putSettingStr(
+      await _settings.putSettingStr(
         SettingKeys.playbackAudioSettings,
         target.playbackAudioSettings.toJson(),
       );
@@ -408,9 +414,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
   // ─── Module Init ───────────────────────────────────────────────────────────
 
   void _initModules() {
-    _errorHandler = PlayerErrorHandler();
-    _queueManager = QueueManager();
-    _resolver = MediaResolverService.create();
+    _errorHandler.resetCircuitBreaker();
     _stemResolver = StemPlaybackResolver(_resolver, stemService);
 
     _errorHandler.onSkipToNext = _internalSkipToNext;
@@ -431,6 +435,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
     _recentlyPlayedTracker = RecentlyPlayedTracker(
       engine,
       () => _queueManager.currentTrack,
+      record: _recordPlay,
     );
   }
 
@@ -456,11 +461,22 @@ class BloomeeMusicPlayer extends BaseAudioHandler
           engine.state == EngineState.ready &&
           engine.playing) {
         final track = _queueManager.currentTrack;
-        if (track != null) _errorHandler.markTrackSuccess(track.id);
+        if (track != null && track.id == _currentTrack.id && !_isLoadingTrack) {
+          _errorHandler.markTrackSuccess(track.id);
+          if (!_restoringSession && !_isDisposed) _session.advanced();
+        }
       }
     });
 
     _completionSub = engine.completionStream.listen((_) => _onTrackCompleted());
+    _opportunitySub = engine.crossfadeOpportunities.listen(_onCrossfadeOpportunity);
+    _volumeSub = engine.volumeStream.skip(1).distinct().listen((_) {
+      if (!_isDisposed && !_restoringSession) _session.changed();
+    });
+    _outputSub = engine.outputChanges.listen((_) {
+      _clearPreloadedMarker();
+      _refreshPreloadIfStale(force: true);
+    });
 
     _errorSub = engine.errorStream.listen((error) {
       log('Engine error: $error', name: 'BloomeeMusicPlayer');
@@ -500,24 +516,29 @@ class BloomeeMusicPlayer extends BaseAudioHandler
     });
   }
 
-  /// Persists queue + current index shortly after the last change.
-  ///
-  /// Trailing debounce (not a leading throttle): bursts of queue edits and
-  /// rapid track changes collapse into one write that captures the FINAL
-  /// state. Must also run on index-only changes (auto-advance, skips), which
-  /// do not emit on tracksStream.
+  PlaybackCheckpoint _checkpoint() {
+    final id = _queueManager.currentTrack?.id;
+    final position = id == null || id != _currentTrack.id
+        ? Duration.zero
+        : _isLoadingTrack || engine.state == EngineState.idle || engine.state == EngineState.error
+            ? _retryPosition
+            : engine.state == EngineState.completed ? Duration.zero : engine.position;
+    return (id: id, position: position, volume: engine.unmutedVolume, muted: engine.volume == 0);
+  }
+
   void _schedulePersist() {
-    if (_isDisposed || _restoringSession) return;
-    EasyDebounce.debounce(
-      'persist_queue',
-      const Duration(seconds: 1),
-      () => unawaited(_persistSession()),
-    );
+    if (!_isDisposed && !_restoringSession) _session.changed(queue: true);
   }
 
   Future<void> _persistSession() async {
-    if (_isDisposed || _restoringSession) return;
-    await _queueManager.persistQueueState(loopMode: loopMode.value);
+    if (!_isDisposed && !_restoringSession) await _session.flush(queue: true);
+  }
+
+  Future<void> flushSession() async {
+    await sessionReady;
+    if (_isDisposed) return;
+    await _audioSettingsWrite;
+    await _session.flush(queue: true);
   }
 
   // ─── Playback State Broadcast ─────────────────────────────────────────────
@@ -578,7 +599,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
     if (_isDisposed || request != _transportRequest) return;
     if (!granted) {
       _playRequested = false;
-      SnackbarService.showMessage('Audio focus denied. Cannot start playback.');
+      _notices.add(const PlaybackNotice(PlaybackNoticeKind.focusDenied));
       return;
     }
     if (_isLoadingTrack) return; // The current load uses the latest intent.
@@ -611,12 +632,21 @@ class BloomeeMusicPlayer extends BaseAudioHandler
     // Manual pause clears any pending auto-resume.
     _shouldResumeAfterInterruption = false;
     await engine.pause();
+    if (!_isDisposed && !_restoringSession) await _session.flush();
   }
 
   @override
   Future<void> seek(Duration position) async {
     if (_isDisposed) return;
-    await engine.seek(position);
+    if (engine.state == EngineState.idle && _queueManager.currentTrack != null) {
+      final duration = engine.duration;
+      _retryPosition = Duration(milliseconds: position.inMilliseconds.clamp(
+          0, duration > Duration.zero ? duration.inMilliseconds - 1 : 0));
+      engine.restoreProgress(_retryPosition, duration);
+    } else {
+      await engine.seek(position);
+    }
+    if (!_isDisposed && !_restoringSession) _session.changed();
   }
 
   Future<void> seekNSecForward(Duration n) async {
@@ -668,6 +698,9 @@ class BloomeeMusicPlayer extends BaseAudioHandler
         _preferenceChanged();
         return EngineSuccess();
       }
+      if (!engine.allowsOverlap && recovery == null) {
+        return EngineFailure('Switch to shared, processed output to change sources');
+      }
       _replacingStem = true;
       try {
         final original = await _stemResolver.original(track);
@@ -711,6 +744,13 @@ class BloomeeMusicPlayer extends BaseAudioHandler
     }
     if (bundle != null && lease == null) {
       return EngineFailure('The stem file is missing or damaged');
+    }
+    if (!engine.allowsOverlap) {
+      final result = await engine.openDirect(plan.uri, analysisUri: plan.analysisUri,
+          release: lease?.release, initialPosition: recovery ?? engine.position,
+          autoPlay: _playRequested);
+      if (current() && result is EngineSuccess) _setAudibleStem(plan);
+      return result;
     }
     return engine.replaceCurrentSource(plan.uri,
         analysisUri: plan.analysisUri,
@@ -812,12 +852,16 @@ class BloomeeMusicPlayer extends BaseAudioHandler
   }
 
   void setCrossfadeDuration(Duration duration) {
-    engine.crossfadeDuration = duration;
+    engine.crossfadeDuration = Duration(
+        seconds: PlaybackPreferences.normalizeCrossfade(duration.inSeconds));
   }
 
   void setMusicHapticsConfig(MusicHapticsConfig config) {
     engine.setMusicHapticsConfig(config);
   }
+
+  Future<void> applyEqualizerSettings(List<double> gains, bool enabled) =>
+      engine.configureEqualizer(gains, enabled: enabled);
 
   void setMusicHapticsEnabled(bool enabled) {
     engine.setMusicHapticsEnabled(enabled);
@@ -887,8 +931,9 @@ class BloomeeMusicPlayer extends BaseAudioHandler
         final granted = await _activateAudioSession();
         if (!alive()) return;
         if (!granted) {
-          SnackbarService.showMessage(
-              'Audio focus denied. Cannot start playback.');
+          _playRequested = false;
+          isResolving.add(false);
+          _notices.add(const PlaybackNotice(PlaybackNoticeKind.focusDenied));
           return complete();
         }
       }
@@ -906,7 +951,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
       final bundle = plan.bundle;
       if (bundle != null &&
           originalStandby?.plan.key == resolved.original.key &&
-          engine.playing &&
+          engine.allowsOverlap && engine.playing &&
           engine.position < engine.duration &&
           engine.crossfadeDuration > Duration.zero &&
           _playRequested &&
@@ -937,12 +982,16 @@ class BloomeeMusicPlayer extends BaseAudioHandler
         if (standby?.plan.key == target.key) {
           final identity = (standby!.plan.key, standby.generation);
           if (engine.preloadMatches(identity)) {
-            faded = engine.crossfadeDuration > Duration.zero &&
+            faded = engine.allowsOverlap && engine.playing &&
+                engine.position < engine.duration &&
+                engine.crossfadeDuration > Duration.zero &&
                 _playRequested &&
                 (initialPosition ?? Duration.zero) == Duration.zero;
+            final left = Duration(microseconds:
+                ((engine.duration - engine.position).inMicroseconds / engine.speed).round());
+            final fade = left < engine.crossfadeDuration ? left : engine.crossfadeDuration;
             final opened = faded
-                ? await engine.crossfadeToPreloaded(engine.crossfadeDuration,
-                    identity: identity)
+                ? await engine.crossfadeToPreloaded(fade, identity: identity)
                 : await engine.activatePreloaded(
                     autoPlay: false, identity: identity);
             if (opened is! EngineCanceled || !alive()) {
@@ -976,6 +1025,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
         return engine.openDirect(
           target.uri,
           analysisUri: target.analysisUri,
+          slice: PlaybackSlice.parse(target.key.trackId),
           autoPlay: false,
           initialPosition: initialPosition,
           release: lease?.release,
@@ -1013,6 +1063,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
         await engine.pause();
       }
 
+      if (!alive()) return;
       isResolving.add(false);
       _errorHandler.clearError();
       _preResolveNextTrack();
@@ -1070,7 +1121,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
     _preloadedPlan = null;
     engine.setNextMusicHapticsSource(null);
     _preloadTarget = next == null ? null : (id: next.id, mode: preferred);
-    if (next == null) {
+    if (next == null || loopMode.value == LoopMode.one || !engine.allowsOverlap) {
       unawaited(engine.clearPreload());
       stemService?.setLookahead(null,
           currentTrackId:
@@ -1099,6 +1150,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
           engine.setNextMusicHapticsSource(plan.analysisUri ?? plan.uri);
           final ok = await engine.preloadNext(plan.uri,
               analysisUri: plan.analysisUri,
+              slice: PlaybackSlice.parse(plan.key.trackId),
               identity: (plan.key, generation),
               release: lease?.release);
           if (ok && isCurrent()) {
@@ -1109,7 +1161,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
 
         final ok = await prepare(candidates.selected);
         var needsSeparation = candidates.selected.bundle == null;
-        if (!ok && isCurrent() && candidates.selected.bundle != null) {
+        if (!ok && isCurrent() && engine.allowsOverlap && candidates.selected.bundle != null) {
           await _invalidateStem(candidates.selected.bundle!);
           if (isCurrent()) await prepare(candidates.original);
           needsSeparation = true;
@@ -1132,26 +1184,40 @@ class BloomeeMusicPlayer extends BaseAudioHandler
 
   // ─── Completion / Auto-Next ────────────────────────────────────────────────
 
+  void _onCrossfadeOpportunity(Object identity) {
+    final prepared = _preloadedPlan;
+    if (_isDisposed || _isLoadingTrack || _isAdvancing || !_playRequested ||
+        !engine.playing || !engine.allowsOverlap || _replacingStem ||
+        prepared == null || (prepared.plan.key, prepared.generation) != identity ||
+        !engine.preloadMatches(identity) || loopMode.value == LoopMode.one ||
+        _queueManager.peekNext(loopMode: loopMode.value)?.id != prepared.plan.key.trackId) {
+      return;
+    }
+    unawaited(_advance(early: true));
+  }
+
   void _onTrackCompleted() {
-    if (loopMode.value == LoopMode.one || _isAdvancing) return;
+    if (_isDisposed || _isLoadingTrack || _isAdvancing || loopMode.value == LoopMode.one) return;
+    unawaited(_advance(early: false));
+  }
+
+  Future<void> _advance({required bool early}) async {
     _isAdvancing = true;
-    Future.microtask(() async {
-      try {
+    try {
         final advanced = _queueManager.advanceToNext(loopMode: loopMode.value);
         if (advanced) {
           final next = _queueManager.currentTrack;
           if (next != null) await _enqueuePlayTrack(next, doPlay: true);
-        } else {
+        } else if (!early) {
           _resetAudibleStem();
           _clearPreloadedMarker();
           stemService?.setCurrentTrack(null);
           stemService?.setLookahead(null);
           await _stopPlaybackEngine();
         }
-      } finally {
-        _isAdvancing = false;
-      }
-    });
+    } finally {
+      _isAdvancing = false;
+    }
   }
 
   Future<void> _retryCurrentTrack() async {
@@ -1179,15 +1245,19 @@ class BloomeeMusicPlayer extends BaseAudioHandler
 
   /// Rebuilds the engine and subscriptions when the OS has killed the
   /// underlying audio service (e.g. memory pressure, OEM task killers).
-  Future<void> revive() async {
+  Future<void> revive() => _revival ??= _revive().whenComplete(() => _revival = null);
+
+  Future<void> _revive() async {
+    await _shutdown;
     if (!_isDisposed && isPlayerHealthy) return;
     log('Reviving BloomeeMusicPlayer...', name: 'BloomeeMusicPlayer');
 
-    // Save position before engine teardown (M-12).
-    try {
-      _savedPositionForRevive = engine.position;
-    } catch (_) {}
-
+    if (!_isDisposed) await _cleanup();
+    _playRequested = false;
+    _isAdvancing = false;
+    _replacingStem = false;
+    _currentTrack = trackNull;
+    mediaItem.add(null);
     if (fromPlaylist.isClosed) {
       fromPlaylist = BehaviorSubject<bool>.seeded(false);
     }
@@ -1211,18 +1281,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
     _sessionReady = _restorePlayerPreferencesAndSession();
     await _sessionReady;
 
-    // M-12: reload last track at saved position (paused, no auto-play).
-    final track = _queueManager.currentTrack;
-    if (track != null) {
-      Future.delayed(const Duration(milliseconds: 200), () async {
-        if (!_isDisposed &&
-            !_playRequested &&
-            _queueManager.currentTrack?.id == track.id) {
-          await _enqueuePlayTrack(track,
-              doPlay: false, initialPosition: _savedPositionForRevive);
-        }
-      });
-    }
+    syncPublicState();
   }
 
   void syncPublicState() {
@@ -1362,8 +1421,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
           .toList();
 
       if (sanitized.isEmpty) {
-        SnackbarService.showMessage('This section has no playable tracks.',
-            duration: const Duration(seconds: 2));
+        _notices.add(const PlaybackNotice(PlaybackNoticeKind.emptyQueue));
         return;
       }
 
@@ -1512,10 +1570,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
 
   @override
   Future<void> onTaskRemoved() async {
-    // Always persist queue before the OS kills us — this is our last chance.
-    await _sessionReady;
-    await _persistSession();
-    // Keep playing in background — only stop if nothing is active.
+    await flushSession();
     if (!engine.playing) {
       await stop();
       await _cleanup();
@@ -1529,9 +1584,13 @@ class BloomeeMusicPlayer extends BaseAudioHandler
     return super.onNotificationDeleted();
   }
 
-  Future<void> _cleanup() async {
+  Future<void> _cleanup() => _shutdown ??= _disposeEngine().whenComplete(() => _shutdown = null);
+
+  Future<void> _disposeEngine() async {
     if (_isDisposed) return;
     _isDisposed = true;
+    _session.cancelTimers();
+    _errorHandler.cancelPendingRetry();
     _resetAudibleStem();
     stemService?.setLookahead(null);
 
@@ -1543,6 +1602,9 @@ class BloomeeMusicPlayer extends BaseAudioHandler
     await Future.wait([
       _engineStateSub?.cancel() ?? Future.value(),
       _completionSub?.cancel() ?? Future.value(),
+      _opportunitySub?.cancel() ?? Future.value(),
+      _volumeSub?.cancel() ?? Future.value(),
+      _outputSub?.cancel() ?? Future.value(),
       _errorSub?.cancel() ?? Future.value(),
       _queueSyncSub?.cancel() ?? Future.value(),
       _positionSuccessSub?.cancel() ?? Future.value(),
@@ -1552,8 +1614,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
       _audioNoisySub?.cancel() ?? Future.value(),
     ]);
 
-    _errorHandler.dispose();
-    _queueManager.dispose();
+    isResolving.add(false);
     await _recentlyPlayedTracker.dispose();
 
     try {
@@ -1561,8 +1622,8 @@ class BloomeeMusicPlayer extends BaseAudioHandler
     } catch (_) {}
     await _deactivateAudioSession();
 
-    fromPlaylist.add(false);
-    loopMode.add(LoopMode.off);
+    if (!fromPlaylist.isClosed) fromPlaylist.add(false);
+    if (!loopMode.isClosed) loopMode.add(LoopMode.off);
 
     await super.stop();
   }

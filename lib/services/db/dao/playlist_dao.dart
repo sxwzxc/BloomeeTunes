@@ -1,5 +1,7 @@
 import 'dart:developer';
 
+import 'package:Bloomee/core/constants/setting_keys.dart';
+
 import 'package:Bloomee/core/models/exported.dart';
 import 'package:Bloomee/core/models/media_playlist_model.dart';
 import 'package:Bloomee/services/db/dao/track_dao.dart';
@@ -178,6 +180,25 @@ class PlaylistDAO {
     final isar = await _db;
     isar.writeTxnSync(() {
       addTracksInTransaction(isar, playlistId, tracks);
+    });
+  }
+
+  Future<String> importLocalPlaylist(String preferredName, List<Track> tracks) async {
+    if (tracks.isEmpty) throw ArgumentError('Playlist has no local audio');
+    final preferred = preferredName.trim();
+    final base = preferred.isEmpty ? 'Imported playlist' : preferred;
+    const reserved = [SettingKeys.localMusicPlaylist, SettingKeys.downloadPlaylist,
+      SettingKeys.recentlyPlayedPlaylist, likedPlaylist];
+    final isar = await _db;
+    return isar.writeTxnSync(() {
+      var name = base;
+      for (var suffix = 2; reserved.any((item) => item.toLowerCase() == name.toLowerCase()) ||
+          isar.playlistDBs.filter().nameEqualTo(name, caseSensitive: false).countSync() > 0; suffix++) {
+        name = '$base ($suffix)';
+      }
+      final id = isar.playlistDBs.putSync(PlaylistDB(name: name, type: PlaylistTypeDB.userPlaylist));
+      addTracksInTransaction(isar, id, tracks);
+      return name;
     });
   }
 

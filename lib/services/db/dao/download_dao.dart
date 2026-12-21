@@ -13,6 +13,8 @@ import 'package:isar_community/isar.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+typedef LocalRecording = ({Track track, String path, DateTime? modified});
+
 /// DAO for tracking downloaded media files — accepts domain [Track] models.
 ///
 /// Each download record links a [DownloadDB] row (file path, time) to a
@@ -119,6 +121,28 @@ class DownloadDAO {
         await isar.downloadDBs.filter().mediaIdEqualTo(mediaId).findFirst();
     if (record == null) return;
     await isar.writeTxn(() => isar.downloadDBs.delete(record.id));
+  }
+
+  /// Save playback mappings and their catalog entries in the same transaction.
+  Future<void> putLocalRecordings(int playlistId, List<LocalRecording> rows) async {
+    if (rows.isEmpty) return;
+    final isar = await _db;
+    isar.writeTxnSync(() {
+      _playlistDAO.addTracksInTransaction(isar, playlistId,
+          [for (final row in rows) row.track]);
+      isar.downloadDBs.putAllSync([for (final row in rows) DownloadDB(
+        mediaId: row.track.id,
+        fileName: p.basename(row.path),
+        filePath: p.dirname(row.path),
+        lastDownloaded: row.modified,
+      )]);
+    });
+  }
+
+  /// Read mappings without probing the filesystem or repairing a missing path.
+  Future<List<DownloadDB>> localMappings() async {
+    final isar = await _db;
+    return isar.downloadDBs.filter().mediaIdStartsWith('local::').findAll();
   }
 
   // ── Read ───────────────────────────────────────────────────────────────────

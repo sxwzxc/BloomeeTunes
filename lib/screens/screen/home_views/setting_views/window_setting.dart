@@ -3,6 +3,10 @@ import 'dart:io';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
+import 'package:Bloomee/l10n/desktop_labels.dart';
+import 'package:Bloomee/services/desktop_controls.dart';
+import 'package:Bloomee/screens/widgets/snackbar.dart';
+import 'package:Bloomee/screens/screen/home_views/setting_views/desktop_surfaces_setting.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/setting_shared_widgets.dart';
 import 'package:Bloomee/services/desktop_tray.dart';
 import 'package:Bloomee/services/desktop_window.dart';
@@ -59,6 +63,11 @@ class WindowSettings extends StatelessWidget {
                 if (!DesktopTray.isAvailable &&
                     action == DesktopCloseAction.tray)
                   _Note(text: l10n.windowTrayUnavailable),
+                if (Platform.isWindows) ...[
+                  const _WindowsWindowControls(),
+                  const SizedBox(height: 24),
+                  const DesktopSurfacesSetting(),
+                ],
                 const SizedBox(height: 28),
                 SettingSectionHeader(label: l10n.windowTrayMenuSection),
                 const _TrayMenuPreview(),
@@ -77,6 +86,97 @@ class WindowSettings extends StatelessWidget {
       : Platform.isLinux
           ? l10n.windowTrayFootnoteLinux
           : l10n.windowTrayFootnote;
+}
+
+class _WindowsWindowControls extends StatelessWidget {
+  const _WindowsWindowControls();
+
+  Future<void> _change(BuildContext context, Future<void> Function() action,
+      {bool shortcut = false}) async {
+    try {
+      await action();
+    } catch (_) {
+      if (!context.mounted) return;
+      final labels = AppLocalizations.of(context)!;
+      SnackbarService.showMessage(shortcut ? labels.desktopHotkeyConflict : labels.desktopWindowFailed);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = AppLocalizations.of(context)!;
+    final tray = DesktopTray.isAvailable;
+    return Padding(
+      padding: const EdgeInsets.only(top: 24),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SettingSectionHeader(label: labels.settingsWindow),
+        SettingCard(children: [
+          ValueListenableBuilder<bool>(valueListenable: DesktopWindow.alwaysOnTop,
+              builder: (context, value, _) => SettingToggleTile(
+                icon: Icons.push_pin_outlined, title: labels.desktopAlwaysOnTop, value: value,
+                optimistic: false,
+                onChanged: (enabled) => _change(context, () => DesktopWindow.setAlwaysOnTop(enabled)),
+              )),
+          const SettingDivider(),
+          ValueListenableBuilder<bool>(valueListenable: DesktopWindow.minimizeToTray,
+              builder: (context, value, _) => SettingToggleTile(
+                icon: Icons.minimize_rounded, title: labels.desktopMinimizeToTray, value: value,
+                optimistic: false,
+                onChanged: tray ? (enabled) => _change(context, () => DesktopWindow.setMinimizeToTray(enabled)) : null,
+              )),
+          const SettingDivider(),
+          ValueListenableBuilder<bool>(
+            valueListenable: DesktopControls.available,
+            builder: (context, _, __) => ValueListenableBuilder<DesktopStartup>(
+              valueListenable: DesktopControls.startup,
+              builder: (context, mode, _) => SettingDropdownTile<DesktopStartup>(
+                icon: Icons.power_settings_new_rounded,
+                title: labels.desktopStartup,
+                value: mode,
+                items: [
+                  SettingDropdownItem(value: DesktopStartup.off, label: labels.desktopOff),
+                  SettingDropdownItem(value: DesktopStartup.window, label: labels.trayShowWindow),
+                  if (tray || mode == DesktopStartup.tray)
+                    SettingDropdownItem(value: DesktopStartup.tray, label: labels.desktopStartupTray),
+                ],
+                onChanged: DesktopControls.canSetStartup ? (selected) {
+                  if (selected != null && (selected != DesktopStartup.tray || tray))
+                    _change(context, () => DesktopControls.setStartup(selected));
+                } : null,
+              ),
+            ),
+          ),
+        ]),
+        const SizedBox(height: 24),
+        SettingSectionHeader(label: labels.desktopHotkeys),
+        ValueListenableBuilder<bool>(valueListenable: DesktopControls.available,
+            builder: (context, ready, _) => ready
+                ? ValueListenableBuilder<Map<String, int>>(
+                    valueListenable: DesktopControls.keys,
+                    builder: (context, keys, _) => SettingCard(children: [
+                      for (final (index, action) in DesktopControls.actions.indexed) ...[
+                        if (index > 0) const SettingDivider(),
+                        SettingDropdownTile<int>(
+                          icon: Icons.keyboard_rounded,
+                          title: labels.desktopAction(action),
+                          value: keys[action] ?? 0,
+                          items: [SettingDropdownItem(value: 0, label: labels.desktopOff),
+                            for (final key in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'.codeUnits)
+                              SettingDropdownItem(value: key, label: 'Ctrl + Alt + ${String.fromCharCode(key)}')],
+                          onChanged: (key) {
+                            if (key != null) _change(context, () => DesktopControls.bind(action, key), shortcut: true);
+                          },
+                        ),
+                      ],
+                    ]),
+                  )
+                : SettingInfoText(text: labels.desktopWindowFailed)),
+        ValueListenableBuilder<bool>(valueListenable: DesktopControls.hotkeyConflict,
+            builder: (context, conflict, _) => conflict
+                ? SettingInfoText(text: labels.desktopHotkeyConflict) : const SizedBox.shrink()),
+      ]),
+    );
+  }
 }
 
 class _CloseOptions extends StatelessWidget {

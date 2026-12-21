@@ -59,6 +59,13 @@ class VisualizerCubit extends Cubit<VisualizerSettings> {
     });
   }
 
+  Future<void> reload() async {
+    await flush();
+    if (isClosed) return;
+    _edited.clear();
+    await _load();
+  }
+
   @override
   Future<void> close() async {
     if (_settings != null) await flush();

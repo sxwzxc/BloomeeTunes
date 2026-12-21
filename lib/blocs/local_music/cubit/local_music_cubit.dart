@@ -4,16 +4,23 @@ import 'dart:io';
 
 import 'package:Bloomee/services/ios_music_library.dart';
 import 'package:Bloomee/services/local_music_service.dart';
+import 'package:Bloomee/services/library_tools/library_query.dart';
 import 'package:Bloomee/src/rust/api/plugin/models.dart';
 import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter/widgets.dart';
+import 'package:path/path.dart' as p;
 
 part 'local_music_state.dart';
 
 class LocalMusicCubit extends Cubit<LocalMusicState> {
   final LocalMusicService _service;
+  final bool _nativeCatalog;
+  final _watchers = <StreamSubscription<FileSystemEvent>>[];
+  Timer? _folderChanges;
+  int _watchEpoch = 0;
   Completer<void>? _activeScan;
   bool _editingFolders = false;
   AppLifecycleListener? _lifecycle;
@@ -23,6 +30,7 @@ class LocalMusicCubit extends Cubit<LocalMusicState> {
 
   LocalMusicCubit({LocalMusicService? service})
       : _service = service ?? LocalMusicService.create(),
+        _nativeCatalog = service == null && Platform.isWindows,
         super(const LocalMusicInitial()) {
     if (Platform.isIOS) {
       _lifecycle = AppLifecycleListener(
@@ -59,6 +67,11 @@ class LocalMusicCubit extends Cubit<LocalMusicState> {
   Future<void> close() {
     _lifecycle?.dispose();
     _refreshTimer?.cancel();
+    ++_watchEpoch;
+    _folderChanges?.cancel();
+    for (final watcher in _watchers) unawaited(watcher.cancel());
+    _watchers.clear();
+    if (_nativeCatalog) cancelDesktopScan();
     return super.close();
   }
 
@@ -70,6 +83,7 @@ class LocalMusicCubit extends Cubit<LocalMusicState> {
     try {
       if (Platform.isIOS) await _service.restoreIosStatus();
       await _refreshLoadedTracks();
+      if (atStartup && _nativeCatalog) unawaited(_configureWatchers());
       if (atStartup && await _service.getAutoScan()) {
         await scan(requestPermission: false);
       }
@@ -206,6 +220,7 @@ class LocalMusicCubit extends Cubit<LocalMusicState> {
       if (scan != null) await scan.future;
       if (isClosed) return;
       await action();
+      if (_nativeCatalog) unawaited(_configureWatchers());
     } catch (error, stack) {
       log('Cannot update scan folders',
           error: error, stackTrace: stack, name: 'LocalMusicCubit');
@@ -241,6 +256,51 @@ class LocalMusicCubit extends Cubit<LocalMusicState> {
     await _refreshLoadedTracks();
   }
 
+  Future<List<Track>> importDesktopFiles(List<String> paths) async {
+    final tracks = await _service.importDesktopFiles(paths);
+    await _refreshLoadedTracks();
+    return tracks;
+  }
+
+  Future<void> hideDesktopTrack(Track track) async {
+    await _service.hideDesktopTrack(track);
+    await _refreshLoadedTracks();
+  }
+
+  Future<void> relinkDesktopTrack(Track track, String newPath) async {
+    await _service.relinkDesktopTrack(track, newPath);
+    await _refreshLoadedTracks();
+  }
+
+  Future<String?> desktopPath(String id) => _service.desktopPath(id);
+  Future<List<String>> desktopPaths(Iterable<String> ids) => _service.desktopPaths(ids);
+  Future<List<LibrarySong>> desktopSongs({bool readTags = false}) =>
+      _service.desktopSongs(state is LocalMusicLoaded ? (state as LocalMusicLoaded).tracks : const [],
+          readTags: readTags);
+
+  Future<List<LibrarySong>> inspectDesktopTracks(List<Track> tracks) =>
+      _service.desktopSongs(tracks, readTags: true);
+
+  Future<void> renameDesktopTrack(Track track, String name) async {
+    await _service.renameDesktopTrack(track, name);
+    await _refreshLoadedTracks();
+  }
+
+  Future<({int saved, int failed})> updateDesktopTags(
+      List<Track> tracks, Map<String, String> changes) async {
+    var saved = 0;
+    for (final track in tracks) {
+      try {
+        await _service.updateDesktopTags(track, changes);
+        saved++;
+      } catch (error) {
+        log('Could not update local tags', name: 'LocalMusicCubit', error: error);
+      }
+    }
+    await _refreshLoadedTracks();
+    return (saved: saved, failed: tracks.length - saved);
+  }
+
   Future<List<String>> getUserPlaylistsContainingTrack(String mediaId) {
     return _service.getUserPlaylistsContainingTrack(mediaId);
   }
@@ -262,6 +322,56 @@ class LocalMusicCubit extends Cubit<LocalMusicState> {
   Future<bool> getAutoScan() => _service.getAutoScan();
 
   Future<void> setAutoScan(bool value) => _service.setAutoScan(value);
+
+  ValueNotifier<int>? get desktopScanProgress => _nativeCatalog ? _service.desktopScanProgress : null;
+  void cancelDesktopScan() {
+    if (_nativeCatalog) _service.cancelDesktopScan();
+  }
+
+  Future<bool> getWatchDesktopFolders() async => _nativeCatalog && await _service.getWatchDesktopFolders();
+
+  Future<void> setWatchDesktopFolders(bool enabled) async {
+    if (!_nativeCatalog) return;
+    await _service.setWatchDesktopFolders(enabled);
+    await _configureWatchers();
+  }
+
+  Future<void> _configureWatchers() async {
+    final epoch = ++_watchEpoch;
+    final previous = _watchers.toList();
+    _watchers.clear();
+    _folderChanges?.cancel();
+    await Future.wait(previous.map((watcher) => watcher.cancel()));
+    try {
+      if (!await getWatchDesktopFolders()) return;
+      final folders = await getFolders();
+      final excluded = await getExcludedFolders();
+      if (isClosed || epoch != _watchEpoch) return;
+      for (final path in folders) {
+        if (excluded.any((root) => p.equals(root, path) || p.isWithin(root, path))) continue;
+        try {
+          final watcher = Directory(path).watch(recursive: true).listen((event) {
+            if (epoch != _watchEpoch || excluded.any((root) =>
+                p.equals(root, event.path) || p.isWithin(root, event.path))) return;
+            final ext = p.extension(event.path).toLowerCase();
+            if (!event.isDirectory && (ext.isEmpty ||
+                !LocalMusicService.desktopAudioExtensions.contains(ext.substring(1)))) return;
+            _folderChanges?.cancel();
+            _folderChanges = Timer(const Duration(milliseconds: 1500), () async {
+              await _activeScan?.future;
+              if (!isClosed && epoch == _watchEpoch) await scan(requestPermission: false, quiet: true);
+            });
+          }, onError: (Object error) => log('Folder notification unavailable',
+              name: 'LocalMusicCubit', error: error));
+          _watchers.add(watcher);
+        } on FileSystemException catch (error) {
+          log('Cannot watch music folder', name: 'LocalMusicCubit', error: error);
+        }
+      }
+    } catch (error) {
+      log('Could not load folder notifications', name: 'LocalMusicCubit', error: error);
+    }
+  }
 
   Future<String> getLastScan() => _service.getLastScan();
 

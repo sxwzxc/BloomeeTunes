@@ -5,15 +5,14 @@ import 'package:Bloomee/core/adapters/track_adapter.dart';
 import 'package:Bloomee/core/models/exported.dart' show Artwork, Track;
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
+import 'package:Bloomee/l10n/desktop_labels.dart';
 import 'package:Bloomee/plugins/utils/media_id.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/setting_shared_widgets.dart';
 import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:Bloomee/screens/widgets/stem_cache_actions.dart';
 import 'package:Bloomee/services/bloomee_player.dart';
-import 'package:Bloomee/services/db/dao/track_dao.dart';
-import 'package:Bloomee/services/db/db_provider.dart';
-import 'package:Bloomee/services/local_music_service.dart';
 import 'package:Bloomee/services/stems/stem_exporter.dart';
+import 'package:Bloomee/services/stems/stem_library.dart';
 import 'package:Bloomee/services/stems/stem_models.dart';
 import 'package:Bloomee/services/stems/stem_service.dart';
 import 'package:flutter/material.dart';
@@ -91,7 +90,7 @@ class _StemQueueViewState extends State<StemQueueView> {
     final Map<String, Track> tracks;
     try {
       final find =
-          widget.findTracks ?? TrackDAO(DBProvider.db).getTracksByMediaIds;
+          widget.findTracks ?? StemLibrary.findTracks;
       tracks = await find(bundles.map((bundle) => bundle.trackId));
     } catch (_) {
       // Older results may have lost their library record. They remain usable.
@@ -125,7 +124,11 @@ class _StemQueueViewState extends State<StemQueueView> {
     setState(() => _adding = true);
     try {
       final load =
-          widget.loadTracks ?? LocalMusicService.create().getLocalTracks;
+          widget.loadTracks ?? StemLibrary.localTracks;
+      if ((await _service.inferenceModes()).isEmpty) {
+        if (mounted) SnackbarService.showMessage(l10n.stemUnavailableDevice);
+        return;
+      }
       final library = await load();
       final cached = await _service.cachedBundles();
       if (!mounted) return;
@@ -165,6 +168,22 @@ class _StemQueueViewState extends State<StemQueueView> {
       if (mounted) SnackbarService.showMessage(l10n.stemQueueLoadError);
     } finally {
       if (mounted) setState(() => _adding = false);
+    }
+  }
+
+  Future<void> _exportBatch(List<_Result> results, StemMode mode) async {
+    if (_saving || results.isEmpty) return;
+    final labels = AppLocalizations.of(context)!;
+    setState(() => _saving = true);
+    try {
+      final result = await const StemExporter().saveWindowsBatch(_service, [
+        for (final row in results) (bundle: row.bundle, title: row.title ?? labels.stemQueueUnknownTrack),
+      ], mode, modeLabel: mode == StemMode.vocals ? labels.stemModeVocals : labels.stemModeInstrumental);
+      if (mounted && result != null) SnackbarService.showMessage(labels.desktopStemExported(result.saved, result.failed));
+    } catch (_) {
+      if (mounted) SnackbarService.showMessage(labels.desktopFileFailed);
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -265,13 +284,27 @@ class _StemQueueViewState extends State<StemQueueView> {
           if (results.isEmpty) {
             return _Empty(Icons.graphic_eq_rounded, l10n.stemQueueReadyEmpty);
           }
+          final windows = Theme.of(context).platform == TargetPlatform.windows;
           return ListView.separated(
             physics: const BouncingScrollPhysics(),
             padding: const EdgeInsets.only(top: 12, bottom: 24),
-            itemCount: results.length,
+            itemCount: results.length + (windows ? 1 : 0),
             separatorBuilder: (_, __) => const SettingDivider(),
             itemBuilder: (context, index) {
-              final result = results[index];
+              if (windows && index == 0) {
+                return ListTile(
+                  leading: const Icon(Icons.download_rounded),
+                  title: Text(l10n.desktopStemExportBatch),
+                  trailing: PopupMenuButton<StemMode>(
+                    enabled: !_saving, onSelected: (mode) => _exportBatch(results, mode),
+                    itemBuilder: (_) => [
+                      PopupMenuItem(value: StemMode.vocals, child: Text(l10n.stemExportVocals)),
+                      PopupMenuItem(value: StemMode.instrumental, child: Text(l10n.stemExportInstrumental)),
+                    ],
+                  ),
+                );
+              }
+              final result = results[index - (windows ? 1 : 0)];
               return StemTrackTile(
                 title: result.title ?? l10n.stemQueueUnknownTrack,
                 subtitle: result.subtitle,

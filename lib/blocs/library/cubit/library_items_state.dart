@@ -1,16 +1,24 @@
 part of 'library_items_cubit.dart';
 
+final class TrackLikeChange {
+  const TrackLikeChange(this.mediaId, this.liked);
+  final String mediaId;
+  final bool liked;
+}
+
 sealed class LibraryItemsState extends Equatable {
   final List<PlaylistItemProperties> playlists;
+  final TrackLikeChange? likeChange;
 
-  const LibraryItemsState({this.playlists = const []});
+  const LibraryItemsState({this.playlists = const [], this.likeChange});
 
   @override
-  List<Object?> get props => [playlists];
+  List<Object?> get props => [playlists, likeChange];
 
-  LibraryItemsState copyWith({List<PlaylistItemProperties>? playlists}) {
+  LibraryItemsState copyWith({List<PlaylistItemProperties>? playlists, TrackLikeChange? likeChange}) {
     return LibraryItemsLoaded(
       playlists: playlists ?? this.playlists,
+      likeChange: likeChange ?? this.likeChange,
     );
   }
 }
@@ -20,7 +28,7 @@ final class LibraryItemsLoading extends LibraryItemsState {}
 
 /// Data successfully loaded.
 final class LibraryItemsLoaded extends LibraryItemsState {
-  const LibraryItemsLoaded({required super.playlists});
+  const LibraryItemsLoaded({required super.playlists, super.likeChange});
 }
 
 /// Error during data fetch.

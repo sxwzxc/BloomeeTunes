@@ -53,6 +53,7 @@ class EffectAudioExporter {
 
   static bool supports(Track track) =>
       !isTrackNull(track) &&
+      pluginIdOf(track.id) != 'cue' &&
       IosMusicReference.fromMediaId(track.id)?.kind != IosMusicKind.system;
 
   Future<RenderedEffectAudio> render(

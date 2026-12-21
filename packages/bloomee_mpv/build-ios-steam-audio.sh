@@ -61,4 +61,10 @@ IPLAudioEffectState bloomee_binaural_link_check(IPLBinauralEffect effect,
                                                IPLAudioBuffer *in, IPLAudioBuffer *out) {
     return iplBinauralEffectApply(effect, params, in, out);
 }
+
+IPLAudioEffectState bloomee_motion_link_check(IPLAmbisonicsBinauralEffect effect,
+                                             IPLAmbisonicsBinauralEffectParams *params,
+                                             IPLAudioBuffer *in, IPLAudioBuffer *out) {
+    return iplAmbisonicsBinauralEffectApply(effect, params, in, out);
+}
 C

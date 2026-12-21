@@ -48,7 +48,7 @@ pub(super) fn file_hash(
     Ok(format!("{:x}", sha.finalize()))
 }
 
-fn init() -> Result<()> {
+pub(super) fn init() -> Result<()> {
     RUNTIME.get_or_try_init(|| -> Result<()> {
         #[cfg(target_os = "ios")]
         let builder = {
@@ -68,7 +68,12 @@ fn init() -> Result<()> {
             }
             ort::init()
         };
-        #[cfg(not(target_os = "ios"))]
+        #[cfg(target_os = "windows")]
+        let builder = {
+            super::windows::runtime()?;
+            ort::init()
+        };
+        #[cfg(not(any(target_os = "ios", target_os = "windows")))]
         let builder = {
             #[cfg(target_os = "android")]
             let library = std::path::PathBuf::from("libonnxruntime.so");

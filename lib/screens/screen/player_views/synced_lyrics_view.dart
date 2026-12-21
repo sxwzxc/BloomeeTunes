@@ -66,17 +66,17 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
   @override
   void initState() {
     super.initState();
-    final engine = context.read<BloomeePlayerCubit>().bloomeePlayer.engine;
+    final player = context.read<BloomeePlayerCubit>();
     _lines = _displayLines(widget.state.lyrics.parsedLyrics!.lyrics);
-    _rawPosition = engine.position;
+    _rawPosition = player.position;
     final position = _rawPosition + widget.lyricOffset;
     _currentIndex = lyricIndexAt(_lines, position);
     _clock = AnimationController.unbounded(
       vsync: this,
       value: _milliseconds(position),
     );
-    _positionSubscription = engine.positionStream.listen(_onPosition);
-    _playingSubscription = engine.playingStream.distinct().listen((playing) {
+    _positionSubscription = player.positionStream.listen(_onPosition);
+    _playingSubscription = player.playingStream.distinct().listen((playing) {
       _playing = playing;
       if (!playing) {
         _clock.value = _milliseconds(_rawPosition + widget.lyricOffset);

@@ -11,6 +11,7 @@ import 'package:Bloomee/blocs/player_overlay/player_overlay_cubit.dart';
 import 'package:Bloomee/blocs/visualizer/visualizer_cubit.dart';
 import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
 import 'package:Bloomee/repository/bloomee/settings_repository.dart';
+import 'package:Bloomee/repository/library/library_repository.dart';
 import 'package:Bloomee/services/db/dao/download_dao.dart';
 import 'package:Bloomee/services/db/dao/history_dao.dart';
 import 'package:Bloomee/services/db/dao/lyrics_dao.dart';
@@ -27,9 +28,13 @@ import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:Bloomee/services/bootstrap.dart';
 import 'package:Bloomee/services/audio_service_initializer.dart';
 import 'package:Bloomee/services/keyboard_shortcuts_service.dart';
+import 'package:Bloomee/services/player/player_error_handler.dart';
+import 'package:Bloomee/l10n/desktop_labels.dart';
 import 'package:Bloomee/services/shortcut_indicator_service.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/screens/widgets/backup_import_flow.dart';
+import 'package:Bloomee/screens/widgets/desktop_files.dart';
+import 'package:Bloomee/screens/widgets/desktop_surface_host.dart';
 import 'package:Bloomee/blocs/backup/backup_cubit.dart';
 import 'package:Bloomee/utils/ticker.dart';
 import 'package:flutter/gestures.dart';
@@ -62,7 +67,8 @@ late BloomeePlayerCubit bloomeePlayerCubit;
 Future<void> setupPlayerCubit() async {
   await setupAudioSession();
   final player = await PlayerInitializer().getBloomeeMusicPlayer();
-  bloomeePlayerCubit = BloomeePlayerCubit(player);
+  bloomeePlayerCubit = BloomeePlayerCubit(player,
+      engines: player.engines, unmutedVolume: () => player.engine.unmutedVolume);
 }
 
 Future<void> main(List<String> arguments) async {
@@ -74,7 +80,8 @@ Future<void> main(List<String> arguments) async {
     await bootstrapApp();
     unawaited(setHighRefreshRate());
     await setupPlayerCubit();
-    unawaited(DesktopWindow.attach());
+    DesktopWindow.beforeQuit = bloomeePlayerCubit.bloomeePlayer.flushSession;
+    unawaited(DesktopWindow.attach(startInTray: arguments.contains('--start-in-tray')));
     runApp(WindowFrame(child: MyApp(initialFiles: arguments)));
   } catch (error, stack) {
     debugPrint('Application startup failed: $error\n$stack');
@@ -96,6 +103,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   IncomingBackupService? _incomingFiles;
   final _importReady = Completer<void>();
   final _disposed = Completer<void>();
+  StreamSubscription<PlaybackNotice>? _playbackNotices;
 
   // ------------------
 
@@ -103,14 +111,24 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _playbackNotices = bloomeePlayerCubit.bloomeePlayer.notices.listen((notice) async {
+      await Future.any([_importReady.future, _disposed.future]);
+      if (!mounted) return;
+      final l10n = DesktopWindow.labels();
+      SnackbarService.showMessage(switch (notice.kind) {
+        PlaybackNoticeKind.retry => l10n.playbackRetry(notice.attempt, notice.limit),
+        PlaybackNoticeKind.skip => l10n.playbackSkipped(notice.title),
+        PlaybackNoticeKind.stopped => l10n.playbackStopped,
+        PlaybackNoticeKind.focusDenied => l10n.playbackFocusDenied,
+        PlaybackNoticeKind.emptyQueue => l10n.emptyNoTracks,
+        PlaybackNoticeKind.sessionWrite => l10n.playbackSessionWriteFailed,
+      });
+    });
 
     //--------------------------------------------------------------------
 
     if (io.Platform.isAndroid) {
       initPlatformState();
-    }
-    if (io.Platform.isWindows || io.Platform.isLinux || io.Platform.isMacOS) {
-      unawaited(_openDesktopArguments());
     }
   }
 
@@ -145,18 +163,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     await BackupImportFlow.show(context, path);
   }
 
-  Future<void> _openDesktopArguments() async {
-    for (final argument in widget.initialFiles) {
-      try {
-        final uri = Uri.tryParse(argument);
-        final path = uri?.scheme == 'file' ? uri!.toFilePath() : argument;
-        if (await io.File(path).exists()) await _openIncomingFile(path);
-      } catch (error) {
-        SnackbarService.showMessage('$error');
-      }
-    }
-  }
-
   Future<void> initPlatformState() async {
     _incomingFiles = IncomingBackupService(
       onFile: _openIncomingFile,
@@ -174,6 +180,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _incomingFiles?.dispose();
+    _playbackNotices?.cancel();
     if (!_disposed.isCompleted) _disposed.complete();
     bloomeePlayerCubit.close();
     super.dispose();
@@ -188,15 +195,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 
     return MultiBlocProvider(
       providers: [
-        BlocProvider(
-            create: (_) => BackupCubit(
-                ServiceLocator.backupRepository, ServiceLocator.backupFiles,
-                refreshPreferences:
-                    bloomeePlayerCubit.bloomeePlayer.reloadPreferences)),
-        BlocProvider(
-          create: (context) => bloomeePlayerCubit,
-          lazy: false,
-        ),
+        BlocProvider.value(value: bloomeePlayerCubit),
         BlocProvider(
             create: (context) =>
                 MiniPlayerCubit(playerCubit: bloomeePlayerCubit),
@@ -210,9 +209,26 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           create: (context) => SettingsCubit(
             SettingsRepository(SettingsDAO(DBProvider.db)),
             backupRepository: ServiceLocator.backupRepository,
+            applyHaptics: bloomeePlayerCubit.bloomeePlayer.setMusicHapticsConfig,
+            applyEqualizer: bloomeePlayerCubit.bloomeePlayer.applyEqualizerSettings,
           ),
           lazy: false,
         ),
+        BlocProvider(create: (context) {
+          final settings = context.read<SettingsCubit>();
+          final visualizer = context.read<VisualizerCubit>();
+          final player = bloomeePlayerCubit.bloomeePlayer;
+          return BackupCubit(ServiceLocator.backupRepository, ServiceLocator.backupFiles,
+              flushPreferences: () => Future.wait<void>([
+                    settings.flush(), visualizer.flush(), player.flushSession(),
+                  ]).then((_) {}),
+              refreshPreferences: () async {
+                await Future.wait<void>([settings.reload(), visualizer.reload(),
+                  player.reloadPreferences(),
+                  if (ServiceLocator.stemService case final stems?) stems.reloadPreferences(),
+                ]);
+              });
+        }),
         BlocProvider(
             create: (context) => TimerBloc(
                 ticker: const Ticker(), bloomeePlayer: bloomeePlayerCubit)),
@@ -228,6 +244,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           create: (context) => LibraryItemsCubit(
             playlistDao: playlistDao,
             libraryDao: LibraryDAO(DBProvider.db),
+            repository: LibraryRepository(DBProvider.db),
           ),
           // Preload so the first Library tab open renders instantly.
           lazy: false,
@@ -281,8 +298,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                     localeForLanguageCode(settingsState.languageCode);
                 DesktopWindow.locale = locale;
 
-                return KeyboardShortcutsHandler(
-                  child: MaterialApp.router(
+                return MaterialApp.router(
                     localizationsDelegates:
                         AppLocalizations.localizationsDelegates,
                     supportedLocales: AppLocalizations.supportedLocales,
@@ -305,8 +321,11 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                           const Breakpoint(
                               start: 1921, end: double.infinity, name: '4K'),
                         ],
-                        child: ShortcutIndicatorOverlay(
-                          child: child!,
+                        child: KeyboardShortcutsHandler(
+                          child: DesktopFilesHost(
+                            initialFiles: widget.initialFiles,
+                            child: DesktopSurfaceHost(child: ShortcutIndicatorOverlay(child: child!)),
+                          ),
                         ),
                       );
                     },
@@ -315,7 +334,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                     theme: Default_Theme().defaultThemeData,
                     scrollBehavior: CustomScrollBehavior(),
                     debugShowCheckedModeBanner: false,
-                  ),
                 );
               },
             );

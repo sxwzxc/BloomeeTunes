@@ -33,7 +33,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:icons_plus/icons_plus.dart';
-import 'package:Bloomee/services/player/player_engine.dart';
 import 'package:Bloomee/screens/widgets/like_widget.dart';
 import 'package:Bloomee/screens/widgets/play_pause_widget.dart';
 import 'package:Bloomee/screens/widgets/snackbar.dart';
@@ -173,8 +172,8 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
                       return const SizedBox.shrink();
                     }
                     return StreamBuilder<MusicHapticsConfig>(
-                      stream: musicPlayer.engine.musicHapticsConfigStream,
-                      initialData: musicPlayer.engine.musicHapticsConfig,
+                      stream: bloomeePlayerCubit.musicHapticsConfigStream,
+                      initialData: bloomeePlayerCubit.musicHapticsConfig,
                       builder: (context, snapshot) {
                         final active = snapshot.data?.enabled == true;
                         return IconButton(
@@ -613,12 +612,20 @@ class _LikeButtonState extends State<_LikeButton> {
   String? _lastTrackId;
   bool _isLiked = false;
   StreamSubscription? _mediaSub;
+  StreamSubscription<LibraryItemsState>? _likeSub;
+  int _likeQuery = 0;
 
   @override
   void initState() {
     super.initState();
     final player = context.read<BloomeePlayerCubit>().bloomeePlayer;
     _lastTrackId = player.mediaItem.valueOrNull?.id;
+    _likeSub = context.read<LibraryItemsCubit>().stream.listen((state) {
+      final change = state.likeChange;
+      if (!mounted || change == null || change.mediaId != _lastTrackId) return;
+      ++_likeQuery;
+      setState(() => _isLiked = change.liked);
+    });
     _mediaSub = player.mediaItem.listen((mi) {
       if (mi?.id != _lastTrackId) {
         _lastTrackId = mi?.id;
@@ -629,6 +636,7 @@ class _LikeButtonState extends State<_LikeButton> {
   }
 
   Future<void> _queryLikedState(MediaItem? mi) async {
+    final request = ++_likeQuery;
     if (mi == null) {
       if (mounted) setState(() => _isLiked = false);
       return;
@@ -637,11 +645,11 @@ class _LikeButtonState extends State<_LikeButton> {
       final liked = await context
           .read<LibraryItemsCubit>()
           .isTrackLiked(mediaItemToTrack(mi));
-      if (mounted && _lastTrackId == mi.id) {
+      if (mounted && _lastTrackId == mi.id && request == _likeQuery) {
         setState(() => _isLiked = liked);
       }
     } catch (_) {
-      if (mounted && _lastTrackId == mi.id) {
+      if (mounted && _lastTrackId == mi.id && request == _likeQuery) {
         setState(() => _isLiked = false);
       }
     }
@@ -650,16 +658,27 @@ class _LikeButtonState extends State<_LikeButton> {
   @override
   void dispose() {
     _mediaSub?.cancel();
+    _likeSub?.cancel();
     super.dispose();
+  }
+
+  Future<void> _setLiked(MediaItem media, bool liked) async {
+    final labels = AppLocalizations.of(context)!;
+    try {
+      await context.read<LibraryItemsCubit>().setTrackLiked(mediaItemToTrack(media), liked);
+      if (mounted) SnackbarService.showMessage(
+          liked ? labels.playerLiked(media.title) : labels.playerUnliked(media.title));
+    } catch (error) {
+      debugPrint('Could not update like: $error');
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final player = context.read<BloomeePlayerCubit>().bloomeePlayer;
-    final l10n = AppLocalizations.of(context)!;
-
+    final cubit = context.read<BloomeePlayerCubit>();
+    final player = cubit.bloomeePlayer;
     return StreamBuilder<bool>(
-      stream: player.engine.playingStream,
+      stream: cubit.playingStream,
       builder: (context, playingSnapshot) {
         final isPlaying = playingSnapshot.data ?? false;
         final currentMedia = player.mediaItem.valueOrNull;
@@ -669,20 +688,8 @@ class _LikeButtonState extends State<_LikeButton> {
           isPlaying: isPlaying,
           isLiked: _isLiked,
           iconSize: 25,
-          onLiked: () {
-            context
-                .read<LibraryItemsCubit>()
-                .setTrackLiked(mediaItemToTrack(currentMedia), true);
-            setState(() => _isLiked = true);
-            SnackbarService.showMessage(l10n.playerLiked(currentMedia.title));
-          },
-          onDisliked: () {
-            context
-                .read<LibraryItemsCubit>()
-                .setTrackLiked(mediaItemToTrack(currentMedia), false);
-            setState(() => _isLiked = false);
-            SnackbarService.showMessage(l10n.playerUnliked(currentMedia.title));
-          },
+          onLiked: () => _setLiked(currentMedia, true),
+          onDisliked: () => _setLiked(currentMedia, false),
         );
       },
     );
@@ -763,7 +770,7 @@ class _PlayerControlsRow extends StatelessWidget {
         ),
         _buildControlColumn(
           top: const _ShuffleControl(),
-          bottom: _HapticMonitorControl(musicPlayer: musicPlayer),
+          bottom: const _HapticMonitorControl(),
         ),
       ],
     );
@@ -859,12 +866,11 @@ class _ShuffleControl extends StatelessWidget {
 }
 
 class _HapticMonitorControl extends StatelessWidget {
-  const _HapticMonitorControl({required this.musicPlayer});
-
-  final BloomeeMusicPlayer musicPlayer;
+  const _HapticMonitorControl();
 
   @override
   Widget build(BuildContext context) {
+    final player = context.read<BloomeePlayerCubit>();
     return IconButton(
       tooltip: AppLocalizations.of(context)!.hapticsMonitorTitle,
       icon: const Icon(MingCute.heartbeat_2_line,
@@ -872,7 +878,7 @@ class _HapticMonitorControl extends StatelessWidget {
       onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => HapticMonitorView(
           readFrame: (known) => MusicHaptics.readMonitor(
-              musicPlayer.engine.position,
+              player.position,
               knownTimeline: known),
         ),
       )),

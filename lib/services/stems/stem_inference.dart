@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
+import 'windows_stem_runtime.dart';
+
 enum StemInferenceMode {
   cpu1('cpu', 1),
   cpu2('cpu', 2),
@@ -17,7 +19,8 @@ enum StemInferenceMode {
   qnnHtp('qnnHtp', 2),
   coreMlAll('coremlAll', 2),
   coreMlGpu('coremlGpu', 2),
-  coreMlAne('coremlAne', 2);
+  coreMlAne('coremlAne', 2),
+  directMl('directml', 2);
 
   final String backend;
   final int threads;
@@ -52,10 +55,17 @@ enum StemInferenceMode {
 
   static Future<List<StemInferenceMode>> available({
     required bool ios,
+    bool windows = false,
     Future<Set<StemInferenceMode>> Function() probeQnn = qnnModes,
-  }) async =>
-      List.unmodifiable(
-          forPlatform(ios: ios, qnn: ios ? const {} : await probeQnn()));
+  }) async {
+    if (windows) {
+      final capabilities = await WindowsStemRuntime.capabilities();
+      if ((capabilities & 1) == 0) return const [];
+      return List.unmodifiable([cpu1, cpu2, cpu4, cpu6, cpu8,
+        if ((capabilities & 2) != 0) directMl]);
+    }
+    return List.unmodifiable(forPlatform(ios: ios, qnn: ios ? const {} : await probeQnn()));
+  }
 
   static const _channel = MethodChannel('ls.bloomee/stem_benchmark');
 

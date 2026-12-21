@@ -17,6 +17,8 @@ enum Backend {
     CoreMlAll,
     CoreMlGpu,
     CoreMlAne,
+    #[cfg(target_os = "windows")]
+    DirectMl,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -42,6 +44,8 @@ impl InferenceOptions {
             "coremlAll" if threads == 2 => Backend::CoreMlAll,
             "coremlGpu" if threads == 2 => Backend::CoreMlGpu,
             "coremlAne" if threads == 2 => Backend::CoreMlAne,
+            #[cfg(target_os = "windows")]
+            "directml" if threads == 2 => Backend::DirectMl,
             _ => return Err(anyhow!("Invalid separation backend or thread count")),
         };
         Ok(Self {
@@ -82,6 +86,13 @@ impl InferenceOptions {
         }
 
         let mut providers = vec![];
+        #[cfg(target_os = "windows")]
+        if self.backend == Backend::DirectMl {
+            use ort::ep::DirectML;
+            ensure!(super::windows::runtime()?.directml_loaded, "DirectML.dll is unavailable");
+            providers.push(required(DirectML::default().with_device_id(0), DirectML::build)?);
+            builder = builder.with_parallel_execution(false).map_err(config)?;
+        }
         if let Some(units) = self.coreml() {
             providers.push(required(
                 CoreML::default()

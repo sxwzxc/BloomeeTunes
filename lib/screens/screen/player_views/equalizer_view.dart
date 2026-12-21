@@ -1,13 +1,11 @@
 import 'package:Bloomee/l10n/equalizer_labels.dart';
 import 'dart:async';
 
-import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
 import 'package:Bloomee/core/constants/setting_keys.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/custom_switch.dart';
-import 'package:Bloomee/services/player/player_engine.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -49,15 +47,14 @@ class EqualizerView extends StatefulWidget {
 
 class _EqualizerViewState extends State<EqualizerView>
     with TickerProviderStateMixin {
-  late PlayerEngine _engine;
   late SettingsCubit _settingsCubit;
 
   late List<double> _currentGains;
   late List<double> _animStartGains;
   String _selectedPreset = 'Flat';
 
-  // FIX H-01: EQ source (builtin vs device) state
-  late String _eqSource;
+  String get _eqSource => _settingsCubit.state.eqSource;
+  bool get _enabled => _eqSource == EqSourceValues.builtin && _settingsCubit.state.eqEnabled;
 
   late AnimationController _fadeCtrl;
   late Animation<double> _fadeAnim;
@@ -71,42 +68,19 @@ class _EqualizerViewState extends State<EqualizerView>
   int? _draggingBandIndex;
   bool _isGraphInteractive = false;
 
-  // FIX L-01: Reactive subscriptions so the view stays in sync with engine state
-  // changes from external code (settings restore, revive, Bloomee settings page).
-  StreamSubscription? _eqEnabledSub;
-  StreamSubscription? _eqGainsSub;
+  StreamSubscription<SettingsState>? _settingsSub;
 
   @override
   void initState() {
     super.initState();
-    _engine = context.read<BloomeePlayerCubit>().bloomeePlayer.engine;
     _settingsCubit = context.read<SettingsCubit>();
-
-    _eqSource = _settingsCubit.state.eqSource;
-
-    _currentGains =
-        _engine.equalizerBands.map((b) => b.gain).toList(growable: false);
+    _currentGains = List.of(_settingsCubit.state.eqBandGains);
     _animStartGains = List.filled(_currentGains.length, 0.0);
 
     _selectedPreset = _settingsCubit.state.eqPreset;
     if (_selectedPreset != _matchingPreset()) {
       _selectedPreset = _matchingPreset();
     }
-
-    // FIX L-01: Subscribe to reactive EQ streams so band gains and enabled
-    // state are always in sync even if changed from another code path.
-    _eqEnabledSub = _engine.equalizerEnabledStream.listen((enabled) {
-      if (mounted) setState(() {});
-    });
-    _eqGainsSub = _engine.equalizerBandGainsStream.listen((gains) {
-      if (mounted && !_draggingBandIndex.isNotNull) {
-        setState(() {
-          _animStartGains = List.from(_currentGains);
-          _currentGains = List.from(gains);
-          _selectedPreset = _matchingPreset();
-        });
-      }
-    });
 
     _fadeCtrl = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 500));
@@ -118,14 +92,20 @@ class _EqualizerViewState extends State<EqualizerView>
     _curveAnim =
         CurvedAnimation(parent: _curveCtrl, curve: Curves.easeOutCubic);
     _curveCtrl.forward();
+
+    _settingsSub = _settingsCubit.stream.listen((settings) {
+      if (!mounted || _draggingBandIndex != null) return;
+      setState(() {
+        if (!_curveCtrl.isAnimating) _animStartGains = List.of(_currentGains);
+        _currentGains = List.of(settings.eqBandGains);
+        _selectedPreset = _matchingPreset();
+      });
+    });
   }
 
   @override
   void dispose() {
-    _eqEnabledSub?.cancel();
-    _eqGainsSub?.cancel();
-    _settingsCubit.setEqBandGains(List<double>.from(_currentGains));
-    _settingsCubit.setEqPreset(_selectedPreset);
+    _settingsSub?.cancel();
     _fadeCtrl.dispose();
     _curveCtrl.dispose();
     super.dispose();
@@ -140,8 +120,7 @@ class _EqualizerViewState extends State<EqualizerView>
     // Engine update skipped during active drag to prevent audio stutter
   }
 
-  void _onBandChangeEnd(int index) {
-    _engine.setEqualizerBandGain(index, _currentGains[index], immediate: true);
+  void _commitCurve() {
     _settingsCubit.setEqBandGains(List<double>.from(_currentGains));
     _settingsCubit.setEqPreset(_selectedPreset);
   }
@@ -161,14 +140,12 @@ class _EqualizerViewState extends State<EqualizerView>
     });
 
     _curveCtrl.forward(from: 0);
-    _engine.setEqualizerBandGains(_currentGains, immediate: true);
     _settingsCubit.setEqBandGains(List<double>.from(_currentGains));
     _settingsCubit.setEqPreset(name);
   }
 
   void _resetEQ() {
     HapticFeedback.mediumImpact();
-    _engine.resetEqualizer();
     setState(() {
       _animStartGains = List.from(_currentGains);
       for (var i = 0; i < _currentGains.length; i++) {
@@ -182,21 +159,9 @@ class _EqualizerViewState extends State<EqualizerView>
     _settingsCubit.setEqPreset('Flat');
   }
 
-  /// FIX H-01: Toggle EQ source between 'builtin' and 'device'.
   void _setEqSource(String source) {
     HapticFeedback.lightImpact();
-    setState(() => _eqSource = source);
     _settingsCubit.setEqSource(source);
-
-    if (source == EqSourceValues.device) {
-      // Disable in-app EQ so audio passes through to the device system EQ.
-      _engine.setEqualizerEnabled(false);
-      _settingsCubit.setEqEnabled(false);
-    } else {
-      // Restore in-app EQ to its last saved enabled state.
-      final savedEnabled = _settingsCubit.state.eqEnabled;
-      _engine.setEqualizerEnabled(savedEnabled);
-    }
   }
 
   String _matchingPreset() {
@@ -223,13 +188,13 @@ class _EqualizerViewState extends State<EqualizerView>
 
   void _handleGraphPanStart(
       DragDownDetails details, BoxConstraints constraints) {
-    if (!_engine.equalizerEnabled) return;
+    if (!_enabled) return;
     _updateDragInteraction(details.localPosition, constraints.maxWidth);
   }
 
   void _handleGraphPanUpdate(
       DragUpdateDetails details, BoxConstraints constraints) {
-    if (!_engine.equalizerEnabled) return;
+    if (!_enabled) return;
     _updateDragInteraction(details.localPosition, constraints.maxWidth);
   }
 
@@ -239,7 +204,6 @@ class _EqualizerViewState extends State<EqualizerView>
     final index = (localPosition.dx / bandWidth).round().clamp(0, N - 1);
 
     if (_draggingBandIndex != index) {
-      if (_draggingBandIndex != null) _onBandChangeEnd(_draggingBandIndex!);
       setState(() => _draggingBandIndex = index);
     }
     _updateGainFromPan(localPosition.dy);
@@ -266,7 +230,7 @@ class _EqualizerViewState extends State<EqualizerView>
 
   void _handleGraphPanEnd(DragEndDetails details) {
     if (_draggingBandIndex != null) {
-      _onBandChangeEnd(_draggingBandIndex!);
+      _commitCurve();
       setState(() => _draggingBandIndex = null);
     }
   }
@@ -274,8 +238,8 @@ class _EqualizerViewState extends State<EqualizerView>
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final bands = _engine.equalizerBands;
-    final isEnabled = _engine.equalizerEnabled;
+    const frequencies = <double>[32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+    final isEnabled = _enabled;
     final isBuiltinMode = _eqSource == EqSourceValues.builtin;
     const accent = Default_Theme.accentColor2;
 
@@ -436,7 +400,6 @@ class _EqualizerViewState extends State<EqualizerView>
                                 BloomeeSwitch(
                                   value: isEnabled,
                                   onChanged: () {
-                                    _engine.setEqualizerEnabled(!isEnabled);
                                     _settingsCubit.setEqEnabled(!isEnabled);
                                     setState(() {});
                                   },
@@ -482,10 +445,7 @@ class _EqualizerViewState extends State<EqualizerView>
                                               maxGain: _maxGain,
                                               accentColor: accent,
                                               animValue: _curveAnim.value,
-                                              frequencies: bands
-                                                  .map((b) => _freqLabel(
-                                                      b.centerFrequency))
-                                                  .toList(),
+                                              frequencies: frequencies.map(_freqLabel).toList(),
                                               draggingIndex: _draggingBandIndex,
                                             ),
                                           ),
@@ -655,11 +615,6 @@ class _EqSourceOption extends StatelessWidget {
       ),
     );
   }
-}
-
-// Helper extension used in EqualizerView
-extension _NullableIntExt on int? {
-  bool get isNotNull => this != null;
 }
 
 class _InteractiveEQPainter extends CustomPainter {

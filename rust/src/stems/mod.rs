@@ -7,6 +7,11 @@ mod inference_options;
 mod pipeline;
 mod spectral;
 mod worker;
+#[cfg(target_os = "windows")]
+mod windows;
+
+#[cfg(target_os = "windows")]
+pub(crate) use windows::prepare_worker;
 
 use std::sync::{
     atomic::{AtomicBool, Ordering},

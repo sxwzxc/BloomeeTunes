@@ -27,7 +27,8 @@ class MusicVisualizer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final profile = context.select((VisualizerCubit c) => c.state[surface]);
-    final player = context.read<BloomeePlayerCubit>().bloomeePlayer;
+    final cubit = context.read<BloomeePlayerCubit>();
+    final player = cubit.bloomeePlayer;
     return StreamBuilder(
       stream: player.mediaItem,
       initialData: player.mediaItem.valueOrNull,
@@ -37,7 +38,7 @@ class MusicVisualizer extends StatelessWidget {
         return _LiveCanvas(
           profile: profile,
           preview: preview,
-          frames: player.engine.visualizerFrames,
+          frames: cubit.visualizerFrames,
           artwork: profile.params.palette == VisualPalette.artwork ? art : '',
         );
       },

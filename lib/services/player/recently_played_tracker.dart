@@ -3,10 +3,6 @@ import 'dart:developer';
 
 import 'package:Bloomee/core/models/exported.dart';
 import 'package:Bloomee/services/player/player_engine.dart';
-import 'package:Bloomee/services/db/db_provider.dart';
-import 'package:Bloomee/services/db/dao/history_dao.dart';
-import 'package:Bloomee/services/db/dao/track_dao.dart';
-
 /// Tracks continuous playback of the current track and pushes it to
 /// the playback history DB only when the item has been played continuously
 /// for at least [_thresholdSeconds]. Default threshold is 15 seconds.
@@ -14,6 +10,8 @@ class RecentlyPlayedTracker {
   final PlayerEngine _engine;
   final Track? Function() _getCurrentTrack;
 
+  final Future<void> Function(Track) _record;
+  final _clock = Stopwatch()..start();
   int _thresholdSeconds;
   double _percentThreshold;
   StreamSubscription<EngineState>? _stateSub;
@@ -29,9 +27,11 @@ class RecentlyPlayedTracker {
   RecentlyPlayedTracker(
     this._engine,
     this._getCurrentTrack, {
+    required Future<void> Function(Track) record,
     int thresholdSeconds = 15,
     double percentThreshold = 0.4,
-  })  : _thresholdSeconds = thresholdSeconds,
+  })  : _record = record,
+        _thresholdSeconds = thresholdSeconds,
         _percentThreshold = percentThreshold {
     _stateSub = _engine.stateStream.listen(_onEngineState);
     _positionSub = _engine.positionStream.listen(_onPosition);
@@ -49,7 +49,7 @@ class RecentlyPlayedTracker {
         _recordedForCurrent = false;
         _startPositionMs = _engine.position.inMilliseconds;
         _lastPositionMs = _startPositionMs;
-        _lastPositionTimestampMs = DateTime.now().millisecondsSinceEpoch;
+        _lastPositionTimestampMs = _clock.elapsedMilliseconds;
       }
     } else if (state == EngineState.idle ||
         state == EngineState.completed ||
@@ -63,6 +63,10 @@ class RecentlyPlayedTracker {
 
   Future<void> _onPosition(Duration position) async {
     if (_trackingMediaId == null || _recordedForCurrent) return;
+    if (!_engine.playing || _engine.state != EngineState.ready) {
+      _lastPositionTimestampMs = null;
+      return;
+    }
 
     final track = _getCurrentTrack();
     if (track == null || track.id != _trackingMediaId) {
@@ -73,18 +77,18 @@ class RecentlyPlayedTracker {
 
     final currMs = position.inMilliseconds;
     final startMs = _startPositionMs ?? currMs;
-    if (currMs < startMs) {
+    if (currMs < startMs || _lastPositionTimestampMs == null) {
       _startPositionMs = currMs;
       _lastPositionMs = currMs;
-      _lastPositionTimestampMs = DateTime.now().millisecondsSinceEpoch;
+      _lastPositionTimestampMs = _clock.elapsedMilliseconds;
       return;
     }
 
-    final nowTs = DateTime.now().millisecondsSinceEpoch;
+    final nowTs = _clock.elapsedMilliseconds;
     if (_lastPositionMs != null && _lastPositionTimestampMs != null) {
       final posDelta = currMs - _lastPositionMs!;
       final timeDelta = nowTs - _lastPositionTimestampMs!;
-      if (posDelta > timeDelta + 1000) {
+      if (posDelta < 0 || posDelta > timeDelta * _engine.speed + 1000) {
         _startPositionMs = currMs;
         _lastPositionMs = currMs;
         _lastPositionTimestampMs = nowTs;
@@ -99,14 +103,12 @@ class RecentlyPlayedTracker {
     final bool reachedTimeThreshold = elapsedMs >= _thresholdSeconds * 1000;
     final durationMs = track.durationMs?.toInt();
     final bool reachedPercentThreshold =
-        durationMs != null ? currMs >= (durationMs * _percentThreshold) : false;
+        durationMs != null && durationMs > 0 && elapsedMs >= durationMs * _percentThreshold;
 
     if (reachedTimeThreshold || reachedPercentThreshold) {
       _recordedForCurrent = true;
       try {
-        final trackDao = TrackDAO(DBProvider.db);
-        final historyDao = HistoryDAO(DBProvider.db, trackDao);
-        await historyDao.recordPlay(track);
+        await _record(track);
         log('Tracked play for ${track.id}', name: 'RecentlyPlayedTracker');
       } catch (e) {
         log('Failed to record play: $e', name: 'RecentlyPlayedTracker');

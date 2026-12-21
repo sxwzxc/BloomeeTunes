@@ -9,6 +9,7 @@ import 'package:Bloomee/services/db/db_provider.dart';
 import 'package:Bloomee/services/download/download_storage.dart';
 import 'package:Bloomee/services/ios_music_library.dart';
 import 'package:Bloomee/services/player/local_playback_uri.dart';
+import 'package:Bloomee/services/player/playback_slice.dart';
 
 class ResolvedMediaSource {
   final Uri uri;
@@ -40,7 +41,12 @@ class MediaResolverService {
       return ResolvedMediaSource(await IosMusicLibrary.playbackUri(ios),
           analysisUri: ios.uri);
     }
-    final record = await _downloadDao.getDownloadRecord(track.id);
+    final slice = PlaybackSlice.parse(track.id);
+    if (pluginIdOf(track.id) == 'cue' && slice == null) {
+      throw const FileSystemException('Invalid CUE track');
+    }
+    final record = await _downloadDao.getDownloadRecord(
+        slice?.recordingId ?? track.id);
     if (record != null) {
       final uri = DownloadStorage.mediaUri(record.filePath, record.fileName);
       if (isLocalPlaybackUri(uri)) {

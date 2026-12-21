@@ -1,0 +1,80 @@
+name: Prepare Windows audio runtime
+description: Build and verify x64 libmpv, DSP and Steam Audio; optionally stage signed DirectML inference libraries
+
+inputs:
+  clean_build:
+    description: Do not restore or save a cached audio runtime
+    default: 'false'
+  ort_version:
+    description: Pinned Microsoft.ML.OnnxRuntime.DirectML 1.24.x NuGet version
+    default: ''
+  directml_version:
+    description: Pinned Microsoft.AI.DirectML NuGet version when ORT does not ship DirectML.dll
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - uses: msys2/setup-msys2@v2
+      with:
+        msystem: UCRT64
+        path-type: inherit
+        update: true
+        install: >-
+          git curl patch unzip
+          mingw-w64-ucrt-x86_64-gcc
+          mingw-w64-ucrt-x86_64-meson
+          mingw-w64-ucrt-x86_64-pkgconf
+          mingw-w64-ucrt-x86_64-ffmpeg
+          mingw-w64-ucrt-x86_64-libplacebo
+          mingw-w64-ucrt-x86_64-libass
+          mingw-w64-ucrt-x86_64-libiconv
+    - name: Fingerprint the native toolchain
+      id: toolchain
+      shell: msys2 {0}
+      run: |
+        set -euo pipefail
+        fingerprint=$({ pacman -Q; rustc -Vv; } | sha256sum)
+        printf 'fingerprint=%s\n' "${fingerprint%% *}" >> "$(cygpath -u "$GITHUB_OUTPUT")"
+    - uses: actions/cache/restore@v4
+      if: inputs.clean_build != 'true'
+      id: audio-cache
+      with:
+        path: ${{ runner.temp }}/bloomee-windows-audio/runtime
+        key: >-
+          bloomee-ucrt64-v1-${{ steps.toolchain.outputs.fingerprint }}-${{
+          hashFiles('.github/actions/prepare-windows-runtime/action.yml',
+          'packages/bloomee_mpv/*.sh', 'packages/bloomee_mpv/*.py', 'packages/bloomee_mpv/*.patch',
+          'packages/bloomee_mpv/*.c', 'packages/bloomee_mpv/*.h', 'packages/bloomee_dsp/Cargo.*',
+          'packages/bloomee_dsp/build.rs', 'packages/bloomee_dsp/src/**',
+          'packages/bloomee_dsp/native/**', 'packages/bloomee_dsp/include/**',
+          'packages/bloomee_spectrum/Cargo.*', 'packages/bloomee_spectrum/src/**') }}
+    - name: Build custom Windows audio runtime
+      if: steps.audio-cache.outputs.cache-hit != 'true'
+      shell: msys2 {0}
+      run: |
+        set -euo pipefail
+        stage="$(cygpath -u "$RUNNER_TEMP")/bloomee-windows-audio"
+        rustup target add x86_64-pc-windows-gnu
+        SDK=$(bash packages/bloomee_mpv/fetch-steam-audio-sdk.sh "$stage/sdk" windows)
+        export BLOOMEE_STEAM_AUDIO_SDK_DIR="$(cygpath -m "$SDK")"
+        bash packages/bloomee_mpv/build-windows-ucrt64.sh "$stage"
+    - name: Verify and stage Windows audio runtime
+      shell: msys2 {0}
+      run: |
+        set -euo pipefail
+        runtime="$(cygpath -u "$RUNNER_TEMP")/bloomee-windows-audio/runtime"
+        (cd "$runtime" && sha256sum --check SHA256SUMS)
+        python3 packages/bloomee_mpv/verify_runtime.py windows-runtime "$runtime" --require-steam-audio
+        printf 'BLOOMEE_MPV_RUNTIME_DIR=%s\n' "$(cygpath -m "$runtime")" >> "$(cygpath -u "$GITHUB_ENV")"
+    - uses: actions/cache/save@v4
+      if: inputs.clean_build != 'true' && steps.audio-cache.outputs.cache-hit != 'true'
+      with:
+        path: ${{ runner.temp }}/bloomee-windows-audio/runtime
+        key: ${{ steps.audio-cache.outputs.cache-primary-key }}
+    - name: Verify signed Windows inference runtime
+      shell: pwsh
+      env:
+        ORT_VERSION: ${{ inputs.ort_version }}
+        DIRECTML_VERSION: ${{ inputs.directml_version }}
+      run: ./.github/scripts/prepare-windows-ort.ps1

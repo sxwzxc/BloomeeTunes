@@ -1,185 +1,90 @@
-import 'package:Bloomee/services/bloomee_updater_tools.dart';
-import 'package:flutter/material.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
-import 'package:Bloomee/utils/url_launcher.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
-import 'package:icons_plus/icons_plus.dart';
+import 'package:Bloomee/l10n/desktop_labels.dart';
+import 'package:Bloomee/services/bloomee_updater_tools.dart';
+import 'package:Bloomee/utils/url_launcher.dart';
+import 'package:flutter/material.dart';
 
-class CheckUpdateView extends StatelessWidget {
+import 'setting_shared_widgets.dart';
+
+class CheckUpdateView extends StatefulWidget {
   const CheckUpdateView({super.key});
+
+  @override
+  State<CheckUpdateView> createState() => _CheckUpdateViewState();
+}
+
+class _CheckUpdateViewState extends State<CheckUpdateView> {
+  late Future<Map<String, dynamic>> _check = getAppUpdates(force: true);
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return Scaffold(
+      backgroundColor: Default_Theme.themeColor,
       appBar: AppBar(
-        centerTitle: true,
-        title: Text(
-          l10n.updateCheckTitle,
-          style: const TextStyle(
-                  color: Default_Theme.primaryColor1,
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold)
-              .merge(Default_Theme.secondoryTextStyle),
-        ),
+        backgroundColor: Default_Theme.themeColor,
+        surfaceTintColor: Colors.transparent,
+        title: Text(l10n.updateCheckTitle),
       ),
-      body: Center(
-        child: FutureBuilder(
-          future: getAppUpdates(force: true),
+      body: SafeArea(
+        child: FutureBuilder<Map<String, dynamic>>(
+          future: _check,
           builder: (context, snapshot) {
-            if (snapshot.hasData) {
-              if (!snapshot.data?["results"]) {
-                return Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Spacer(),
-                    Text(
-                      l10n.updateUpToDate,
-                      style: const TextStyle(
-                              color: Default_Theme.accentColor2, fontSize: 20)
-                          .merge(Default_Theme.secondoryTextStyleMedium),
+            final data = snapshot.data;
+            final loading = snapshot.connectionState != ConnectionState.done;
+            final available = !loading && data?['results'] == true;
+            final source = data?['source'];
+            final failed = !loading && (snapshot.hasError || data == null ||
+                source == 'none' || data['error'] != null);
+            final title = loading ? l10n.updateChecking : switch (source) {
+              'store' => l10n.desktopUpdateStore,
+              'unconfigured' => l10n.desktopUpdateUnconfigured,
+              _ when failed => l10n.desktopUpdateFailed,
+              _ when available && data?['prerelease'] == true => l10n.desktopUpdatePreview,
+              _ when available => l10n.updateNewVersionAvailable,
+              _ => l10n.updateUpToDate,
+            };
+            final action = available ? data?['download_url'] : data?['releases_url'];
+            final url = action is String ? Uri.tryParse(action) : null;
+            return ListView(
+              padding: settingsPagePadding(context),
+              children: [
+                SettingSectionHeader(label: l10n.updateCheckTitle),
+                SettingCard(children: [
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: SettingControlHeader(
+                      icon: available ? Icons.download_rounded : Icons.system_update_alt_rounded,
+                      title: title,
+                      subtitle: available
+                          ? l10n.updateVersion('${data?['newVer'] ?? ''}', '${data?['newBuild'] ?? ''}')
+                          : null,
                     ),
-                    Padding(
-                      padding: const EdgeInsets.all(5.0),
-                      child: FilledButton(
-                        onPressed: () {
-                          launch_Url(Uri.parse(
-                              "https://github.com/HemantKArya/BloomeeTunes/releases"));
-                        },
-                        child: SizedBox(
-                          // width: 150,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Icon(
-                                FontAwesome.github_alt_brand,
-                                size: 25,
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.only(left: 5),
-                                child: Text(
-                                  l10n.updateViewPreRelease,
-                                  style: const TextStyle(fontSize: 17).merge(
-                                      Default_Theme.secondoryTextStyleMedium),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    const Spacer(),
-                    Padding(
-                      padding: const EdgeInsets.only(top: 20),
-                      child: Text(
-                        l10n.updateCurrentVersion(
-                            snapshot.data?["currVer"] ?? '',
-                            snapshot.data?["currBuild"] ?? ''),
-                        style: TextStyle(
-                                color: Default_Theme.primaryColor2
-                                    .withValues(alpha: 0.5),
-                                fontSize: 12)
-                            .merge(Default_Theme.tertiaryTextStyle),
-                      ),
-                    ),
-                  ],
-                );
-              } else {
-                return Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Spacer(),
-                    Text(
-                      l10n.updateNewVersionAvailable,
-                      style: const TextStyle(
-                              color: Default_Theme.accentColor2, fontSize: 20)
-                          .merge(Default_Theme.tertiaryTextStyle),
-                      textAlign: TextAlign.center,
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(8.0),
-                      child: Text(
-                        l10n.updateVersion(snapshot.data?["newVer"] ?? '',
-                            snapshot.data?["newBuild"] ?? ''),
-                        style: TextStyle(
-                                color: Default_Theme.primaryColor1
-                                    .withValues(alpha: 0.8),
-                                fontSize: 16)
-                            .merge(Default_Theme.tertiaryTextStyle),
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(8.0),
-                      child: FilledButton(
-                        onPressed: () {
-                          launch_Url(
-                              Uri.parse("https://bloomee.sourceforge.io/"));
-                        },
-                        child: SizedBox(
-                          width: 150,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Icon(Icons.open_in_browser_rounded,
-                                  size: 25),
-                              Text(
-                                l10n.updateDownloadNow,
-                                style: const TextStyle(fontSize: 17).merge(
-                                    Default_Theme.secondoryTextStyleMedium),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    const Spacer(),
-                    Padding(
-                      padding: const EdgeInsets.only(top: 20),
-                      child: Text(
-                        l10n.updateCurrentVersion(
-                            snapshot.data?["currVer"] ?? '',
-                            snapshot.data?["currBuild"] ?? ''),
-                        style: TextStyle(
-                                color: Default_Theme.primaryColor2
-                                    .withValues(alpha: 0.5),
-                                fontSize: 12)
-                            .merge(Default_Theme.tertiaryTextStyle),
-                      ),
-                    ),
-                  ],
-                );
-              }
-            } else {
-              return Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Padding(
-                    padding: EdgeInsets.all(15.0),
-                    child: SizedBox(
-                        height: 50,
-                        width: 50,
-                        child: CircularProgressIndicator(
-                          color: Default_Theme.accentColor2,
-                        )),
                   ),
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      return SizedBox(
-                        width: constraints.maxWidth * 0.6,
-                        child: Text(l10n.updateChecking,
-                            style: const TextStyle(
-                                    color: Default_Theme.accentColor2,
-                                    fontSize: 20)
-                                .merge(Default_Theme.tertiaryTextStyle),
-                            textAlign: TextAlign.center),
-                      );
-                    },
-                  )
+                  if (loading) const LinearProgressIndicator(),
+                  if (!loading && (failed || url?.scheme == 'https')) ...[
+                    const SettingDivider(),
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: FilledButton.icon(
+                        onPressed: failed
+                            ? () => setState(() => _check = getAppUpdates(force: true))
+                            : () => launch_Url(url!),
+                        icon: Icon(failed ? Icons.refresh_rounded : Icons.open_in_new_rounded),
+                        label: Text(failed ? l10n.updateCheckForUpdates
+                            : available ? l10n.updateDownloadNow : l10n.updateViewPreRelease),
+                      ),
+                    ),
+                  ],
+                ]),
+                if (data?['currVer'] != null) ...[
+                  const SizedBox(height: 16),
+                  SettingInfoText(text: l10n.updateCurrentVersion(
+                      '${data?['currVer']}', '${data?['currBuild'] ?? ''}')),
                 ],
-              );
-            }
+              ],
+            );
           },
         ),
       ),

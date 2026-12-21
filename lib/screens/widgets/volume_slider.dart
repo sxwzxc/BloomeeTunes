@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
-import 'package:Bloomee/services/player/player_engine.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -17,7 +16,7 @@ class PlayerVolumeEdge extends StatefulWidget {
 
 class _PlayerVolumeEdgeState extends State<PlayerVolumeEdge> {
   static const _edgeWidth = 20.0;
-  late final PlayerEngine _engine;
+  late final BloomeePlayerCubit _player;
   late final StreamSubscription<double> _volumeSubscription;
   late double _volume;
   bool _visible = false;
@@ -26,9 +25,9 @@ class _PlayerVolumeEdgeState extends State<PlayerVolumeEdge> {
   @override
   void initState() {
     super.initState();
-    _engine = context.read<BloomeePlayerCubit>().bloomeePlayer.engine;
-    _volume = _engine.volume;
-    _volumeSubscription = _engine.volumeStream.listen((volume) {
+    _player = context.read<BloomeePlayerCubit>();
+    _volume = _player.volume;
+    _volumeSubscription = _player.volumeStream.listen((volume) {
       if (_volume != volume) setState(() => _volume = volume);
     });
   }
@@ -43,7 +42,7 @@ class _PlayerVolumeEdgeState extends State<PlayerVolumeEdge> {
   void _setVolume(double volume) {
     if (_volume == volume) return;
     setState(() => _volume = volume);
-    unawaited(_engine.setVolume(volume));
+    unawaited(_player.setVolume(volume));
   }
 
   void _keepVisible() {

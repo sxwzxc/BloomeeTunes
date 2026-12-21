@@ -86,8 +86,19 @@ point. The **Sound Position & Path** editor can place it around or above/below
 the listener, select a preset, or order up to 12 custom waypoints. Each leg
 uses an equal part of the loop; the final point connects back to the first.
 The loop is timed in rendered audio, not song timestamps, and seeks restart
-it. The filter runs after the existing effects to keep other stereo effects
-from altering its left/right ear cues. It uses the HRTF at 24, 44.1 or 48 kHz
+it. A circular path stays at constant speed. Sweeps and custom paths ease into
+reversals without overshooting waypoints. A live preview travels from the
+current position to its latest target over about 80 ms, using the shorter turn.
+
+Moving paths and live previews encode the source into a third-order Ambisonic
+field, then use Steam Audio's binaural decoder. We ramp the 16 direction weights
+per sample: the 4.8.1 encoder uses a single weight per channel for the entire
+block. This avoids both nearest-direction stalls and the cancellation from
+fading between two differently delayed ear signals. A fixed high shelf before
+encoding compensates for high-frequency loss in the order-limited field. Fixed
+positions outside the editor retain the less expensive point-source renderer.
+The filter runs after the existing effects to keep other stereo effects from
+altering its left/right ear cues. It uses the HRTF at 24, 44.1 or 48 kHz
 and converts other input rates while active. Turning the switch off removes the
 filter. A standard runtime or the iOS AVPlayer path does not run it.
 
@@ -148,10 +159,10 @@ result with `stage_media_kit.py ... --require-steam-audio`, and use the final
   Steam Audio framework to install. The link check uses the iPhoneOS SDK; this
   build does not target the simulator. Music-library sources on the separate
   AVPlayer path are unchanged.
-- ARM uses nearest HRTF lookup to avoid the 4.8.1 NEON phase error in bilinear
-  lookup (ValveSoftware/steam-audio#590); the directional trajectory still
-  advances every PCM block. The same editor and settings are shared across
-  Windows, Android and iOS.
+- Motion uses the SDK's precomputed Ambisonic HRTFs on all targets. The
+  point-source renderer uses nearest lookup on ARM to avoid the 4.8.1 NEON
+  phase error in bilinear lookup (ValveSoftware/steam-audio#590). The same
+  editor and settings are shared across Windows, Android and iOS.
 
 ## Other targets
 

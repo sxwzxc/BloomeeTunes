@@ -14,12 +14,15 @@ import 'stem_models.dart';
 final class LocalStemSource implements StemSourceAccess {
   static const channel = MethodChannel('ls.bloomee/stem_source');
   final DownloadDAO? _androidDownloads;
+  final DownloadDAO? _desktopDownloads;
   final _copies = <String, StemProgress>{};
 
-  LocalStemSource.ios() : _androidDownloads = null;
+  LocalStemSource.ios() : _androidDownloads = null, _desktopDownloads = null;
+
+  LocalStemSource.desktop(this._desktopDownloads) : _androidDownloads = null;
 
   LocalStemSource.android(DownloadDAO downloads)
-      : _androidDownloads = downloads {
+      : _androidDownloads = downloads, _desktopDownloads = null {
     channel.setMethodCallHandler((call) async {
       if (call.method != 'copyProgress') return;
       final args = call.arguments as Map;
@@ -29,8 +32,10 @@ final class LocalStemSource implements StemSourceAccess {
   }
 
   @override
-  bool supports(Track track) => eligibleMediaId(track.id,
-      ios: _androidDownloads == null, android: _androidDownloads != null);
+  bool supports(Track track) => _desktopDownloads != null
+      ? isLocalMediaId(track.id) && IosMusicReference.fromMediaId(track.id) == null
+      : eligibleMediaId(track.id,
+          ios: _androidDownloads == null, android: _androidDownloads != null);
 
   static bool eligibleMediaId(String id,
       {bool ios = false, bool android = false}) {
@@ -49,6 +54,13 @@ final class LocalStemSource implements StemSourceAccess {
   Future<StemSource?> lookup(Track track) async {
     if (!supports(track)) return null;
     try {
+      if (_desktopDownloads case final downloads?) {
+        final record = await downloads.getDownloadRecord(track.id);
+        if (record == null) return null;
+        final uri = DownloadStorage.mediaUri(record.filePath, record.fileName);
+        return uri.isScheme('file') && isLocalPlaybackUri(uri)
+            ? await _file(track.id, uri) : null;
+      }
       final downloads = _androidDownloads;
       if (downloads == null) {
         final uri = IosMusicReference.fromMediaId(track.id)!.uri;

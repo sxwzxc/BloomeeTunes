@@ -1,3 +1,5 @@
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -6,19 +8,28 @@ import 'package:rxdart/rxdart.dart';
 
 import 'package:Bloomee/blocs/add_to_playlist/cubit/add_to_playlist_cubit.dart';
 import 'package:Bloomee/blocs/library/cubit/library_items_cubit.dart';
+import 'package:Bloomee/blocs/local_music/cubit/local_music_cubit.dart';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/core/constants/route_paths.dart';
 import 'package:Bloomee/core/models/exported.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
+import 'package:Bloomee/l10n/desktop_labels.dart';
+import 'package:Bloomee/plugins/utils/media_id.dart';
 import 'package:Bloomee/screens/screen/player_views/stem_queue_view.dart';
+import 'package:Bloomee/screens/screen/library_views/file_tools.dart';
 import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:Bloomee/screens/widgets/song_tile.dart';
 import 'package:Bloomee/screens/widgets/stem_cache_actions.dart';
 import 'package:Bloomee/services/stems/stem_exporter.dart';
 import 'package:Bloomee/services/stems/stem_models.dart';
+import 'package:Bloomee/services/local_music_service.dart';
 
 enum _TrackMenuAction {
+  files,
+  reveal,
+  relink,
+  hide,
   playerSettings,
   queue,
   saveVocals,
@@ -90,6 +101,37 @@ Future<void> showMoreBottomSheet(
   );
 
   if (!context.mounted || action == null) return;
+  if (action == _TrackMenuAction.files) {
+    await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => FileTools(track: song)));
+    return;
+  }
+  if (action == _TrackMenuAction.reveal || action == _TrackMenuAction.relink ||
+      action == _TrackMenuAction.hide) {
+    final labels = AppLocalizations.of(context)!;
+    try {
+      final local = context.read<LocalMusicCubit>();
+      switch (action) {
+        case _TrackMenuAction.reveal:
+          final path = await local.desktopPath(song.id);
+          if (path == null || await LocalMusicService.windowsShell.invokeMethod<bool>('reveal', path) != true) {
+            throw StateError('The local file is unavailable');
+          }
+        case _TrackMenuAction.relink:
+          final pick = await FilePicker.platform.pickFiles(type: FileType.custom,
+              allowedExtensions: LocalMusicService.desktopAudioExtensions);
+          final path = pick?.files.single.path;
+          if (path != null && context.mounted) await local.relinkDesktopTrack(song, path);
+        case _TrackMenuAction.hide:
+          await local.hideDesktopTrack(song);
+        default:
+          break;
+      }
+    } catch (error) {
+      debugPrint('Local track operation failed: $error');
+      if (context.mounted) SnackbarService.showMessage(labels.desktopFileFailed);
+    }
+    return;
+  }
   if (action == _TrackMenuAction.playerSettings) {
     onPlayerSettings?.call();
     return;
@@ -328,6 +370,29 @@ class _TrackOptionsBottomSheet extends StatelessWidget {
                             );
                           },
                         ),
+                      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows && isLocalMediaId(song.id)) ...[
+                        _CompactTile(
+                          icon: Icons.folder_open_rounded,
+                          title: l10n.desktopRevealTrack,
+                          onTap: (ctx) => Navigator.pop(ctx, _TrackMenuAction.reveal),
+                        ),
+                        _CompactTile(
+                          icon: Icons.edit_outlined,
+                          title: l10n.desktopFileTools,
+                          onTap: (ctx) => Navigator.pop(ctx, _TrackMenuAction.files),
+                        ),
+                        _CompactTile(
+                          icon: Icons.link_rounded,
+                          title: l10n.desktopRelinkTrack,
+                          onTap: (ctx) => Navigator.pop(ctx, _TrackMenuAction.relink),
+                        ),
+                        if (showDelete)
+                          _CompactTile(
+                            icon: Icons.visibility_off_outlined,
+                            title: l10n.desktopHideTrack,
+                            onTap: (ctx) => Navigator.pop(ctx, _TrackMenuAction.hide),
+                          ),
+                      ],
                       if (showDelete) ...[
                         const SizedBox(height: 8),
                         _CompactTile(

@@ -1,10 +1,14 @@
-import 'package:Bloomee/repository/backup/backup_repository.dart';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:developer';
-import 'package:Bloomee/core/constants/setting_keys.dart';
+
 import 'package:Bloomee/core/constants/cache_keys.dart';
+import 'package:Bloomee/core/constants/setting_keys.dart';
+import 'package:Bloomee/repository/backup/backup_repository.dart';
 import 'package:Bloomee/repository/bloomee/settings_repository.dart';
+import 'package:Bloomee/services/backup/serial_executor.dart';
 import 'package:Bloomee/services/player/music_haptics.dart';
+import 'package:Bloomee/services/player/playback_preferences.dart';
 import 'package:Bloomee/services/player/stream_quality_selector.dart';
 import 'package:Bloomee/utils/country_info.dart';
 import 'package:equatable/equatable.dart';
@@ -16,15 +20,46 @@ class SettingsCubit extends Cubit<SettingsState> {
   final SettingsRepository _settingsRepo;
   final BackupRepository _backupRepository;
 
+  final void Function(MusicHapticsConfig)? applyHaptics;
+  final FutureOr<void> Function(List<double> gains, bool enabled)? applyEqualizer;
+  final _writes = SerialExecutor();
+  int _loading = 0;
+
   SettingsCubit(this._settingsRepo,
-      {required BackupRepository backupRepository})
+      {required BackupRepository backupRepository,
+      this.applyHaptics, this.applyEqualizer})
       : _backupRepository = backupRepository,
         super(SettingsInitial()) {
     _initSettings();
     _autoBackupWithGate();
   }
 
-  Future<void> reload() => _initSettings();
+  Future<void> reload() async {
+    await flush();
+    if (!isClosed) await _initSettings();
+  }
+
+  Future<void> flush() => _writes.run(() async {});
+
+  void _write(Future<void> Function() save) {
+    _writes.run(save).catchError((Object error, StackTrace stack) {
+      log('Could not save playback preferences', name: 'SettingsCubit',
+          error: error, stackTrace: stack);
+    });
+  }
+
+  Future<void> _applyEqualizer() async {
+    await applyEqualizer?.call(state.eqBandGains,
+        state.eqEnabled && state.eqSource == EqSourceValues.builtin);
+  }
+
+  void _updateEqualizer() {
+    unawaited(_applyEqualizer().catchError((Object error, StackTrace stack) {
+      log('Could not apply equalizer settings', name: 'SettingsCubit',
+          error: error, stackTrace: stack);
+    }));
+  }
+
 
   // Load settings in parallel, then emit once.
   // Previously 20+ individual emits cascaded widget rebuilds before the app
@@ -37,7 +72,8 @@ class SettingsCubit extends Cubit<SettingsState> {
   // Additional fix: guard the emit with `isClosed` to handle the edge case
   // where the cubit is closed during startup (app killed mid-init).
   Future<void> _initSettings() async {
-    final results = await Future.wait([
+    final request = ++_loading;
+    final results = await Future.wait<Object?>([
       // [0] autoUpdateNotify
       _readSetting(
         () => _settingsRepo.getSettingBool(SettingKeys.autoUpdateNotify),
@@ -117,74 +153,41 @@ class SettingsCubit extends Cubit<SettingsState> {
         () => _settingsRepo.getSettingStr(SettingKeys.chartShowMap),
         SettingKeys.chartShowMap,
       ),
-      // [16] crossfadeDuration
-      _readSetting(
-        () => _settingsRepo.getSettingStr(SettingKeys.crossfadeDuration),
-        SettingKeys.crossfadeDuration,
-      ),
-      // [17] eqEnabled
-      _readSetting(
-        () => _settingsRepo.getSettingBool(SettingKeys.eqEnabled),
-        SettingKeys.eqEnabled,
-      ),
-      // [18] eqBandGains
-      _readSetting(
-        () => _settingsRepo.getSettingStr(SettingKeys.eqBandGains),
-        SettingKeys.eqBandGains,
-      ),
-      // [19] eqPreset
-      _readSetting(
-        () => _settingsRepo.getSettingStr(SettingKeys.eqPreset,
-            defaultValue: 'Flat'),
-        SettingKeys.eqPreset,
-      ),
-      // [20] eqSource
-      _readSetting(
-        () => _settingsRepo.getSettingStr(SettingKeys.eqSource,
-            defaultValue: EqSourceValues.builtin),
-        SettingKeys.eqSource,
-      ),
-      // [21] homePluginId
+      // [16] normalized audio preferences, shared with the background player
+      _readSetting(() => PlaybackPreferences.read(_settingsRepo), 'playback'),
+      // [17] homePluginId
       _readSetting(
         () => _settingsRepo.getSettingStr(SettingKeys.homePluginId,
             defaultValue: ''),
         SettingKeys.homePluginId,
       ),
-      // [22] searchPluginId
+      // [18] searchPluginId
       _readSetting(
         () => _settingsRepo.getSettingStr(SettingKeys.searchPluginId,
             defaultValue: ''),
         SettingKeys.searchPluginId,
       ),
-      // [23] resolverPriority
+      // [19] resolverPriority
       _readSetting(
         () => _settingsRepo.getSettingStr(SettingKeys.resolverPriority,
             defaultValue: '[]'),
         SettingKeys.resolverPriority,
       ),
-      // [24] lyricsPriority
+      // [20] lyricsPriority
       _readSetting(
         () => _settingsRepo.getSettingStr(SettingKeys.lyricsPriority,
             defaultValue: '[]'),
         SettingKeys.lyricsPriority,
       ),
-      // [25] suggestionPluginId
+      // [21] suggestionPluginId
       _readSetting(
         () => _settingsRepo.getSettingStr(SettingKeys.suggestionPluginId,
             defaultValue: ''),
         SettingKeys.suggestionPluginId,
       ),
-      // [26] musicHapticsEnabled (device-local).
-      _readSetting(
-        () => _settingsRepo.getSettingBool(SettingKeys.musicHapticsEnabled),
-        SettingKeys.musicHapticsEnabled,
-      ),
-      // [27] musicHapticsConfig (device-local JSON).
-      _readSetting(
-        () => _settingsRepo.getSettingStr(SettingKeys.musicHapticsConfig),
-        SettingKeys.musicHapticsConfig,
-      ),
     ]);
+    if (isClosed || request != _loading) return;
+    final playback = results[16] as PlaybackPreferences?;
 
     // Normalize stream quality labels.
     final rawDownQ = results[3] as String?;
@@ -210,42 +213,20 @@ class SettingsCubit extends Cubit<SettingsState> {
       } catch (_) {}
     }
 
-    // Normalize crossfade duration.
-    final cfStr = results[16] as String?;
-    final crossfadeSeconds =
-        (int.tryParse((cfStr ?? '').trim()) ?? 2).clamp(0, 12);
-    if (cfStr != crossfadeSeconds.toString()) {
-      _settingsRepo.putSettingStr(
-          SettingKeys.crossfadeDuration, crossfadeSeconds.toString());
-    }
-
-    // Parse EQ gains.
-    List<double> eqGains = List<double>.filled(10, 0.0);
-    final gainsJson = results[18] as String?;
-    if (gainsJson != null) {
-      try {
-        final decoded = jsonDecode(gainsJson) as List;
-        final parsed = decoded.map((e) => (e as num).toDouble()).toList();
-        if (parsed.length == 10) eqGains = parsed;
-      } catch (e) {
-        log('Failed to decode EQ gains: $e', name: 'SettingsCubit');
-      }
-    }
-
     // Parse plugin priority lists.
     List<String> resolverPriority = const [];
     try {
-      final rj = results[23] as String?;
+      final rj = results[19] as String?;
       if (rj != null && rj.isNotEmpty) {
-        resolverPriority = (jsonDecode(rj) as List).cast<String>();
+        resolverPriority = (jsonDecode(rj) as List).whereType<String>().toList();
       }
     } catch (_) {}
 
     List<String> lyricsPriority = const [];
     try {
-      final lj = results[24] as String?;
+      final lj = results[20] as String?;
       if (lj != null && lj.isNotEmpty) {
-        lyricsPriority = (jsonDecode(lj) as List).cast<String>();
+        lyricsPriority = (jsonDecode(lj) as List).whereType<String>().toList();
       }
     } catch (_) {}
 
@@ -256,12 +237,6 @@ class SettingsCubit extends Cubit<SettingsState> {
     final resolvedCountry = normalizedCountry.isNotEmpty
         ? normalizedCountry
         : CountryInfoService.defaultCountryCode;
-
-    // Validate EQ source.
-    final rawEqSource = results[20] as String?;
-    final eqSource = rawEqSource == EqSourceValues.device
-        ? EqSourceValues.device
-        : EqSourceValues.builtin;
 
     // Guard: cubit may be closed if the user killed the app during startup.
     if (isClosed) return;
@@ -285,21 +260,18 @@ class SettingsCubit extends Cubit<SettingsState> {
       chartMap: Map.from(chartMap),
       autoPlay: (results[7] as bool?) ?? true,
       autoResolveUnavailableTracks: (results[8] as bool?) ?? true,
-      crossfadeDuration: crossfadeSeconds,
-      eqEnabled: (results[17] as bool?) ?? false,
-      eqBandGains: eqGains,
-      eqPreset: (results[19] as String?) ?? 'Flat',
-      eqSource: eqSource,
-      homePluginId: (results[21] as String?) ?? '',
-      searchPluginId: (results[22] as String?) ?? '',
+      crossfadeDuration: playback?.crossfade ?? state.crossfadeDuration,
+      eqEnabled: playback?.enabled ?? state.eqEnabled,
+      eqBandGains: playback?.gains ?? state.eqBandGains,
+      eqPreset: playback?.preset ?? state.eqPreset,
+      eqSource: playback?.source ?? state.eqSource,
+      homePluginId: (results[17] as String?) ?? '',
+      searchPluginId: (results[18] as String?) ?? '',
       resolverPriority: resolverPriority,
       lyricsPriority: lyricsPriority,
-      suggestionPluginId: (results[25] as String?) ?? '',
-      musicHapticsEnabled: (results[26] as bool?) ?? false,
-      musicHapticsConfig: MusicHapticsConfig.fromJson(
-        results[27] as String?,
-        fallbackEnabled: (results[26] as bool?) ?? false,
-      ).copyWith(enabled: (results[26] as bool?) ?? false),
+      suggestionPluginId: (results[21] as String?) ?? '',
+      musicHapticsEnabled: playback?.haptics.enabled ?? state.musicHapticsEnabled,
+      musicHapticsConfig: playback?.haptics ?? state.musicHapticsConfig,
     ));
   }
 
@@ -359,10 +331,11 @@ class SettingsCubit extends Cubit<SettingsState> {
 
   void setMusicHapticsConfig(MusicHapticsConfig config) {
     final normalized = config.normalized();
-    _settingsRepo.putSettingBool(
-        SettingKeys.musicHapticsEnabled, normalized.enabled);
-    _settingsRepo.putSettingStr(
-        SettingKeys.musicHapticsConfig, normalized.toJson());
+    applyHaptics?.call(normalized);
+    _write(() async {
+      await _settingsRepo.putSettingBool(SettingKeys.musicHapticsEnabled, normalized.enabled);
+      await _settingsRepo.putSettingStr(SettingKeys.musicHapticsConfig, normalized.toJson());
+    });
     emit(state.copyWith(
       musicHapticsEnabled: normalized.enabled,
       musicHapticsConfig: normalized,
@@ -452,32 +425,49 @@ class SettingsCubit extends Cubit<SettingsState> {
   }
 
   void setCrossfadeDuration(int seconds) {
-    _settingsRepo.putSettingStr(
-        SettingKeys.crossfadeDuration, seconds.toString());
-    emit(state.copyWith(crossfadeDuration: seconds));
+    final value = PlaybackPreferences.normalizeCrossfade(seconds);
+    _write(() => _settingsRepo.putSettingStr(SettingKeys.crossfadeDuration, '$value'));
+    emit(state.copyWith(crossfadeDuration: value));
   }
 
   void setEqEnabled(bool v) {
-    _settingsRepo.putSettingBool(SettingKeys.eqEnabled, v);
+    _write(() => _settingsRepo.putSettingBool(SettingKeys.eqEnabled, v));
     emit(state.copyWith(eqEnabled: v));
+    _updateEqualizer();
   }
 
   void setEqBandGains(List<double> gains) {
-    _settingsRepo.putSettingStr(SettingKeys.eqBandGains, jsonEncode(gains));
-    emit(state.copyWith(eqBandGains: gains));
+    final curve = PlaybackPreferences.normalizeGains(gains);
+    _write(() => _settingsRepo.putSettingStr(SettingKeys.eqBandGains, jsonEncode(curve)));
+    emit(state.copyWith(eqBandGains: curve));
+    _updateEqualizer();
   }
 
   void setEqPreset(String preset) {
-    _settingsRepo.putSettingStr(SettingKeys.eqPreset, preset);
+    _write(() => _settingsRepo.putSettingStr(SettingKeys.eqPreset, preset));
     emit(state.copyWith(eqPreset: preset));
   }
 
   void setEqSource(String source) {
     final normalized = source == EqSourceValues.device
-        ? EqSourceValues.device
-        : EqSourceValues.builtin;
-    _settingsRepo.putSettingStr(SettingKeys.eqSource, normalized);
+        ? EqSourceValues.device : EqSourceValues.builtin;
+    _write(() => _settingsRepo.putSettingStr(SettingKeys.eqSource, normalized));
     emit(state.copyWith(eqSource: normalized));
+    _updateEqualizer();
+  }
+
+  Future<void> applyEqualizerPreset(List<double> gains, bool enabled) async {
+    final curve = PlaybackPreferences.normalizeGains(gains);
+    await _writes.run(() async {
+      await _settingsRepo.putSettingStr(SettingKeys.eqBandGains, jsonEncode(curve));
+      await _settingsRepo.putSettingBool(SettingKeys.eqEnabled, enabled);
+      await _settingsRepo.putSettingStr(SettingKeys.eqSource, EqSourceValues.builtin);
+      await _settingsRepo.putSettingStr(SettingKeys.eqPreset, 'custom');
+      if (isClosed) return;
+      emit(state.copyWith(eqBandGains: curve, eqEnabled: enabled,
+          eqSource: EqSourceValues.builtin, eqPreset: 'custom'));
+      await _applyEqualizer();
+    });
   }
 
   void setHomePluginId(String id) {

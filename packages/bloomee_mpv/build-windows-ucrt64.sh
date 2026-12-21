@@ -51,6 +51,7 @@ meson compile -C "$stage/mpv-build"
 runtime="$stage/runtime"
 mkdir -p -- "$runtime"
 declare -A copied=()
+system32=$(cygpath -au "${SystemRoot:-C:/Windows}/System32")
 stage_dll() {
   local path=$1 name dep
   name=$(basename -- "$path")
@@ -58,10 +59,15 @@ stage_dll() {
   copied[${name,,}]=1
   cp -- "$path" "$runtime/$name"
   while IFS= read -r dep; do
-    if [[ -f "$rust_output/$dep" ]]; then
+    if [[ -n "$steam_dll" && ${dep,,} == phonon.dll ]]; then
+      stage_dll "$steam_dll"
+    elif [[ -f "$rust_output/$dep" ]]; then
       stage_dll "$rust_output/$dep"
     elif [[ -f "/ucrt64/bin/$dep" ]]; then
       stage_dll "/ucrt64/bin/$dep"
+    elif [[ ${dep,,} != api-ms-win-* && ${dep,,} != ext-ms-win-* && ! -f "$system32/$dep" ]]; then
+      printf 'Unresolved Windows dependency: %s requires %s\n' "$name" "$dep" >&2
+      return 1
     fi
   done < <(objdump -p "$path" | awk '/DLL Name:/ { print $3 }')
 }

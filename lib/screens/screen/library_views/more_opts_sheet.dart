@@ -12,6 +12,9 @@ import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/screens/widgets/backup_import_flow.dart';
 import 'package:Bloomee/blocs/backup/backup_cubit.dart';
+import 'package:Bloomee/l10n/desktop_labels.dart';
+import 'package:Bloomee/screens/widgets/desktop_files.dart';
+import 'package:Bloomee/services/desktop_window.dart';
 
 /// Shows options for an internal/local playlist
 void showPlaylistOptsInrSheet(BuildContext context, Playlist playlist) {
@@ -190,6 +193,12 @@ class _PlaylistOptionsSheet extends StatelessWidget {
                                 onTap: () => BackupImportFlow.export(ctx,
                                     playlistName: title),
                               ),
+                              if (DesktopWindow.isSupported)
+                                _BottomSheetTile(
+                                  icon: Icons.playlist_play_rounded,
+                                  title: l10n.desktopExportPlaylist,
+                                  onTap: () => DesktopFilesHost.exportPlaylist(ctx, title),
+                                ),
                             ],
                           ),
                           _OptionGroup(

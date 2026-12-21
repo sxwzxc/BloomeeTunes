@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:Bloomee/blocs/local_music/cubit/local_music_cubit.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
+import 'package:Bloomee/l10n/desktop_labels.dart';
+import 'package:Bloomee/screens/widgets/catalog_scan_status.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/setting_shared_widgets.dart';
 import 'package:Bloomee/services/local_music_service.dart';
@@ -20,6 +22,7 @@ class LocalMusicSettings extends StatefulWidget {
 
 class _LocalMusicSettingsState extends State<LocalMusicSettings> {
   bool _autoScan = false;
+  bool _watchFolders = false;
   String _lastScan = '';
   List<String> _folders = [];
   List<String> _excludedFolders = [];
@@ -36,12 +39,14 @@ class _LocalMusicSettingsState extends State<LocalMusicSettings> {
   Future<void> _load() async {
     final cubit = _cubit;
     final autoScan = await cubit.getAutoScan();
+    final watchFolders = await cubit.getWatchDesktopFolders();
     final lastScan = await cubit.getLastScan();
     final folders = await cubit.getFolders();
     final excludedFolders = await cubit.getExcludedFolders();
     if (!mounted) return;
     setState(() {
       _autoScan = autoScan;
+      _watchFolders = watchFolders;
       _lastScan = lastScan;
       _folders = folders;
       _excludedFolders = excludedFolders;
@@ -206,6 +211,21 @@ class _LocalMusicSettingsState extends State<LocalMusicSettings> {
                   },
                 ),
                 const SettingDivider(),
+                if (Platform.isWindows) ...[
+                  SettingToggleTile(icon: Icons.folder_open_rounded,
+                    title: l10n.desktopWatchFolders, value: _watchFolders, optimistic: false,
+                    onChanged: (value) async {
+                      try {
+                        await _cubit.setWatchDesktopFolders(value);
+                        if (mounted) setState(() => _watchFolders = value);
+                      } catch (_) {
+                        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(l10n.desktopFileFailed)));
+                      }
+                    }),
+                  if (scanning) const CatalogScanStatus(),
+                  const SettingDivider(),
+                ],
                 SettingNavTile(
                   icon: MingCute.time_line,
                   title: l10n.localSettingLastScan,

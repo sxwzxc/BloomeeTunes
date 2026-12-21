@@ -17,11 +17,12 @@ class BackupCubit extends Cubit<BackupState> {
   final BackupRepository repository;
   final BackupFiles files;
   final Future<void> Function()? refreshPreferences;
+  final Future<void> Function()? flushPreferences;
   String? _stagedPath;
   String? _deliveryId;
   bool _resetPending = false;
   bool get canShareFiles => files.canShareFiles;
-  BackupCubit(this.repository, this.files, {this.refreshPreferences})
+  BackupCubit(this.repository, this.files, {this.refreshPreferences, this.flushPreferences})
       : super(const BackupState());
 
   Future<BackupDocument?> prepare([String? path]) async {
@@ -45,6 +46,7 @@ class BackupCubit extends Cubit<BackupState> {
 
   Future<Map<String, int>> apply(
       BackupDocument document, BackupSelection selection) async {
+    if (selection.settings) await flushPreferences?.call();
     final result =
         await repository.apply(document, selection, deliveryId: _deliveryId);
     if (selection.settings && refreshPreferences != null) {
@@ -121,6 +123,7 @@ class BackupCubit extends Cubit<BackupState> {
     }
     emit(BackupState(busy: true, resetPending: _resetPending));
     try {
+      await flushPreferences?.call();
       final source = await repository.export(playlistName: playlistName);
       if (share && files.canShareFiles) {
         await files.share(source, origin: origin);

@@ -1,12 +1,8 @@
-import 'dart:convert';
 import 'dart:developer';
 import 'dart:math' show Random, max;
 
-import 'package:Bloomee/core/constants/setting_keys.dart';
 import 'package:Bloomee/core/models/exported.dart';
-import 'package:Bloomee/services/db/dao/settings_dao.dart';
-import 'package:Bloomee/services/db/dao/track_dao.dart';
-import 'package:Bloomee/services/db/db_provider.dart';
+import 'playback_session.dart';
 import 'package:Bloomee/services/player/player_engine.dart';
 import 'package:rxdart/rxdart.dart';
 
@@ -22,7 +18,11 @@ import 'package:rxdart/rxdart.dart';
 /// Pure data structure: it never touches the audio engine. The player reads
 /// [currentTrack] after a navigation call and decides what to play.
 class QueueManager {
-  QueueManager({Random? random}) : _random = random ?? Random();
+  QueueManager({Random? random, QueueStore? store})
+      : _random = random ?? Random(), _store = store;
+
+  QueueStore? _store;
+  QueueStore get _storage => _store ??= QueueStore.local();
 
   final Random _random;
   final BehaviorSubject<List<Track>> _queue =
@@ -34,10 +34,6 @@ class QueueManager {
 
   /// The order to restore when shuffle is turned off; null while unshuffled.
   List<Track>? _unshuffled;
-
-  /// The list last written by [persistQueueState]. Lists are never mutated
-  /// in place, so an identical list means only the index or title changed.
-  List<Track>? _persistedTracks;
 
   // ─── Getters ───────────────────────────────────────────────────────────────
 
@@ -357,73 +353,31 @@ class QueueManager {
 
   // ─── Persistence ───────────────────────────────────────────────────────────
 
-  /// Save playback modes and queue order as one session. Track rows are
-  /// only rewritten when the list itself changed.
-  Future<void> persistQueueState({required LoopMode loopMode}) async {
-    final tracks = _queue.value;
-    try {
-      await TrackDAO(DBProvider.db).persistQueueState(
-        tracks,
-        currentIndex: _currentIndex,
-        title: queueTitle.value,
-        shuffle: shuffleMode.value,
-        unshuffledTrackIds:
-            _unshuffled?.map((track) => track.id).toList() ?? const [],
-        loopMode: loopMode.name,
-        upsertTracks: !identical(tracks, _persistedTracks),
-      );
-      _persistedTracks = tracks;
-    } catch (error) {
-      log('Failed to persist queue: $error', name: 'QueueManager');
-    }
-  }
+  Future<void> persistQueueState({required LoopMode loopMode}) => _storage.save((
+    tracks: tracks,
+    index: _currentIndex,
+    title: queueTitle.value,
+    shuffle: shuffleMode.value,
+    original: _unshuffled,
+    loop: loopMode.name,
+  ));
 
-  /// Restores the saved queue and shuffle state without reshuffling it.
-  /// Returns the saved repeat mode, or null when there is no usable session.
   Future<LoopMode?> restoreQueueState() async {
     try {
-      final raw = await SettingsDAO(DBProvider.db)
-          .getSettingStr(SettingKeys.lastQueueState);
-      if (raw == null || raw.isEmpty) return null;
-      final data = jsonDecode(raw) as Map<String, dynamic>;
-      List<String> readIds(Object? value) => value is List
-          ? value.whereType<String>().where((id) => id.isNotEmpty).toList()
-          : const [];
-      final ids = readIds(data['trackIds']);
-
-      final byId = await TrackDAO(DBProvider.db).getTracksByMediaIds(ids);
-      final tracks = _unique([
-        for (final id in ids)
-          if (byId[id] case final track?) track
-      ]);
-
-      // Find the saved current track by id: tracks missing from the DB
-      // shift the indexes.
-      final savedIndex =
-          data['currentIndex'] is int ? data['currentIndex'] as int : 0;
-      final currentId =
-          savedIndex >= 0 && savedIndex < ids.length ? ids[savedIndex] : null;
-      final index = max(0, tracks.indexWhere((t) => t.id == currentId));
-
-      final shuffle = data['shuffle'] == true;
-      final title = data['queueTitle'];
-      _unshuffled = shuffle
-          ? _unique([
-              for (final id in readIds(data['unshuffledTrackIds']))
-                if (byId[id] case final track?) track
-            ])
-          : null;
-      shuffleMode.add(shuffle);
-      queueTitle.add(title is String ? title : 'Queue');
-      _set(tracks, index);
-      _persistedTracks = _queue.value;
-      return switch (data['loopMode']) {
+      final restored = await _storage.read();
+      if (restored == null) return null;
+      _unshuffled = restored.original;
+      shuffleMode.add(restored.shuffle);
+      queueTitle.add(restored.title);
+      _currentIndex = restored.index;
+      _queue.add(restored.tracks);
+      return switch (restored.loop) {
         'one' => LoopMode.one,
         'all' => LoopMode.all,
         _ => LoopMode.off,
       };
-    } catch (e) {
-      log('Failed to restore queue: $e', name: 'QueueManager');
+    } catch (error) {
+      log('Failed to restore queue', name: 'QueueManager', error: error);
       return null;
     }
   }

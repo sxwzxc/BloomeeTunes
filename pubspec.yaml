@@ -3,7 +3,7 @@ description: A Cross-Platform Music Player. Bloomee is a music player that suppo
 
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 
-version: 5.1.0+0
+version: 5.2.0+0
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -206,6 +206,7 @@ msix_config:
   identity_name: BloomeeX.BloomeeTunes
   publisher: CN=D8C27799-3849-4699-88A1-CF0F0D632062
   logo_path: assets/icons/bloomee_new_logo_c.png
+  file_extension: .mp3, .flac, .m4a, .ogg, .opus, .wav, .aac, .aiff, .wv, .ape, .mpc, .oga, .spx, .wma, .m3u, .m3u8, .cue
   capabilities: internetClient
   languages: en-us, de-de, es-es, fr-fr, hi-in, ja-jp, ko-kr, pt-br, tr-tr, zh-cn
   architecture: x64

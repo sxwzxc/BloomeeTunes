@@ -21,6 +21,9 @@ import 'package:icons_plus/icons_plus.dart';
 import 'package:Bloomee/blocs/library/search_cubit/library_search_cubit.dart';
 import 'package:Bloomee/core/models/library_search_result.dart';
 import 'package:Bloomee/screens/widgets/animated_list_item.dart';
+import 'package:Bloomee/l10n/desktop_labels.dart';
+import 'package:Bloomee/screens/widgets/desktop_files.dart';
+import 'package:Bloomee/core/constants/setting_keys.dart';
 
 class LibraryScreen extends StatelessWidget {
   const LibraryScreen({super.key});
@@ -29,7 +32,7 @@ class LibraryScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (context) => LibrarySearchCubit(
-        searchTracks: context.read<LibraryItemsCubit>().searchTracks,
+        searchTracks: context.read<LibraryItemsCubit>().searchMatches,
       ),
       child: const _LibraryScreenView(),
     );
@@ -322,6 +325,9 @@ class _LibraryScreenViewState extends State<_LibraryScreenView> {
       itemCount: songs.length,
       itemBuilder: (context, index) {
         final result = songs[index];
+        final labels = AppLocalizations.of(context)!;
+        final name = result.playlistName == SettingKeys.localMusicPlaylist
+            ? labels.localMusicTitle : result.playlistName;
         return AnimatedListItem(
           key: ValueKey('song_${result.song.id}_${result.playlistName}'),
           index: index,
@@ -330,8 +336,7 @@ class _LibraryScreenViewState extends State<_LibraryScreenView> {
             child: SongCardWidget(
               song: result.song,
               showOptions: true,
-              subtitleOverride:
-                  AppLocalizations.of(context)!.libraryIn(result.playlistName),
+              subtitleOverride: labels.libraryIn(name),
               onTap: () async {
                 _dismissKeyboard();
                 final playlist = await context
@@ -340,9 +345,10 @@ class _LibraryScreenViewState extends State<_LibraryScreenView> {
                 if (playlist != null && context.mounted) {
                   final songIdx =
                       playlist.tracks.indexWhere((s) => s.id == result.song.id);
+                  if (songIdx < 0) return;
                   context.read<BloomeePlayerCubit>().bloomeePlayer.loadPlaylist(
                         playlist,
-                        idx: songIdx >= 0 ? songIdx : 0,
+                        idx: songIdx,
                         doPlay: true,
                       );
                 }
@@ -416,6 +422,12 @@ class _LibraryScreenViewState extends State<_LibraryScreenView> {
                 : Default_Theme.primaryColor1,
           ),
         ),
+        if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows)
+          IconButton(
+            tooltip: AppLocalizations.of(context)!.desktopImportPlaylist,
+            icon: const Icon(Icons.playlist_add_rounded),
+            onPressed: () => DesktopFilesHost.importPlaylist(context),
+          ),
         IconButton(
           padding: const EdgeInsets.all(8),
           onPressed: () => createPlaylistDialog(context),

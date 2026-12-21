@@ -10,6 +10,7 @@ import 'package:Bloomee/screens/widgets/stem_cache_actions.dart';
 import 'package:Bloomee/services/bloomee_player.dart';
 import 'package:Bloomee/services/player/player_engine.dart';
 import 'package:Bloomee/services/stems/stem_models.dart';
+import 'package:Bloomee/services/stems/stem_inference.dart';
 import 'package:Bloomee/services/stems/stem_service.dart';
 import 'package:audio_service/audio_service.dart' show MediaItem;
 import 'package:flutter/material.dart';
@@ -90,7 +91,20 @@ class StemPlaybackButton extends StatelessWidget {
                   physics: const BouncingScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
                   child: service != null
-                      ? StemPlaybackControl(player: player, service: service)
+                      ? Theme.of(context).platform == TargetPlatform.windows
+                          ? FutureBuilder<List<StemInferenceMode>>(
+                              future: service.inferenceModes(),
+                              builder: (context, snapshot) {
+                                if (snapshot.connectionState == ConnectionState.waiting) {
+                                  return _StemStatus(l10n.stemPreparing);
+                                }
+                                if (snapshot.data?.isNotEmpty != true) {
+                                  return _StemStatus(l10n.stemUnavailableDevice);
+                                }
+                                return StemPlaybackControl(player: player, service: service);
+                              },
+                            )
+                          : StemPlaybackControl(player: player, service: service)
                       : _StemStatus(l10n.stemUnavailableDevice),
                 ),
               ),

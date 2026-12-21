@@ -65,6 +65,7 @@ class SettingKeys {
 
   /// JSON-encoded last queue state for session resume.
   static const String lastQueueState = 'lastQueueState';
+  static const String playbackCheckpoint = 'playbackCheckpoint.v1';
 
   // ── Location / charts ───────────────────────────────────────────────────────
   static const String languageCode = "languageCode";

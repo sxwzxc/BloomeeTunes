@@ -197,7 +197,7 @@ class SettingsInitial extends SettingsState {
           autoSaveLyrics: false,
           autoPlay: true,
           autoResolveUnavailableTracks: true,
-          crossfadeDuration: 2,
+          crossfadeDuration: PlaybackPreferences.defaultCrossfade,
           eqEnabled: false,
           eqBandGains: List<double>.filled(10, 0.0),
           eqPreset: 'Flat',

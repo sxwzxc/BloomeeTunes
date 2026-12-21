@@ -1,16 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:Bloomee/core/models/exported.dart' show Track;
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/l10n/stem_inference_labels.dart';
-import 'package:Bloomee/services/db/dao/playlist_dao.dart';
-import 'package:Bloomee/services/db/dao/track_dao.dart';
-import 'package:Bloomee/services/db/db_provider.dart';
-import 'package:Bloomee/services/db/mappers/media_item_mapper.dart';
-import 'package:Bloomee/services/local_music_service.dart';
 import 'package:Bloomee/services/stems/stem_benchmark.dart';
+import 'package:Bloomee/services/stems/stem_library.dart';
 import 'package:Bloomee/services/stems/stem_models.dart';
 import 'package:Bloomee/services/stems/stem_service.dart';
 import 'package:file_picker/file_picker.dart';
@@ -20,10 +15,7 @@ import 'package:share_plus/share_plus.dart';
 
 import 'stem_playback_control.dart' show stemIssueLabel;
 
-typedef StemBenchmarkPlaylist = ({
-  String title,
-  Future<List<Track>> Function() load
-});
+export 'package:Bloomee/services/stems/stem_library.dart' show StemBenchmarkPlaylist;
 
 class StemBenchmarkView extends StatefulWidget {
   final StemService service;
@@ -42,9 +34,7 @@ class StemBenchmarkView extends StatefulWidget {
 
 class _StemBenchmarkViewState extends State<StemBenchmarkView> {
   final _selected = {StemBenchmarkMode.cpu2, StemBenchmarkMode.cpu4};
-  Set<StemBenchmarkMode> _qnn = const {};
-  List<StemBenchmarkMode> get _modes =>
-      StemBenchmarkMode.forPlatform(ios: Platform.isIOS, qnn: _qnn);
+  List<StemBenchmarkMode> _modes = const [];
   Track? _track;
   int _passes = 1;
   bool _running = false;
@@ -58,8 +48,11 @@ class _StemBenchmarkViewState extends State<StemBenchmarkView> {
   void initState() {
     super.initState();
     _report = widget.service.lastBenchmarkReport;
-    unawaited(StemBenchmarkMode.qnnModes().then((modes) {
-      if (mounted && modes.isNotEmpty) setState(() => _qnn = modes);
+    unawaited(widget.service.inferenceModes().then((modes) {
+      if (mounted) setState(() {
+        _modes = modes;
+        _selected.retainAll(modes);
+      });
     }));
   }
 
@@ -73,7 +66,7 @@ class _StemBenchmarkViewState extends State<StemBenchmarkView> {
     final l10n = AppLocalizations.of(context)!;
     final result = await Navigator.of(context).push<Track>(MaterialPageRoute(
       builder: (_) => _PlaylistPicker(
-        load: widget.loadPlaylists ?? () => _playlists(l10n),
+        load: widget.loadPlaylists ?? () => StemLibrary.playlists(l10n.localMusicTitle),
         eligible: widget.service.supports,
       ),
     ));
@@ -358,24 +351,6 @@ String _status(AppLocalizations l10n, String status) => switch (status) {
       _ => stemIssueLabel(
           l10n, StemIssue.values.where((e) => e.name == status).firstOrNull),
     };
-
-Future<List<StemBenchmarkPlaylist>> _playlists(AppLocalizations l10n) async {
-  final dao = PlaylistDAO(DBProvider.db, TrackDAO(DBProvider.db));
-  return [
-    (
-      title: l10n.localMusicTitle,
-      load: LocalMusicService.create().getLocalTracks
-    ),
-    for (final playlist in await dao.getAllPlaylists())
-      if (!playlist.name.startsWith('_') && playlist.name != 'recently_played')
-        (
-          title: playlist.name,
-          load: () async => (await dao.getPlaylistTracks(playlist.id))
-              .map(trackDBToTrack)
-              .toList()
-        ),
-  ];
-}
 
 class _Width extends StatelessWidget {
   final Widget child;

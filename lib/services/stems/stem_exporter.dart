@@ -3,6 +3,8 @@ import 'dart:developer';
 import 'dart:io';
 
 import 'package:Bloomee/core/models/exported.dart' show Track;
+import 'package:Bloomee/services/file_tools/windows_file_tools.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
@@ -19,6 +21,39 @@ final class StemExporter {
   final TargetPlatform? platform;
 
   const StemExporter({this.platform});
+
+  Future<({int saved, int failed})?> saveWindowsBatch(StemService service,
+      List<({StemBundle bundle, String title})> sources, StemMode mode,
+      {required String modeLabel}) async {
+    if (!Platform.isWindows || mode == StemMode.original) return null;
+    final folder = await FilePicker.platform.getDirectoryPath();
+    if (folder == null || sources.isEmpty) return null;
+    final stage = await Directory(folder).createTemp('.bloomee_stems_');
+    var saved = 0;
+    try {
+      for (final item in sources) {
+        final lease = await service.acquire(item.bundle);
+        if (lease == null) continue;
+        try {
+          final name = _fileName(item.title, modeLabel);
+          var target = p.join(folder, name);
+          for (var suffix = 2; await File(target).exists(); suffix++) {
+            target = p.join(folder, '${p.basenameWithoutExtension(name)} ($suffix).flac');
+          }
+          final partial = await item.bundle.file(mode).copy(p.join(stage.path, 'stem.flac'));
+          WindowsFileTools.moveWithoutReplacing(partial.path, target);
+          saved++;
+        } on FileSystemException catch (error) {
+          log('Could not export a separated track', name: 'StemExporter', error: error);
+        } finally {
+          await lease.release();
+        }
+      }
+    } finally {
+      try { await stage.delete(recursive: true); } on FileSystemException { /* Staging only. */ }
+    }
+    return (saved: saved, failed: sources.length - saved);
+  }
 
   Future<StemExportResult> saveAs(
       StemService service, Track song, StemMode mode,
@@ -44,11 +79,32 @@ final class StemExporter {
       final saved = switch (platform ?? defaultTargetPlatform) {
         TargetPlatform.iOS => await _saveOnIos(source, name),
         TargetPlatform.android => await _save(source, name),
+        TargetPlatform.windows => await _saveOnWindows(source, name),
         _ => throw UnsupportedError('Stem export is only available on mobile'),
       };
       return saved ? StemExportResult.saved : StemExportResult.cancelled;
     } finally {
       await lease.release();
+    }
+  }
+
+  Future<bool> _saveOnWindows(File source, String name) async {
+    final destination = await FilePicker.platform.saveFile(
+        fileName: name, type: FileType.custom, allowedExtensions: const ['flac']);
+    if (destination == null) return false;
+    final target = File(destination);
+    if (p.extension(destination).toLowerCase() != '.flac' ||
+        p.isWithin(source.parent.path, destination) ||
+        (await target.exists() && await FileSystemEntity.identical(source.path, destination))) {
+      throw const FileSystemException('Choose a FLAC file outside the separation cache');
+    }
+    final stage = await target.parent.createTemp('.bloomee_stem_');
+    try {
+      final partial = await source.copy(p.join(stage.path, 'stem.flac'));
+      await partial.rename(target.path);
+      return true;
+    } finally {
+      await stage.delete(recursive: true);
     }
   }
 

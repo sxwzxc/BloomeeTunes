@@ -8,6 +8,17 @@ import 'package:Bloomee/services/db/dao/settings_dao.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 
+const _configuredRepository = String.fromEnvironment('BLOOMEE_RELEASE_REPOSITORY');
+const _previewChannel = String.fromEnvironment('BLOOMEE_RELEASE_CHANNEL') == 'preview';
+const _upstreamRepository = 'HemantKArya/BloomeeTunes';
+
+String? get _releaseRepository {
+  if (_configuredRepository.isEmpty) return Platform.isWindows ? null : _upstreamRepository;
+  return RegExp(r'^[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+$').hasMatch(_configuredRepository) &&
+      !_configuredRepository.endsWith('/.') && !_configuredRepository.endsWith('/..')
+      ? _configuredRepository : null;
+}
+
 bool isUpdateAvailable(
     String currentVer, String currentBuild, String newVer, String newBuild,
     {bool checkBuild = true}) {
@@ -38,7 +49,7 @@ bool isUpdateAvailable(
     int parseBuild(String b) {
       try {
         final parsed = int.parse(b);
-        return parsed > 1000 ? parsed % 1000 : parsed;
+        return Platform.isAndroid && parsed > 1000 ? parsed % 1000 : parsed;
       } catch (_) {
         final m = RegExp(r'(\d+)').firstMatch(b);
         return m != null ? int.parse(m.group(1)!) : 0;
@@ -56,6 +67,7 @@ bool isUpdateAvailable(
 
 Future<Map<String, dynamic>> sourceforgeUpdate(
     {Duration timeout = const Duration(seconds: 6)}) async {
+  if (Platform.isWindows) throw StateError('Windows updates require a configured release repository');
   String platform = Platform.operatingSystem;
   if (platform != 'linux' && platform != 'android' && platform != 'win') {
     // normalize unknowns to win for SourceForge naming
@@ -139,6 +151,9 @@ Future<Map<String, dynamic>> sourceforgeUpdate(
       final version = versionMatch?.group(1) ?? '';
       final build = buildMatch?.group(1) ?? '';
 
+      if (version.isEmpty || _httpsUrl(releaseUrl) == null) {
+        throw const FormatException('SourceForge release is missing version or download');
+      }
       return {
         'source': 'sourceforge',
         'newVer': version,
@@ -167,60 +182,58 @@ Future<Map<String, dynamic>> sourceforgeUpdate(
 
 Future<Map<String, dynamic>> githubUpdate(
     {Duration timeout = const Duration(seconds: 6)}) async {
-  final url =
-      'https://api.github.com/repos/HemantKArya/BloomeeTunes/releases/latest';
-  PackageInfo packageInfo = await PackageInfo.fromPlatform();
-  try {
-    final response = await http.get(Uri.parse(url)).timeout(timeout);
-    log("GitHub response status code: ${response.statusCode}",
-        name: 'UpdaterTools');
-    if (response.statusCode == 200) {
-      final Map<String, dynamic> data = json.decode(response.body);
-      final tag = (data['tag_name'] as String?) ?? '';
-      // tag might be like v2.7.11+12 or v2.7.11
-      final tagParts = tag.split('+');
-      final versionPart =
-          tagParts.isNotEmpty ? tagParts[0].replaceFirst('v', '') : '';
-      final buildPart = tagParts.length > 1 ? tagParts[1] : '';
-
-      // Attempt to extract download url from assets if possible
-      String? download = extractUpUrl(data);
-      download ??= data['html_url'] ?? '';
-
-      return {
-        'source': 'github',
-        'newVer': versionPart,
-        'newBuild': buildPart,
-        'download_url': download,
-        'currVer': packageInfo.version,
-        'currBuild': (int.tryParse(packageInfo.buildNumber) ?? 0) > 1000
-            ? ((int.tryParse(packageInfo.buildNumber) ?? 0) % 1000).toString()
-            : packageInfo.buildNumber,
-        'results': isUpdateAvailable(
-          packageInfo.version,
-          packageInfo.buildNumber,
-          versionPart.isNotEmpty ? versionPart : '0.0.0',
-          buildPart.isNotEmpty ? buildPart : '0',
-          checkBuild: true,
-        ),
-      };
-    } else {
-      throw Exception('GitHub returned ${response.statusCode}');
-    }
-  } catch (e, st) {
-    log('GitHub update check failed: $e\n$st', name: 'UpdaterTools');
-    rethrow;
+  final repository = _releaseRepository;
+  if (repository == null || AppDistribution.updatesManagedExternally) {
+    throw StateError('No GitHub release repository is available');
   }
+  final releasesPage = Uri.https('github.com', '/$repository/releases');
+  final url = Uri.https('api.github.com', '/repos/$repository/releases', {'per_page': '50'});
+  PackageInfo packageInfo = await PackageInfo.fromPlatform();
+  final response = await http.get(url, headers: {'accept': 'application/vnd.github+json'}).timeout(timeout);
+  if (response.statusCode != 200) throw StateError('GitHub returned ${response.statusCode}');
+  final data = jsonDecode(response.body);
+  if (data is! List) throw const FormatException('Unexpected GitHub releases response');
+  final tagPattern = RegExp(r'^v?(\d+(?:\.\d+){1,3})(?:\+(\d+))?$');
+  ({String version, String build, Uri download, String? notes, bool preview})? latest;
+  for (final release in data.whereType<Map<String, dynamic>>()) {
+    if (release['draft'] != false || release['prerelease'] is! bool ||
+        (!_previewChannel && release['prerelease'] == true)) continue;
+    final tag = tagPattern.firstMatch(release['tag_name']?.toString() ?? '');
+    if (tag == null) continue;
+    final version = tag[1]!;
+    final asset = _httpsUrl(extractUpUrl(release));
+    if (Platform.isWindows && asset == null) continue;
+    final build = tag[2] ?? (asset == null ? null
+        : RegExp(r'\+(\d+)\.[a-z]+$', caseSensitive: false).firstMatch(asset.pathSegments.lastOrNull ?? '')?[1]) ?? '';
+    if (latest == null || isUpdateAvailable(latest.version, latest.build, version, build)) {
+      latest = (version: version, build: build,
+          download: asset ?? _githubReleaseUrl(release['html_url'], repository) ?? releasesPage,
+          notes: release['body'] is String ? release['body'] as String : null,
+          preview: release['prerelease'] == true);
+    }
+  }
+  if (latest == null) throw StateError('No compatible build on the configured release channel');
+  return {
+    'source': 'github', 'newVer': latest.version, 'newBuild': latest.build,
+    'download_url': latest.download.toString(), 'releases_url': releasesPage.toString(),
+    'currVer': packageInfo.version, 'currBuild': packageInfo.buildNumber,
+    'release_notes': latest.notes,
+    'prerelease': latest.preview,
+    'results': isUpdateAvailable(packageInfo.version, packageInfo.buildNumber,
+        latest.version, latest.build, checkBuild: latest.build.isNotEmpty),
+  };
 }
 
 Future<Map<String, dynamic>>? _sessionCheck;
+Future<Map<String, dynamic>>? _runningCheck;
 
 /// The update check, run once per session and shared by every caller (the
 /// startup dialog, the inbox, the "Check for updates" page). [force] asks
 /// again, e.g. when the user opens that page.
 Future<Map<String, dynamic>> getAppUpdates({bool force = false}) {
-  if (force || _sessionCheck == null) _sessionCheck = _checkForUpdates();
-  return _sessionCheck!;
+  if (_runningCheck case final running?) return running;
+  if (!force && _sessionCheck != null) return _sessionCheck!;
+  return _sessionCheck = _runningCheck = _checkForUpdates().whenComplete(() => _runningCheck = null);
 }
 
 /// Tries GitHub first, then SourceForge; returns a consistent map.
@@ -228,20 +241,17 @@ Future<Map<String, dynamic>> _checkForUpdates() async {
   // Try GitHub first, then SourceForge, produce an `updates` map and attach changelogs.
   Map<String, dynamic> updates;
   if (AppDistribution.updatesManagedExternally) {
-    // Store installs update through the Store; never point at other builds.
-    final packageInfo = await PackageInfo.fromPlatform();
-    updates = {
-      'results': false,
-      'currVer': packageInfo.version,
-      'currBuild': packageInfo.buildNumber,
-      'newVer': packageInfo.version,
-      'newBuild': packageInfo.buildNumber,
-      'source': 'store',
-    };
+    return _unavailable('store');
+  } else if (Platform.isWindows && _releaseRepository == null) {
+    return _unavailable('unconfigured');
   } else {
     try {
       updates = await githubUpdate();
     } catch (e) {
+      if (Platform.isWindows || _configuredRepository.isNotEmpty) {
+        log('Configured release check failed: $e', name: 'UpdaterTools');
+        return _unavailable('none');
+      }
       log('GitHub check failed, trying SourceForge: $e', name: 'UpdaterTools');
       try {
         updates = await sourceforgeUpdate();
@@ -279,9 +289,10 @@ Future<Map<String, dynamic>> _checkForUpdates() async {
     log('Current version: $currVer, New version: $newVer, Read changelogs: $readChangelogs',
         name: 'UpdaterTools');
 
-    if (currVer == newVer &&
+    if (updates['results'] != true && currVer == newVer &&
         (readChangelogs == null || readChangelogs != currVer)) {
-      final changelogText = await fetchChangelog();
+      final changelogText = Platform.isWindows || _configuredRepository.isNotEmpty
+          ? updates['release_notes'] : await fetchChangelog();
       updates['changelogs'] = changelogText;
     } else {
       updates['changelogs'] = null;
@@ -296,10 +307,23 @@ Future<Map<String, dynamic>> _checkForUpdates() async {
   return updates;
 }
 
+Future<Map<String, dynamic>> _unavailable(String source) async {
+  PackageInfo? package;
+  try {
+    package = await PackageInfo.fromPlatform();
+  } catch (_) {}
+  return {
+    'source': source, 'results': false,
+    if (package != null) 'currVer': package.version,
+    if (package != null) 'currBuild': package.buildNumber,
+  };
+}
+
 /// Fetch the project's CHANGELOG.md from the hosted GitHub Pages site.
 /// Returns the changelog text on success, or null on any failure.
 Future<String?> fetchChangelog(
     {Duration timeout = const Duration(seconds: 6)}) async {
+  if (Platform.isWindows || AppDistribution.updatesManagedExternally) return null;
   const changelogUrl =
       'https://hemantkarya.github.io/BloomeeTunes/CHANGELOG.md';
   try {
@@ -318,21 +342,30 @@ Future<String?> fetchChangelog(
 }
 
 String? extractUpUrl(Map<String, dynamic> data) {
-  // List<String> urls = [];
-
-  for (var element in (data["assets"] as List)) {
-    // urls.add(element["browser_download_url"]);
-    if (element["browser_download_url"].toString().contains("windows")) {
-      if (Platform.isWindows) {
-        return element["browser_download_url"].toString();
-      }
-    } else if (element["browser_download_url"].toString().contains("android")) {
-      if (Platform.isAndroid) {
-        return element["browser_download_url"].toString();
-      }
-    } else {
-      continue;
+  final repository = _releaseRepository;
+  final assets = data['assets'];
+  if (repository == null || assets is! List) return null;
+  for (final asset in assets.whereType<Map>()) {
+    final url = _githubReleaseUrl(asset['browser_download_url'], repository);
+    if (url == null || !url.pathSegments.contains('download')) continue;
+    final filename = url.pathSegments.last.toLowerCase();
+    if ((Platform.isWindows && filename.contains('windows') && filename.endsWith('.zip')) ||
+        (Platform.isAndroid && filename.contains('android') && filename.endsWith('.apk'))) {
+      return url.toString();
     }
   }
   return null;
+}
+
+Uri? _httpsUrl(Object? value) {
+  if (value is! String) return null;
+  final url = Uri.tryParse(value);
+  return url != null && url.scheme == 'https' && url.host.isNotEmpty &&
+      url.userInfo.isEmpty && !url.hasPort ? url : null;
+}
+
+Uri? _githubReleaseUrl(Object? value, String repository) {
+  final url = _httpsUrl(value);
+  return url != null && url.host == 'github.com' &&
+      url.path.toLowerCase().startsWith('/${repository.toLowerCase()}/releases/') ? url : null;
 }

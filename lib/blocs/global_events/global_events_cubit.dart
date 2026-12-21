@@ -29,6 +29,8 @@ class GlobalEventsCubit extends Cubit<GlobalEventsState> {
       return;
     }
     if (updates['results'] != true) return;
+    final download = updates['download_url'];
+    if (download is! String || download.isEmpty) return;
     if (!(await _settingsDao.getSettingBool(SettingKeys.autoUpdateNotify) ??
         true)) {
       return;
@@ -45,7 +47,7 @@ class GlobalEventsCubit extends Cubit<GlobalEventsState> {
     emit(UpdateAvailable(
       newVersion: updates['newVer'],
       newBuild: updates['newBuild'],
-      downloadUrl: "https://bloomee.sourceforge.io/",
+      downloadUrl: download,
     ));
   }
 

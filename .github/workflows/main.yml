@@ -170,6 +170,13 @@ jobs:
       - name: Setup Rust Toolchain
         uses: dtolnay/rust-toolchain@stable
 
+      - name: Prepare Windows audio and inference runtimes
+        uses: ./.github/actions/prepare-windows-runtime
+        with:
+          clean_build: ${{ inputs.clean_build }}
+          ort_version: ${{ vars.BLOOMEE_WINDOWS_ORT_VERSION }}
+          directml_version: ${{ vars.BLOOMEE_WINDOWS_DIRECTML_VERSION }}
+
       - name: Cache Rust Dependencies
         if: inputs.clean_build != true
         uses: Swatinem/rust-cache@v2
@@ -190,15 +197,35 @@ jobs:
           "VERSION=$version" >> $env:GITHUB_ENV
 
       - name: Build Windows App
-        run: flutter build windows --release --build-number $env:GITHUB_RUN_NUMBER
+        run: >-
+          flutter build windows --release --build-number $env:GITHUB_RUN_NUMBER
+          --dart-define="BLOOMEE_RELEASE_REPOSITORY=$env:GITHUB_REPOSITORY"
+          --dart-define=BLOOMEE_RELEASE_CHANNEL=preview
 
       # Unsigned Store package (Partner Center signs it). Built from the
-      # Release folder above, before the exe is renamed for the zip.
+      # Release folder above, also used unchanged by the portable ZIP.
       - name: Package Microsoft Store MSIX
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Path dist -Force | Out-Null
           dart run msix:create --build-windows false --output-path dist --output-name "bloomee_tunes_store_v$env:VERSION"
+
+      - name: Package Windows App
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path dist -Force | Out-Null
+          $archive = "dist/bloomee_tunes_windows_x64_v$env:VERSION+$env:GITHUB_RUN_NUMBER.zip"
+          Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath $archive
+
+      - name: Verify Windows package payloads without launching the application
+        shell: pwsh
+        run: |
+          $zip = (Get-ChildItem dist/*.zip).FullName
+          $msix = (Get-ChildItem dist/*.msix).FullName
+          $options = @()
+          if ($env:BLOOMEE_ORT_RUNTIME_DIR) { $options += @('--ort', $env:BLOOMEE_ORT_RUNTIME_DIR) }
+          python packages/bloomee_mpv/verify_runtime.py windows-packages $zip $msix $env:BLOOMEE_MPV_RUNTIME_DIR @options
+          if ($LASTEXITCODE -ne 0) { throw 'Windows package verification failed' }
 
       - name: Upload Microsoft Store MSIX
         uses: actions/upload-artifact@v4
@@ -208,14 +235,6 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           overwrite: true
-
-      - name: Package Windows App
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Path dist -Force | Out-Null
-          Rename-Item -Path build/windows/x64/runner/Release/bloomee.exe -NewName Bloomee.exe
-          $archive = "dist/bloomee_tunes_windows_x64_v$env:VERSION+$env:GITHUB_RUN_NUMBER.zip"
-          Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath $archive
 
       - name: Upload Windows Artifact
         uses: actions/upload-artifact@v4

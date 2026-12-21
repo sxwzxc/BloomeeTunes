@@ -69,6 +69,16 @@ if(DEFINED ENV{BLOOMEE_MPV_RUNTIME_DIR} AND NOT "$ENV{BLOOMEE_MPV_RUNTIME_DIR}" 
   list(APPEND PLUGIN_BUNDLED_LIBRARIES ${BLOOMEE_MPV_RUNTIME_FILES})
 endif()
 
+if(DEFINED ENV{BLOOMEE_ORT_RUNTIME_DIR} AND NOT "$ENV{BLOOMEE_ORT_RUNTIME_DIR}" STREQUAL "")
+  file(TO_CMAKE_PATH "$ENV{BLOOMEE_ORT_RUNTIME_DIR}" BLOOMEE_ORT_RUNTIME_DIR)
+  foreach(dll onnxruntime.dll DirectML.dll)
+    if(NOT EXISTS "${BLOOMEE_ORT_RUNTIME_DIR}/${dll}")
+      message(FATAL_ERROR "The staged inference runtime is missing ${dll}")
+    endif()
+    list(APPEND PLUGIN_BUNDLED_LIBRARIES "${BLOOMEE_ORT_RUNTIME_DIR}/${dll}")
+  endforeach()
+endif()
+
 # === Installation ===
 # Support files are copied into place next to the executable, so that it can
 # run in place. This is done instead of making a separate bundle (as on Linux)
@@ -82,6 +92,17 @@ endif()
 
 set(INSTALL_BUNDLE_DATA_DIR "${CMAKE_INSTALL_PREFIX}/data")
 set(INSTALL_BUNDLE_LIB_DIR "${CMAKE_INSTALL_PREFIX}")
+
+if(BLOOMEE_MPV_RUNTIME_DIR)
+  install(DIRECTORY "${BLOOMEE_MPV_RUNTIME_DIR}/"
+    DESTINATION "${CMAKE_INSTALL_PREFIX}/licenses/bloomee-mpv"
+    COMPONENT Runtime FILES_MATCHING PATTERN "*.md" PATTERN "*.txt" PATTERN "*.GPL" PATTERN "SHA256SUMS")
+endif()
+if(BLOOMEE_ORT_RUNTIME_DIR)
+  install(DIRECTORY "${BLOOMEE_ORT_RUNTIME_DIR}/"
+    DESTINATION "${CMAKE_INSTALL_PREFIX}/licenses/onnxruntime"
+    COMPONENT Runtime FILES_MATCHING PATTERN "*.md" PATTERN "*.txt" PATTERN "packages" EXCLUDE)
+endif()
 
 install(TARGETS ${BINARY_NAME} RUNTIME DESTINATION "${CMAKE_INSTALL_PREFIX}"
   COMPONENT Runtime)

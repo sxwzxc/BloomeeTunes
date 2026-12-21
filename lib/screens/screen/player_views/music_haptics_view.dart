@@ -68,12 +68,7 @@ class _MusicHapticsViewState extends State<MusicHapticsView> {
   }
 
   void _applyConfig(MusicHapticsConfig next) {
-    final normalized = next.normalized();
-    context.read<SettingsCubit>().setMusicHapticsConfig(normalized);
-    context
-        .read<BloomeePlayerCubit>()
-        .bloomeePlayer
-        .setMusicHapticsConfig(normalized);
+    context.read<SettingsCubit>().setMusicHapticsConfig(next);
     unawaited(_refreshStatus());
   }
 
@@ -87,11 +82,7 @@ class _MusicHapticsViewState extends State<MusicHapticsView> {
   }
 
   void _preview(MusicHapticsConfig config) {
-    context
-        .read<BloomeePlayerCubit>()
-        .bloomeePlayer
-        .engine
-        .previewMusicHaptics(config);
+    context.read<BloomeePlayerCubit>().previewMusicHaptics(config);
   }
 
   void _syncCustomControllers(int lowHz, int highHz) {

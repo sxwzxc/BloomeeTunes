@@ -6,6 +6,10 @@ import 'package:Bloomee/core/models/exported.dart';
 import 'package:Bloomee/core/models/media_playlist_model.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
+import 'package:Bloomee/l10n/desktop_labels.dart';
+import 'package:Bloomee/screens/widgets/desktop_files.dart';
+import 'package:Bloomee/screens/widgets/catalog_scan_status.dart';
+import 'package:Bloomee/screens/screen/library_views/music_tools.dart';
 import 'package:Bloomee/plugins/utils/media_id.dart';
 import 'package:Bloomee/screens/widgets/bloomee_ui_kit/bloomee_dialog.dart';
 import 'package:Bloomee/screens/widgets/more_bottom_sheet.dart';
@@ -28,6 +32,9 @@ class LocalMusicScreen extends StatefulWidget {
 }
 
 enum _MusicAction {
+  openAudio,
+  openPlaylist,
+  musicTools,
   importFiles,
   addFolder,
   scan,
@@ -43,6 +50,7 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
   final TextEditingController _searchController = TextEditingController();
   List<Track> _filteredTracks = [];
   bool get _isIos => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+  bool get _isWindows => !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
 
   @override
   void initState() {
@@ -140,6 +148,12 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
   Future<void> _handleMusicAction(_MusicAction action) async {
     final cubit = context.read<LocalMusicCubit>();
     switch (action) {
+      case _MusicAction.openAudio:
+        await DesktopFilesHost.pickAudio(context);
+      case _MusicAction.openPlaylist:
+        await DesktopFilesHost.importPlaylist(context);
+      case _MusicAction.musicTools:
+        await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => const MusicTools()));
       case _MusicAction.importFiles:
         await _importIosMusic();
       case _MusicAction.addFolder:
@@ -374,6 +388,7 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
                     color: Default_Theme.primaryColor2,
                     fontSize: 15,
                     fontWeight: FontWeight.w500)),
+            if (_isWindows) const CatalogScanStatus(),
           ],
         ),
       ),
@@ -531,7 +546,7 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
                       deleteLabel: referenceOnly
                           ? AppLocalizations.of(context)!
                               .iosMusicRemoveReference
-                          : null,
+                          : _isWindows ? AppLocalizations.of(context)!.desktopRecycleTrack : null,
                       onDelete: () => _handleDelete(track));
                 },
               );
@@ -692,6 +707,12 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
         PopupMenuItem(value: action, child: Text(label));
     return [
       if (_isIos) item(_MusicAction.importFiles, l10n.iosMusicImportFiles),
+      if (_isWindows) ...[
+        item(_MusicAction.openAudio, l10n.desktopOpenAudio),
+        item(_MusicAction.openPlaylist, l10n.desktopImportPlaylist),
+        item(_MusicAction.musicTools, l10n.desktopMusicTools),
+        const PopupMenuDivider(),
+      ],
       if (canPickFolder) item(_MusicAction.addFolder, l10n.localMusicAddFolder),
       item(_MusicAction.scan, l10n.localMusicScanNow),
       if (canPickFolder && state is LocalMusicLoaded)

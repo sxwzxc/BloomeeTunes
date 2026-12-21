@@ -3,7 +3,6 @@ import 'dart:io';
 import 'dart:async';
 import 'dart:math';
 import 'package:Bloomee/core/models/exported.dart';
-import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:rxdart/rxdart.dart';
 
 enum PlayerErrorType {
@@ -48,7 +47,20 @@ class RetryConfig {
   });
 }
 
+enum PlaybackNoticeKind { retry, skip, stopped, focusDenied, emptyQueue, sessionWrite }
+
+final class PlaybackNotice {
+  final PlaybackNoticeKind kind;
+  final String? title;
+  final int? attempt;
+  final int? limit;
+  const PlaybackNotice(this.kind, {this.title, this.attempt, this.limit});
+}
+
 class PlayerErrorHandler {
+  PlayerErrorHandler({this.notify});
+  final void Function(PlaybackNotice)? notify;
+
   final BehaviorSubject<PlayerError?> lastError =
       BehaviorSubject<PlayerError?>.seeded(null);
   final RetryConfig _retryConfig = const RetryConfig();
@@ -137,9 +149,9 @@ class PlayerErrorHandler {
       _currentTrackRetries++;
       final delay = _calculateRetryDelay(_currentTrackRetries - 1);
 
-      SnackbarService.showMessage(
-          '${_getUserFriendlyErrorMessage(type, message)} (Retry $_currentTrackRetries/${_retryConfig.maxRetriesPerTrack})',
-          duration: const Duration(seconds: 3));
+      notify?.call(PlaybackNotice(PlaybackNoticeKind.retry,
+          title: track.title, attempt: _currentTrackRetries,
+          limit: _retryConfig.maxRetriesPerTrack));
 
       _retryTimer?.cancel();
       _retryTimer = Timer(delay, () {
@@ -163,32 +175,13 @@ class PlayerErrorHandler {
     if (countTowardsCircuitBreaker &&
         _consecutiveTrackFailures >= _retryConfig.maxConsecutiveTrackFailures) {
       dev.log('Circuit breaker tripped.', name: 'PlayerErrorHandler');
-      SnackbarService.showMessage(
-          'Playback stopped after several files could not be opened.',
-          duration: const Duration(seconds: 5));
+      notify?.call(const PlaybackNotice(PlaybackNoticeKind.stopped));
       onStopPlayback?.call();
     } else {
       dev.log('Track completely failed, skipping: ${track.title}',
           name: 'PlayerErrorHandler');
-      SnackbarService.showMessage(
-          'Failed to play "${track.title}". Skipping to next...',
-          duration: const Duration(seconds: 3));
+      notify?.call(PlaybackNotice(PlaybackNoticeKind.skip, title: track.title));
       onSkipToNext?.call();
-    }
-  }
-
-  String _getUserFriendlyErrorMessage(PlayerErrorType type, String message) {
-    switch (type) {
-      case PlayerErrorType.sourceError:
-        return 'Song format unsupported or corrupted.';
-      case PlayerErrorType.playbackError:
-        return 'Playback issue detected.';
-      case PlayerErrorType.bufferingError:
-        return 'Buffering problem.';
-      case PlayerErrorType.permissionError:
-        return 'Permission denied.';
-      default:
-        return 'Unexpected playback error.';
     }
   }
 

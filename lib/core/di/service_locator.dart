@@ -70,7 +70,7 @@ class ServiceLocator {
         database: DBProvider.db,
         supportPath: DBProvider.appSuppDir,
         documentsPath: DBProvider.appDocDir);
-    if (Platform.isAndroid || Platform.isIOS) {
+    if (Platform.isAndroid || Platform.isIOS || Platform.isWindows) {
       final tracks = TrackDAO(DBProvider.db);
       final downloads = DownloadDAO(
           DBProvider.db, tracks, PlaylistDAO(DBProvider.db, tracks));
@@ -78,12 +78,13 @@ class ServiceLocator {
       stemService = StemService(
           sources: Platform.isIOS
               ? LocalStemSource.ios()
-              : LocalStemSource.android(downloads),
+              : Platform.isWindows ? LocalStemSource.desktop(downloads) : LocalStemSource.android(downloads),
           runner: FrbStemRunner(),
           model: EmbeddedStemModel(store.root),
           store: store,
           settings: SettingsDAO(DBProvider.db),
-          policy: StemPlatformPolicy());
+          windows: Platform.isWindows,
+          policy: Platform.isWindows ? null : StemPlatformPolicy());
       stemService!.observe();
     }
   }

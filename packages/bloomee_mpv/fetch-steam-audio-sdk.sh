@@ -17,9 +17,15 @@ if [[ $(uname -s) == Darwin ]] || ! command -v sha256sum >/dev/null 2>&1; then
 fi
 printf '%s  %s\n' 4a0aa5ec1176f38f0b0993a37c2259d9e86f27e22d5e24f83ec4c3cb9a1d5449 "$archive" | \
   "${checksum[@]}" -c >&2
-unzip -qo "$archive" -d "$out" \
+if [[ ${2:-mobile} == windows ]]; then
+  unzip -qo "$archive" -d "$out" \
+    steamaudio/include/phonon.h steamaudio/include/phonon_version.h \
+    steamaudio/lib/windows-x64/phonon.dll steamaudio/THIRDPARTY.md
+else
+  unzip -qo "$archive" -d "$out" \
   steamaudio/include/phonon.h steamaudio/include/phonon_version.h \
   steamaudio/lib/android-armv7/libphonon.so steamaudio/lib/android-armv8/libphonon.so \
   steamaudio/lib/android-x64/libphonon.so steamaudio/lib/ios/libphonon.a \
   steamaudio/THIRDPARTY.md
+fi
 printf '%s\n' "$out/steamaudio"

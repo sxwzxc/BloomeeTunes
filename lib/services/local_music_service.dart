@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:Bloomee/core/constants/setting_keys.dart';
 import 'package:Bloomee/plugins/utils/media_id.dart';
+import 'package:Bloomee/services/backup/serial_executor.dart';
 import 'package:Bloomee/services/db/dao/download_dao.dart';
 import 'package:Bloomee/services/db/dao/playlist_dao.dart';
 import 'package:Bloomee/services/db/dao/settings_dao.dart';
@@ -13,9 +14,12 @@ import 'package:Bloomee/services/db/db_provider.dart';
 import 'package:Bloomee/services/db/global_db.dart';
 import 'package:Bloomee/services/ios_music_library.dart';
 import 'package:Bloomee/services/local_music_scan_scope.dart';
+import 'package:Bloomee/services/library_tools/library_query.dart';
+import 'package:Bloomee/services/file_tools/windows_file_tools.dart';
 import 'package:Bloomee/src/rust/api/local_music.dart';
 import 'package:Bloomee/src/rust/api/plugin/models.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:photo_manager/photo_manager.dart';
@@ -24,6 +28,10 @@ class LocalMusicService {
   final DownloadDAO _downloadDao;
   final PlaylistDAO _playlistDao;
   final SettingsDAO _settingsDao;
+  final _desktopWrites = SerialExecutor();
+  final _tags = <String, ({DateTime? modified, int? year, String genre})>{};
+  final desktopScanProgress = ValueNotifier<int>(0);
+  int _scanCancellation = 0;
 
   /// Android discovers shared audio via MediaStore.
   /// iOS uses explicit imports, bookmarks, and the optional system library.
@@ -31,6 +39,20 @@ class LocalMusicService {
   static bool get supportsFolderPicker => true;
   static bool get supportsExcludedFolders => !Platform.isIOS;
   static const _iosRemovedReferences = 'iosMusicRemovedReferences';
+  static const _manualRecordings = 'desktopImportedRecordings';
+  static const _hiddenRecordings = 'desktopHiddenRecordings';
+  static const _watchFolders = 'windowsWatchMusicFolders';
+  static const desktopAudioExtensions = [
+    'mp3', 'flac', 'm4a', 'ogg', 'opus', 'wav', 'aac', 'aiff', 'wv', 'ape',
+    'mpc', 'oga', 'spx', 'wma', 'webm',
+  ];
+  static const windowsShell = MethodChannel('ls.bloomee/windows');
+
+  Future<bool> getWatchDesktopFolders() async =>
+      await _settingsDao.getSettingBool(_watchFolders) ?? false;
+
+  Future<void> setWatchDesktopFolders(bool enabled) => _settingsDao.putSettingBool(_watchFolders, enabled);
+  void cancelDesktopScan() => ++_scanCancellation;
   IosMusicScanReport iosReport = const IosMusicScanReport();
   static const _audioIndex = MethodChannel('ls.bloomee/local_music');
   static const PermissionRequestOption _audioPermissionRequest =
@@ -113,6 +135,7 @@ class LocalMusicService {
   // ── Scanning ────────────────────────────────────────────────────────────────
 
   Future<List<Track>> scanAndPersist() async {
+    final cancellation = _scanCancellation;
     if (Platform.isIOS) {
       await _scanIos();
     } else {
@@ -123,13 +146,12 @@ class LocalMusicService {
       if (isMobile) {
         await _scanMobile(scope);
       } else {
-        await _scanDesktop(scope);
+        await _desktopWrites.run(() => _scanDesktop(scope, cancellation));
       }
     }
-    await _settingsDao.putSettingStr(
-      SettingKeys.localMusicLastScan,
-      DateTime.now().toIso8601String(),
-    );
+    if (cancellation == _scanCancellation) {
+      await _settingsDao.putSettingStr(SettingKeys.localMusicLastScan, DateTime.now().toIso8601String());
+    }
     return getLocalTracks();
   }
 
@@ -325,43 +347,253 @@ class LocalMusicService {
   }
 
   /// Desktop: configured folders → Rust/Lofty metadata.
-  Future<void> _scanDesktop(LocalMusicScanScope scope) async {
-    final coverCacheDir = await _getCoverCacheDir();
+  Future<void> _scanDesktop(LocalMusicScanScope scope, int cancellation) async {
+    desktopScanProgress.value = 0;
+    bool cancelled() => cancellation != _scanCancellation;
+    if (cancelled()) return;
+    var incomplete = false;
+    final tracks = await _indexDesktop(
+      _walkScanFolders(scope, onError: () => incomplete = true),
+      cancelled: cancelled,
+      onScanned: (count) => desktopScanProgress.value = count,
+    );
+    // Disconnected drives or unreadable folders are not deletions.
+    if (incomplete || cancelled()) return;
     final playlistId =
         await _playlistDao.ensurePlaylist(SettingKeys.localMusicPlaylist);
-    final scannedMediaIds = <String>{};
-    final batch = <String>[];
-
-    Future<void> readBatch() async {
-      if (batch.isEmpty) return;
-      final metas = await scanAudioFiles(
-        directories: batch,
-        coverCacheDir: coverCacheDir,
-      );
-      batch.clear();
-      for (final meta in metas) {
-        final mediaId = buildLocalMediaId(meta.filePath);
-        if (!scannedMediaIds.add(mediaId)) continue;
-        final track = _metaToTrack(meta, mediaId, meta.coverArtPath);
-        await _downloadDao.putDownloadRecord(
-          fileName: p.basename(meta.filePath),
-          filePath: p.dirname(meta.filePath),
-          track: track,
-          lastDownloaded: _fileLastModified(meta.filePath),
-        );
-        await _playlistDao.addTrackToPlaylist(playlistId, track);
-      }
-    }
-
-    await for (final path in _walkScanFolders(scope)) {
-      batch.add(path);
-      if (batch.length >= 128) await readBatch();
-    }
-    await readBatch();
-    await _reconcileCatalog(playlistId, scannedMediaIds);
+    await _reconcileCatalog(playlistId, {
+      ...await _readRecordingIds(_manualRecordings),
+      ...tracks.map((track) => track.id),
+    });
   }
 
-  Stream<String> _walkScanFolders(LocalMusicScanScope scope) async* {
+  Future<List<Track>> importDesktopFiles(List<String> paths) =>
+      _desktopWrites.run(() async {
+        if (Platform.isAndroid || Platform.isIOS) return [];
+        final tracks = await _indexDesktop(_selectedPaths(paths), explicit: true);
+        if (tracks.isNotEmpty) {
+          final ids = tracks.map((track) => track.id).toSet();
+          await _saveRecordingIds(_manualRecordings,
+              {...await _readRecordingIds(_manualRecordings), ...ids});
+          final hidden = await _readRecordingIds(_hiddenRecordings);
+          if (hidden.any(ids.contains)) {
+            await _saveRecordingIds(_hiddenRecordings, hidden..removeAll(ids));
+          }
+        }
+        return tracks;
+      });
+
+  Future<void> hideDesktopTrack(Track track) => _desktopWrites.run(() async {
+        if (!isLocalMediaId(track.id)) return;
+        await _saveRecordingIds(
+            _hiddenRecordings, {...await _readRecordingIds(_hiddenRecordings), track.id});
+        final playlist = await _playlistDao.getPlaylistByName(SettingKeys.localMusicPlaylist);
+        if (playlist != null) await _playlistDao.removeTrackFromPlaylist(playlist.id, track.id);
+      });
+
+  Future<void> relinkDesktopTrack(Track track, String newPath) =>
+      _desktopWrites.run(() => _relinkDesktopTrack(track, newPath));
+
+  Future<void> _relinkDesktopTrack(Track track, String newPath,
+      {bool remember = true}) async {
+        if (!isLocalMediaId(track.id)) throw ArgumentError.value(track.id);
+        final path = p.normalize(p.absolute(newPath));
+        final key = _pathKey(path);
+        final mappings = await _downloadDao.localMappings();
+        if (mappings.any((row) => row.mediaId != track.id &&
+            _pathKey(p.join(row.filePath, row.fileName)) == key)) {
+          throw StateError('The selected file already belongs to another recording');
+        }
+        final stat = await File(path).stat();
+        if (stat.type != FileSystemEntityType.file) {
+          throw const FileSystemException('Choose a supported audio file');
+        }
+        final meta = await scanAudioFiles(directories: [path],
+            coverCacheDir: await _getCoverCacheDir());
+        if (meta.length != 1) {
+          throw const FileSystemException('Choose a supported audio file');
+        }
+        await _downloadDao.putDownloadRecord(
+          fileName: p.basename(path), filePath: p.dirname(path),
+          track: _metaToTrack(meta.single, track.id, meta.single.coverArtPath),
+          lastDownloaded: stat.modified,
+        );
+        _tags[key] = (modified: stat.modified, year: meta.single.year, genre: meta.single.genre ?? '');
+        if (remember) await _saveRecordingIds(_manualRecordings,
+            {...await _readRecordingIds(_manualRecordings), track.id});
+  }
+
+  Future<void> renameDesktopTrack(Track track, String name) => _desktopWrites.run(() async {
+    if (!Platform.isWindows || !isLocalMediaId(track.id)) throw UnsupportedError('Local audio only');
+    final source = await desktopPath(track.id);
+    if (source == null) throw const FileSystemException('The local file is unavailable');
+    final target = WindowsFileTools.renameTarget(source, name);
+    if (p.equals(source, target)) return;
+    WindowsFileTools.moveWithoutReplacing(source, target);
+    try {
+      await _relinkDesktopTrack(track, target, remember: false);
+    } catch (_) {
+      WindowsFileTools.moveWithoutReplacing(target, source);
+      rethrow;
+    }
+  });
+
+  Future<void> updateDesktopTags(Track track, Map<String, String> changes) => _desktopWrites.run(() async {
+    if (!isLocalMediaId(track.id)) throw UnsupportedError('Local audio only');
+    final path = await desktopPath(track.id);
+    if (path == null) throw const FileSystemException('The local file is unavailable');
+    await WindowsFileTools.updateTags(path, changes);
+    await _relinkDesktopTrack(track, path, remember: false);
+  });
+
+  Future<String?> desktopPath(String id) async {
+    final row = await _downloadDao.getDownloadRecord(id);
+    if (row == null || DownloadStorage.isDocument(row.filePath)) return null;
+    return p.join(row.filePath, row.fileName);
+  }
+
+  Future<List<String>> desktopPaths(Iterable<String> ids) async {
+    final mappings = {for (final record in await _downloadDao.localMappings())
+      record.mediaId: p.join(record.filePath, record.fileName)};
+    final paths = <String>[];
+    for (final id in ids) {
+      final path = mappings[id];
+      if (path != null && await File(path).exists()) paths.add(path);
+    }
+    return paths;
+  }
+
+  Future<List<LibrarySong>> desktopSongs(List<Track> tracks, {bool readTags = false}) async {
+    final recordings = {for (final row in await _downloadDao.localMappings()) row.mediaId: row};
+    if (readTags) {
+      final coverCacheDir = await _getCoverCacheDir();
+      final paths = <String>[];
+      final revisions = <String, DateTime?>{};
+      Future<void> load() async {
+        if (paths.isEmpty) return;
+        for (final meta in await scanAudioFiles(directories: paths, coverCacheDir: coverCacheDir)) {
+          final key = _pathKey(meta.filePath);
+          _tags[key] = (modified: revisions[key], year: meta.year, genre: meta.genre ?? '');
+        }
+        paths.clear();
+        revisions.clear();
+      }
+      for (final track in tracks) {
+        final row = recordings[track.id];
+        if (row == null) continue;
+        final path = p.join(row.filePath, row.fileName);
+        final key = _pathKey(path);
+        if (_tags[key]?.modified == row.lastDownloaded && _tags.containsKey(key)) continue;
+        if (!await File(path).exists()) continue;
+        revisions[key] = row.lastDownloaded;
+        paths.add(path);
+        if (paths.length == 128) await load();
+      }
+      await load();
+    }
+    return [for (final track in tracks) _librarySong(track, recordings[track.id])];
+  }
+
+  LibrarySong _librarySong(Track track, DownloadDB? row) {
+    if (row == null) return LibrarySong(track, '');
+    final path = p.join(row.filePath, row.fileName);
+    final tags = _tags[_pathKey(path)];
+    return LibrarySong(track, path, year: tags?.year, genre: tags?.genre ?? '',
+        inspected: tags != null);
+  }
+
+  static String _pathKey(String path) =>
+      Platform.isWindows ? p.normalize(path).toLowerCase() : p.normalize(path);
+
+  Future<Set<String>> _readRecordingIds(String key) async {
+    final raw = await _settingsDao.getSettingStr(key);
+    if (raw == null) return {};
+    try {
+      final ids = jsonDecode(raw);
+      if (ids is List) return ids.whereType<String>().where(isLocalMediaId).toSet();
+    } on FormatException { /* Ignore an invalid device-only preference. */ }
+    return {};
+  }
+
+  Future<void> _saveRecordingIds(String key, Set<String> ids) =>
+      _settingsDao.putSettingStr(key, jsonEncode(ids.toList()));
+
+  Stream<String> _selectedPaths(List<String> paths) async* {
+    for (final input in paths) {
+      final path = p.normalize(p.absolute(input));
+      final type = await FileSystemEntity.type(path, followLinks: false);
+      if (type == FileSystemEntityType.directory) {
+        yield* _walkScanFolders(LocalMusicScanScope(
+            included: [path], excluded: await getExcludedFolders()));
+      } else if (type == FileSystemEntityType.file) {
+        yield path;
+      }
+    }
+  }
+
+  Future<List<Track>> _indexDesktop(Stream<String> paths, {bool explicit = false,
+      bool Function()? cancelled, void Function(int)? onScanned}) async {
+    final hidden = explicit ? <String>{} : await _readRecordingIds(_hiddenRecordings);
+    final existing = {for (final track in await getLocalTracks()) track.id: track};
+    final mappings = await _downloadDao.localMappings();
+    final byPath = {for (final row in mappings)
+      _pathKey(p.join(row.filePath, row.fileName)): row};
+    final reserved = mappings.map((row) => row.mediaId).toSet();
+    final playlist = await _playlistDao.ensurePlaylist(SettingKeys.localMusicPlaylist);
+    final covers = await _getCoverCacheDir();
+    final seen = <String>{};
+    final ordered = <String, Track?>{};
+    final batch = <String, ({String path, String id, DateTime modified})>{};
+
+    Future<void> writeBatch() async {
+      if (batch.isEmpty) return;
+      final metas = await scanAudioFiles(
+          directories: batch.values.map((row) => row.path).toList(), coverCacheDir: covers);
+      if (cancelled?.call() == true) return;
+      final rows = <LocalRecording>[];
+      for (final meta in metas) {
+        final row = batch[_pathKey(meta.filePath)];
+        if (row == null) continue;
+        final track = _metaToTrack(meta, row.id, meta.coverArtPath);
+        _tags[_pathKey(row.path)] = (modified: row.modified, year: meta.year, genre: meta.genre ?? '');
+        ordered[row.id] = track;
+        rows.add((track: track, path: row.path, modified: row.modified));
+      }
+      await _downloadDao.putLocalRecordings(playlist, rows);
+      batch.clear();
+    }
+
+    await for (final path in paths) {
+      if (cancelled?.call() == true) break;
+      final extension = p.extension(path).toLowerCase();
+      if (extension.isEmpty || !desktopAudioExtensions.contains(extension.substring(1))) continue;
+      final key = _pathKey(path);
+      if (!seen.add(key)) continue;
+      if (seen.length % 32 == 0) onScanned?.call(seen.length);
+      final old = byPath[key];
+      var id = old?.mediaId ?? buildLocalMediaId(path);
+      for (var salt = 1; old == null && reserved.contains(id); salt++) {
+        id = buildLocalMediaId('$path\u0000$salt');
+      }
+      if (hidden.contains(id)) continue;
+      final stat = await File(path).stat();
+      if (stat.type != FileSystemEntityType.file) continue;
+      reserved.add(id);
+      final track = existing[id];
+      if (track != null && old?.lastDownloaded == stat.modified) {
+        ordered[id] = track;
+      } else {
+        ordered[id] = track;
+        batch[key] = (path: path, id: id, modified: stat.modified);
+        if (batch.length >= 256) await writeBatch();
+      }
+    }
+    if (cancelled?.call() != true) await writeBatch();
+    onScanned?.call(seen.length);
+    return ordered.values.whereType<Track>().toList();
+  }
+
+  Stream<String> _walkScanFolders(LocalMusicScanScope scope, {void Function()? onError}) async* {
     final pending = [...scope.included];
     final visited = <String>{};
     while (pending.isNotEmpty) {
@@ -372,12 +604,14 @@ class LocalMusicService {
         await for (final entry in Directory(folder).list(followLinks: false)) {
           if (scope.isExcluded(entry.path)) continue;
           if (entry is Directory) {
+            if (p.basename(entry.path).startsWith('.bloomee_tags_')) continue;
             pending.add(entry.path);
           } else if (entry is File) {
             yield entry.path;
           }
         }
       } on FileSystemException catch (error) {
+        onError?.call();
         log('Cannot scan $folder: $error', name: 'LocalMusicService');
       }
     }
@@ -405,7 +639,10 @@ class LocalMusicService {
 
   /// Delete a local track: remove the audio file, its artwork cache, and all
   /// DB records (download record, playlist entry, orphan track row).
-  Future<void> deleteTrack(Track track) async {
+  Future<void> deleteTrack(Track track) => Platform.isWindows
+      ? _desktopWrites.run(() => _deleteTrack(track)) : _deleteTrack(track);
+
+  Future<void> _deleteTrack(Track track) async {
     if (Platform.isIOS) {
       final reference = IosMusicReference.fromMediaId(track.id);
       if (reference?.kind == IosMusicKind.managed) {
@@ -445,6 +682,10 @@ class LocalMusicService {
 
     // Remove download record (without re-deleting the file).
     await _downloadDao.removeDownloadRecord(track.id);
+    if (!isMobile && !Platform.isIOS) {
+      final manual = await _readRecordingIds(_manualRecordings);
+      if (manual.remove(track.id)) await _saveRecordingIds(_manualRecordings, manual);
+    }
 
     log('Deleted local track: ${track.title}', name: 'LocalMusicService');
   }
@@ -481,6 +722,9 @@ class LocalMusicService {
       return true;
     }
     final filePath = p.join(record.filePath, record.fileName);
+    if (Platform.isWindows) {
+      return await windowsShell.invokeMethod<bool>('recycle', filePath) ?? false;
+    }
     return _deleteFile(filePath);
   }
 

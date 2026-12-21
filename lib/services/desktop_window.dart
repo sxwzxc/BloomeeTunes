@@ -6,6 +6,7 @@ import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/services/db/dao/settings_dao.dart';
 import 'package:Bloomee/services/db/db_provider.dart';
 import 'package:Bloomee/services/desktop_tray.dart';
+import 'package:Bloomee/services/desktop_controls.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter/widgets.dart';
@@ -49,6 +50,10 @@ abstract final class DesktopWindow {
 
   static final closeAction =
       ValueNotifier<DesktopCloseAction>(DesktopCloseAction.platformDefault);
+  static final alwaysOnTop = ValueNotifier(false);
+  static final minimizeToTray = ValueNotifier(false);
+  static const _alwaysOnTopKey = 'windowsAlwaysOnTop';
+  static const _minimizeToTrayKey = 'windowsMinimizeToTray';
 
   /// The app's chosen language. Window and tray labels live outside the
   /// app's Localizations, so the app reports it here.
@@ -57,6 +62,7 @@ abstract final class DesktopWindow {
   static SettingsDAO? _dao;
   static final _listener = _CloseListener();
   static bool _quitting = false;
+  static Future<void> Function()? beforeQuit;
 
   /// Hides the system title bar. Runs before the first frame: the Windows
   /// and Linux runners show the window on that frame, and macOS hides its
@@ -88,7 +94,7 @@ abstract final class DesktopWindow {
 
   /// Takes over the close button and starts the tray. Runs once the
   /// database and player are ready; until then closing simply quits.
-  static Future<void> attach() async {
+  static Future<void> attach({bool startInTray = false}) async {
     if (!_frameReady || _dao != null) return;
     _dao = SettingsDAO(DBProvider.db);
     try {
@@ -96,8 +102,32 @@ abstract final class DesktopWindow {
           await _dao!.getSettingStr(SettingKeys.desktopCloseAction));
     } catch (_) {}
     await DesktopTray.start();
+    if (Platform.isWindows) {
+      try {
+        await DesktopControls.attach(_dao!);
+        minimizeToTray.value = await _dao!.getSettingBool(_minimizeToTrayKey) ?? false;
+        final top = await _dao!.getSettingBool(_alwaysOnTopKey) ?? false;
+        await windowManager.setAlwaysOnTop(top);
+        alwaysOnTop.value = top;
+      } catch (error) {
+        debugPrint('Could not restore desktop preferences: $error');
+      }
+    }
     windowManager.addListener(_listener);
     await windowManager.setPreventClose(true);
+    if (startInTray && DesktopTray.isAvailable) await hide();
+  }
+
+  static Future<void> setAlwaysOnTop(bool value) async {
+    await windowManager.setAlwaysOnTop(value);
+    alwaysOnTop.value = value;
+    await _dao?.putSettingBool(_alwaysOnTopKey, value);
+  }
+
+  static Future<void> setMinimizeToTray(bool value) async {
+    if (value && !DesktopTray.isAvailable) return;
+    minimizeToTray.value = value;
+    await _dao?.putSettingBool(_minimizeToTrayKey, value);
   }
 
   static Future<void> setCloseAction(DesktopCloseAction action) async {
@@ -154,6 +184,12 @@ abstract final class DesktopWindow {
   static Future<void> quit() async {
     if (_quitting) return;
     _quitting = true;
+    try {
+      await DesktopControls.flushBounds();
+      await beforeQuit?.call();
+    } catch (error) {
+      debugPrint('Could not save playback before closing: $error');
+    }
     await DesktopTray.stop();
     windowManager.removeListener(_listener);
     await windowManager.setPreventClose(false);
@@ -177,6 +213,19 @@ abstract final class DesktopWindow {
 class _CloseListener with WindowListener {
   @override
   void onWindowClose() => unawaited(DesktopWindow._onCloseRequested());
+
+  @override
+  void onWindowMinimize() {
+    if (DesktopWindow.minimizeToTray.value && DesktopTray.isAvailable) {
+      unawaited(DesktopWindow.hide());
+    }
+  }
+
+  @override
+  void onWindowMoved() => DesktopControls.windowMoved();
+
+  @override
+  void onWindowResized() => DesktopControls.windowMoved();
 
   @override
   void onWindowEvent(String eventName) {

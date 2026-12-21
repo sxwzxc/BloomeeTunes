@@ -26,9 +26,11 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
   final SettingsDAO? _settings;
   final StemPlatformPolicy? _policy;
   final bool _ios;
+  final bool _windows;
   final Future<Set<StemInferenceMode>> Function() _probeQnn;
   late final _inferenceModes =
-      StemInferenceMode.available(ios: _ios, probeQnn: _probeQnn);
+      StemInferenceMode.available(ios: _ios, windows: _windows, probeQnn: _probeQnn);
+  bool _runtimeAvailable = true;
   late StemInferenceSettings _inference = defaultStemInference(ios: _ios);
   final _random = Random.secure();
   final _queue = <String, _Job>{};
@@ -64,6 +66,7 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
       SettingsDAO? settings,
       StemPlatformPolicy? policy,
       bool? ios,
+      bool windows = false,
       @visibleForTesting
       Future<Set<StemInferenceMode>> Function() probeQnn =
           StemInferenceMode.qnnModes})
@@ -74,6 +77,7 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
         _settings = settings,
         _policy = policy,
         _probeQnn = probeQnn,
+        _windows = windows,
         _ios = ios ?? Platform.isIOS {
     _expirySub = policy?.expirations.listen((id) {
       if (_benchmark?.id == id) {
@@ -103,6 +107,21 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
   Future<StemInferenceSettings> inferenceSettings() async {
     await initialize();
     return _inference;
+  }
+
+  Future<void> reloadPreferences() async {
+    await initialize();
+    final modes = await inferenceModes();
+    final settings = _settings;
+    if (_disposed || settings == null) return;
+    final value = await settings.getSettingStr(SettingKeys.stemInference);
+    final enabled = await settings.getSettingBool(SettingKeys.stemAutoLookahead);
+    if (_disposed) return;
+    _inference = StoredStemInference.decode(value, modes, _inference);
+    if (enabled != null) {
+      _auto.add(enabled);
+      if (!enabled) setLookahead(null);
+    }
   }
 
   Future<void> setInferenceSettings(StemInferenceSettings value) async {
@@ -141,7 +160,13 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
   Future<void> _initialize() async {
     try {
       final modes = await inferenceModes();
-      final defaults = defaultStemInference(
+      _runtimeAvailable = modes.isNotEmpty;
+      final defaults = _windows
+          ? (primary: modes.contains(StemInferenceMode.directMl)
+                ? StemInferenceMode.directMl : StemInferenceMode.cpu4,
+             fallback: modes.contains(StemInferenceMode.directMl)
+                ? StemInferenceMode.cpu4 : StemInferenceMode.cpu2)
+          : defaultStemInference(
           ios: _ios, hasQnnHtp: modes.contains(StemInferenceMode.qnnHtp));
       _inference = defaults;
       final value = await _settings?.getSettingStr(SettingKeys.stemInference);
@@ -333,7 +358,7 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
   }
 
   bool _enqueue(Track track, StemPriority priority, StemNotice? notice) {
-    if (_disposed || _clearing > 0 || !supports(track)) return false;
+    if (_disposed || !_runtimeAvailable || _clearing > 0 || !supports(track)) return false;
     if (priority == StemPriority.lookahead &&
         (!_auto.value ||
             !_canProcess ||
@@ -843,6 +868,7 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_windows) return;
     final before = _foreground;
     final wasAllowed = _canProcess;
     _foreground = state == AppLifecycleState.resumed ||

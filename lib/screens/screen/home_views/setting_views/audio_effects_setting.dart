@@ -4,6 +4,7 @@ import 'package:Bloomee/core/models/effect_catalog.dart';
 import 'package:Bloomee/core/models/playback_audio_settings.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
+import 'package:Bloomee/l10n/desktop_labels.dart';
 import 'package:Bloomee/screens/screen/player_views/equalizer_view.dart';
 import 'package:Bloomee/screens/screen/player_views/playback_audio_view.dart';
 import 'package:Bloomee/screens/widgets/bloomee_ui_kit/bloomee_dialog.dart';
@@ -13,6 +14,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 
 import 'audio_effects_export_view.dart';
+import 'audio_presets_setting.dart';
 import 'audio_effects_scaffold.dart';
 import 'setting_shared_widgets.dart';
 import 'setting_slider_tile.dart';
@@ -191,6 +193,10 @@ class _AudioEffectsSettingsState extends State<AudioEffectsSettings> {
                           onPressed: () => _open(
                               AudioEffectsExportView(player: widget.player)),
                         ),
+                        const SizedBox(height: 8),
+                        SettingNavTile(icon: Icons.bookmarks_outlined,
+                          title: l10n.desktopAudioPresets,
+                          onTap: () => _open(const AudioPresetsSetting())),
                         const SizedBox(height: 16),
                       ],
                       _searchField(l10n),

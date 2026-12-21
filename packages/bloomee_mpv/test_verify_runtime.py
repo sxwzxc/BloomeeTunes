@@ -22,7 +22,8 @@ STEAM_MARKERS = (DSP_MARKERS.replace(b'-bloomee-dsp4\0', b'-bloomee-dsp4-viper3-
 ABI = 'arm64-v8a'
 ANDROID_MPV = f'lib/{ABI}/libmpv.so'
 ANDROID_PHONON = f'lib/{ABI}/libphonon.so'
-PHONON_SYMBOLS = b'iplHRTFCreate\0iplBinauralEffectApply\0'
+PHONON_SYMBOLS = (b'iplHRTFCreate\0iplBinauralEffectApply\0'
+                  b'iplAmbisonicsBinauralEffectApply\0')
 
 
 class RuntimeMarkerTest(unittest.TestCase):
@@ -94,7 +95,9 @@ class AndroidRuntimeTest(unittest.TestCase):
             verify_runtime.replace_jar(stock, library, ABI, output)
 
     def test_verify_apk_rejects_a_missing_or_wrong_abi_sdk(self):
+        missing_decoder = PHONON_SYMBOLS.replace(b'iplAmbisonicsBinauralEffectApply\0', b'')
         for phonon, error in ((None, 'expected 1'), (elf(62, PHONON_SYMBOLS), 'not arm64-v8a'),
+                              (elf(183, missing_decoder), 'missing Steam Audio SDK symbols'),
                               (elf(183), 'missing Steam Audio SDK symbols')):
             with self.subTest(error=error):
                 entries = {ANDROID_MPV: self.steam_mpv}

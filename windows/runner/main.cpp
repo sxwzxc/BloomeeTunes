@@ -40,11 +40,17 @@ void UseDarkMenus() {
 }
 
 // Brings the running instance forward, including from the tray (hidden).
-void ActivateRunningInstance() {
-  HWND existing = ::FindWindowW(kWindowClass, kWindowTitle);
-  if (existing == nullptr) return;
+bool ActivateRunningInstance() {
+  HWND existing = nullptr;
+  for (int attempt = 0; attempt < 40 && !existing; ++attempt) {
+    existing = ::FindWindowW(kWindowClass, kWindowTitle);
+    if (!existing) ::Sleep(50);
+  }
+  if (!existing) return false;
+  const bool forwarded = WindowsShell::ForwardCommandLine(existing);
   ::ShowWindow(existing, ::IsIconic(existing) ? SW_RESTORE : SW_SHOW);
   ::SetForegroundWindow(existing);
+  return forwarded;
 }
 
 }  // namespace
@@ -55,9 +61,9 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // second launch is how users reopen an app hidden in the tray.
   HANDLE instance_mutex = ::CreateMutexW(nullptr, TRUE, kInstanceMutex);
   if (instance_mutex != nullptr && ::GetLastError() == ERROR_ALREADY_EXISTS) {
-    ActivateRunningInstance();
+    const bool forwarded = ActivateRunningInstance();
     ::CloseHandle(instance_mutex);
-    return EXIT_SUCCESS;
+    return forwarded ? EXIT_SUCCESS : EXIT_FAILURE;
   }
 
   // Attach to console when present (e.g., 'flutter run') or create a

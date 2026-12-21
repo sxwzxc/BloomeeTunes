@@ -625,10 +625,10 @@ class _PlaylistPlayButtonState extends State<_PlaylistPlayButton> {
   @override
   void initState() {
     super.initState();
-    final player = context.read<BloomeePlayerCubit>().bloomeePlayer;
+    final player = context.read<BloomeePlayerCubit>();
     _queueState = Rx.combineLatest2(
-      player.queueTitle,
-      player.engine.playingStream,
+      player.bloomeePlayer.queueTitle,
+      player.playingStream,
       (String title, bool playing) => (title, playing),
     ).distinct();
   }

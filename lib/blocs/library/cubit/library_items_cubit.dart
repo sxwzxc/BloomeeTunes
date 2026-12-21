@@ -4,6 +4,9 @@ import 'dart:developer';
 import 'package:Bloomee/core/models/exported.dart';
 import 'package:Bloomee/core/constants/setting_keys.dart';
 import 'package:Bloomee/core/models/media_playlist_model.dart';
+import 'package:Bloomee/core/models/library_search_result.dart';
+import 'package:Bloomee/repository/library/library_repository.dart';
+import 'package:Bloomee/services/backup/serial_executor.dart';
 import 'package:Bloomee/services/db/dao/library_dao.dart';
 import 'package:Bloomee/services/db/global_db.dart';
 import 'package:Bloomee/services/db/mappers/media_item_mapper.dart';
@@ -23,12 +26,16 @@ class LibraryItemsCubit extends Cubit<LibraryItemsState> {
   StreamSubscription? _playlistWatcher;
   final PlaylistDAO _playlistDao;
   final LibraryDAO _libraryDao;
+  final LibraryRepository? _repository;
+  final _likes = SerialExecutor();
 
   LibraryItemsCubit({
     required PlaylistDAO playlistDao,
     required LibraryDAO libraryDao,
+    LibraryRepository? repository,
   })  : _playlistDao = playlistDao,
         _libraryDao = libraryDao,
+        _repository = repository,
         super(LibraryItemsLoading()) {
     _initialize();
   }
@@ -41,7 +48,9 @@ class LibraryItemsCubit extends Cubit<LibraryItemsState> {
 
   // The watcher fires immediately, which performs the initial fetch.
   Future<void> _initialize() async {
-    _playlistWatcher = (await _playlistDao.watchAllPlaylists()).listen((_) {
+    final changes = await _playlistDao.watchAllPlaylists();
+    if (isClosed) return;
+    _playlistWatcher = changes.listen((_) {
       _fetchPlaylists();
     });
   }
@@ -142,6 +151,9 @@ class LibraryItemsCubit extends Cubit<LibraryItemsState> {
     SnackbarService.showMessage("Playlist '$name' created!");
   }
 
+  Future<String> importLocalPlaylist(String preferredName, List<Track> tracks) =>
+      _playlistDao.importLocalPlaylist(preferredName, tracks);
+
   /// Delete a playlist by its Isar id.
   void removePlaylistById(int playlistId) {
     _playlistDao.deletePlaylist(playlistId);
@@ -210,8 +222,17 @@ class LibraryItemsCubit extends Cubit<LibraryItemsState> {
   }
 
   /// Like or unlike a track.
-  Future<void> setTrackLiked(Track track, bool liked) async {
+  Future<void> setTrackLiked(Track track, bool liked) => _likes.run(() => _saveLike(track, liked));
+
+  Future<bool> toggleTrackLiked(Track track) => _likes.run(() async {
+    final liked = !await _playlistDao.isTrackLiked(track.id);
+    await _saveLike(track, liked);
+    return liked;
+  });
+
+  Future<void> _saveLike(Track track, bool liked) async {
     await _playlistDao.setTrackLiked(track, liked);
+    if (!isClosed) emit(state.copyWith(likeChange: TrackLikeChange(track.id, liked)));
   }
 
   /// Get all playlist names containing a given track.
@@ -286,8 +307,13 @@ class LibraryItemsCubit extends Cubit<LibraryItemsState> {
 
   /// Search tracks by query, returning domain [Track] objects.
   Future<List<Track>> searchTracks(String query) async {
-    final results = await _playlistDao.searchLibrary(query);
-    return results.map((r) => trackDBToTrack(r.$1)).toList();
+    return (await searchMatches(query)).map((result) => result.song).toList();
+  }
+
+  Future<List<SongSearchResult>> searchMatches(String query) async {
+    if (_repository case final repository?) return repository.searchSongs(query);
+    return [for (final (track, name) in await _playlistDao.searchLibrary(query))
+      SongSearchResult(song: trackDBToTrack(track), playlistName: name)];
   }
 
   // ── Library Arrangement ─────────────────────────────────────────────────

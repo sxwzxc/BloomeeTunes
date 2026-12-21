@@ -1,3 +1,4 @@
+import 'package:Bloomee/core/constants/setting_keys.dart';
 import 'package:Bloomee/core/models/backup/backup_settings_policy.dart';
 import 'package:Bloomee/core/models/backup/backup_document.dart';
 import 'package:Bloomee/services/db/global_db.dart';
@@ -393,30 +394,20 @@ class BackupDAO {
         }
       }
       if (selection.settings && document.has('settings')) {
-        if (selection.mode == BackupImportMode.replace) {
-          for (final row in isar.appSettingsStrDBs.where().findAllSync()) {
-            if (BackupSettingsPolicy.supports(row.settingName)) {
-              isar.appSettingsStrDBs.deleteSync(row.id);
-            }
-          }
-          for (final row in isar.appSettingsBoolDBs.where().findAllSync()) {
-            if (BackupSettingsPolicy.supports(row.settingName)) {
-              isar.appSettingsBoolDBs.deleteSync(row.id);
-            }
-          }
-        }
         for (final s in document.rows('settings')) {
           final key = s['key'] as String;
-          if (!BackupSettingsPolicy.supports(key)) continue;
-          final value = s['value'];
+          final raw = s['value'];
+          if (!BackupSettingsPolicy.valid(key, raw)) continue;
+          final value = key == SettingKeys.localMusicConfirmDelete ? '$raw' : raw;
           if (value is bool) {
             final exists = isar.appSettingsBoolDBs
                 .filter()
                 .settingNameEqualTo(key)
                 .findFirstSync();
             if (exists == null || selection.mode == BackupImportMode.replace) {
-              isar.appSettingsBoolDBs.putSync(
-                  AppSettingsBoolDB(settingName: key, settingValue: value));
+              final row = AppSettingsBoolDB(settingName: key, settingValue: value);
+              if (exists != null) row.id = exists.id;
+              isar.appSettingsBoolDBs.putSync(row);
               changedSettings++;
             }
           } else {
@@ -425,8 +416,9 @@ class BackupDAO {
                 .settingNameEqualTo(key)
                 .findFirstSync();
             if (exists == null || selection.mode == BackupImportMode.replace) {
-              isar.appSettingsStrDBs.putSync(AppSettingsStrDB(
-                  settingName: key, settingValue: value as String));
+              final row = AppSettingsStrDB(settingName: key, settingValue: value as String);
+              if (exists != null) row.id = exists.id;
+              isar.appSettingsStrDBs.putSync(row);
               changedSettings++;
             }
           }

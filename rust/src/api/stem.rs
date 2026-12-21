@@ -256,6 +256,8 @@ fn spawn(
     let thread = thread::Builder::new()
         .name("bloomee-stem-worker".into())
         .spawn(move || {
+            #[cfg(target_os = "windows")]
+            stems::prepare_worker();
             let mut last: Option<(NativeStemPhase, Instant)> = None;
             let interruption = || {
                 if work.cancelled() {

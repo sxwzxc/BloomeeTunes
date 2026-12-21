@@ -1,6 +1,7 @@
 """Validate staged or packaged Bloomee libmpv, and preserve stock JNI helpers."""
 
 import argparse
+import hashlib
 import struct
 import zipfile
 from pathlib import Path, PurePosixPath
@@ -15,6 +16,8 @@ STEAM_VERSION = VIPER_VERSION + b'-steam-audio1\0'
 CATALOG_STEAM_VERSION = CATALOG_VERSION + b'-steam-audio1\0'
 STEAM_FILTER = b'bloomee-steam-audio\0'
 PHONON = 'libphonon.so'
+PHONON_SYMBOLS = (b'iplHRTFCreate\0', b'iplBinauralEffectApply\0',
+                  b'iplAmbisonicsBinauralEffectApply\0')
 
 
 def verify(payload, name, *, require_expanded=False, require_steam_audio=False,
@@ -48,7 +51,7 @@ def abi_check(payload, abi, name):
 
 def verify_phonon(payload, abi, name):
     abi_check(payload, abi, name)
-    if not all(symbol in payload for symbol in (b'iplHRTFCreate\0', b'iplBinauralEffectApply\0')):
+    if not all(symbol in payload for symbol in PHONON_SYMBOLS):
         raise SystemExit(f'{name}: missing Steam Audio SDK symbols')
 
 
@@ -216,6 +219,56 @@ def verify_ipa(path, *, require_expanded=False, require_steam_audio=False):
                        require_steam_audio=require_steam_audio)
 
 
+def verify_pe_x64(data, name):
+    size = len(data)
+    if size < 64 or data[:2] != b'MZ':
+        raise SystemExit(f'{name}: missing DOS header')
+    pe, = struct.unpack_from('<I', data, 0x3c)
+    if pe + 26 > size or data[pe:pe + 4] != b'PE\0\0' or (
+            struct.unpack_from('<H', data, pe + 4)[0] != 0x8664 or
+            struct.unpack_from('<H', data, pe + 24)[0] != 0x20b):
+        raise SystemExit(f'{name}: expected an x64 PE image')
+
+
+def verify_windows_runtime(path, *, require_steam_audio=False):
+    mpv, dsp = [path / name for name in ('libmpv-2.dll', 'bloomee_dsp.dll')]
+    payload = mpv.read_bytes()
+    verify(payload, mpv, require_expanded=True, require_steam_audio=require_steam_audio,
+           catalog_library=dsp.read_bytes())
+    if CATALOG_VERSION not in payload:
+        raise SystemExit('Windows audio runtime is missing the effect catalog')
+    if require_steam_audio:
+        phonon = (path / 'phonon.dll').read_bytes()
+        if not all(symbol in phonon for symbol in PHONON_SYMBOLS):
+            raise SystemExit('Unexpected Windows Steam Audio library')
+    for dll in path.glob('*.dll'):
+        verify_pe_x64(dll.read_bytes(), dll)
+
+
+def verify_windows_packages(zip_path, msix_path, audio_path, ort_path=None):
+    expected = {dll.name.lower(): hashlib.sha256(dll.read_bytes()).hexdigest()
+                for path in (audio_path, ort_path) if path for dll in path.glob('*.dll')}
+    common = None
+    for package in (zip_path, msix_path):
+        with zipfile.ZipFile(package) as archive:
+            entries = {name.lower(): name for name in archive.namelist()}
+            required = (*expected, 'bloomee.exe', 'rust_lib_bloomee.dll', 'flutter_windows.dll')
+            actual = {}
+            for name in required:
+                if name not in entries:
+                    raise SystemExit(f'{package}: missing {name}')
+                data = archive.read(entries[name])
+                verify_pe_x64(data, name)
+                actual[name] = hashlib.sha256(data).hexdigest()
+                if name in expected and actual[name] != expected[name]:
+                    raise SystemExit(f'{package}: bundled {name} differs from staged DLL')
+            if ort_path and b'OrtGetApiBase\0' not in archive.read(entries['onnxruntime.dll']):
+                raise SystemExit(f'{package}: invalid ONNX Runtime DLL')
+            if common is not None and common != actual:
+                raise SystemExit('ZIP/MSIX runtime payloads differ')
+            common = actual
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     commands = cli.add_subparsers(dest='command', required=True)
@@ -228,6 +281,14 @@ def main():
     ipa.add_argument('path', type=Path)
     ios = commands.add_parser('ios-runtime')
     ios.add_argument('path', type=Path)
+    windows = commands.add_parser('windows-runtime')
+    windows.add_argument('path', type=Path)
+    windows.add_argument('--require-steam-audio', action='store_true')
+    windows_packages = commands.add_parser('windows-packages')
+    windows_packages.add_argument('zip', type=Path)
+    windows_packages.add_argument('msix', type=Path)
+    windows_packages.add_argument('audio', type=Path)
+    windows_packages.add_argument('--ort', type=Path)
     for command in (library, ios):
         command.add_argument('--require-steam-audio', action='store_true')
     jar = commands.add_parser('replace-jar')
@@ -250,6 +311,10 @@ def main():
         case 'ios-runtime':
             verify_ios_runtime(args.path, require_expanded=True,
                                require_steam_audio=args.require_steam_audio)
+        case 'windows-runtime':
+            verify_windows_runtime(args.path, require_steam_audio=args.require_steam_audio)
+        case 'windows-packages':
+            verify_windows_packages(args.zip, args.msix, args.audio, args.ort)
         case 'replace-jar':
             replace_jar(args.stock, args.library, args.abi, args.output,
                         steam_library=args.steam_library)

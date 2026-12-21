@@ -103,10 +103,8 @@ class MiniPlayerCubit extends Cubit<MiniPlayerState> {
     _sub = Rx.combineLatest4<MediaItem?, EngineState, bool, bool,
         (MediaItem?, EngineState, bool, bool)>(
       _playerCubit.bloomeePlayer.mediaItem,
-      Rx.defer(() => _playerCubit.bloomeePlayer.engine.stateStream,
-          reusable: true),
-      Rx.defer(() => _playerCubit.bloomeePlayer.engine.playingStream,
-          reusable: true),
+      _playerCubit.stateStream,
+      _playerCubit.playingStream,
       _playerCubit.bloomeePlayer.isResolving,
       (media, engineState, playing, resolving) =>
           (media, engineState, playing, resolving),

@@ -1,3 +1,18 @@
+## [5.2.0] - 2026-12-21
+
+### Added
+- **Windows audio output**: In Player Settings, choose the playback device, shared or exclusive WASAPI, sample rate, format, buffer and ReplayGain. Settings are remembered per device. Exclusive mode and processing bypass turn off preloading and crossfade. Bypass skips effects, speed, ReplayGain and crossfade, and does not guarantee bit-perfect audio. Stop playback before changing the mode.
+- **Restore playback**: Remember the playback position, volume and mute. A restored queue does not start playing by itself.
+- **Windows library**: Open audio files, import M3U, M3U8 or CUE, watch folders, and cancel a scan. Drag files from Explorer, or pass them to the app. `--enqueue` adds them to the queue instead of playing them. The Windows package lists local audio and playlist types without taking over the default app.
+- **Library tools**: Filter the local library, save a live query as a smart list, play or queue a selection, and find identical files. Duplicate search does not delete anything. M3U8 export includes available local recordings.
+- **File tools**: Show a recording in File Explorer, relink or rename it, hide it from the local library, or move it to the Recycle Bin. FLAC tags can be edited for files up to 256 MiB, including a batch. MP3 and M4A tags are not edited.
+- **Audio presets**: Save, apply, import and export named presets for the effect rack and equalizer. Replacing a preset with the same name asks first.
+- **Windows windows**: Keep the main window on top, minimize to the tray, start at sign-in, and bind global Ctrl+Alt shortcuts. Startup and shortcuts stay off until you turn them on. Floating lyrics, a mini player and a stage window can open from Window Settings. Click-through lyrics can be turned off from the same page. The stage can use a chosen display, and Escape closes it.
+- **Windows separation**: When the Windows build includes the separation runtime, vocal separation can run on CPU, with DirectML when that runtime is present. Finished vocals and instrumentals can be exported together as FLAC files.
+
+### Changed
+- **Languages**: The new Windows labels are in English and Chinese.
+
 ## [5.1.0] - 2026-12-21
 
 ### Added

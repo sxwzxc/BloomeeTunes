@@ -1,14 +1,20 @@
 // ignore_for_file: public_member_api_docs, sort_constructors_first
+import 'dart:io';
+
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
 import 'package:Bloomee/core/di/service_locator.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
+import 'package:Bloomee/l10n/desktop_labels.dart';
+import 'package:Bloomee/screens/screen/home_views/setting_views/audio_output_settings.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/setting_shared_widgets.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/stem_expert_setting.dart';
 import 'package:Bloomee/screens/screen/player_views/music_haptics_view.dart';
 import 'package:Bloomee/screens/screen/player_views/stem_benchmark_view.dart';
 import 'package:Bloomee/screens/screen/player_views/stem_queue_view.dart';
 import 'package:Bloomee/services/player/music_haptics.dart';
+import 'package:Bloomee/services/player/playback_session.dart';
+import 'package:Bloomee/services/stems/stem_inference.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
@@ -60,6 +66,14 @@ class PlayerSettings extends StatelessWidget {
             physics: const BouncingScrollPhysics(),
             padding: settingsPagePadding(context),
             children: [
+              if (Platform.isWindows) ...[
+                SettingSectionHeader(label: l10n.audioOutputTitle),
+                const AudioOutputSettings(),
+                const SizedBox(height: 20),
+                SettingSectionHeader(label: l10n.playbackResumeTitle),
+                const _ResumeSettings(),
+                const SizedBox(height: 20),
+              ],
               if (showHaptics) ...[
                 SettingSectionHeader(label: l10n.playerSettingPlaybackHeader),
                 BlocSelector<SettingsCubit, SettingsState, MusicHapticsConfig>(
@@ -93,7 +107,11 @@ class PlayerSettings extends StatelessWidget {
               if (stemService case final service?) ...[
                 if (showHaptics) const SizedBox(height: 20),
                 SettingSectionHeader(label: l10n.stemSeparate),
-                SettingCard(children: [
+                FutureBuilder<List<StemInferenceMode>>(
+                  future: Platform.isWindows ? service.inferenceModes() : null,
+                  builder: (context, capabilities) {
+                    final ready = !Platform.isWindows || capabilities.data?.isNotEmpty == true;
+                    return SettingCard(children: [
                   SettingNavTile(
                     icon: Icons.playlist_play_rounded,
                     title: l10n.stemQueueTitle,
@@ -102,7 +120,7 @@ class PlayerSettings extends StatelessWidget {
                     onTap: () => openStemQueue(context,
                         context.read<BloomeePlayerCubit>().bloomeePlayer),
                   ),
-                  if (service.supportsBenchmark) ...[
+                  if (ready && service.supportsBenchmark) ...[
                     const SettingDivider(),
                     SettingNavTile(
                       icon: Icons.speed_rounded,
@@ -121,6 +139,7 @@ class PlayerSettings extends StatelessWidget {
                       },
                     ),
                   ],
+                  if (ready) ...[
                   const SettingDivider(),
                   SettingNavTile(
                     icon: Icons.tune_rounded,
@@ -143,9 +162,16 @@ class PlayerSettings extends StatelessWidget {
                       onChanged: service.setLookaheadEnabled,
                     ),
                   ),
-                ]),
+                  ] else if (capabilities.connectionState == ConnectionState.waiting)
+                    const LinearProgressIndicator()
+                  else
+                    Padding(padding: const EdgeInsets.all(16),
+                        child: SettingInfoText(text: l10n.stemUnavailableDevice)),
+                ]);
+                  },
+                ),
               ],
-              if (!showHaptics && stemService == null)
+              if (!Platform.isWindows && !showHaptics && stemService == null)
                 if (snapshot.connectionState == ConnectionState.waiting)
                   const LinearProgressIndicator()
                 else
@@ -155,6 +181,42 @@ class PlayerSettings extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+}
+
+class _ResumeSettings extends StatelessWidget {
+  const _ResumeSettings();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final player = context.read<BloomeePlayerCubit>().bloomeePlayer;
+    return StreamBuilder<ResumeOptions>(
+      stream: player.resumeOptions,
+      initialData: player.resumeOptions.value,
+      builder: (context, snapshot) {
+        final options = snapshot.requireData;
+        return SettingCard(children: [
+          SettingToggleTile(
+            icon: Icons.history_rounded,
+            title: l10n.playbackRememberPosition,
+            value: options.position,
+            onChanged: (value) => player.setResumeOptions((
+              position: value, volume: player.resumeOptions.value.volume,
+            )),
+          ),
+          const SettingDivider(),
+          SettingToggleTile(
+            icon: Icons.volume_up_rounded,
+            title: l10n.playbackRememberVolume,
+            value: options.volume,
+            onChanged: (value) => player.setResumeOptions((
+              position: player.resumeOptions.value.position, volume: value,
+            )),
+          ),
+        ]);
+      },
     );
   }
 }

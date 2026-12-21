@@ -2,8 +2,8 @@
 part of 'bloomee_player_cubit.dart';
 
 class BloomeePlayerState {
-  bool isReady;
-  bool showLyrics;
+  final bool isReady;
+  final bool showLyrics;
   BloomeePlayerState({required this.isReady, this.showLyrics = false});
 }
 
