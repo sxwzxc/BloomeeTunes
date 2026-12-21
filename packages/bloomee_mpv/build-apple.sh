@@ -15,7 +15,8 @@ git clone --depth 1 --branch v0.6.0 https://github.com/media-kit/libmpv-darwin-b
 recipe="$out/upstream"
 test "$(git -C "$recipe" rev-parse HEAD)" = 4286f5557bdccc0747030e3c376ce5cd160a96a0
 mkdir -p "$recipe/bloomee/bloomee_mpv" "$recipe/bloomee/bloomee_dsp/include" "$recipe/bloomee/archives"
-cp "$here/inject_legacy_filter.py" "$here/af_bloomee_dsp.c" "$recipe/bloomee/bloomee_mpv/"
+cp "$here/inject_legacy_filter.py" "$here/af_bloomee_dsp.c" "$here/inject_spectrum.py" \
+  "$here/bloomee_spectrum.c" "$here/bloomee_spectrum.h" "$recipe/bloomee/bloomee_mpv/"
 cp "$here/../bloomee_dsp/include/bloomee_dsp.h" "$recipe/bloomee/bloomee_dsp/include/"
 steam=0
 if [[ "$platform" == ios && -n ${BLOOMEE_STEAM_AUDIO_SDK_DIR:-} ]]; then

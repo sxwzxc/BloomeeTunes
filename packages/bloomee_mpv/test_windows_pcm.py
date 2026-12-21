@@ -64,7 +64,19 @@ class Mpv:
                             c.POINTER(c.c_char_p))
         self.wait = bind(lib, 'mpv_wait_event', c.POINTER(Event), c.c_void_p, c.c_double)
         self.logs = bind(lib, 'mpv_request_log_messages', c.c_int, c.c_void_p, c.c_char_p)
+        self.get_string = bind(lib, 'mpv_get_property_string', c.c_void_p, c.c_void_p, c.c_char_p)
+        self.set_string = bind(lib, 'mpv_set_property_string', c.c_int, c.c_void_p,
+                               c.c_char_p, c.c_char_p)
+        self.free = bind(lib, 'mpv_free', None, c.c_void_p)
         self.destroy = bind(lib, 'mpv_terminate_destroy', None, c.c_void_p)
+
+    def property(self, handle, name):
+        value = self.get_string(handle, name.encode())
+        assert value, f'Cannot read {name}'
+        try:
+            return c.string_at(value).decode()
+        finally:
+            self.free(value)
 
     def invoke(self, handle, *args):
         argv = (c.c_char_p * (len(args) + 1))(*(os.fsencode(arg) for arg in args), None)
@@ -150,10 +162,111 @@ def direct_dsp(library, dry, *, viper=VIPER, active=True, catalog=None):
         destroy(handle)
 
 
+def verify_spectrum(mpv, work):
+    # Two timed null outputs exercise the real queue without using audio hardware.
+    source = work / 'spectrum.wav'
+
+    def tone(hz, seconds):
+        cycle = array.array('h', (round(16384 * math.sin(math.tau * hz * (n // 2) / RATE))
+                                  for n in range(2 * RATE)))
+        return cycle * seconds
+
+    write_fixture(source, tone(440, 10) + tone(2400, 3) + tone(440, 7))
+    dry, wet = mpv.create(), mpv.create()
+    assert dry and wet
+
+    def read(deck):
+        return mpv.property(deck, 'bloomee-spectrum')
+
+    def steady(deck, *, treble=False):
+        deadline = time.monotonic() + 4
+        while time.monotonic() < deadline:
+            value = read(deck)
+            if value != 'v1':
+                assert value.startswith('v1:') and len(value) == 355, value
+                frame = bytes.fromhex(value[3:])
+                assert frame.hex() == value[3:]
+                bands = frame[:48]
+                if max(bands) > 170 and (bands.index(max(bands)) > 20) == treble:
+                    return max(abs(x - 128) for x in frame[48:])
+            time.sleep(0.025)
+        raise AssertionError(f'Missing spectrum for treble={treble}: {value}')
+
+    try:
+        front = f'lavfi=graph=%{len(PRE_GAIN)}%{PRE_GAIN}'
+        for deck, fmt, af in ((dry, 's16', ''), (wet, 'floatp', front)):
+            opts = {'config': 'no', 'terminal': 'no', 'idle': 'yes', 'ao': 'null',
+                    'volume': '30', 'speed': '1.5', 'audio-pitch-correction': 'no',
+                    'audio-buffer': '0.4', 'audio-format': fmt, 'af': af}
+            for key, value in opts.items():
+                assert mpv.set_option(deck, key.encode(), value.encode()) >= 0, key
+            assert mpv.initialize(deck) >= 0
+            assert read(deck) == 'v1'
+            assert mpv.set_string(deck, b'bloomee-spectrum', b'v1') < 0
+            assert mpv.invoke(deck, 'loadfile', source) >= 0
+            # The volume fader is not applied here; -12 dB in the graph is.
+            peak = steady(deck)
+            assert mpv.property(deck, 'audio-out-params/format') == fmt
+            assert abs(peak - (16 if af else 64)) <= 2, (fmt, peak)
+
+        assert mpv.invoke(wet, 'seek', '11', 'absolute+exact') >= 0
+        steady(wet, treble=True)
+        # The tone drops back to 440 Hz at 13 s. It must follow the audible
+        # position at 1.5x, not the end of the >400 ms output queue.
+        steady(wet)
+        position = float(mpv.property(wet, 'audio-pts'))
+        assert 12.9 <= position < 13.25, position
+        steady(dry)  # The other deck has independent history.
+        for key in (b'pause', b'mute'):
+            assert mpv.set_string(dry, key, b'yes') >= 0
+            assert read(dry) == 'v1'
+            assert mpv.set_string(dry, key, b'no') >= 0
+            steady(dry)
+        time.sleep(0.9)
+        assert read(dry) == 'v1'  # Expired leases must never replay stale audio.
+        steady(dry)
+        assert mpv.invoke(dry, 'stop') >= 0
+        assert read(dry) == 'v1'
+        # This entire clip fits in the output queue before playback begins.
+        # A visible canvas must receive the first audio, not just later writes.
+        short = work / 'start.wav'
+        write_fixture(short, tone(110, 1)[:int(RATE * 0.6)])
+        assert mpv.set_string(dry, b'gapless-audio', b'no') >= 0
+        assert mpv.set_string(dry, b'speed', b'1') >= 0
+        assert read(dry) == 'v1'
+        assert mpv.invoke(dry, 'loadfile', short) >= 0
+        steady(dry)
+        assert mpv.invoke(dry, 'stop') >= 0
+        assert read(dry) == 'v1'
+        # Keep the actual output 5.1. A center-only passage and an LFE-only
+        # passage must both be detected without inserting a stereo filter.
+        surround = work / 'surround.wav'
+        samples = array.array('h')
+        for channel, hz in ((2, 2400), (3, 80)):
+            for x in tone(hz, 3)[::2]:
+                frame = [0] * 6
+                frame[channel] = x
+                samples.extend(frame)
+        with wave.open(str(surround), 'wb') as output:
+            output.setparams((6, 2, RATE, 0, 'NONE', 'not compressed'))
+            output.writeframes(samples.tobytes())
+        assert mpv.set_string(dry, b'audio-channels', b'5.1') >= 0
+        assert mpv.invoke(dry, 'loadfile', surround) >= 0
+        steady(dry, treble=True)
+        assert mpv.property(dry, 'audio-out-params/channel-count') == '6'
+        assert mpv.invoke(dry, 'seek', '3.5', 'absolute+exact') >= 0
+        steady(dry)
+        print('Live output spectrum: post-effect timing, two decks, seek, pause, mute, lease, stop and 5.1 passed.')
+    finally:
+        mpv.destroy(dry)
+        mpv.destroy(wet)
+
+
 def verify(runtime):
     with os.add_dll_directory(str(runtime)), TemporaryDirectory() as temp:
         mpv = Mpv(runtime / 'libmpv-2.dll')
         work = Path(temp)
+        verify_spectrum(mpv, work)
         impulse = work / 'impulse.wav'
         pcm = array.array('h', (0 for _ in range(2 * RATE)))
         pcm[2_400] = 16_384

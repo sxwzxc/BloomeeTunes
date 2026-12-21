@@ -1,0 +1,143 @@
+import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:Bloomee/core/models/visualizer_frame.dart';
+import 'package:Bloomee/core/models/visualizer_settings.dart';
+import 'package:Bloomee/screens/widgets/visualizer/visualizer_motion.dart';
+import 'package:Bloomee/screens/widgets/visualizer/visualizer_painter.dart';
+import 'package:Bloomee/services/player/visualizer_audio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+const _preview = String.fromEnvironment('VISUALIZER_PREVIEW');
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  Future<Uint8List> render(VisualizerMotion motion, VisualizerProfile profile,
+      {Size size = const Size(360, 220),
+      bool reduced = false,
+      String? name}) async {
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder)
+      ..drawColor(const Color(0xff100e17), BlendMode.src);
+    VisualizerPainter(motion, profile, const Color(0xff26c5da), reduced)
+        .paint(canvas, size);
+    final picture = recorder.endRecording();
+    final image =
+        await picture.toImage(size.width.toInt(), size.height.toInt());
+    try {
+      if (name != null && _preview.isNotEmpty) {
+        final png = await image.toByteData(format: ui.ImageByteFormat.png);
+        await File('$_preview/$name.png')
+            .writeAsBytes(png!.buffer.asUint8List());
+      }
+      return (await image.toByteData())!.buffer.asUint8List();
+    } finally {
+      image.dispose();
+      picture.dispose();
+    }
+  }
+
+  test('cover inks follow the sleeve without changing fixed palettes', () {
+    const green = Color(0xFF1AA535);
+    const pink = Color(0xFFE93399);
+    for (final palette in VisualPalette.values) {
+      final a = VisualInks.forPalette(palette, green);
+      final b = VisualInks.forPalette(palette, pink);
+      if (palette == VisualPalette.artwork) {
+        expect(HSLColor.fromColor(a.mid).hue,
+            closeTo(HSLColor.fromColor(green).hue, 1));
+        expect(HSLColor.fromColor(b.mid).hue,
+            closeTo(HSLColor.fromColor(pink).hue, 1));
+        expect(a.colors, isNot(equals(b.colors)));
+      } else {
+        expect(a.colors, orderedEquals(b.colors));
+      }
+      expect(a.colors, isNot(contains(a.peak)));
+    }
+  });
+
+  test('all six styles react at strip, square and full-window sizes', () async {
+    final measured = _preview.isEmpty
+        ? null
+        : await File('$_preview/signal.bin').readAsBytes();
+    const stride = VisualizerFrame.byteCount;
+    for (final style in VisualStyle.values) {
+      final profile = VisualizerProfile(style);
+      final motion = VisualizerMotion();
+      addTearDown(motion.dispose);
+      final idle = await render(motion, profile);
+      for (int i = 0; i < 60; i++) {
+        final frame = measured == null
+            ? VisualizerFrame.live(
+                Float32List.fromList(
+                    List.generate(48, (j) => .5 + .4 * math.sin(i * .1 + j))),
+                Float32List.fromList(
+                    List.generate(128, (j) => .4 * math.sin(i * .2 + j * .05))),
+              )
+            : mixDeckSignals([
+                (
+                  bytes: Uint8List.sublistView(
+                      measured, i * stride, (i + 1) * stride),
+                  gain: 1.0
+                )
+              ]);
+        motion.accept(frame, profile);
+        motion.advance(.025, profile);
+      }
+      final active = await render(motion, profile);
+      expect(active, isNot(equals(idle)), reason: style.name);
+      await render(motion, profile, size: const Size(480, 48), reduced: true);
+      await render(motion, profile, size: const Size(376, 376));
+      await render(motion, profile,
+          size: const Size(800, 480), name: style.name);
+      if (style == VisualStyle.ridges) {
+        await render(motion,
+            profile.copyWith(params: profile.params.copyWith(trails: 1)));
+      }
+      if (style == VisualStyle.retro) {
+        for (final palette in VisualPalette.values) {
+          final solid = profile.copyWith(
+              params:
+                  profile.params.copyWith(palette: palette, segmented: false));
+          await render(motion, solid,
+              size: const Size(800, 480), name: 'solid-${palette.name}');
+        }
+      }
+      motion.accept(const VisualizerFrame(SignalState.quiet), profile);
+      for (int i = 0; i < 120; i++) {
+        motion.advance(1 / 60, profile);
+      }
+      expect(await render(motion, profile), orderedEquals(idle),
+          reason: style.name);
+    }
+  });
+
+  test(
+      'resting retro grid is faint, disappears when disabled, no solid ghost bars',
+      () async {
+    final motion = VisualizerMotion();
+    addTearDown(motion.dispose);
+    const profile = VisualizerProfile(VisualStyle.retro);
+    final grid = await render(motion, profile, name: 'idle');
+    final off = await render(
+        motion, profile.copyWith(params: profile.params.copyWith(grid: false)));
+    final solid = await render(motion,
+        profile.copyWith(params: profile.params.copyWith(segmented: false)));
+    expect(off, orderedEquals(solid));
+    var lit = 0;
+    var maxDifference = 0;
+    for (int i = 0; i < grid.length; i += 4) {
+      if (grid[i] != off[i]) lit++;
+      for (int channel = 0; channel < 3; channel++) {
+        maxDifference = math.max(
+            maxDifference, (grid[i + channel] - off[i + channel]).abs());
+      }
+    }
+    expect(lit, greaterThan(1000));
+    expect(maxDifference, inInclusiveRange(5, 35));
+  });
+}

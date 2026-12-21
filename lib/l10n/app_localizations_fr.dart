@@ -9,6 +9,146 @@ class AppLocalizationsFr extends AppLocalizations {
   AppLocalizationsFr([String locale = 'fr']) : super(locale);
 
   @override
+  String get visualizerTitle => 'Visualiseur musical';
+
+  @override
+  String get visualizerPlayer => 'Lecteur';
+
+  @override
+  String get visualizerStage => 'Scène du visualiseur';
+
+  @override
+  String get visualizerOpenStage => 'Ouvrir la scène du visualiseur';
+
+  @override
+  String get visualizerFullscreen => 'Passer en plein écran';
+
+  @override
+  String get visualizerShowLyrics => 'Afficher les paroles';
+
+  @override
+  String get visualizerHideLyrics => 'Masquer les paroles';
+
+  @override
+  String get visualizerShowControls => 'Afficher les commandes';
+
+  @override
+  String get visualizerHideControls => 'Masquer les commandes';
+
+  @override
+  String get visualizerReplaceCover => 'Remplacer la pochette de l’album';
+
+  @override
+  String get visualizerLyricsStrip =>
+      'Afficher le visualiseur avec les paroles';
+
+  @override
+  String get visualizerStyle => 'Style';
+
+  @override
+  String get visualizerRetro => 'Spectre rétro';
+
+  @override
+  String get visualizerHalo => 'Couronne solaire';
+
+  @override
+  String get visualizerAurora => 'Aurore boréale';
+
+  @override
+  String get visualizerScope => 'Oscilloscope';
+
+  @override
+  String get visualizerRidges => 'Chaîne de montagnes';
+
+  @override
+  String get visualizerStars => 'Tunnel d’étoiles';
+
+  @override
+  String get visualizerPalette => 'Couleurs';
+
+  @override
+  String get visualizerClassic => 'Niveaux classiques';
+
+  @override
+  String get visualizerCyan => 'Cyan VFD';
+
+  @override
+  String get visualizerAmber => 'Ambre chaud';
+
+  @override
+  String get visualizerBloom => 'Crépuscule rose';
+
+  @override
+  String get visualizerArtwork => 'Couleurs de la pochette';
+
+  @override
+  String get visualizerBars => 'Style des barres';
+
+  @override
+  String get visualizerSegments => 'Segmentées';
+
+  @override
+  String get visualizerSolid => 'Pleines';
+
+  @override
+  String get visualizerBands => 'Bandes de fréquences';
+
+  @override
+  String get visualizerFall => 'Vitesse de chute';
+
+  @override
+  String get visualizerGrid => 'Segments éteints';
+
+  @override
+  String get visualizerScopeGrid => 'Grille de fond';
+
+  @override
+  String get visualizerResetStyle => 'Réinitialiser ce style';
+
+  @override
+  String get visualizerGlow => 'Lueur';
+
+  @override
+  String get visualizerSensitivity => 'Sensibilité';
+
+  @override
+  String get visualizerSpeed => 'Vitesse d’animation';
+
+  @override
+  String get visualizerHold => 'Maintien des crêtes';
+
+  @override
+  String get visualizerTrails => 'Rémanence';
+
+  @override
+  String get visualizerDensity => 'Densité';
+
+  @override
+  String get visualizerUnavailable => 'Aucune visualisation pour ce titre';
+
+  @override
+  String get visualizerSaveFailed =>
+      'Impossible d’enregistrer les paramètres du visualiseur.';
+
+  @override
+  String get visualizerStageTitle => 'Pleine fenêtre';
+
+  @override
+  String get visualizerPlayerSubtitle =>
+      'Choisissez un style différent pour le lecteur, les paroles et le mode pleine fenêtre.';
+
+  @override
+  String get visualizerPlayHint =>
+      'Lancez un titre pour voir le visualiseur en action.';
+
+  @override
+  String get visualizerNoSignal => 'Aucun signal audio';
+
+  @override
+  String get visualizerReducedMotion =>
+      'Les paramètres de votre appareil limitent les animations.';
+
+  @override
   String get audioEffectsTitle => 'Effets audio';
 
   @override
@@ -113,6 +253,14 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get audioEffectResetParameters => 'Reset parameters';
+
+  @override
+  String get audioEffectResetAll => 'Tout réinitialiser';
+
+  @override
+  String audioEffectResetLibraryConfirm(String library) {
+    return 'Tous les effets de $library seront réinitialisés à leurs valeurs par défaut et désactivés.';
+  }
 
   @override
   String get audioEffectRackFull =>

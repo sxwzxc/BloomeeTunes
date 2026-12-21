@@ -1,4 +1,6 @@
 import 'package:Bloomee/blocs/lyrics/lyrics_cubit.dart';
+import 'package:Bloomee/blocs/visualizer/visualizer_cubit.dart';
+import 'package:Bloomee/screens/widgets/visualizer/music_visualizer.dart';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/blocs/mini_player/mini_player_cubit.dart';
 import 'package:Bloomee/core/models/lyrics_models.dart';
@@ -91,6 +93,7 @@ void main() {
     });
     await tester.pumpWidget(MultiBlocProvider(
       providers: [
+        BlocProvider(create: (_) => VisualizerCubit(null)),
         BlocProvider.value(value: cubit),
         BlocProvider.value(value: mini),
         BlocProvider<LyricsCubit>.value(value: lyrics),
@@ -148,9 +151,11 @@ void main() {
       (tester) async {
     final (player, _) = await mount(tester, position: 25);
     final lyricsState = tester.state(find.byType(FullscreenSyncedLyrics));
+    expect(find.byType(MusicVisualizer), findsOneWidget);
     expect(find.byType(PlayerProgressBar), findsOneWidget);
     await tester.tap(find.byTooltip('Fullscreen lyrics'));
     await tester.pumpAndSettle();
+    expect(find.byType(MusicVisualizer), findsNothing);
     expect(find.byType(PlayerProgressBar), findsNothing);
     expect(find.byType(AppBar), findsNothing);
     expect(find.byType(IconButton), findsOneWidget);
@@ -279,6 +284,20 @@ void main() {
         tester.widget<Transform>(transform.first).transform.getMaxScaleOnAxis(),
         1);
     expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the strip leaves room to read the current line in landscape',
+      (tester) async {
+    await mount(tester, position: 25, size: const Size(800, 375), textScale: 2);
+    expect(find.byType(MusicVisualizer), findsNothing);
+    final viewport = tester.getRect(find.byType(ScrollablePositionedList));
+    final current = tester.getRect(find.text('Line 2'));
+    expect(current.top, greaterThanOrEqualTo(viewport.top));
+    expect(current.bottom, lessThanOrEqualTo(viewport.bottom));
+    tester.view.physicalSize = const Size(375, 800);
+    await tester.pumpAndSettle();
+    expect(find.byType(MusicVisualizer), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 

@@ -35,6 +35,11 @@ class IosPlayback {
   Future<void> send(String method, [Object? value]) =>
       channel.invokeMethod<void>(method, {'session': id, 'value': value});
 
+  Future<Uint8List?> spectrum(int startMs) => channel.invokeMethod<Uint8List>(
+        'spectrum',
+        {'session': id, 'startMs': startMs},
+      );
+
   Future<void> seek(Duration position) => channel.invokeMethod<void>(
         'seek',
         {'session': id, 'position': position.inMilliseconds},

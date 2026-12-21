@@ -1,0 +1,456 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:Bloomee/core/models/visualizer_settings.dart';
+import 'package:Bloomee/core/theme/app_theme.dart';
+import 'package:flutter/material.dart';
+
+import 'visualizer_motion.dart';
+
+const _tau = math.pi * 2;
+
+class VisualInks {
+  const VisualInks(this.base, this.mid, this.high, this.peak);
+  final Color base, mid, high, peak;
+
+  factory VisualInks.forPalette(VisualPalette palette, Color? artwork) {
+    final cover = HSLColor.fromColor(artwork ?? AppTheme.accentColor1light);
+    return switch (palette) {
+      VisualPalette.classic => const VisualInks(Color(0xFF10A478),
+          Color(0xFFDA8800), Color(0xFFE23A59), Color(0xFFFFFDEB)),
+      VisualPalette.cyan => const VisualInks(Color(0xFF00BB9D),
+          Color(0xFF3EF4DA), Color(0xFF83F9FF), Color(0xFFF2FFFF)),
+      VisualPalette.amber => const VisualInks(Color(0xFFFFB951),
+          Color(0xFFFF8739), Color(0xFFFF5935), Color(0xFFFFF2C1)),
+      VisualPalette.bloom => const VisualInks(Color(0xFF9686FF),
+          Color(0xFFFF6DB3), Color(0xFFFFAD83), Color(0xFFFFF5F8)),
+      VisualPalette.artwork => VisualInks(
+          cover.withHue((cover.hue + 322) % 360).withLightness(0.6).toColor(),
+          cover.withLightness(0.65).toColor(),
+          cover.withHue((cover.hue + 30) % 360).withLightness(0.78).toColor(),
+          cover.withLightness(0.95).toColor(),
+        ),
+    };
+  }
+
+  List<Color> get colors => [base, mid, high];
+}
+
+class VisualizerPainter extends CustomPainter {
+  VisualizerPainter(this.motion, this.profile, this.artwork, this.reduced)
+      : ink = VisualInks.forPalette(profile.params.palette, artwork),
+        super(repaint: motion);
+
+  final VisualizerMotion motion;
+  final VisualizerProfile profile;
+  final Color? artwork;
+  final bool reduced;
+  final VisualInks ink;
+  VisualParams get p => profile.params;
+  double get phase => reduced ? 0 : motion.phase;
+  double get energy => motion.energy;
+  double get bass => motion.bass;
+  bool get glow => !reduced && p.glow;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.shortestSide < 2) return;
+    canvas.save();
+    canvas.clipRect(Offset.zero & size);
+    final margin =
+        size.shortestSide * (profile.style == VisualStyle.retro ? .06 : .035);
+    final rect = (Offset.zero & size).deflate(margin);
+    switch (profile.style) {
+      case VisualStyle.retro:
+        _retro(canvas, rect);
+      case VisualStyle.halo:
+        _halo(canvas, rect);
+      case VisualStyle.aurora:
+        _aurora(canvas, rect);
+      case VisualStyle.scope:
+        _scope(canvas, rect);
+      case VisualStyle.ridges:
+        _ridges(canvas, rect);
+      case VisualStyle.stars:
+        _stars(canvas, rect);
+    }
+    canvas.restore();
+  }
+
+  void _retro(Canvas canvas, Rect area) {
+    final count = p.bands;
+    final width = area.width / count;
+    final gap = math.min(width * .25, math.max(1.0, width * .14));
+    final rows = (area.height / 7).round().clamp(12, 56);
+    final pitch = area.height / (rows + 1);
+    final line = pitch * .70;
+    final cap = math.min(pitch * .55, math.max(1.5, area.height * .008));
+    final bottom = area.bottom - pitch * .15;
+    final height = rows * pitch;
+    final classic = p.palette == VisualPalette.classic;
+    final gradient = LinearGradient(
+      begin: Alignment.bottomCenter,
+      end: Alignment.topCenter,
+      colors: classic
+          ? [ink.base, ink.base, ink.mid, ink.mid, ink.high, ink.high]
+          : ink.colors,
+      stops: classic ? const [0, .60, .60, .83, .83, 1] : null,
+    ).createShader(
+        Rect.fromLTWH(area.left, bottom - height, area.width, height));
+    final lit = Path();
+    final grid = Path();
+    final peaks = Path();
+    final light = Path();
+    for (var band = 0; band < count; band++) {
+      final x = area.left + band * width + gap / 2;
+      final bar = width - gap;
+      final level = motion.bars[band];
+      final steps = (level * rows).round();
+      if (p.segmented) {
+        for (var i = 0; i < (p.grid ? rows : steps); i++) {
+          final cell = Rect.fromLTWH(x, bottom - i * pitch - line, bar, line);
+          (i < steps ? lit : grid).addRect(cell);
+        }
+      } else if (level > 0) {
+        lit.addRect(
+            Rect.fromLTWH(x, bottom - height * level, bar, height * level));
+      }
+      final peak = motion.peaks[band];
+      if (peak > 0) {
+        final y = bottom -
+            (p.segmented
+                ? math.max(steps * pitch, peak * height)
+                : peak * height);
+        peaks.addRect(Rect.fromLTWH(x, y - cap - pitch * .16, bar, cap));
+      }
+      if (glow && level > 0) {
+        light.addRect(
+            Rect.fromLTWH(x, bottom - height * level, bar, height * level));
+      }
+    }
+    if (p.segmented && p.grid) {
+      canvas.drawPath(
+          grid,
+          Paint()
+            ..shader = gradient
+            ..color = Colors.white.withValues(alpha: .115));
+    }
+    if (glow && motion.moving) {
+      // Blur complete silhouettes, never each cell of the display.
+      canvas.drawPath(
+          light,
+          Paint()
+            ..shader = gradient
+            ..color = Colors.white.withValues(alpha: .28)
+            ..maskFilter =
+                MaskFilter.blur(BlurStyle.normal, pitch.clamp(2.0, 8.0)));
+      canvas.drawPath(
+          peaks,
+          Paint()
+            ..color = ink.peak.withValues(alpha: .74)
+            ..maskFilter = MaskFilter.blur(BlurStyle.normal, cap * 1.55));
+    }
+    canvas.drawPath(lit, Paint()..shader = gradient);
+    if (classic && glow) {
+      canvas.drawPath(
+          lit,
+          Paint()
+            ..shader = gradient
+            ..blendMode = BlendMode.plus
+            ..color = Colors.white.withValues(alpha: .43));
+    }
+    canvas.drawPath(peaks, Paint()..color = ink.peak);
+  }
+
+  double _sample(List<double> levels, double t) {
+    final index = t.clamp(0.0, 1.0) * (p.bands - 1);
+    final i = index.floor();
+    return ui.lerpDouble(
+        levels[i], levels[math.min(i + 1, p.bands - 1)], index - i)!;
+  }
+
+  void _halo(Canvas canvas, Rect r) {
+    final radius = r.shortestSide * .48;
+    final center = r.center;
+    final inner = radius * (.42 + bass * .082);
+    final colors = [...ink.colors, ink.mid, ink.base];
+    final sweep =
+        SweepGradient(colors: colors, transform: GradientRotation(phase * .4))
+            .createShader(r);
+    if (glow) {
+      canvas.drawCircle(
+          center,
+          radius,
+          Paint()
+            ..shader = RadialGradient(
+              colors: [
+                Colors.transparent,
+                ink.mid.withValues(alpha: .08 + .19 * energy),
+                Colors.transparent
+              ],
+              stops: [0, inner / radius, 1],
+            ).createShader(Rect.fromCircle(center: center, radius: radius)));
+    }
+    final count = p.bands * 4;
+    final rays = Float32List(count * 4);
+    final outline = Path();
+    final lineWidth = (inner * _tau / count * .62).clamp(.65, 4.0);
+    for (var i = 0; i < count; i++) {
+      final t = i / count;
+      final direction =
+          Offset.fromDirection(t * _tau + math.pi / 2 + phase * .12);
+      final level = _sample(motion.bars, 1 - (2 * t - 1).abs());
+      final a = center + direction * inner;
+      final b = center + direction * (inner + radius * (.015 + .46 * level));
+      rays[i * 4] = a.dx;
+      rays[i * 4 + 1] = a.dy;
+      rays[i * 4 + 2] = b.dx;
+      rays[i * 4 + 3] = b.dy;
+      if (i == 0) {
+        outline.moveTo(b.dx, b.dy);
+      } else {
+        outline.lineTo(b.dx, b.dy);
+      }
+    }
+    outline.close();
+    final brush = Paint()
+      ..shader = sweep
+      ..strokeWidth = lineWidth
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+    canvas.drawRawPoints(ui.PointMode.lines, rays, brush);
+    canvas.drawPath(
+        outline,
+        brush
+          ..strokeWidth = lineWidth * .46
+          ..color = Colors.white.withValues(alpha: .6));
+    canvas.drawCircle(
+        center,
+        inner * .93,
+        brush
+          ..strokeWidth = lineWidth * .66
+          ..color = Colors.white);
+    for (var i = 0; i < 3; i++) {
+      canvas.drawArc(
+          Rect.fromCircle(center: center, radius: inner * (.76 - i * .08)),
+          i * _tau / 3 - phase * (i + 1) * .55,
+          .35 + bass * 1.6,
+          false,
+          brush..color = Colors.white.withValues(alpha: .28 + .42 * bass));
+    }
+  }
+
+  void _aurora(Canvas canvas, Rect r) {
+    final count = 2 + (p.density / 20).round();
+    final shader = LinearGradient(colors: ink.colors).createShader(r);
+    final brush = Paint()
+      ..shader = shader
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+    final width = (r.height * .006).clamp(1.0, 2.5);
+    final points = math.max(80, p.bands * 3);
+    for (var layer = count; layer >= 0; layer--) {
+      final depth = layer / count;
+      var previous = Offset(r.left, r.center.dy);
+      final path = Path()..moveTo(previous.dx, previous.dy);
+      for (int i = 1; i <= points; i++) {
+        final t = i / points;
+        final f = ((t - .5).abs() * 1.82 + depth * .085).clamp(0.0, 1.0);
+        const spread = .035;
+        final level = .5 * _sample(motion.bars, f) +
+            .25 *
+                (_sample(motion.bars, f - spread) +
+                    _sample(motion.bars, f + spread));
+        final envelope = math.sin(t * math.pi) * (.18 * bass + level * .82);
+        final phi = t * _tau * (1.4 + depth * .52) + phase * 2.1 + depth * 3.3;
+        final y = .5 +
+            envelope *
+                (.31 * math.sin(phi) + .13 * math.sin(phi * 2.2 - phase * 3));
+        final point = Offset(r.left + t * r.width, r.top + y * r.height);
+        final mid = (previous + point) * .5;
+        path.quadraticBezierTo(previous.dx, previous.dy, mid.dx, mid.dy);
+        previous = point;
+      }
+      path.lineTo(r.right, r.center.dy);
+      if (glow && layer == 0) {
+        canvas.drawPath(
+            path,
+            Paint()
+              ..shader = shader
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = width * 4
+              ..maskFilter = MaskFilter.blur(BlurStyle.normal, width * 3));
+      }
+      canvas.drawPath(
+          path,
+          brush
+            ..strokeWidth = width * (1.2 - depth * .65)
+            ..color = Colors.white.withValues(alpha: .82 - depth * .60));
+      path.close();
+      canvas.drawPath(
+          path,
+          Paint()
+            ..shader = shader
+            ..color = Colors.white.withValues(alpha: .14 - depth * .09));
+    }
+  }
+
+  void _scope(Canvas canvas, Rect r) {
+    final pen = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    if (p.grid) {
+      final grid = Path();
+      final interval = r.shortestSide / 8;
+      for (double x = r.center.dx; x <= r.right; x += interval) {
+        grid
+          ..moveTo(x, r.top)
+          ..lineTo(x, r.bottom)
+          ..moveTo(r.center.dx * 2 - x, r.top)
+          ..lineTo(r.center.dx * 2 - x, r.bottom);
+      }
+      for (double y = r.center.dy; y <= r.bottom; y += interval) {
+        grid
+          ..moveTo(r.left, y)
+          ..lineTo(r.right, y)
+          ..moveTo(r.left, r.center.dy * 2 - y)
+          ..lineTo(r.right, r.center.dy * 2 - y);
+      }
+      canvas.drawPath(grid, pen..color = ink.mid.withValues(alpha: .095));
+    }
+    final width = (r.height * .006).clamp(1.25, 3.0);
+    final shader = LinearGradient(colors: ink.colors).createShader(r);
+    for (int i = motion.history.length; i >= 0; i--) {
+      final wave = i == 0 ? motion.wave : motion.history[i - 1];
+      final path = Path();
+      for (int j = 0; j < wave.length; j++) {
+        final x = r.left + r.width * j / (wave.length - 1);
+        final y = r.center.dy - wave[j] * r.height * .47;
+        if (j == 0) {
+          path.moveTo(x, y);
+        } else {
+          path.lineTo(x, y);
+        }
+      }
+      if (i == 0 && glow) {
+        canvas.drawPath(
+            path,
+            Paint()
+              ..shader = shader
+              ..strokeWidth = width * 3
+              ..style = PaintingStyle.stroke
+              ..maskFilter = MaskFilter.blur(BlurStyle.normal, width * 2));
+      }
+      final opacity =
+          i == 0 ? 1.0 : .35 * (1 - i / (motion.history.length + 1));
+      canvas.drawPath(
+          path,
+          pen
+            ..shader = shader
+            ..strokeJoin = StrokeJoin.round
+            ..strokeWidth = width
+            ..color = Colors.white.withValues(alpha: opacity));
+    }
+  }
+
+  void _ridges(Canvas canvas, Rect r) {
+    final count = math.min(p.trails, motion.history.length);
+    final brush = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeJoin = StrokeJoin.round;
+    for (var layer = count; layer >= 0; layer--) {
+      final depth = layer / p.trails;
+      final levels = layer == 0 ? motion.bars : motion.history[layer - 1];
+      final bottom = r.bottom - r.height * (.06 + depth * .54);
+      final width = r.width * (1 - .27 * depth);
+      final ridge = Path();
+      for (int i = 0; i < p.bands; i++) {
+        final t = i / (p.bands - 1);
+        final y = bottom -
+            levels[i] *
+                r.height *
+                (.54 - .18 * depth) *
+                (.35 + .65 * math.sin(t * math.pi));
+        final x = r.center.dx + width * (t - .5);
+        if (i == 0) {
+          ridge.moveTo(x, y);
+        } else {
+          ridge.lineTo(x, y);
+        }
+      }
+      final inkLine = Color.lerp(ink.high, ink.base, depth)!;
+      final face = Path.from(ridge)
+        ..lineTo(r.center.dx + width / 2, r.bottom)
+        ..lineTo(r.center.dx - width / 2, r.bottom)
+        ..close();
+      canvas.drawPath(
+          face,
+          Paint()
+            ..shader = LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  inkLine.withValues(alpha: glow ? .64 : .24),
+                  AppTheme.themeColor.withValues(alpha: .94)
+                ]).createShader(Rect.fromLTRB(
+                r.left, bottom - .48 * r.height, r.right, bottom)));
+      canvas.drawPath(
+          ridge,
+          brush
+            ..color = inkLine.withValues(alpha: 1 - depth * .55)
+            ..strokeWidth = 2.2 - depth * 1.3);
+    }
+  }
+
+  void _stars(Canvas canvas, Rect r) {
+    final count = p.density * 5;
+    final center = r.center;
+    final radius = r.longestSide * .68;
+    final stroke = Paint()..strokeCap = StrokeCap.round;
+    final colors = ink.colors;
+    if (glow) {
+      final core = r.shortestSide * (.2 + .23 * bass);
+      canvas.drawCircle(
+          center,
+          core,
+          Paint()
+            ..shader = RadialGradient(
+              colors: [
+                ink.peak.withValues(alpha: .38 * bass),
+                ink.mid.withValues(alpha: .14 * energy),
+                Colors.transparent
+              ],
+            ).createShader(Rect.fromCircle(center: center, radius: core)));
+    }
+    // A fixed low-discrepancy constellation keeps star identities stable
+    // through resizes. Only measured energy propels it through the tunnel.
+    for (var i = 0; i < count; i++) {
+      final level = motion.bars[i % p.bands];
+      final z = (.41421356237 * i + phase * (.27 + (i % 3) * .06)) % 1;
+      final distance = z * z;
+      final direction =
+          Offset.fromDirection(i * 2.399963 + phase * .09 + distance * .6);
+      final end =
+          center + direction * (r.shortestSide * .035 + distance * radius);
+      final trail = (1.1 + distance * (3 + level * 25)) *
+          (r.shortestSide / 410).clamp(.5, 1.8);
+      final fade = (.22 + .78 * level) *
+          math.min(1.0, z * 6) *
+          math.min(1.0, (1 - z) * 8);
+      canvas.drawLine(
+          end - direction * trail,
+          end,
+          stroke
+            ..color = colors[i % 3].withValues(alpha: fade)
+            ..strokeWidth = .7 + distance * 2.1 + level);
+    }
+  }
+
+  @override
+  bool shouldRepaint(VisualizerPainter old) =>
+      old.motion != motion ||
+      old.profile != profile ||
+      old.artwork != artwork ||
+      old.reduced != reduced;
+}

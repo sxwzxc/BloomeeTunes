@@ -19,6 +19,7 @@ import 'api/plugin/plugin_info.dart';
 import 'api/plugin/traits.dart';
 import 'api/plugin/types.dart';
 import 'api/stem.dart';
+import 'api/visualizer.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'frb_generated.dart';
@@ -85,7 +86,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.12.0';
 
   @override
-  int get rustContentHash => 404027056;
+  int get rustContentHash => -1418371367;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -432,6 +433,9 @@ abstract class RustLibApi extends BaseApi {
       {required PluginManager manager,
       required String pluginId,
       required PluginType pluginType});
+
+  Future<Uint8List> crateApiVisualizerVisualizerWindow(
+      {required String path, required int startMs});
 
   RustArcIncrementStrongCountFnType
       get rust_arc_increment_strong_count_DownloadManager;
@@ -3226,6 +3230,33 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         argNames: ["manager", "pluginId", "pluginType"],
       );
 
+  @override
+  Future<Uint8List> crateApiVisualizerVisualizerWindow(
+      {required String path, required int startMs}) {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_String(path, serializer);
+        sse_encode_u_32(startMs, serializer);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 99, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_list_prim_u_8_strict,
+        decodeErrorData: null,
+      ),
+      constMeta: kCrateApiVisualizerVisualizerWindowConstMeta,
+      argValues: [path, startMs],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateApiVisualizerVisualizerWindowConstMeta =>
+      const TaskConstMeta(
+        debugName: "visualizer_window",
+        argNames: ["path", "startMs"],
+      );
+
   RustArcIncrementStrongCountFnType
       get rust_arc_increment_strong_count_DownloadManager => wire
           .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerDownloadManager;
@@ -3762,7 +3793,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     switch (raw[0]) {
       case 0:
-        return ChartProviderCommand_GetCharts();
+        return const ChartProviderCommand_GetCharts();
       case 1:
         return ChartProviderCommand_GetChartDetails(
           id: dco_decode_String(raw[1]),
@@ -3858,7 +3889,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pageToken: dco_decode_opt_String(raw[2]),
         );
       case 10:
-        return ContentResolverCommand_GetHomeSections();
+        return const ContentResolverCommand_GetHomeSections();
       case 11:
         return ContentResolverCommand_LoadMore(
           id: dco_decode_String(raw[1]),
@@ -4826,7 +4857,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pluginId: dco_decode_String(raw[1]),
         );
       case 16:
-        return PluginManagerEvent_ManagerInitialized();
+        return const PluginManagerEvent_ManagerInitialized();
       case 17:
         return PluginManagerEvent_Error(
           message: dco_decode_String(raw[1]),
@@ -4966,7 +4997,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           dco_decode_list_import_track_item(raw[1]),
         );
       case 20:
-        return PluginResponse_Ack();
+        return const PluginResponse_Ack();
       default:
         throw Exception("unreachable");
     }
@@ -5743,7 +5774,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var tag_ = sse_decode_i_32(deserializer);
     switch (tag_) {
       case 0:
-        return ChartProviderCommand_GetCharts();
+        return const ChartProviderCommand_GetCharts();
       case 1:
         var var_id = sse_decode_String(deserializer);
         return ChartProviderCommand_GetChartDetails(id: var_id);
@@ -5836,7 +5867,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         return ContentResolverCommand_GetRadioTracks(
             id: var_id, pageToken: var_pageToken);
       case 10:
-        return ContentResolverCommand_GetHomeSections();
+        return const ContentResolverCommand_GetHomeSections();
       case 11:
         var var_id = sse_decode_String(deserializer);
         var var_moreLink = sse_decode_String(deserializer);
@@ -7076,7 +7107,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_pluginId = sse_decode_String(deserializer);
         return PluginManagerEvent_StorageCleared(pluginId: var_pluginId);
       case 16:
-        return PluginManagerEvent_ManagerInitialized();
+        return const PluginManagerEvent_ManagerInitialized();
       case 17:
         var var_message = sse_decode_String(deserializer);
         return PluginManagerEvent_Error(message: var_message);
@@ -7198,7 +7229,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_field0 = sse_decode_list_import_track_item(deserializer);
         return PluginResponse_ImportTracks(var_field0);
       case 20:
-        return PluginResponse_Ack();
+        return const PluginResponse_Ack();
       default:
         throw UnimplementedError('');
     }

@@ -114,6 +114,276 @@ abstract class AppLocalizations {
     Locale('zh')
   ];
 
+  /// No description provided for @visualizerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Music visualizer'**
+  String get visualizerTitle;
+
+  /// No description provided for @visualizerPlayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Player'**
+  String get visualizerPlayer;
+
+  /// No description provided for @visualizerStage.
+  ///
+  /// In en, this message translates to:
+  /// **'Visualizer stage'**
+  String get visualizerStage;
+
+  /// No description provided for @visualizerOpenStage.
+  ///
+  /// In en, this message translates to:
+  /// **'Open visualizer stage'**
+  String get visualizerOpenStage;
+
+  /// No description provided for @visualizerFullscreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter fullscreen'**
+  String get visualizerFullscreen;
+
+  /// No description provided for @visualizerShowLyrics.
+  ///
+  /// In en, this message translates to:
+  /// **'Show lyrics'**
+  String get visualizerShowLyrics;
+
+  /// No description provided for @visualizerHideLyrics.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide lyrics'**
+  String get visualizerHideLyrics;
+
+  /// No description provided for @visualizerShowControls.
+  ///
+  /// In en, this message translates to:
+  /// **'Show controls'**
+  String get visualizerShowControls;
+
+  /// No description provided for @visualizerHideControls.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide controls'**
+  String get visualizerHideControls;
+
+  /// No description provided for @visualizerReplaceCover.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace album cover'**
+  String get visualizerReplaceCover;
+
+  /// No description provided for @visualizerLyricsStrip.
+  ///
+  /// In en, this message translates to:
+  /// **'Show visualizer with lyrics'**
+  String get visualizerLyricsStrip;
+
+  /// No description provided for @visualizerStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Style'**
+  String get visualizerStyle;
+
+  /// No description provided for @visualizerRetro.
+  ///
+  /// In en, this message translates to:
+  /// **'Retro spectrum'**
+  String get visualizerRetro;
+
+  /// No description provided for @visualizerHalo.
+  ///
+  /// In en, this message translates to:
+  /// **'Corona'**
+  String get visualizerHalo;
+
+  /// No description provided for @visualizerAurora.
+  ///
+  /// In en, this message translates to:
+  /// **'Aurora'**
+  String get visualizerAurora;
+
+  /// No description provided for @visualizerScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Oscilloscope'**
+  String get visualizerScope;
+
+  /// No description provided for @visualizerRidges.
+  ///
+  /// In en, this message translates to:
+  /// **'Mountain range'**
+  String get visualizerRidges;
+
+  /// No description provided for @visualizerStars.
+  ///
+  /// In en, this message translates to:
+  /// **'Star tunnel'**
+  String get visualizerStars;
+
+  /// No description provided for @visualizerPalette.
+  ///
+  /// In en, this message translates to:
+  /// **'Colors'**
+  String get visualizerPalette;
+
+  /// No description provided for @visualizerClassic.
+  ///
+  /// In en, this message translates to:
+  /// **'Classic levels'**
+  String get visualizerClassic;
+
+  /// No description provided for @visualizerCyan.
+  ///
+  /// In en, this message translates to:
+  /// **'VFD cyan'**
+  String get visualizerCyan;
+
+  /// No description provided for @visualizerAmber.
+  ///
+  /// In en, this message translates to:
+  /// **'Warm amber'**
+  String get visualizerAmber;
+
+  /// No description provided for @visualizerBloom.
+  ///
+  /// In en, this message translates to:
+  /// **'Rose twilight'**
+  String get visualizerBloom;
+
+  /// No description provided for @visualizerArtwork.
+  ///
+  /// In en, this message translates to:
+  /// **'From album cover'**
+  String get visualizerArtwork;
+
+  /// No description provided for @visualizerBars.
+  ///
+  /// In en, this message translates to:
+  /// **'Bar style'**
+  String get visualizerBars;
+
+  /// No description provided for @visualizerSegments.
+  ///
+  /// In en, this message translates to:
+  /// **'Segments'**
+  String get visualizerSegments;
+
+  /// No description provided for @visualizerSolid.
+  ///
+  /// In en, this message translates to:
+  /// **'Solid'**
+  String get visualizerSolid;
+
+  /// No description provided for @visualizerBands.
+  ///
+  /// In en, this message translates to:
+  /// **'Frequency bands'**
+  String get visualizerBands;
+
+  /// No description provided for @visualizerFall.
+  ///
+  /// In en, this message translates to:
+  /// **'Fall speed'**
+  String get visualizerFall;
+
+  /// No description provided for @visualizerGrid.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlit segments'**
+  String get visualizerGrid;
+
+  /// No description provided for @visualizerScopeGrid.
+  ///
+  /// In en, this message translates to:
+  /// **'Background grid'**
+  String get visualizerScopeGrid;
+
+  /// No description provided for @visualizerResetStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset this style'**
+  String get visualizerResetStyle;
+
+  /// No description provided for @visualizerGlow.
+  ///
+  /// In en, this message translates to:
+  /// **'Glow'**
+  String get visualizerGlow;
+
+  /// No description provided for @visualizerSensitivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Sensitivity'**
+  String get visualizerSensitivity;
+
+  /// No description provided for @visualizerSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Motion speed'**
+  String get visualizerSpeed;
+
+  /// No description provided for @visualizerHold.
+  ///
+  /// In en, this message translates to:
+  /// **'Peak hold'**
+  String get visualizerHold;
+
+  /// No description provided for @visualizerTrails.
+  ///
+  /// In en, this message translates to:
+  /// **'Afterimages'**
+  String get visualizerTrails;
+
+  /// No description provided for @visualizerDensity.
+  ///
+  /// In en, this message translates to:
+  /// **'Density'**
+  String get visualizerDensity;
+
+  /// No description provided for @visualizerUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No visualization for this track'**
+  String get visualizerUnavailable;
+
+  /// No description provided for @visualizerSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save visualizer settings.'**
+  String get visualizerSaveFailed;
+
+  /// No description provided for @visualizerStageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Full window'**
+  String get visualizerStageTitle;
+
+  /// No description provided for @visualizerPlayerSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a different look for the player, lyrics and full window.'**
+  String get visualizerPlayerSubtitle;
+
+  /// No description provided for @visualizerPlayHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Play a song to see the visualizer.'**
+  String get visualizerPlayHint;
+
+  /// No description provided for @visualizerNoSignal.
+  ///
+  /// In en, this message translates to:
+  /// **'No audio signal'**
+  String get visualizerNoSignal;
+
+  /// No description provided for @visualizerReducedMotion.
+  ///
+  /// In en, this message translates to:
+  /// **'Motion is limited by your device settings.'**
+  String get visualizerReducedMotion;
+
   /// No description provided for @audioEffectsTitle.
   ///
   /// In en, this message translates to:
@@ -311,6 +581,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reset parameters'**
   String get audioEffectResetParameters;
+
+  /// No description provided for @audioEffectResetAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset all'**
+  String get audioEffectResetAll;
+
+  /// No description provided for @audioEffectResetLibraryConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'All {library} effects will be reset to their defaults and turned off.'**
+  String audioEffectResetLibraryConfirm(String library);
 
   /// No description provided for @audioEffectRackFull.
   ///

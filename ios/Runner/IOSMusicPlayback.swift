@@ -1,4 +1,5 @@
 import AVFoundation
+import AudioToolbox
 import Flutter
 
 // AVPlayer owns playback only. audio_service owns Now Playing and remote commands.
@@ -20,6 +21,14 @@ final class IOSMusicPlayback: NSObject, FlutterStreamHandler {
   private var ended = false
   private var durationMs = 0
   private var seeking = 0
+  private lazy var spectrumQueue: OperationQueue = {
+    let queue = OperationQueue()
+    queue.name = "ls.bloomee.ios_spectrum"
+    queue.qualityOfService = .utility
+    queue.maxConcurrentOperationCount = 1
+    return queue
+  }()
+  private var spectrumJob: (operation: BlockOperation, result: FlutterResult)?
 
   private init(library: IOSMusicLibrary) { self.library = library }
 
@@ -96,13 +105,18 @@ final class IOSMusicPlayback: NSObject, FlutterStreamHandler {
     }
     guard let player else { result(nil); return }
     switch call.method {
+    case "spectrum":
+      spectrum(id, startMs: args["startMs"] as? Int, result: result)
+      return
     case "play":
       wantsPlay = true
       player.playImmediately(atRate: speed)
     case "pause":
+      cancelSpectrum()
       wantsPlay = false
       player.pause()
     case "seek":
+      cancelSpectrum()
       ended = false
       seeking += 1
       let epoch = seeking
@@ -122,6 +136,37 @@ final class IOSMusicPlayback: NSObject, FlutterStreamHandler {
     result(nil)
   }
 
+  private func cancelSpectrum() {
+    guard let job = spectrumJob else { return }
+    spectrumJob = nil
+    job.operation.cancel()
+    job.result(nil) // Cancelled, not an unsupported window. Dart may retry.
+  }
+
+  private func spectrum(_ id: Int, startMs: Int?, result: @escaping FlutterResult) {
+    guard let lease, let startMs, let start = UInt32(exactly: startMs),
+          durationMs == 0 || startMs < durationMs else {
+      result(FlutterStandardTypedData(bytes: Data()))
+      return
+    }
+    cancelSpectrum()
+    let operation = BlockOperation()
+    spectrumJob = (operation, result)
+    operation.addExecutionBlock { [weak self, weak operation] in
+      guard let operation, !operation.isCancelled else { return }
+      let bytes = withExtendedLifetime(lease) {
+        Self.readSpectrum(lease.url, startMs: start, operation: operation)
+      }
+      DispatchQueue.main.async {
+        guard let self, self.session == id, let job = self.spectrumJob,
+              job.operation === operation else { return }
+        self.spectrumJob = nil
+        job.result(FlutterStandardTypedData(bytes: bytes ?? Data()))
+      }
+    }
+    spectrumQueue.addOperation(operation)
+  }
+
   private func observe(_ player: AVPlayer, item: AVPlayerItem, id: Int) {
     tick = player.addPeriodicTimeObserver(forInterval: time(80), queue: .main) { [weak self] _ in
       if self?.session == id { self?.publish() }
@@ -137,6 +182,7 @@ final class IOSMusicPlayback: NSObject, FlutterStreamHandler {
     }
     end = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
       guard let self, self.session == id, !self.ended else { return }
+      self.cancelSpectrum()
       if self.looping {
         self.player?.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] done in
           DispatchQueue.main.async {
@@ -158,6 +204,7 @@ final class IOSMusicPlayback: NSObject, FlutterStreamHandler {
 
   private func close() {
     session = nil
+    cancelSpectrum()
     openTask?.cancel()
     openTask = nil
     itemStatus = nil
@@ -210,5 +257,78 @@ final class IOSMusicPlayback: NSObject, FlutterStreamHandler {
   private func milliseconds(_ time: CMTime) -> Int {
     let seconds = time.seconds
     return seconds.isFinite && seconds >= 0 ? Int(seconds * 1000) : 0
+  }
+}
+
+private extension IOSMusicPlayback {
+  // Use a separate, short reader: do not install a tap on AVPlayer or share
+  // mutable state with playback. The synchronous AVFoundation calls run only
+  // on the serial spectrum queue, with the session's access lease retained.
+  static func readSpectrum(_ url: URL, startMs: UInt32, operation: Operation) -> Data? {
+    guard url.isFileURL || url.scheme == "ipod-library" else { return nil }
+    let asset = AVURLAsset(url: url)
+    guard !asset.hasProtectedContent, !operation.isCancelled,
+          let track = asset.tracks(withMediaType: .audio).first,
+          let reader = try? AVAssetReader(asset: asset) else { return nil }
+    let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
+      AVFormatIDKey: kAudioFormatLinearPCM,
+      AVNumberOfChannelsKey: 2,
+      AVLinearPCMBitDepthKey: 32,
+      AVLinearPCMIsFloatKey: true,
+      AVLinearPCMIsBigEndianKey: false,
+      AVLinearPCMIsNonInterleaved: false,
+    ])
+    output.alwaysCopiesSampleData = false
+    guard reader.canAdd(output) else { return nil }
+    reader.add(output)
+    let from = max(0, Int64(startMs) - 100)
+    reader.timeRange = CMTimeRange(start: CMTime(value: from, timescale: 1000),
+                                   duration: CMTime(value: Int64(startMs) + 2000 - from, timescale: 1000))
+    guard !operation.isCancelled, reader.startReading() else { return nil }
+    var window: UnsafeMutableRawPointer?
+    defer { reader.cancelReading(); if let window { bv_ios_window_free(window) } }
+    var rate: UInt32 = 0
+    var values = [Float]()
+    var frames = 0
+    var buffers = 0
+    while !operation.isCancelled, let sample = output.copyNextSampleBuffer() {
+      buffers += 1
+      guard !operation.isCancelled, buffers <= 4096 else { return nil }
+      let ok = autoreleasepool {
+        guard let data = CMSampleBufferGetDataBuffer(sample),
+              let description = CMSampleBufferGetFormatDescription(sample),
+              let format = CMAudioFormatDescriptionGetStreamBasicDescription(description)?.pointee,
+              format.mSampleRate.isFinite, (8000...384000).contains(format.mSampleRate),
+              (1...32).contains(format.mChannelsPerFrame), format.mBitsPerChannel == 32,
+              format.mFormatID == kAudioFormatLinearPCM,
+              format.mBytesPerFrame == 4 * format.mChannelsPerFrame,
+              format.mFormatFlags & kAudioFormatFlagIsFloat != 0 else { return false }
+        let bytes = CMBlockBufferGetDataLength(data)
+        let stride = Int(format.mBytesPerFrame)
+        guard bytes > 0, bytes <= 4 * 1024 * 1024, bytes % stride == 0 else { return false }
+        if window == nil {
+          rate = UInt32(format.mSampleRate)
+          window = bv_ios_window_new(rate, startMs)
+        }
+        frames += bytes / stride
+        guard let window, rate == UInt32(format.mSampleRate), frames <= 3 * Int(rate) else { return false }
+        // The first buffer can straddle the requested seek point. Use its
+        // actual presentation time, not the requested start or player clock.
+        let pts = CMTimeConvertScale(CMSampleBufferGetPresentationTimeStamp(sample),
+                                     timescale: Int32(rate), method: .roundHalfAwayFromZero)
+        guard pts.isNumeric else { return false }
+        let count = bytes / MemoryLayout<Float>.size
+        if values.count < count { values = [Float](repeating: 0, count: count) }
+        let status = values.withUnsafeMutableBytes { raw -> OSStatus in
+          CMBlockBufferCopyDataBytes(data, atOffset: 0, dataLength: bytes, destination: raw.baseAddress!)
+        }
+        return status == noErr && bv_ios_window_push(window, pts.value, values, count, format.mChannelsPerFrame)
+      }
+      if !ok { return nil }
+    }
+    var count = 0
+    guard !operation.isCancelled, reader.status == .completed, let window,
+          let bytes = bv_ios_window_bytes(window, &count), count > 0 else { return nil }
+    return Data(bytes: bytes, count: count)
   }
 }

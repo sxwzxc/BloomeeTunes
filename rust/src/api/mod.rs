@@ -7,3 +7,4 @@ pub mod matching;
 pub mod plugin;
 pub mod runtime;
 pub mod stem;
+pub mod visualizer;

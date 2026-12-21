@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:Bloomee/core/models/playback_audio_settings.dart';
 import 'package:Bloomee/core/models/steam_audio_settings.dart';
+import 'package:Bloomee/core/models/visualizer_frame.dart';
 import 'package:Bloomee/plugins/utils/media_id.dart';
 import 'package:Bloomee/services/ios_music_library.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -14,6 +15,7 @@ import 'music_haptics.dart';
 import 'ios_playback.dart';
 import 'local_playback_uri.dart';
 import 'playback_audio_filters.dart';
+import 'visualizer_audio.dart';
 
 enum EngineState { idle, loading, buffering, ready, completed, error }
 
@@ -158,6 +160,100 @@ class PlayerEngine {
   final _sourceReleases = <Player, ReleasePlaybackSource>{};
   IosPlayback? _iosPlayback;
   final _iosAccess = <Player, IosMusicFileAccess>{};
+  final _spectrum = <Player, DeckSpectrum>{};
+  DeckSpectrum? _iosSpectrum;
+  bool _nativeSpectrum = false;
+  late final _visualizer = VisualizerFeed(
+    () => Rx.combineLatest3(stateStream, playingStream, volumeStream,
+        (EngineState state, bool playing, double volume) {
+      if (state == EngineState.idle || state == EngineState.error) {
+        return SignalState.idle;
+      }
+      if (state == EngineState.loading || state == EngineState.buffering) {
+        return SignalState.acquiring;
+      }
+      return state == EngineState.ready && playing && volume > 0
+          ? SignalState.live
+          : SignalState.quiet;
+    }).distinct(),
+    _readVisualizer,
+  );
+
+  Stream<VisualizerFrame> get visualizerFrames => _visualizer.frames;
+
+  Future<VisualizerFrame> _readVisualizer() async {
+    const quiet = VisualizerFrame(SignalState.quiet);
+    if (_disposed ||
+        !_hasMedia ||
+        !_playIntent ||
+        _userVolume <= 0 ||
+        _switchingTrack ||
+        _seeking ||
+        _replacement?.frozen == true) {
+      return quiet;
+    }
+    final generation = _generation;
+    final seek = _seekEpoch;
+    final signals = <DeckSignal>[];
+    var unavailable = false;
+    if (_iosSpectrum case final ios?) {
+      final signal = await ios.read(position, _iosPlaybackRate, _userVolume);
+      if (signal != null) signals.add(signal);
+      unavailable = ios.unavailable;
+    } else {
+      for (final player in [_active, if (_isTransitioning) _standby]) {
+        final feed = _spectrum[player];
+        final state = player.state;
+        if (feed == null || !state.playing || state.buffering) continue;
+        // Match mpv's cubic crossfade while keeping levels legible at low
+        // listening volumes. Source PCM is upstream of the master fader.
+        final fade = (state.volume / (100 * _userVolume)).clamp(0.0, 1.0);
+        final signal = await feed.read(
+            state.position, state.rate, fade * fade * fade * _userVolume);
+        if (signal != null) signals.add(signal);
+        unavailable |= feed.unavailable;
+      }
+    }
+    if (_disposed ||
+        generation != _generation ||
+        seek != _seekEpoch ||
+        !_playIntent ||
+        _userVolume <= 0) {
+      return quiet;
+    }
+    if (signals.isEmpty) {
+      return VisualizerFrame(
+          unavailable ? SignalState.unavailable : SignalState.acquiring);
+    }
+    return mixDeckSignals(signals);
+  }
+
+  void _primeSpectrum(Player deck) {
+    final native = deck.platform;
+    if (_nativeSpectrum && native is NativePlayer && _visualizer.hasListener) {
+      // media_kit can fill the entire output queue before playback begins.
+      // Arm the tap before load/seek/resume, without awaiting a meter request.
+      native
+          .getProperty(DeckSpectrum.property, waitForInitialization: false)
+          .ignore();
+    }
+  }
+
+  Future<void> _playDeck(Player deck) {
+    _primeSpectrum(deck);
+    return deck.play();
+  }
+
+  Future<void> _openDeck(Player deck, Uri uri,
+      {required bool play, Duration? start}) {
+    final platform = deck.platform;
+    _spectrum[deck] = _nativeSpectrum && platform is NativePlayer
+        ? DeckSpectrum.mpv(platform)
+        : DeckSpectrum.file(uri);
+    _primeSpectrum(deck);
+    return deck.open(Media(uri.toString(), start: start), play: play);
+  }
+
   double _iosPlaybackRate = 0;
   bool _iosOpening = false;
   var _preloadGeneration = 0;
@@ -166,8 +262,8 @@ class PlayerEngine {
   final BehaviorSubject<MusicHapticsConfig> _musicHapticsConfigSubject =
       BehaviorSubject.seeded(MusicHapticsConfig.defaults);
   bool _hapticsPauseRequested = false;
-  int _hapticsSeekEpoch = 0;
-  bool _hapticsSeeking = false;
+  int _seekEpoch = 0;
+  bool _seeking = false;
 
   /// Last diagnostic per player. It is terminal only if playback unloads.
   final Map<Player, String> _nativeDiagnostics = {};
@@ -329,6 +425,12 @@ class PlayerEngine {
             name: 'PlayerEngine', error: error, stackTrace: stack);
       }
       final version = await native.getProperty('mpv-version');
+      if (identical(player, _playerA)) {
+        // Both decks use the same libmpv. Stock runtimes have no output tap.
+        _nativeSpectrum = (await native.getProperty('property-list'))
+            .split(',')
+            .contains(DeckSpectrum.property);
+      }
       final steamAudio = await _checkAudioFilter(native, steamAudioFilterName);
       final steamAudioPreview = steamAudio &&
           await _checkAudioFilter(native, '$steamAudioFilterName=preview=yes');
@@ -483,6 +585,7 @@ class PlayerEngine {
   Future<void> _closeIosPlayback() async {
     final ios = _iosPlayback;
     _iosPlayback = null;
+    _iosSpectrum = null;
     _iosOpening = false;
     _iosPlaybackRate = 0;
     if (ios != null && !_disposed) _updateAudioEffectsAvailability();
@@ -555,6 +658,7 @@ class PlayerEngine {
   /// so diagnostics from its earlier playback must not turn it into a load
   /// failure (of whichever track is current by then).
   Future<void> _stopPlayer(Player player) async {
+    _spectrum.remove(player);
     _nativeDiagnostics.remove(player);
     final access = _iosAccess.remove(player);
     final release = _sourceReleases.remove(player);
@@ -663,8 +767,8 @@ class PlayerEngine {
 
   void _setHapticSource(Uri uri) {
     _hapticsPauseRequested = false;
-    _hapticsSeeking = false;
-    _hapticsSeekEpoch++;
+    _seeking = false;
+    _seekEpoch++;
     _musicHaptics.setSource(uri);
     _syncMusicHaptics();
   }
@@ -677,7 +781,7 @@ class PlayerEngine {
         !_hasMedia ||
         _switchingTrack ||
         _hapticsPauseRequested ||
-        _hapticsSeeking ||
+        _seeking ||
         state != EngineState.ready ||
         !(useIos ? playing : player.playing) ||
         (!useIos && player.buffering) ||
@@ -767,6 +871,7 @@ class PlayerEngine {
         }
         final ios = IosPlayback();
         _iosPlayback = ios;
+        _iosSpectrum = DeckSpectrum.ios(ios);
         _updateAudioEffectsAvailability();
         _iosOpening = true;
         await Future.wait([_stopPlayer(_active), clearPreload()]);
@@ -811,8 +916,8 @@ class PlayerEngine {
         _sourceReleases[player] = release;
         attached = true;
       }
-      await player.open(Media(playbackUri.toString(), start: initialPosition),
-          play: autoPlay);
+      await _openDeck(player, playbackUri,
+          start: initialPosition, play: autoPlay);
       if (release != null) {
         bool current() => !_disposed && _generation == gen;
         await _waitForSource(player, current);
@@ -903,7 +1008,7 @@ class PlayerEngine {
         _sourceReleases[next] = release;
         attached = true;
       }
-      await next.open(Media(playbackUri.toString()), play: false);
+      await _openDeck(next, playbackUri, play: false);
       await _waitForSource(next, wanted);
       if (!wanted()) return EngineCanceled();
 
@@ -933,7 +1038,7 @@ class PlayerEngine {
       _setHapticSource(analysisUri ?? uri);
       onHandoff?.call();
       unawaited(_stopPlayer(old));
-      if (_playIntent) await next.play();
+      if (_playIntent) await _playDeck(next);
       return _disposed || gen != _generation
           ? EngineCanceled()
           : EngineSuccess();
@@ -951,7 +1056,7 @@ class PlayerEngine {
             try {
               if (transaction.seek case final seek?) await old.seek(seek);
               if (_playIntent && gen == _generation && !_disposed) {
-                await old.play();
+                await _playDeck(old);
               }
             } catch (error) {
               log('Could not resume the previous source',
@@ -1044,11 +1149,10 @@ class PlayerEngine {
 
       if (_playIntent) {
         try {
-          await newPlayer.play();
+          await _playDeck(newPlayer);
         } catch (e) {
           log('Standby file closed. Reopening it.', name: 'PlayerEngine');
-          await newPlayer.open(
-              Media((_iosAccess[newPlayer]?.uri ?? nextUri).toString()),
+          await _openDeck(newPlayer, _iosAccess[newPlayer]?.uri ?? nextUri,
               play: true);
         }
       }
@@ -1105,11 +1209,10 @@ class PlayerEngine {
     try {
       await newPlayer.setVolume(0.0);
       try {
-        if (_playIntent) await newPlayer.play();
+        if (_playIntent) await _playDeck(newPlayer);
       } catch (e) {
         log('Standby file closed. Reopening it.', name: 'PlayerEngine');
-        await newPlayer.open(
-            Media((_iosAccess[newPlayer]?.uri ?? nextUri).toString()),
+        await _openDeck(newPlayer, _iosAccess[newPlayer]?.uri ?? nextUri,
             play: _playIntent);
       }
 
@@ -1243,7 +1346,7 @@ class PlayerEngine {
     if (_replacement?.frozen == true) return;
     final ios = _iosPlayback;
     if (ios == null) {
-      await _active.play();
+      await _playDeck(_active);
     } else {
       await ios.send('play');
     }
@@ -1285,17 +1388,18 @@ class PlayerEngine {
       }
     }
     _lastPlaybackPosition = clamped;
-    final epoch = ++_hapticsSeekEpoch;
-    _hapticsSeeking = true;
+    final epoch = ++_seekEpoch;
+    _seeking = true;
     _musicHaptics.suspend();
     try {
       if (ios == null) {
+        _primeSpectrum(_active);
         await _active.seek(clamped);
       } else {
         await ios.seek(clamped);
       }
     } finally {
-      if (_hapticsSeekEpoch == epoch) _hapticsSeeking = false;
+      if (_seekEpoch == epoch) _seeking = false;
     }
   }
 
@@ -1454,7 +1558,7 @@ class PlayerEngine {
       if (descriptor.takeRelease() case final attached?) {
         _sourceReleases[player] = attached;
       }
-      await player.open(Media(playbackUri.toString()), play: false);
+      await _openDeck(player, playbackUri, play: false);
       if (release != null) await _waitForSource(player, current);
       if (!current()) return false;
       _preloaded = descriptor;
@@ -1664,6 +1768,8 @@ class PlayerEngine {
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
+    final stopVisualizer = _visualizer.close();
+    _spectrum.clear();
     ++_preloadGeneration;
     final pending = _pendingPreload;
     _pendingPreload = null;
@@ -1683,6 +1789,7 @@ class PlayerEngine {
       await sub.cancel();
     }
 
+    await stopVisualizer;
     await _nativeConfiguration;
     await _audioUpdate;
     await _activePlayerSubject.close();

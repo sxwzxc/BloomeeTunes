@@ -1,3 +1,4 @@
+import 'package:Bloomee/blocs/visualizer/visualizer_cubit.dart';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/blocs/mini_player/mini_player_cubit.dart';
 import 'package:Bloomee/blocs/player_overlay/player_overlay_cubit.dart';
@@ -35,6 +36,7 @@ void main() {
 
     await tester.pumpWidget(MultiBlocProvider(
       providers: [
+        BlocProvider(create: (_) => VisualizerCubit(null)),
         BlocProvider.value(value: cubit),
         BlocProvider.value(value: mini),
         BlocProvider.value(value: overlay),
@@ -73,6 +75,10 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.byType(AudioPlayerView), findsOneWidget);
+    for (final name in [labels.visualizerTitle, labels.visualizerOpenStage]) {
+      expect(tester.getSize(find.byTooltip(name)).shortestSide,
+          greaterThanOrEqualTo(48));
+    }
 
     final originalMedia = player.mediaItem.value!;
     final nextArt = Uri.parse('asset:next-artwork');

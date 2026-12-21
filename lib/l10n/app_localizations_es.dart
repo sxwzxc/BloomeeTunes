@@ -9,6 +9,146 @@ class AppLocalizationsEs extends AppLocalizations {
   AppLocalizationsEs([String locale = 'es']) : super(locale);
 
   @override
+  String get visualizerTitle => 'Visualizador musical';
+
+  @override
+  String get visualizerPlayer => 'Reproductor';
+
+  @override
+  String get visualizerStage => 'Escenario del visualizador';
+
+  @override
+  String get visualizerOpenStage => 'Abrir el escenario del visualizador';
+
+  @override
+  String get visualizerFullscreen => 'Pasar a pantalla completa';
+
+  @override
+  String get visualizerShowLyrics => 'Mostrar la letra';
+
+  @override
+  String get visualizerHideLyrics => 'Ocultar la letra';
+
+  @override
+  String get visualizerShowControls => 'Mostrar controles';
+
+  @override
+  String get visualizerHideControls => 'Ocultar controles';
+
+  @override
+  String get visualizerReplaceCover => 'Sustituir la portada del álbum';
+
+  @override
+  String get visualizerLyricsStrip =>
+      'Mostrar el visualizador junto a la letra';
+
+  @override
+  String get visualizerStyle => 'Estilo';
+
+  @override
+  String get visualizerRetro => 'Espectro retro';
+
+  @override
+  String get visualizerHalo => 'Corona solar';
+
+  @override
+  String get visualizerAurora => 'Aurora boreal';
+
+  @override
+  String get visualizerScope => 'Osciloscopio';
+
+  @override
+  String get visualizerRidges => 'Cordillera';
+
+  @override
+  String get visualizerStars => 'Túnel de estrellas';
+
+  @override
+  String get visualizerPalette => 'Colores';
+
+  @override
+  String get visualizerClassic => 'Niveles clásicos';
+
+  @override
+  String get visualizerCyan => 'Cian VFD';
+
+  @override
+  String get visualizerAmber => 'Ámbar cálido';
+
+  @override
+  String get visualizerBloom => 'Ocaso rosado';
+
+  @override
+  String get visualizerArtwork => 'Colores de la portada';
+
+  @override
+  String get visualizerBars => 'Estilo de las barras';
+
+  @override
+  String get visualizerSegments => 'Segmentadas';
+
+  @override
+  String get visualizerSolid => 'Continuas';
+
+  @override
+  String get visualizerBands => 'Bandas de frecuencia';
+
+  @override
+  String get visualizerFall => 'Velocidad de caída';
+
+  @override
+  String get visualizerGrid => 'Segmentos apagados';
+
+  @override
+  String get visualizerScopeGrid => 'Cuadrícula de fondo';
+
+  @override
+  String get visualizerResetStyle => 'Restablecer este estilo';
+
+  @override
+  String get visualizerGlow => 'Resplandor';
+
+  @override
+  String get visualizerSensitivity => 'Sensibilidad';
+
+  @override
+  String get visualizerSpeed => 'Velocidad de animación';
+
+  @override
+  String get visualizerHold => 'Retención de picos';
+
+  @override
+  String get visualizerTrails => 'Estelas';
+
+  @override
+  String get visualizerDensity => 'Densidad';
+
+  @override
+  String get visualizerUnavailable => 'No hay visualización para esta pista';
+
+  @override
+  String get visualizerSaveFailed =>
+      'No se pudieron guardar los ajustes del visualizador.';
+
+  @override
+  String get visualizerStageTitle => 'Ventana completa';
+
+  @override
+  String get visualizerPlayerSubtitle =>
+      'Elige un estilo distinto para el reproductor, la letra y el modo de ventana completa.';
+
+  @override
+  String get visualizerPlayHint =>
+      'Reproduce una canción para ver el visualizador.';
+
+  @override
+  String get visualizerNoSignal => 'Sin señal de audio';
+
+  @override
+  String get visualizerReducedMotion =>
+      'Los ajustes de tu dispositivo limitan las animaciones.';
+
+  @override
   String get audioEffectsTitle => 'Efectos de audio';
 
   @override
@@ -113,6 +253,14 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get audioEffectResetParameters => 'Reset parameters';
+
+  @override
+  String get audioEffectResetAll => 'Restablecer todo';
+
+  @override
+  String audioEffectResetLibraryConfirm(String library) {
+    return 'Se restaurarán los valores predeterminados de todos los efectos de $library y se desactivarán.';
+  }
 
   @override
   String get audioEffectRackFull =>

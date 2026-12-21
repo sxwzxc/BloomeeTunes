@@ -1,3 +1,4 @@
+import 'package:Bloomee/blocs/visualizer/visualizer_cubit.dart';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/blocs/mini_player/mini_player_cubit.dart';
 import 'package:Bloomee/blocs/player_overlay/player_overlay_cubit.dart';
@@ -50,6 +51,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     await tester.pumpWidget(MultiBlocProvider(
       providers: [
+        BlocProvider(create: (_) => VisualizerCubit(null)),
         BlocProvider.value(value: playerCubit),
         BlocProvider.value(value: mini),
         BlocProvider.value(value: overlay),
@@ -135,13 +137,19 @@ void main() {
         .element(find.byType(PlayerOverlayWrapper))
         .read<BloomeePlayerCubit>()
         .progressStreams as BehaviorSubject<ProgressBarStreams>;
+    final player =
+        tester.element(hidden).read<BloomeePlayerCubit>().bloomeePlayer;
+    final signals = (player.engine as TestPlayerEngine).signals;
+    expect(signals.hasListener, isFalse);
     expect(progress.hasListener, isFalse);
     overlay.showPlayer();
     await finishTransition(tester);
+    expect(signals.hasListener, isTrue);
     expect(progress.hasListener, isTrue);
     expect(tester.state(find.byType(AudioPlayerView)), same(preparedState));
     overlay.hidePlayer();
     await finishTransition(tester);
+    expect(signals.hasListener, isFalse);
     expect(progress.hasListener, isFalse);
     await tester.pumpWidget(const SizedBox());
   });

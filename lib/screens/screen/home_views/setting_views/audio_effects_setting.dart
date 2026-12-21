@@ -6,6 +6,7 @@ import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/screens/screen/player_views/equalizer_view.dart';
 import 'package:Bloomee/screens/screen/player_views/playback_audio_view.dart';
+import 'package:Bloomee/screens/widgets/bloomee_ui_kit/bloomee_dialog.dart';
 import 'package:Bloomee/services/bloomee_player.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -58,6 +59,27 @@ class _AudioEffectsSettingsState extends State<AudioEffectsSettings> {
     }
   }
 
+  void _confirmLibraryReset(EffectLibrary library) {
+    final l10n = AppLocalizations.of(context)!;
+    FocusScope.of(context).unfocus();
+    showBloomeeDialog<void>(
+      context: context,
+      icon: Icons.restart_alt_rounded,
+      title: l10n.audioEffectResetAll,
+      subtitle: l10n.audioEffectResetLibraryConfirm(library.label),
+      actions: [
+        BloomeeDialogAction.text(l10n.buttonCancel),
+        BloomeeDialogAction.filled(l10n.storageResetButton, isDestructive: true,
+            onPressed: () {
+          if (!mounted) return;
+          final rack = widget.player.engine.playbackAudioSettings.catalog;
+          final reset = rack.resetLibrary(library.name);
+          if (reset != rack) _apply(reset);
+        }),
+      ],
+    );
+  }
+
   void _open(Widget page) => Navigator.of(context).push<void>(
         MaterialPageRoute(builder: (_) => page),
       );
@@ -91,6 +113,9 @@ class _AudioEffectsSettingsState extends State<AudioEffectsSettings> {
           future: _catalog,
           builder: (context, snapshot) {
             final rack = settings.requireData.catalog;
+            final canResetLibrary = library != null &&
+                !_saving &&
+                rack.resetLibrary(library.name) != rack;
             final effects = snapshot.data ?? const <CatalogEffect>[];
             final all = effects.where(
                 (effect) => library == null || effect.library == library);
@@ -178,25 +203,47 @@ class _AudioEffectsSettingsState extends State<AudioEffectsSettings> {
                         ]),
                         const SizedBox(height: 16),
                       ],
-                      if (library != null && names.isNotEmpty) ...[
+                      if (library != null) ...[
                         SettingCard(children: [
-                          SettingDropdownTile<String>(
-                            icon: Icons.filter_list_rounded,
-                            title: l10n.audioEffectCategory,
-                            value: _category ?? '',
-                            items: [
-                              SettingDropdownItem(
-                                  value: '',
-                                  label: l10n.audioEffectAllCategories),
-                              for (final name in names)
+                          if (names.isNotEmpty) ...[
+                            SettingDropdownTile<String>(
+                              icon: Icons.filter_list_rounded,
+                              title: l10n.audioEffectCategory,
+                              value: _category ?? '',
+                              items: [
                                 SettingDropdownItem(
-                                    value: name, label: categories[name]!),
-                            ],
-                            onChanged: (value) {
-                              _category = value == '' ? null : value;
-                              _refresh();
-                            },
-                          )
+                                    value: '',
+                                    label: l10n.audioEffectAllCategories),
+                                for (final name in names)
+                                  SettingDropdownItem(
+                                      value: name, label: categories[name]!),
+                              ],
+                              onChanged: (value) {
+                                _category = value == '' ? null : value;
+                                _refresh();
+                              },
+                            ),
+                            const SettingDivider(),
+                          ],
+                          Material(
+                            type: MaterialType.transparency,
+                            child: ListTile(
+                              key: const ValueKey('audio-effect-reset-library'),
+                              contentPadding:
+                                  const EdgeInsets.symmetric(horizontal: 16),
+                              leading: SettingIconBox(
+                                icon: Icons.restart_alt_rounded,
+                                color: canResetLibrary
+                                    ? null
+                                    : Theme.of(context).disabledColor,
+                              ),
+                              title: Text(l10n.audioEffectResetAll),
+                              enabled: canResetLibrary,
+                              onTap: canResetLibrary
+                                  ? () => _confirmLibraryReset(library)
+                                  : null,
+                            ),
+                          ),
                         ]),
                         const SizedBox(height: 12),
                       ],
@@ -237,9 +284,13 @@ class _AudioEffectsSettingsState extends State<AudioEffectsSettings> {
                         const SizedBox(height: 16),
                       ],
                       if (_failed)
-                        SettingInfoText(
+                        Semantics(
+                          liveRegion: true,
+                          child: SettingInfoText(
                             text: l10n.audioApplyFailed,
-                            color: Theme.of(context).colorScheme.error),
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
                       if (!browsing && rack.active.isNotEmpty)
                         _activeEffects(l10n, rack, effects, chinese),
                       if (snapshot.hasError)
@@ -279,7 +330,7 @@ class _AudioEffectsSettingsState extends State<AudioEffectsSettings> {
                                 color: AppTheme.accentColor2,
                                 semanticLabel: l10n.audioEffectEnabled)
                             : const Icon(Icons.chevron_right_rounded),
-                        onTap: () => _edit(effect),
+                        onTap: _saving ? null : () => _edit(effect),
                       );
                     },
                   ),

@@ -7,6 +7,7 @@ edition = "2021"
 crate-type = ["cdylib", "staticlib"]
 
 [dependencies]
+bloomee_spectrum = { path = "../packages/bloomee_spectrum" }
 flutter_rust_bridge = "=2.12.0"
 anyhow = "1.0.99"
 once_cell = "1.21.3"

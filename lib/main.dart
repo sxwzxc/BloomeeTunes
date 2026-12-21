@@ -8,6 +8,7 @@ import 'package:Bloomee/blocs/lyrics/lyrics_cubit.dart';
 import 'package:Bloomee/blocs/mini_player/mini_player_cubit.dart';
 import 'package:Bloomee/blocs/history/cubit/history_cubit.dart';
 import 'package:Bloomee/blocs/player_overlay/player_overlay_cubit.dart';
+import 'package:Bloomee/blocs/visualizer/visualizer_cubit.dart';
 import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
 import 'package:Bloomee/repository/bloomee/settings_repository.dart';
 import 'package:Bloomee/services/db/dao/download_dao.dart';
@@ -200,6 +201,11 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
             create: (context) =>
                 MiniPlayerCubit(playerCubit: bloomeePlayerCubit),
             lazy: true),
+        BlocProvider(
+          create: (_) => VisualizerCubit(
+            SettingsRepository(SettingsDAO(DBProvider.db)),
+          ),
+        ),
         BlocProvider(
           create: (context) => SettingsCubit(
             SettingsRepository(SettingsDAO(DBProvider.db)),

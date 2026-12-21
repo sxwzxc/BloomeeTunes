@@ -9,6 +9,145 @@ class AppLocalizationsDe extends AppLocalizations {
   AppLocalizationsDe([String locale = 'de']) : super(locale);
 
   @override
+  String get visualizerTitle => 'Musikvisualisierung';
+
+  @override
+  String get visualizerPlayer => 'Wiedergabe';
+
+  @override
+  String get visualizerStage => 'Visualisierungsbühne';
+
+  @override
+  String get visualizerOpenStage => 'Visualisierungsbühne öffnen';
+
+  @override
+  String get visualizerFullscreen => 'Zum Vollbild wechseln';
+
+  @override
+  String get visualizerShowLyrics => 'Liedtext einblenden';
+
+  @override
+  String get visualizerHideLyrics => 'Liedtext ausblenden';
+
+  @override
+  String get visualizerShowControls => 'Bedienelemente einblenden';
+
+  @override
+  String get visualizerHideControls => 'Bedienelemente ausblenden';
+
+  @override
+  String get visualizerReplaceCover => 'Albumcover ersetzen';
+
+  @override
+  String get visualizerLyricsStrip => 'Visualisierung zum Liedtext anzeigen';
+
+  @override
+  String get visualizerStyle => 'Stil';
+
+  @override
+  String get visualizerRetro => 'Retro-Spektrum';
+
+  @override
+  String get visualizerHalo => 'Lichtkranz';
+
+  @override
+  String get visualizerAurora => 'Polarlicht';
+
+  @override
+  String get visualizerScope => 'Oszilloskop';
+
+  @override
+  String get visualizerRidges => 'Bergkette';
+
+  @override
+  String get visualizerStars => 'Sternentunnel';
+
+  @override
+  String get visualizerPalette => 'Farben';
+
+  @override
+  String get visualizerClassic => 'Klassische Pegelfarben';
+
+  @override
+  String get visualizerCyan => 'VFD-Cyan';
+
+  @override
+  String get visualizerAmber => 'Warmes Bernsteingelb';
+
+  @override
+  String get visualizerBloom => 'Abendrosa';
+
+  @override
+  String get visualizerArtwork => 'Vom Albumcover';
+
+  @override
+  String get visualizerBars => 'Balkenstil';
+
+  @override
+  String get visualizerSegments => 'Segmentiert';
+
+  @override
+  String get visualizerSolid => 'Durchgehend';
+
+  @override
+  String get visualizerBands => 'Frequenzbänder';
+
+  @override
+  String get visualizerFall => 'Fallgeschwindigkeit';
+
+  @override
+  String get visualizerGrid => 'Unbeleuchtete Segmente';
+
+  @override
+  String get visualizerScopeGrid => 'Hintergrundraster';
+
+  @override
+  String get visualizerResetStyle => 'Diesen Stil zurücksetzen';
+
+  @override
+  String get visualizerGlow => 'Leuchteffekt';
+
+  @override
+  String get visualizerSensitivity => 'Empfindlichkeit';
+
+  @override
+  String get visualizerSpeed => 'Bewegungstempo';
+
+  @override
+  String get visualizerHold => 'Haltezeit der Spitzenwerte';
+
+  @override
+  String get visualizerTrails => 'Nachbilder';
+
+  @override
+  String get visualizerDensity => 'Dichte';
+
+  @override
+  String get visualizerUnavailable => 'Keine Visualisierung für diesen Titel';
+
+  @override
+  String get visualizerSaveFailed =>
+      'Die Einstellungen für die Visualisierung konnten nicht gespeichert werden.';
+
+  @override
+  String get visualizerStageTitle => 'Ganzes Fenster';
+
+  @override
+  String get visualizerPlayerSubtitle =>
+      'Wähle für die Wiedergabe, den Liedtext und das ganze Fenster jeweils einen eigenen Stil.';
+
+  @override
+  String get visualizerPlayHint =>
+      'Spiele einen Titel ab, um die Visualisierung zu sehen.';
+
+  @override
+  String get visualizerNoSignal => 'Kein Audiosignal';
+
+  @override
+  String get visualizerReducedMotion =>
+      'Deine Geräteeinstellungen schränken Animationen ein.';
+
+  @override
   String get audioEffectsTitle => 'Audioeffekte';
 
   @override
@@ -113,6 +252,14 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get audioEffectResetParameters => 'Reset parameters';
+
+  @override
+  String get audioEffectResetAll => 'Alles zurücksetzen';
+
+  @override
+  String audioEffectResetLibraryConfirm(String library) {
+    return 'Alle $library-Effekte werden auf die Standardwerte zurückgesetzt und ausgeschaltet.';
+  }
 
   @override
   String get audioEffectRackFull =>

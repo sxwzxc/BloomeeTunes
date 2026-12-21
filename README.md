@@ -60,6 +60,15 @@ lyrics tag. Lines with LRC timestamps scroll in sync; plain lyrics are shown
 as text. On iPhone, link the folder to use adjacent lyrics from Files. Adding
 an individual audio file copies the audio only, including any lyrics in its tag.
 
+## Music visualizer
+
+Open **Settings → Music visualizer** or tap the spectrum icon on the player.
+Choose from six audio-reactive styles, from a segmented retro meter to a star
+tunnel. The player, lyrics strip and full-window stage each remember your
+settings for each style. Turn off **Replace album cover** to bring back the
+artwork. On the stage, toggle lyrics independently, press `F11` for fullscreen
+or press `H` to hide the controls. No microphone permission is needed.
+
 ## 🚀 Features & Roadmap
 
 - [x] 🚫 **Ad-Free Experience:** Zero interruptions, just pure music.

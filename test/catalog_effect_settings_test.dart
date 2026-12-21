@@ -57,4 +57,28 @@ void main() {
     expect(rack.update('airwindows.fx1', values: [double.nan]), rack);
     expect(rack.update('airwindows.invalid;filter=foo', enabled: true), rack);
   });
+
+  test('reset removes active and saved disabled effects from one library', () {
+    final rack = CatalogEffectRack.empty
+        .update('airwindows.spiral', enabled: true)
+        .update('daisysp.overdrive', enabled: true, values: const [.7, 1])
+        .update('daisysp.dcblock', enabled: true)
+        .update('airwindows.mojo', enabled: true, values: const [.6])
+        .update('daisysp.wavefolder', values: const [.8, .5, .9]);
+
+    final reset = rack.resetLibrary(EffectLibrary.daisysp.name);
+    final restored = CatalogEffectRack.fromJson(reset.toJson());
+    expect(restored.toNative(), 'airwindows.spiral=;airwindows.mojo=0.6000000');
+    expect(restored.toJson().map((effect) => effect['id']),
+        ['airwindows.spiral', 'airwindows.mojo']);
+    for (final id in [
+      'daisysp.overdrive',
+      'daisysp.dcblock',
+      'daisysp.wavefolder'
+    ]) {
+      expect(restored[id].enabled, isFalse);
+      expect(restored[id].values, isEmpty);
+    }
+    expect(reset.resetLibrary(EffectLibrary.daisysp.name), same(reset));
+  });
 }

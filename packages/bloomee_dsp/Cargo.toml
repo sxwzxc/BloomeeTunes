@@ -9,6 +9,7 @@ publish = false
 crate-type = ["rlib", "cdylib", "staticlib"]
 
 [dependencies]
+bloomee_spectrum = { path = "../bloomee_spectrum" }
 realfft = "3.5"
 
 [build-dependencies]

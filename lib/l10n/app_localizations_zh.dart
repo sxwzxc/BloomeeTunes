@@ -9,6 +9,141 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get visualizerTitle => '音乐可视化';
+
+  @override
+  String get visualizerPlayer => '播放页';
+
+  @override
+  String get visualizerStage => '可视化舞台';
+
+  @override
+  String get visualizerOpenStage => '打开可视化舞台';
+
+  @override
+  String get visualizerFullscreen => '进入全屏';
+
+  @override
+  String get visualizerShowLyrics => '显示歌词';
+
+  @override
+  String get visualizerHideLyrics => '隐藏歌词';
+
+  @override
+  String get visualizerShowControls => '显示控制栏';
+
+  @override
+  String get visualizerHideControls => '隐藏控制栏';
+
+  @override
+  String get visualizerReplaceCover => '替换专辑封面';
+
+  @override
+  String get visualizerLyricsStrip => '在歌词页显示可视化';
+
+  @override
+  String get visualizerStyle => '样式';
+
+  @override
+  String get visualizerRetro => '复古频谱';
+
+  @override
+  String get visualizerHalo => '日冕光环';
+
+  @override
+  String get visualizerAurora => '极光波带';
+
+  @override
+  String get visualizerScope => '示波器';
+
+  @override
+  String get visualizerRidges => '频谱山峦';
+
+  @override
+  String get visualizerStars => '星际穿梭';
+
+  @override
+  String get visualizerPalette => '配色';
+
+  @override
+  String get visualizerClassic => '经典三色电平';
+
+  @override
+  String get visualizerCyan => 'VFD 荧光青';
+
+  @override
+  String get visualizerAmber => '暖琥珀';
+
+  @override
+  String get visualizerBloom => '玫瑰暮色';
+
+  @override
+  String get visualizerArtwork => '跟随专辑封面';
+
+  @override
+  String get visualizerBars => '频柱样式';
+
+  @override
+  String get visualizerSegments => '分段横线';
+
+  @override
+  String get visualizerSolid => '实心柱状';
+
+  @override
+  String get visualizerBands => '频谱段数';
+
+  @override
+  String get visualizerFall => '下落速率';
+
+  @override
+  String get visualizerGrid => '未点亮的底格';
+
+  @override
+  String get visualizerScopeGrid => '背景网格';
+
+  @override
+  String get visualizerResetStyle => '重置当前样式的参数';
+
+  @override
+  String get visualizerGlow => '荧光辉光';
+
+  @override
+  String get visualizerSensitivity => '灵敏度';
+
+  @override
+  String get visualizerSpeed => '动效速度';
+
+  @override
+  String get visualizerHold => '峰值悬停时间';
+
+  @override
+  String get visualizerTrails => '余辉层数';
+
+  @override
+  String get visualizerDensity => '密度';
+
+  @override
+  String get visualizerUnavailable => '这首歌暂不支持可视化';
+
+  @override
+  String get visualizerSaveFailed => '无法保存可视化设置。';
+
+  @override
+  String get visualizerStageTitle => '全窗口';
+
+  @override
+  String get visualizerPlayerSubtitle => '分别设置播放页、歌词页和全窗口的可视化效果。';
+
+  @override
+  String get visualizerPlayHint => '播放歌曲即可查看可视化效果。';
+
+  @override
+  String get visualizerNoSignal => '暂无音频信号';
+
+  @override
+  String get visualizerReducedMotion => '已按系统设置减弱动态效果。';
+
+  @override
   String get audioEffectsTitle => '播放音效';
 
   @override
@@ -106,6 +241,14 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get audioEffectResetParameters => '恢复默认参数';
+
+  @override
+  String get audioEffectResetAll => '重置所有';
+
+  @override
+  String audioEffectResetLibraryConfirm(String library) {
+    return '$library 的所有音效将恢复默认参数并关闭。';
+  }
 
   @override
   String get audioEffectRackFull => '最多同时启用 8 个扩展音效。';

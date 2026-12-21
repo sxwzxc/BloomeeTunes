@@ -1,6 +1,9 @@
 import 'package:Bloomee/blocs/lyrics/lyrics_cubit.dart';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/blocs/mini_player/mini_player_cubit.dart';
+import 'package:Bloomee/blocs/visualizer/visualizer_cubit.dart';
+import 'package:Bloomee/core/models/visualizer_settings.dart';
+import 'package:Bloomee/screens/widgets/visualizer/music_visualizer.dart';
 import 'package:Bloomee/core/adapters/track_adapter.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
@@ -18,6 +21,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:icons_plus/icons_plus.dart';
 
 import 'synced_lyrics_view.dart';
+import 'visualizer_settings_sheet.dart';
 
 export 'synced_lyrics_view.dart' show FullscreenSyncedLyrics;
 
@@ -133,6 +137,8 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
     );
     if (!mounted || action == null) return;
     switch (action) {
+      case _LyricsAction.visualizer:
+        await showVisualizerSettings(context, VisualSurface.lyrics);
       case _LyricsAction.timing:
         if (loaded && player.currentTrackInfo.id == track.id) {
           setState(() {
@@ -176,6 +182,10 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
     final l10n = AppLocalizations.of(context)!;
     final player = context.read<BloomeePlayerCubit>().bloomeePlayer;
     final desktop = MediaQuery.sizeOf(context).width > 800;
+    final showStrip = context.select(
+            (VisualizerCubit c) => c.state[VisualSurface.lyrics].enabled) &&
+        !_lyricsOnly &&
+        !_editingTiming;
     return CallbackShortcuts(
         bindings: {const SingleActivator(LogicalKeyboardKey.escape): _back},
         child: Focus(
@@ -267,7 +277,8 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
                                       child: Row(
                                         children: [
                                           Expanded(
-                                              child: _buildLyrics(desktop)),
+                                              child: _lyricsPane(
+                                                  desktop, showStrip)),
                                           if (desktop && !_lyricsOnly)
                                             ClipRect(
                                               child: AnimatedContainer(
@@ -347,6 +358,40 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
             )));
   }
 
+  Widget _lyricsPane(bool desktop, bool showStrip) {
+    return LayoutBuilder(builder: (context, box) {
+      const radius = BorderRadius.all(Radius.circular(14));
+      final stripHeight = (box.maxHeight * .2).clamp(48.0, 148.0);
+      final fontSize =
+          MediaQuery.textScalerOf(context).scale(desktop ? 40 : 30);
+      // Keep at least three line heights for the current lyric and its context.
+      final fits = box.maxHeight - stripHeight >= fontSize * 1.2 * 3;
+      return Column(children: [
+        Expanded(child: _buildLyrics(desktop)),
+        if (showStrip && fits)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: SizedBox(
+              height: stripHeight,
+              child: Semantics(
+                button: true,
+                label: AppLocalizations.of(context)!.visualizerTitle,
+                child: InkWell(
+                  onTap: () =>
+                      showVisualizerSettings(context, VisualSurface.lyrics),
+                  borderRadius: radius,
+                  child: const ClipRRect(
+                    borderRadius: radius,
+                    child: MusicVisualizer(surface: VisualSurface.lyrics),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ]);
+    });
+  }
+
   Widget _buildLyrics(bool desktop) {
     final l10n = AppLocalizations.of(context)!;
     return BlocBuilder<LyricsCubit, LyricsState>(
@@ -375,8 +420,8 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
           }
         }
         return Center(
-          child: Padding(
-            padding: const EdgeInsets.all(32),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -600,7 +645,7 @@ class _PlainLyrics extends StatelessWidget {
   }
 }
 
-enum _LyricsAction { timing, save, delete }
+enum _LyricsAction { timing, save, delete, visualizer }
 
 class _LyricsSettingsMenu extends StatelessWidget {
   final bool loaded;
@@ -631,6 +676,9 @@ class _LyricsSettingsMenu extends StatelessWidget {
             item(_LyricsAction.timing, MingCute.time_line,
                 l10n.lyricsSettingsSyncTitle, l10n.lyricsSettingsSyncSubtitle,
                 enabled: synced),
+            const Divider(indent: 16, endIndent: 16),
+            item(_LyricsAction.visualizer, Icons.equalizer_rounded,
+                l10n.visualizerTitle, l10n.visualizerPlayerSubtitle),
             const Divider(indent: 16, endIndent: 16),
             item(_LyricsAction.save, MingCute.save_2_line,
                 l10n.lyricsSettingsSaveTitle, l10n.lyricsSettingsSaveSubtitle,

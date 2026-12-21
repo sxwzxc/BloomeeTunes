@@ -15,9 +15,10 @@ use symphonia::{
     default::{get_codecs, get_probe},
 };
 
-use super::{
+use super::{Cancel, Stereo, RATE};
+use crate::utils::{
+    audio::stereo_weights,
     bmff::{self, scale},
-    Cancel, Stereo, RATE,
 };
 
 const BLOCK: usize = 4096;
@@ -155,7 +156,10 @@ impl Pcm {
             (4_000..=384_000).contains(&rate),
             "Unsupported source sample rate: {rate}"
         );
-        let edit = bmff::edit(path, id, rate, cancel)?;
+        let edit = bmff::read(&mut File::open(path)?, || cancel.check())?
+            .map(|media| bmff::edit(&media, id, rate))
+            .transpose()?
+            .flatten();
         let lead = edit.as_ref().map_or(0, |edit| edit.lead);
         let trim = edit.as_ref().map_or(0, |edit| edit.trim);
         let remaining = edit.and_then(|edit| edit.length);
@@ -246,7 +250,7 @@ impl Pcm {
             );
             if spec.channels != self.channel_mask {
                 self.channel_mask = spec.channels;
-                self.mix = stereo_weights(spec.channels);
+                self.mix = stereo_weights(spec.channels, 0.0);
             }
             if self.samples.as_ref().is_none_or(|samples| {
                 samples.capacity() < buffer.capacity() * spec.channels.count()
@@ -258,39 +262,6 @@ impl Pcm {
         }
         Ok(())
     }
-}
-
-fn stereo_weights(channels: Channels) -> Vec<Stereo> {
-    use std::f32::consts::FRAC_1_SQRT_2 as S;
-    if channels.count() == 1 {
-        return vec![[1.0; 2]];
-    }
-    channels
-        .iter()
-        .map(|ch| match ch {
-            Channels::FRONT_LEFT => [1.0, 0.0],
-            Channels::FRONT_RIGHT => [0.0, 1.0],
-            Channels::FRONT_CENTRE => [S, S],
-            Channels::LFE1 | Channels::LFE2 => [0.0, 0.0],
-            Channels::REAR_LEFT
-            | Channels::FRONT_LEFT_CENTRE
-            | Channels::SIDE_LEFT
-            | Channels::TOP_FRONT_LEFT
-            | Channels::TOP_REAR_LEFT
-            | Channels::REAR_LEFT_CENTRE
-            | Channels::FRONT_LEFT_WIDE
-            | Channels::FRONT_LEFT_HIGH => [S, 0.0],
-            Channels::REAR_RIGHT
-            | Channels::FRONT_RIGHT_CENTRE
-            | Channels::SIDE_RIGHT
-            | Channels::TOP_FRONT_RIGHT
-            | Channels::TOP_REAR_RIGHT
-            | Channels::REAR_RIGHT_CENTRE
-            | Channels::FRONT_RIGHT_WIDE
-            | Channels::FRONT_RIGHT_HIGH => [0.0, S],
-            _ => [0.5, 0.5],
-        })
-        .collect()
 }
 
 struct Converter {
@@ -371,7 +342,10 @@ mod tests {
         let path =
             Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/stem-aac-priming.m4a");
         let cancel = Cancel::default();
-        let edit = bmff::edit(&path, 0, 48_000, &cancel).unwrap().unwrap();
+        let media = bmff::read(&mut File::open(&path).unwrap(), || cancel.check())
+            .unwrap()
+            .unwrap();
+        let edit = bmff::edit(&media, 0, 48_000).unwrap().unwrap();
         assert_eq!(edit.trim, 1024);
         let mut source = Source::open(&path, &cancel).unwrap();
         let mut frames = Vec::new();

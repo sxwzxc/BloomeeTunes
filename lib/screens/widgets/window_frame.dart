@@ -18,6 +18,15 @@ class WindowFrame extends StatefulWidget {
 
   static const captionHeight = 38.0;
 
+  // On Windows, resizing a restored window to cover the monitor may not
+  // trigger the plugin's maximize-based fullscreen events.
+  static final _fullscreenRevision = ValueNotifier<int>(0);
+
+  static Future<void> setFullScreen(bool enabled) async {
+    await windowManager.setFullScreen(enabled);
+    if (Platform.isWindows) _fullscreenRevision.value++;
+  }
+
   /// Active [ImmersiveCaption] requests, newest last. The newest one styles
   /// the caption.
   static final _immersive = <_ImmersiveRequest>[];
@@ -141,6 +150,7 @@ class _WindowFrameState extends State<WindowFrame> with WindowListener {
     super.initState();
     if (!DesktopWindow.isCustomFrame) return;
     windowManager.addListener(this);
+    WindowFrame._fullscreenRevision.addListener(_syncState);
     WindowFrame._immersiveRevision.addListener(_onImmersiveChanged);
     _syncState();
   }
@@ -157,6 +167,7 @@ class _WindowFrameState extends State<WindowFrame> with WindowListener {
   void dispose() {
     if (DesktopWindow.isCustomFrame) {
       windowManager.removeListener(this);
+      WindowFrame._fullscreenRevision.removeListener(_syncState);
       WindowFrame._immersiveRevision.removeListener(_onImmersiveChanged);
     }
     super.dispose();

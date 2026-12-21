@@ -65,6 +65,19 @@ int32_t bloomee_dsp_process(BloomeeDsp *dsp, float *pcm, size_t frames);
 /* Clear delay lines on seek or track change without changing the settings. */
 int32_t bloomee_dsp_reset(BloomeeDsp *dsp);
 
+/* Independent output tap. Serialize calls per instance. Create (8000..384000 Hz)
+ * and snapshot outside the audio path. Push only copies read-only stereo PCM. */
+typedef struct BloomeeSpectrum BloomeeSpectrum;
+enum { BLOOMEE_SPECTRUM_BYTES = 176 };
+BloomeeSpectrum *bloomee_spectrum_create(uint32_t sample_rate);
+void bloomee_spectrum_destroy(BloomeeSpectrum *tap);
+void bloomee_spectrum_reset(BloomeeSpectrum *tap);
+void bloomee_spectrum_push(BloomeeSpectrum *tap, const float *pcm, size_t frames);
+/* Delay counts output frames. Writes 48 bands and 128 waveform bytes, returning
+ * 1 on success or 0 without writing if the requested audio is unavailable. */
+int32_t bloomee_spectrum_snapshot(BloomeeSpectrum *tap, size_t delay_frames,
+                                  uint8_t *out, size_t capacity);
+
 #ifdef __cplusplus
 }
 #endif

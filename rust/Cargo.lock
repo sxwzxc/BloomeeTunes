@@ -179,6 +179,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "bloomee_spectrum"
+version = "0.1.0"
+dependencies = [
+ "realfft",
+]
+
+[[package]]
 name = "build-target"
 version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1926,6 +1933,7 @@ dependencies = [
  "anyhow",
  "ash",
  "base64",
+ "bloomee_spectrum",
  "chrono",
  "flacenc",
  "flutter_rust_bridge",

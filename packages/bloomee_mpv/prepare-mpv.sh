@@ -43,4 +43,9 @@ if ! git -C "$source_dir" apply --reverse --check "$patch" 2>/dev/null; then
 fi
 cp -- "$here/af_bloomee_dsp.c" "$here/../bloomee_dsp/include/bloomee_dsp.h" \
   "$source_dir/audio/filter/"
+if command -v cygpath >/dev/null; then
+  python3 -I "$(cygpath -m "$here/inject_spectrum.py")" "$(cygpath -m "$source_dir")"
+else
+  python3 -I "$here/inject_spectrum.py" "$source_dir"
+fi
 printf '%s\n' "$source_dir"

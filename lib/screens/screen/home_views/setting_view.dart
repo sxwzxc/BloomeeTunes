@@ -1,5 +1,7 @@
 // ignore_for_file: public_member_api_docs, sort_constructors_first
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
+import 'package:Bloomee/core/models/visualizer_settings.dart';
+import 'package:Bloomee/screens/screen/player_views/visualizer_settings_sheet.dart';
 import 'package:Bloomee/core/utils/app_distribution.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/about.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/audio_effects_setting.dart';
@@ -69,6 +71,15 @@ class SettingsView extends StatelessWidget {
                           player:
                               context.read<BloomeePlayerCubit>().bloomeePlayer,
                         )),
+                  ),
+                  _SettingsTile(
+                    title: AppLocalizations.of(context)!.visualizerTitle,
+                    subtitle:
+                        AppLocalizations.of(context)!.visualizerPlayerSubtitle,
+                    icon: Icons.equalizer_rounded,
+                    iconColor: Default_Theme.accentColor2,
+                    onTap: () =>
+                        showVisualizerSettings(context, VisualSurface.player),
                   ),
                   _SettingsTile(
                     title: AppLocalizations.of(context)!.settingsLocalTracks,

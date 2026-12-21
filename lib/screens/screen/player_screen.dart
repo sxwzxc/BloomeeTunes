@@ -3,6 +3,10 @@ import 'dart:async';
 import 'package:Bloomee/blocs/add_to_playlist/cubit/add_to_playlist_cubit.dart';
 import 'package:Bloomee/blocs/library/cubit/library_items_cubit.dart';
 import 'package:Bloomee/blocs/player_overlay/player_overlay_cubit.dart';
+import 'package:Bloomee/blocs/visualizer/visualizer_cubit.dart';
+import 'package:Bloomee/core/models/visualizer_settings.dart';
+import 'package:Bloomee/screens/screen/player_views/visualizer_settings_sheet.dart';
+import 'package:Bloomee/screens/widgets/visualizer/music_visualizer.dart';
 import 'package:Bloomee/core/adapters/track_adapter.dart';
 import 'package:Bloomee/core/constants/route_paths.dart';
 import 'package:Bloomee/core/constants/sentinel_values.dart';
@@ -101,6 +105,9 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
     final musicPlayer = bloomeePlayerCubit.bloomeePlayer;
     final isMobile = MediaQuery.sizeOf(context).width <= 800;
     final insets = MediaQuery.viewPaddingOf(context);
+    final visualizerButtonStyle = IconButton.styleFrom(
+        minimumSize: const Size.square(48),
+        visualDensity: VisualDensity.standard);
 
     final player = Stack(
       fit: StackFit.expand,
@@ -136,6 +143,20 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
               onPressed: _collapseOrHidePlayer,
             ),
             actions: [
+              if (!isMobile)
+                IconButton(
+                  style: visualizerButtonStyle,
+                  tooltip: l10n.visualizerOpenStage,
+                  onPressed: () => openVisualizerStage(context),
+                  icon: const Icon(Icons.open_in_full_rounded, size: 22),
+                ),
+              IconButton(
+                style: visualizerButtonStyle,
+                tooltip: l10n.visualizerTitle,
+                onPressed: () =>
+                    showVisualizerSettings(context, VisualSurface.player),
+                icon: const Icon(Icons.equalizer_rounded),
+              ),
               if (!isMobile)
                 IconButton(
                   tooltip: l10n.upNextTitle,
@@ -200,20 +221,25 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
             ],
             title: Column(
               children: [
-                Text(
-                  l10n.playerEnjoyingFrom,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Default_Theme.primaryColor1,
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                  ).merge(Default_Theme.secondoryTextStyle),
-                ),
+                if (MediaQuery.textScalerOf(context).scale(12) <= 16)
+                  Text(
+                    l10n.playerEnjoyingFrom,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Default_Theme.primaryColor1,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ).merge(Default_Theme.secondoryTextStyle),
+                  ),
                 StreamBuilder<String>(
                   stream: musicPlayer.queueTitle,
                   builder: (context, snapshot) {
                     return Text(
                       snapshot.data ?? l10n.playerUnknownQueue,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         color: Default_Theme.primaryColor2,
@@ -422,53 +448,51 @@ class _PlayerArtworkState extends State<PlayerArtwork> {
 
   @override
   Widget build(BuildContext context) {
-    final bloomeePlayerCubit = context.read<BloomeePlayerCubit>();
-
-    return StreamBuilder<MediaItem?>(
-      stream: bloomeePlayerCubit.bloomeePlayer.mediaItem,
-      builder: (context, snapshot) {
-        final currentTrack = bloomeePlayerCubit.bloomeePlayer.currentTrackInfo;
-        final highResUrl =
-            currentTrack.thumbnail.urlHigh ?? currentTrack.thumbnail.url;
-        final lowResUrl =
-            currentTrack.thumbnail.urlLow ?? currentTrack.thumbnail.url;
-
-        return SizedBox.expand(
-          child: Center(
-            child: AspectRatio(
-              aspectRatio: 1.0,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(20),
-                child: Semantics(
-                  button: true,
-                  label: AppLocalizations.of(context)!.lyricsTitle,
-                  child: MouseRegion(
-                    cursor: SystemMouseCursors.click,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      dragStartBehavior: DragStartBehavior.down,
-                      onTap: () => _openLyrics(context),
-                      onHorizontalDragStart: (_) => _horizontalDistance = 0,
-                      onHorizontalDragUpdate: (details) =>
-                          _horizontalDistance += details.delta.dx,
-                      onHorizontalDragEnd: (_) {
-                        if (_horizontalDistance.abs() >= _lyricsSwipeDistance) {
-                          _openLyrics(context);
-                        }
-                      },
-                      child: LoadImageCached(
-                        imageUrl: highResUrl,
-                        fallbackUrl: lowResUrl,
-                        fit: BoxFit.contain,
-                      ),
-                    ),
-                  ),
+    final enabled = context
+        .select((VisualizerCubit c) => c.state[VisualSurface.player].enabled);
+    final player = context.read<BloomeePlayerCubit>().bloomeePlayer;
+    return SizedBox.expand(
+      child: Center(
+        child: AspectRatio(
+          aspectRatio: 1.0,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: Semantics(
+              button: true,
+              label: AppLocalizations.of(context)!.lyricsTitle,
+              child: MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  dragStartBehavior: DragStartBehavior.down,
+                  onTap: () => _openLyrics(context),
+                  onHorizontalDragStart: (_) => _horizontalDistance = 0,
+                  onHorizontalDragUpdate: (details) =>
+                      _horizontalDistance += details.delta.dx,
+                  onHorizontalDragEnd: (_) {
+                    if (_horizontalDistance.abs() >= _lyricsSwipeDistance) {
+                      _openLyrics(context);
+                    }
+                  },
+                  child: enabled
+                      ? const MusicVisualizer(surface: VisualSurface.player)
+                      : StreamBuilder<MediaItem?>(
+                          stream: player.mediaItem,
+                          builder: (context, snapshot) {
+                            final art = player.currentTrackInfo.thumbnail;
+                            return LoadImageCached(
+                              imageUrl: art.urlHigh ?? art.url,
+                              fallbackUrl: art.urlLow ?? art.url,
+                              fit: BoxFit.contain,
+                            );
+                          },
+                        ),
                 ),
               ),
             ),
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }

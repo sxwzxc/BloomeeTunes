@@ -4,6 +4,10 @@ import 'dart:io';
 import 'package:Bloomee/blocs/add_to_playlist/cubit/add_to_playlist_cubit.dart';
 import 'package:Bloomee/blocs/library/cubit/library_items_cubit.dart';
 import 'package:Bloomee/blocs/lyrics/lyrics_cubit.dart';
+import 'package:Bloomee/blocs/visualizer/visualizer_cubit.dart';
+import 'package:Bloomee/core/models/visualizer_settings.dart';
+import 'package:Bloomee/screens/widgets/visualizer/music_visualizer.dart';
+import 'package:Bloomee/screens/screen/player_views/visualizer_stage.dart';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/blocs/mini_player/mini_player_cubit.dart';
 import 'package:Bloomee/blocs/player_overlay/player_overlay_cubit.dart';
@@ -17,6 +21,7 @@ import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/plugins/utils/media_id.dart';
 import 'package:Bloomee/screens/screen/common_views/add_to_playlist_screen.dart';
 import 'package:Bloomee/screens/screen/common_views/song_info_screen.dart';
+import 'package:Bloomee/screens/screen/home_views/setting_view.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/audio_effects_setting.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/player_setting.dart';
 import 'package:Bloomee/screens/screen/home_views/timer_view.dart';
@@ -161,6 +166,7 @@ void main() {
 
     await tester.pumpWidget(MultiBlocProvider(
       providers: [
+        BlocProvider(create: (_) => VisualizerCubit(null)),
         BlocProvider.value(value: cubit),
         BlocProvider.value(value: mini),
         BlocProvider.value(value: overlay),
@@ -206,6 +212,99 @@ void main() {
   );
   final lyricsPage = find.byType(FullscreenLyricsView);
   final playerScreen = find.byType(AudioPlayerView);
+  testWidgets('the player, lyrics strip and stage keep independent styles',
+      (tester) async {
+    final player = await mount(tester, const Size(390, 844));
+    final prefs = tester.element(playerScreen).read<VisualizerCubit>();
+    final engine = player.engine as TestPlayerEngine;
+    expect(engine.signals.hasListener, isTrue);
+    expect(find.byType(MusicVisualizer), findsOneWidget);
+    await tester.tap(find.byTooltip('Music visualizer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Oscilloscope'));
+    await tester.pumpAndSettle();
+    expect(prefs.state[VisualSurface.player].style, VisualStyle.scope);
+    await tester.tap(find.byType(CloseButton));
+    await tester.pumpAndSettle();
+    await tester.tap(artwork);
+    await tester.pumpAndSettle();
+    expect(tester.widget<MusicVisualizer>(find.byType(MusicVisualizer)).surface,
+        VisualSurface.lyrics);
+    await tester.tap(find.byType(MusicVisualizer));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Retro spectrum'));
+    await tester.pumpAndSettle();
+    expect(prefs.state[VisualSurface.lyrics].style, VisualStyle.retro);
+    await tester.tap(find.byTooltip('Open visualizer stage'));
+    await tester.pumpAndSettle();
+    expect(find.byType(VisualizerStage), findsOneWidget);
+    expect(prefs.state[VisualSurface.stage].style, VisualStyle.halo);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(lyricsPage, findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(prefs.state[VisualSurface.player].style, VisualStyle.scope);
+    prefs.update(VisualSurface.player,
+        prefs.state[VisualSurface.player].copyWith(enabled: false));
+    await tester.pumpAndSettle();
+    expect(find.byType(MusicVisualizer), findsNothing);
+    expect(engine.signals.hasListener, isFalse);
+    await tester.tap(artwork);
+    await tester.pumpAndSettle();
+    expect(lyricsPage, findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('settings opens one stage above the tab with the player hidden',
+      (tester) async {
+    final player = await mount(tester, const Size(375, 812));
+    final context = tester.element(playerScreen);
+    final overlay = context.read<PlayerOverlayCubit>();
+    final root = Navigator.of(context, rootNavigator: true);
+    final signals = (player.engine as TestPlayerEngine).signals;
+    overlay.hidePlayer();
+    await tester.pumpAndSettle();
+    expect(signals.hasListener, isFalse);
+    unawaited(root.push(MaterialPageRoute<void>(
+      builder: (_) => Navigator(
+        onGenerateRoute: (_) => MaterialPageRoute<void>(
+          builder: (_) => const SettingsView(),
+        ),
+      ),
+    )));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Music visualizer'));
+    await tester.pumpAndSettle();
+    expect(signals.hasListener, isTrue);
+    await tester.tap(find.byTooltip('Open visualizer stage'));
+    await tester.pumpAndSettle();
+    final stage = find.byType(VisualizerStage);
+    expect(Navigator.of(tester.element(stage)), same(root));
+    expect(overlay.state, isFalse);
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Open visualizer stage'), findsNothing);
+    await tester.tap(find.text('Star tunnel'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(CloseButton));
+    await tester.pumpAndSettle();
+    expect(
+        tester
+            .element(stage)
+            .read<VisualizerCubit>()
+            .state[VisualSurface.stage]
+            .style,
+        VisualStyle.stars);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsView), findsOneWidget);
+    expect(stage, findsNothing);
+    expect(signals.hasListener, isFalse);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   final previousPage = find.text('Previous page').hitTestable();
 
   for (final size in [const Size(360, 800), const Size(740, 400)]) {

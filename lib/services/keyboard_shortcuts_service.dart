@@ -17,6 +17,12 @@ import 'package:Bloomee/services/player/player_engine.dart';
 import 'package:Bloomee/routes/app_router.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 
+/// A playback surface outside the player overlay. Only its background opts in:
+/// focused descendants (buttons, lyrics, scrubbers) own their keyboard input.
+class PlaybackShortcutFocusNode extends FocusNode {
+  PlaybackShortcutFocusNode() : super(skipTraversal: true);
+}
+
 class KeyboardShortcutsHandler extends StatefulWidget {
   final Widget child;
 
@@ -38,77 +44,60 @@ class _KeyboardShortcutsHandlerState extends State<KeyboardShortcutsHandler> {
   @override
   void initState() {
     super.initState();
-    HardwareKeyboard.instance.addHandler(_onGlobalKeyEvent);
+    // Handled playback keys must not also trigger Flutter's default actions
+    // (e.g. directional focus traversal on the next/previous track keys).
+    FocusManager.instance.addEarlyKeyEventHandler(_onGlobalKeyEvent);
   }
 
-  bool _onGlobalKeyEvent(KeyEvent event) {
-    if (!mounted) return false;
-
-    if (!io.Platform.isWindows &&
-        !io.Platform.isLinux &&
-        !io.Platform.isMacOS &&
-        !io.Platform.isAndroid) {
-      return false;
+  KeyEventResult _onGlobalKeyEvent(KeyEvent event) {
+    if (!mounted ||
+        (!io.Platform.isWindows &&
+            !io.Platform.isLinux &&
+            !io.Platform.isMacOS &&
+            !io.Platform.isAndroid)) {
+      return KeyEventResult.ignored;
     }
 
-    if (event is KeyUpEvent) {
-      _stopVolumeAdjustForKey(event.logicalKey);
-      return false;
+    final key = event.logicalKey;
+    if (event is KeyUpEvent) _stopVolumeAdjustForKey(key);
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    if (_handleMediaKey(key)) return KeyEventResult.handled;
+
+    final focus = FocusManager.instance.primaryFocus;
+    final onStage = focus is PlaybackShortcutFocusNode;
+    if (_focusOwnsShortcuts(focus, key) ||
+        (!onStage && !context.read<PlayerOverlayCubit>().state)) {
+      return KeyEventResult.ignored;
     }
 
-    if (event is! KeyDownEvent) return false;
-    return _handleKeyEvent(event) == KeyEventResult.handled;
+    final keyboard = HardwareKeyboard.instance;
+    if (keyboard.isControlPressed ||
+        keyboard.isShiftPressed ||
+        keyboard.isMetaPressed) {
+      return KeyEventResult.ignored;
+    }
+    final handled = keyboard.isAltPressed
+        ? _handleAltShortcut(key)
+        : _handleSimpleShortcut(key, onStage: onStage);
+    return handled ? KeyEventResult.handled : KeyEventResult.ignored;
   }
 
-  bool _isTextInputFocused() {
-    final primaryFocus = FocusManager.instance.primaryFocus;
-    if (primaryFocus == null) return false;
-
-    final context = primaryFocus.context;
-    if (context == null) return false;
-
-    if (context.widget is EditableText) {
+  bool _focusOwnsShortcuts(FocusNode? focus, LogicalKeyboardKey key) {
+    final focused = focus?.context;
+    if (focus == null || focused == null) return false;
+    if (focus.ancestors.any((node) => node is PlaybackShortcutFocusNode)) {
       return true;
     }
-
-    final editableText = context.findAncestorWidgetOfExactType<EditableText>();
-    return editableText != null;
-  }
-
-  KeyEventResult _handleKeyEvent(KeyEvent event) {
-    final isTextInput = _isTextInputFocused();
-    final key = event.logicalKey;
-
-    if (_handleMediaKey(key)) {
-      return KeyEventResult.handled;
-    }
-
-    if (isTextInput) {
-      return KeyEventResult.ignored;
-    }
-
-    final isPlayerVisible = context.read<PlayerOverlayCubit>().state;
-    if (!isPlayerVisible) {
-      return KeyEventResult.ignored;
-    }
-
-    final isAltPressed = HardwareKeyboard.instance.isAltPressed;
-    final isCtrlPressed = HardwareKeyboard.instance.isControlPressed;
-    final isShiftPressed = HardwareKeyboard.instance.isShiftPressed;
-
-    if (isAltPressed && !isCtrlPressed && !isShiftPressed) {
-      if (_handleAltShortcut(key)) {
-        return KeyEventResult.handled;
-      }
-    }
-
-    if (!isAltPressed && !isCtrlPressed && !isShiftPressed) {
-      if (_handleSimpleShortcut(key)) {
-        return KeyEventResult.handled;
-      }
-    }
-
-    return KeyEventResult.ignored;
+    final route = ModalRoute.of(focused);
+    return route is PopupRoute ||
+        route?.isCurrent == false ||
+        focused.widget is EditableText ||
+        focused.findAncestorWidgetOfExactType<EditableText>() != null ||
+        focused.findAncestorWidgetOfExactType<Slider>() != null ||
+        (key == LogicalKeyboardKey.space &&
+            Actions.maybeFind<Intent>(focused,
+                    intent: const ActivateIntent()) !=
+                null);
   }
 
   bool _handleMediaKey(LogicalKeyboardKey key) {
@@ -145,7 +134,7 @@ class _KeyboardShortcutsHandlerState extends State<KeyboardShortcutsHandler> {
     return false;
   }
 
-  bool _handleSimpleShortcut(LogicalKeyboardKey key) {
+  bool _handleSimpleShortcut(LogicalKeyboardKey key, {required bool onStage}) {
     final player = context.read<BloomeePlayerCubit>().bloomeePlayer;
 
     if (key == LogicalKeyboardKey.space) {
@@ -195,6 +184,10 @@ class _KeyboardShortcutsHandlerState extends State<KeyboardShortcutsHandler> {
       return true;
     }
 
+    // Route-level shortcuts and dismissal stay with the active surface, not
+    // with the player that may have opened it.
+    if (onStage) return false;
+
     if (key == LogicalKeyboardKey.keyT) {
       final playerOverlayCubit = context.read<PlayerOverlayCubit>();
       if (playerOverlayCubit.state) {
@@ -233,8 +226,15 @@ class _KeyboardShortcutsHandlerState extends State<KeyboardShortcutsHandler> {
     final newVolume = _changeVolume(player, delta);
     if (mounted) context.read<ShortcutIndicatorCubit>().showVolume(newVolume);
 
+    final owner = FocusManager.instance.primaryFocus;
     _volumeAdjustKey = key;
     _volumeAdjustTimer = Timer.periodic(_volumeRepeatInterval, (_) {
+      if (owner?.hasPrimaryFocus != true ||
+          (owner is! PlaybackShortcutFocusNode &&
+              !context.read<PlayerOverlayCubit>().state)) {
+        _stopVolumeAdjustForKey(key);
+        return;
+      }
       final nv = _changeVolume(player, delta);
       if (mounted) context.read<ShortcutIndicatorCubit>().showVolume(nv);
     });
@@ -291,14 +291,16 @@ class _KeyboardShortcutsHandlerState extends State<KeyboardShortcutsHandler> {
     final isCurrentlyLiked = await playlistDao.isTrackLiked(currentMedia.id);
     final newLikeState = !isCurrentlyLiked;
     await playlistDao.setTrackLiked(currentMedia, newLikeState);
-    if (mounted) {
+    if (!mounted) return;
+    context.read<ShortcutIndicatorCubit>().showLike(newLikeState);
+    // This handler wraps MaterialApp, so its own context has no translations.
+    final navigator = GlobalRoutes.globalRouterKey.currentContext;
+    if (navigator == null || !navigator.mounted) return;
+    final l = AppLocalizations.of(navigator);
+    if (l != null) {
       SnackbarService.showMessage(newLikeState
-          ? AppLocalizations.of(context)!.playerLiked(currentMedia.title)
-          : AppLocalizations.of(context)!.playerUnliked(currentMedia.title));
-    }
-
-    if (mounted) {
-      context.read<ShortcutIndicatorCubit>().showLike(newLikeState);
+          ? l.playerLiked(currentMedia.title)
+          : l.playerUnliked(currentMedia.title));
     }
   }
 
@@ -309,7 +311,7 @@ class _KeyboardShortcutsHandlerState extends State<KeyboardShortcutsHandler> {
 
   @override
   void dispose() {
-    HardwareKeyboard.instance.removeHandler(_onGlobalKeyEvent);
+    FocusManager.instance.removeEarlyKeyEventHandler(_onGlobalKeyEvent);
     _volumeAdjustTimer?.cancel();
     super.dispose();
   }

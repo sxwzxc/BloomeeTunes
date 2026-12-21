@@ -5,6 +5,10 @@ import 'dart:typed_data';
 
 import 'package:Bloomee/core/models/playback_audio_settings.dart';
 import 'package:Bloomee/core/models/steam_audio_settings.dart';
+import 'package:Bloomee/core/models/visualizer_frame.dart';
+import 'package:Bloomee/src/rust/frb_generated.dart';
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
+    show ExternalLibrary;
 import 'package:Bloomee/core/models/viper_audio_settings.dart';
 import 'package:Bloomee/plugins/utils/media_id.dart';
 import 'package:Bloomee/services/ios_music_library.dart';
@@ -20,6 +24,78 @@ void main() {
   final effectsExpected =
       Platform.environment['BLOOMEE_TEST_LIBMPV_EFFECTS'] != '0';
   final steamExpected = Platform.environment['BLOOMEE_TEST_STEAM_AUDIO'] == '1';
+
+  final spectrum = Platform.environment['BLOOMEE_TEST_SPECTRUM'];
+  test('visualizer follows the playing source without enabling any filters',
+      () async {
+    MediaKit.ensureInitialized(libmpv: libmpv);
+    if (spectrum == 'file') {
+      await RustLib.init(
+          externalLibrary: ExternalLibrary.open(
+        Platform.environment['BLOOMEE_TEST_RUST']!,
+      ));
+    }
+    final temp =
+        await Directory.systemTemp.createTemp('bloomee_spectrum_test_');
+    addTearDown(() => temp.delete(recursive: true));
+    final low = await File('${temp.path}/low.wav').writeAsBytes(_wave(110));
+    final high = await File('${temp.path}/high.wav').writeAsBytes(_wave(4300));
+    final a = Player();
+    final b = Player();
+    final engine = PlayerEngine(playerA: a, playerB: b);
+    addTearDown(engine.dispose);
+    final first = a.platform as NativePlayer;
+    final second = b.platform as NativePlayer;
+    await first.setProperty('ao', 'null');
+    await second.setProperty('ao', 'null');
+    expect(
+        (await first.getProperty('property-list'))
+            .split(',')
+            .contains('bloomee-spectrum'),
+        spectrum == 'mpv');
+    final listening = engine.visualizerFrames.listen((_) {});
+    addTearDown(listening.cancel);
+    if (spectrum == 'mpv') {
+      await first.setProperty('options/audio-buffer', '0.85');
+    }
+    expect(await engine.openDirect(low.uri, autoPlay: false),
+        isA<EngineSuccess>());
+    await _waitForAudio(first);
+    await engine.play();
+    Future<VisualizerFrame> next(SignalState state) => engine.visualizerFrames
+        .firstWhere((frame) => frame.state == state)
+        .timeout(const Duration(seconds: 4));
+    int peak(VisualizerFrame frame) =>
+        frame.levels.indexOf(frame.levels.reduce(math.max));
+    final bass = await next(SignalState.live);
+    if (spectrum == 'mpv') {
+      // The first note must not wait for the full 850 ms queue to drain.
+      final pts = double.parse(await first.getProperty('audio-pts'));
+      expect(pts, lessThan(.6));
+    }
+    expect(peak(bass), lessThan(9));
+    expect(bass.wave.any((amp) => amp.abs() > .04), isTrue);
+    expect(await first.getProperty('af'), isEmpty);
+    await engine.pause();
+    expect((await next(SignalState.quiet)).levels, isEmpty);
+    await engine.seek(const Duration(milliseconds: 2600));
+    await engine.play();
+    expect(peak(await next(SignalState.live)), lessThan(9));
+    await engine.setVolume(0);
+    await next(SignalState.quiet);
+    await engine.setVolume(.8);
+    expect(peak(await next(SignalState.live)), lessThan(9));
+    expect(await engine.preloadNext(high.uri, analysisUri: low.uri), isTrue);
+    expect(peak(await next(SignalState.live)), lessThan(9));
+    expect(await engine.crossfadeToPreloaded(const Duration(milliseconds: 300)),
+        isA<EngineSuccess>());
+    await engine.visualizerFrames
+        .firstWhere((f) => f.state == SignalState.live && peak(f) > 28)
+        .timeout(const Duration(seconds: 4));
+    expect(await second.getProperty('af'), isEmpty);
+    await engine.stop();
+    await next(SignalState.idle);
+  }, skip: libmpv == null || spectrum == null);
 
   test('native point preview keeps the saved path and reuses the filter',
       () async {
@@ -334,6 +410,56 @@ void main() {
       for (final player in [a, b]) {
         await (player.platform as NativePlayer).setProperty('ao', 'null');
       }
+    });
+
+    test('system Music requests only the playing session and respects silence',
+        () async {
+      const system = IosMusicReference(IosMusicKind.system, ['42']);
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      int? session;
+      var reads = 0;
+      messenger.setMockMethodCallHandler(IosPlayback.channel, (call) async {
+        final args = call.arguments as Map;
+        if (call.method == 'open') {
+          session = args['session'] as int;
+          return {
+            'session': session,
+            'position': 2100,
+            'duration': 6000,
+            'buffered': 6000,
+            'playing': true,
+            'rate': 1.0
+          };
+        }
+        if (call.method == 'spectrum') {
+          expect(args['session'], session);
+          expect(args['startMs'], 2000);
+          reads++;
+          final bytes = Uint8List(VisualizerFrame.byteCount * 80);
+          for (int i = 0; i < 80; i++) {
+            final offset = i * VisualizerFrame.byteCount;
+            bytes[offset + 12] = 210;
+            bytes.fillRange(
+                offset + 48, offset + VisualizerFrame.byteCount, 128);
+          }
+          return bytes;
+        }
+        return null;
+      });
+      addTearDown(
+          () => messenger.setMockMethodCallHandler(IosPlayback.channel, null));
+      expect(await engine.openDirect(system.uri), isA<EngineSuccess>());
+      expect(reads, 0);
+      final frame = await engine.visualizerFrames
+          .firstWhere((f) => f.state == SignalState.live)
+          .timeout(const Duration(seconds: 3));
+      expect(frame.levels[12], greaterThan(.5));
+      expect(reads, 1);
+      await engine.setVolume(0);
+      expect((await engine.visualizerFrames.first).state, SignalState.quiet);
+      expect(reads, 1);
+      await engine.stop();
     });
 
     test('applies Steam Audio to a linked file and bypasses system Music',

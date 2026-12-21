@@ -9,6 +9,145 @@ class AppLocalizationsHi extends AppLocalizations {
   AppLocalizationsHi([String locale = 'hi']) : super(locale);
 
   @override
+  String get visualizerTitle => 'म्यूज़िक विज़ुअलाइज़र';
+
+  @override
+  String get visualizerPlayer => 'प्लेयर';
+
+  @override
+  String get visualizerStage => 'विज़ुअलाइज़र स्क्रीन';
+
+  @override
+  String get visualizerOpenStage => 'विज़ुअलाइज़र स्क्रीन खोलें';
+
+  @override
+  String get visualizerFullscreen => 'पूरी स्क्रीन पर दिखाएँ';
+
+  @override
+  String get visualizerShowLyrics => 'गाने के बोल दिखाएँ';
+
+  @override
+  String get visualizerHideLyrics => 'गाने के बोल छिपाएँ';
+
+  @override
+  String get visualizerShowControls => 'कंट्रोल दिखाएँ';
+
+  @override
+  String get visualizerHideControls => 'कंट्रोल छिपाएँ';
+
+  @override
+  String get visualizerReplaceCover => 'एल्बम कवर की जगह दिखाएँ';
+
+  @override
+  String get visualizerLyricsStrip => 'गाने के बोल और विज़ुअलाइज़र साथ दिखाएँ';
+
+  @override
+  String get visualizerStyle => 'शैली';
+
+  @override
+  String get visualizerRetro => 'रेट्रो स्पेक्ट्रम';
+
+  @override
+  String get visualizerHalo => 'प्रभामंडल';
+
+  @override
+  String get visualizerAurora => 'ध्रुवीय ज्योति';
+
+  @override
+  String get visualizerScope => 'ऑसिलोस्कोप';
+
+  @override
+  String get visualizerRidges => 'पर्वत शृंखला';
+
+  @override
+  String get visualizerStars => 'तारों की सुरंग';
+
+  @override
+  String get visualizerPalette => 'रंग';
+
+  @override
+  String get visualizerClassic => 'पारंपरिक स्तर';
+
+  @override
+  String get visualizerCyan => 'VFD फ़िरोज़ी';
+
+  @override
+  String get visualizerAmber => 'सुनहरा एम्बर';
+
+  @override
+  String get visualizerBloom => 'गुलाबी साँझ';
+
+  @override
+  String get visualizerArtwork => 'एल्बम कवर से';
+
+  @override
+  String get visualizerBars => 'पट्टियों की शैली';
+
+  @override
+  String get visualizerSegments => 'खंडों में';
+
+  @override
+  String get visualizerSolid => 'ठोस';
+
+  @override
+  String get visualizerBands => 'आवृत्ति बैंड';
+
+  @override
+  String get visualizerFall => 'गिरने की गति';
+
+  @override
+  String get visualizerGrid => 'बुझे हुए खंड';
+
+  @override
+  String get visualizerScopeGrid => 'बैकग्राउंड ग्रिड';
+
+  @override
+  String get visualizerResetStyle => 'इस शैली को रीसेट करें';
+
+  @override
+  String get visualizerGlow => 'चमक';
+
+  @override
+  String get visualizerSensitivity => 'संवेदनशीलता';
+
+  @override
+  String get visualizerSpeed => 'ऐनिमेशन की गति';
+
+  @override
+  String get visualizerHold => 'शिखर पर ठहराव';
+
+  @override
+  String get visualizerTrails => 'पीछे छूटती छवियाँ';
+
+  @override
+  String get visualizerDensity => 'घनत्व';
+
+  @override
+  String get visualizerUnavailable =>
+      'इस गाने के लिए विज़ुअलाइज़र उपलब्ध नहीं है';
+
+  @override
+  String get visualizerSaveFailed =>
+      'विज़ुअलाइज़र की सेटिंग्स सेव नहीं हो सकीं।';
+
+  @override
+  String get visualizerStageTitle => 'पूरी विंडो';
+
+  @override
+  String get visualizerPlayerSubtitle =>
+      'प्लेयर, गाने के बोल और पूरी विंडो के लिए अलग-अलग शैलियाँ चुनें।';
+
+  @override
+  String get visualizerPlayHint => 'विज़ुअलाइज़र देखने के लिए कोई गाना चलाएँ।';
+
+  @override
+  String get visualizerNoSignal => 'कोई ऑडियो सिग्नल नहीं है';
+
+  @override
+  String get visualizerReducedMotion =>
+      'आपके डिवाइस की सेटिंग्स के कारण ऐनिमेशन सीमित हैं।';
+
+  @override
   String get audioEffectsTitle => 'ऑडियो प्रभाव';
 
   @override
@@ -113,6 +252,14 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get audioEffectResetParameters => 'Reset parameters';
+
+  @override
+  String get audioEffectResetAll => 'सभी रीसेट करें';
+
+  @override
+  String audioEffectResetLibraryConfirm(String library) {
+    return '$library के सभी इफ़ेक्ट डिफ़ॉल्ट मानों पर रीसेट होकर बंद हो जाएँगे।';
+  }
 
   @override
   String get audioEffectRackFull =>

@@ -2,6 +2,7 @@ import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
 import 'package:Bloomee/core/adapters/track_adapter.dart';
 import 'package:Bloomee/core/models/exported.dart' hide MediaItem;
 import 'package:Bloomee/core/models/playback_audio_settings.dart';
+import 'package:Bloomee/core/models/visualizer_frame.dart';
 import 'package:Bloomee/services/bloomee_player.dart';
 import 'package:Bloomee/services/player/music_haptics.dart';
 import 'package:Bloomee/services/player/player_engine.dart';
@@ -24,6 +25,10 @@ class TestSettingsCubit extends Cubit<SettingsState> implements SettingsCubit {
 
 // Exercise the production screen and controls without native audio or a DB.
 class TestPlayerEngine implements PlayerEngine {
+  final signals =
+      BehaviorSubject.seeded(const VisualizerFrame(SignalState.quiet));
+  @override
+  Stream<VisualizerFrame> get visualizerFrames => signals.stream;
   @override
   PlaybackAudioSettings get playbackAudioSettings =>
       PlaybackAudioSettings.defaults;
@@ -72,7 +77,7 @@ class TestPlayerEngine implements PlayerEngine {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 
   Future<void> closeStreams() async {
-    await Future.wait([positions.close(), _volumes.close()]);
+    await Future.wait([positions.close(), _volumes.close(), signals.close()]);
   }
 }
 

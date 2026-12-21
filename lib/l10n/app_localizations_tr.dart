@@ -9,6 +9,145 @@ class AppLocalizationsTr extends AppLocalizations {
   AppLocalizationsTr([String locale = 'tr']) : super(locale);
 
   @override
+  String get visualizerTitle => 'Müzik görselleştirici';
+
+  @override
+  String get visualizerPlayer => 'Oynatıcı';
+
+  @override
+  String get visualizerStage => 'Görselleştirici sahnesi';
+
+  @override
+  String get visualizerOpenStage => 'Görselleştirici sahnesini aç';
+
+  @override
+  String get visualizerFullscreen => 'Tam ekrana geç';
+
+  @override
+  String get visualizerShowLyrics => 'Şarkı sözlerini göster';
+
+  @override
+  String get visualizerHideLyrics => 'Şarkı sözlerini gizle';
+
+  @override
+  String get visualizerShowControls => 'Denetimleri göster';
+
+  @override
+  String get visualizerHideControls => 'Denetimleri gizle';
+
+  @override
+  String get visualizerReplaceCover => 'Albüm kapağı yerine göster';
+
+  @override
+  String get visualizerLyricsStrip =>
+      'Görselleştiriciyi şarkı sözleriyle birlikte göster';
+
+  @override
+  String get visualizerStyle => 'Stil';
+
+  @override
+  String get visualizerRetro => 'Retro spektrum';
+
+  @override
+  String get visualizerHalo => 'Işık halkası';
+
+  @override
+  String get visualizerAurora => 'Kutup ışıkları';
+
+  @override
+  String get visualizerScope => 'Osiloskop';
+
+  @override
+  String get visualizerRidges => 'Sıradağlar';
+
+  @override
+  String get visualizerStars => 'Yıldız tüneli';
+
+  @override
+  String get visualizerPalette => 'Renkler';
+
+  @override
+  String get visualizerClassic => 'Klasik seviyeler';
+
+  @override
+  String get visualizerCyan => 'VFD turkuazı';
+
+  @override
+  String get visualizerAmber => 'Sıcak kehribar';
+
+  @override
+  String get visualizerBloom => 'Pembe alacakaranlık';
+
+  @override
+  String get visualizerArtwork => 'Albüm kapağından';
+
+  @override
+  String get visualizerBars => 'Çubuk biçimi';
+
+  @override
+  String get visualizerSegments => 'Bölmeli';
+
+  @override
+  String get visualizerSolid => 'Dolu';
+
+  @override
+  String get visualizerBands => 'Frekans bandı sayısı';
+
+  @override
+  String get visualizerFall => 'Düşüş hızı';
+
+  @override
+  String get visualizerGrid => 'Sönük bölmeler';
+
+  @override
+  String get visualizerScopeGrid => 'Arka plan ızgarası';
+
+  @override
+  String get visualizerResetStyle => 'Bu stili sıfırla';
+
+  @override
+  String get visualizerGlow => 'Parıltı';
+
+  @override
+  String get visualizerSensitivity => 'Hassasiyet';
+
+  @override
+  String get visualizerSpeed => 'Hareket hızı';
+
+  @override
+  String get visualizerHold => 'Tepede bekleme';
+
+  @override
+  String get visualizerTrails => 'Hareket izleri';
+
+  @override
+  String get visualizerDensity => 'Yoğunluk';
+
+  @override
+  String get visualizerUnavailable => 'Bu parça için görselleştirme yok';
+
+  @override
+  String get visualizerSaveFailed => 'Görselleştirici ayarları kaydedilemedi.';
+
+  @override
+  String get visualizerStageTitle => 'Tam pencere';
+
+  @override
+  String get visualizerPlayerSubtitle =>
+      'Oynatıcı, şarkı sözleri ve tam pencere için ayrı görünümler seçin.';
+
+  @override
+  String get visualizerPlayHint =>
+      'Görselleştiriciyi görmek için bir şarkı çalın.';
+
+  @override
+  String get visualizerNoSignal => 'Ses sinyali yok';
+
+  @override
+  String get visualizerReducedMotion =>
+      'Cihaz ayarlarınız hareketi sınırlıyor.';
+
+  @override
   String get audioEffectsTitle => 'Ses Efektleri';
 
   @override
@@ -113,6 +252,14 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get audioEffectResetParameters => 'Reset parameters';
+
+  @override
+  String get audioEffectResetAll => 'Tümünü sıfırla';
+
+  @override
+  String audioEffectResetLibraryConfirm(String library) {
+    return '$library efektlerinin tümü varsayılan değerlerine sıfırlanacak ve kapatılacak.';
+  }
 
   @override
   String get audioEffectRackFull =>

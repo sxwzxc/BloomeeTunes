@@ -15,7 +15,7 @@ OVERLAY = '@rpath/SwiftCoreMedia.framework/SwiftCoreMedia'
 SYSTEM = '/System/Library/Frameworks/CoreMedia.framework/CoreMedia'
 IPA_PREFIX = 'Payload/Runner.app/Frameworks/'
 DSP_MARKERS = (b'-bloomee-dsp4\0bloomee-dsp\0Bloomee PCM effects (DSP ABI 4)\0'
-               b'crossfeed\0differential\0viper\0')
+               b'crossfeed\0differential\0viper\0bloomee-spectrum\0')
 VIPER3_MARKERS = DSP_MARKERS.replace(b'-bloomee-dsp4\0', b'-bloomee-dsp4-viper3\0')
 STEAM_MARKERS = (DSP_MARKERS.replace(b'-bloomee-dsp4\0', b'-bloomee-dsp4-viper3-steam-audio1\0')
                  + b'bloomee-steam-audio\0')
@@ -43,6 +43,12 @@ class RuntimeMarkerTest(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, 'missing ViPER oversampling runtime marker'):
             verify_runtime.verify(v2, 'old package', require_expanded=True)
         verify_runtime.verify(VIPER3_MARKERS, 'current package', require_expanded=True)
+
+    def test_release_runtime_requires_the_output_tap_not_just_the_version(self):
+        previous = STEAM_MARKERS.replace(b'bloomee-spectrum\0', b'')
+        with self.assertRaisesRegex(SystemExit, 'missing bloomee-spectrum'):
+            verify_runtime.verify(previous, 'stale runtime', require_expanded=True,
+                                  require_steam_audio=True)
 
     def test_requires_both_steam_version_and_registered_filter(self):
         self.assertTrue(verify_runtime.verify(STEAM_MARKERS, 'preview', require_expanded=True,

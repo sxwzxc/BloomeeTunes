@@ -184,13 +184,13 @@ class BloomeeDialogSurface extends StatelessWidget {
   Widget _actionBar(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 14),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.end,
+      child: OverflowBar(
+        alignment: MainAxisAlignment.end,
+        overflowAlignment: OverflowBarAlignment.end,
+        spacing: 8,
+        overflowSpacing: 8,
         children: [
-          for (int i = 0; i < actions!.length; i++) ...[
-            if (i > 0) const SizedBox(width: 8),
-            _buildAction(context, actions![i]),
-          ],
+          for (final action in actions!) _buildAction(context, action),
         ],
       ),
     );

@@ -33,6 +33,8 @@ def verify(payload, name, *, require_expanded=False, require_steam_audio=False,
         raise SystemExit(f'{name}: incomplete native effect catalog')
     if (require_steam_audio and not steam) or steam != (STEAM_FILTER in payload):
         raise SystemExit(f'{name}: missing Steam Audio runtime marker or native filter')
+    if require_expanded and b'bloomee-spectrum\0' not in payload:
+        raise SystemExit(f'{name}: missing bloomee-spectrum output property')
     return steam
 
 

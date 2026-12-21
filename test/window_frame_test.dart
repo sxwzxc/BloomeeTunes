@@ -30,15 +30,20 @@ class _CounterState extends State<_Counter> {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   var maximized = false;
+  var fullscreen = false;
   final calls = <String>[];
 
   setUpAll(() async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(_channel, (call) async {
       calls.add(call.method);
+      if (call.method == 'setFullScreen') {
+        fullscreen = call.arguments['isFullScreen'] as bool;
+      }
       return switch (call.method) {
         'isMaximized' => maximized,
-        'isFullScreen' || 'isFocused' => call.method == 'isFocused',
+        'isFullScreen' => fullscreen,
+        'isFocused' => true,
         _ => null,
       };
     });
@@ -71,6 +76,16 @@ void main() {
         appSize.height,
         tester.view.physicalSize.height / tester.view.devicePixelRatio -
             WindowFrame.captionHeight);
+
+    await WindowFrame.setFullScreen(true);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Maximize'), findsNothing);
+    expect(MediaQuery.sizeOf(tester.element(find.text('taps 1'))).height,
+        appSize.height + WindowFrame.captionHeight);
+    await WindowFrame.setFullScreen(false);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Maximize'), findsOneWidget);
+    expect(find.text('taps 1'), findsOneWidget);
 
     maximized = true;
     await emit(tester, 'maximize');

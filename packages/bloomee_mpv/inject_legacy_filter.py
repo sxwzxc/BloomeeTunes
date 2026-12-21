@@ -5,15 +5,10 @@ import json
 import shutil
 from pathlib import Path
 
+from inject_spectrum import inject_spectrum, replace_once
+
 
 STEAM_SUFFIX = '-steam-audio1'
-
-
-def replace_once(path, anchor, replacement):
-    text = path.read_text(encoding='utf-8')
-    if text.count(anchor) != 1:
-        raise SystemExit(f'{path}: expected exactly one {anchor!r}')
-    path.write_text(text.replace(anchor, replacement), encoding='utf-8', newline='\n')
 
 
 def copy_steam_audio_sources(source, include):
@@ -102,6 +97,8 @@ def inject(source, archive, backend, *, steam_include=None, steam_library=None,
         replace_once(build, anchor, sources + anchor)
     else:
         raise SystemExit(f'Unknown mpv build system: {backend}')
+
+    inject_spectrum(source, backend)
 
     # These releases can derive VERSION from git rather than the VERSION file.
     # Put the capability suffix on the actual public property in either case.

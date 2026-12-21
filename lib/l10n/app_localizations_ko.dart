@@ -9,6 +9,141 @@ class AppLocalizationsKo extends AppLocalizations {
   AppLocalizationsKo([String locale = 'ko']) : super(locale);
 
   @override
+  String get visualizerTitle => '음악 시각화';
+
+  @override
+  String get visualizerPlayer => '플레이어';
+
+  @override
+  String get visualizerStage => '시각화 전용 화면';
+
+  @override
+  String get visualizerOpenStage => '시각화 전용 화면 열기';
+
+  @override
+  String get visualizerFullscreen => '전체 화면으로 전환';
+
+  @override
+  String get visualizerShowLyrics => '가사 표시';
+
+  @override
+  String get visualizerHideLyrics => '가사 숨기기';
+
+  @override
+  String get visualizerShowControls => '재생 컨트롤 표시';
+
+  @override
+  String get visualizerHideControls => '재생 컨트롤 숨기기';
+
+  @override
+  String get visualizerReplaceCover => '앨범 커버 대신 표시';
+
+  @override
+  String get visualizerLyricsStrip => '가사와 함께 시각화 표시';
+
+  @override
+  String get visualizerStyle => '스타일';
+
+  @override
+  String get visualizerRetro => '레트로 스펙트럼';
+
+  @override
+  String get visualizerHalo => '빛의 고리';
+
+  @override
+  String get visualizerAurora => '오로라';
+
+  @override
+  String get visualizerScope => '오실로스코프';
+
+  @override
+  String get visualizerRidges => '산맥';
+
+  @override
+  String get visualizerStars => '별빛 터널';
+
+  @override
+  String get visualizerPalette => '색상';
+
+  @override
+  String get visualizerClassic => '클래식 레벨 미터';
+
+  @override
+  String get visualizerCyan => 'VFD 청록색';
+
+  @override
+  String get visualizerAmber => '따뜻한 호박색';
+
+  @override
+  String get visualizerBloom => '장밋빛 노을';
+
+  @override
+  String get visualizerArtwork => '앨범 커버 색상 사용';
+
+  @override
+  String get visualizerBars => '막대 모양';
+
+  @override
+  String get visualizerSegments => '분할형';
+
+  @override
+  String get visualizerSolid => '채움형';
+
+  @override
+  String get visualizerBands => '주파수 대역 수';
+
+  @override
+  String get visualizerFall => '하강 속도';
+
+  @override
+  String get visualizerGrid => '꺼진 칸 표시';
+
+  @override
+  String get visualizerScopeGrid => '배경 격자';
+
+  @override
+  String get visualizerResetStyle => '이 스타일 초기화';
+
+  @override
+  String get visualizerGlow => '빛 번짐';
+
+  @override
+  String get visualizerSensitivity => '감도';
+
+  @override
+  String get visualizerSpeed => '움직임 속도';
+
+  @override
+  String get visualizerHold => '피크 유지';
+
+  @override
+  String get visualizerTrails => '잔상';
+
+  @override
+  String get visualizerDensity => '밀도';
+
+  @override
+  String get visualizerUnavailable => '이 곡은 시각화를 지원하지 않습니다';
+
+  @override
+  String get visualizerSaveFailed => '시각화 설정을 저장하지 못했습니다.';
+
+  @override
+  String get visualizerStageTitle => '창 전체';
+
+  @override
+  String get visualizerPlayerSubtitle => '플레이어, 가사 화면, 창 전체에 각각 다른 스타일을 선택하세요.';
+
+  @override
+  String get visualizerPlayHint => '곡을 재생하면 시각화가 표시됩니다.';
+
+  @override
+  String get visualizerNoSignal => '오디오 신호 없음';
+
+  @override
+  String get visualizerReducedMotion => '기기 설정에 따라 움직임이 제한됩니다.';
+
+  @override
   String get audioEffectsTitle => '오디오 효과';
 
   @override
@@ -113,6 +248,14 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get audioEffectResetParameters => 'Reset parameters';
+
+  @override
+  String get audioEffectResetAll => '모두 초기화';
+
+  @override
+  String audioEffectResetLibraryConfirm(String library) {
+    return '$library의 모든 효과가 기본값으로 초기화되고 꺼집니다.';
+  }
 
   @override
   String get audioEffectRackFull =>

@@ -6,6 +6,7 @@ mod output;
 mod oversampling;
 mod reverb;
 mod spatial;
+mod spectrum;
 mod viper;
 
 use bass::DynamicBass;

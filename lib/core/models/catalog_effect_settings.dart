@@ -53,6 +53,15 @@ class CatalogEffectRack extends Equatable {
     return CatalogEffectRack._(List.unmodifiable(next));
   }
 
+  /// Absent entries use their catalog defaults and are off.
+  CatalogEffectRack resetLibrary(String libraryId) {
+    final prefix = '$libraryId.';
+    final remaining =
+        _slots.where((slot) => !slot.id.startsWith(prefix)).toList();
+    if (remaining.length == _slots.length) return this;
+    return CatalogEffectRack._(List.unmodifiable(remaining));
+  }
+
   CatalogEffectRack move(String id, int offset) {
     if (offset != -1 && offset != 1) return this;
     final indices = [

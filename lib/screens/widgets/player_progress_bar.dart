@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
+import 'package:Bloomee/l10n/app_localizations.dart';
 import 'gradient_progress_bar.dart';
 import 'player_view_activity.dart';
 
 class PlayerProgressBar extends StatelessWidget {
-  const PlayerProgressBar({super.key});
+  const PlayerProgressBar({super.key, this.stage = false});
+
+  final bool stage;
 
   @override
   Widget build(BuildContext context) {
@@ -18,6 +21,12 @@ class PlayerProgressBar extends StatelessWidget {
             : null,
         builder: (context, snapshot) {
           final data = snapshot.data;
+          if (stage) {
+            return _StageScrubber(
+              data: data ?? playerCubit.progressStreams.value,
+              onSeek: playerCubit.bloomeePlayer.seek,
+            );
+          }
           return GradientProgressBar.fromAccentColors(
             progress: data?.position ?? Duration.zero,
             total: data?.duration ?? Duration.zero,
@@ -44,5 +53,64 @@ class PlayerProgressBar extends StatelessWidget {
         },
       ),
     );
+  }
+}
+
+class _StageScrubber extends StatefulWidget {
+  const _StageScrubber({required this.data, required this.onSeek});
+  final ProgressBarStreams data;
+  final ValueChanged<Duration> onSeek;
+
+  @override
+  State<_StageScrubber> createState() => _StageScrubberState();
+}
+
+class _StageScrubberState extends State<_StageScrubber> {
+  double? _draft;
+
+  String _time(double milliseconds) {
+    final t = Duration(milliseconds: milliseconds.round());
+    return '${t.inMinutes}:${(t.inSeconds % 60).toString().padLeft(2, '0')}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final data = widget.data;
+    final total =
+        data.duration.inMilliseconds.toDouble().clamp(0.0, double.infinity);
+    final position =
+        (_draft ?? data.position.inMilliseconds.toDouble()).clamp(0.0, total);
+    final labelStyle = AppTheme.secondoryTextStyle.copyWith(
+        fontSize: 15, color: AppTheme.primaryColor1.withValues(alpha: .7));
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      ExcludeSemantics(
+        child:
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          Flexible(
+              child: Text(_time(position), maxLines: 1, style: labelStyle)),
+          Flexible(child: Text(_time(total), maxLines: 1, style: labelStyle)),
+        ]),
+      ),
+      SizedBox(
+        height: 48,
+        child: Slider(
+          label: AppLocalizations.of(context)!.discordShowProgress,
+          value: position,
+          max: total,
+          secondaryTrackValue:
+              data.buffered.inMilliseconds.toDouble().clamp(0.0, total),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          activeColor:
+              data.isPlaying ? AppTheme.accentColor1 : AppTheme.accentColor2,
+          semanticFormatterCallback: (value) =>
+              '${_time(value)} / ${_time(total)}',
+          onChanged: total > 0 ? (v) => setState(() => _draft = v) : null,
+          onChangeEnd: (v) {
+            setState(() => _draft = null);
+            widget.onSeek(Duration(milliseconds: v.round()));
+          },
+        ),
+      ),
+    ]);
   }
 }

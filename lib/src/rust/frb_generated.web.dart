@@ -22,6 +22,7 @@ import 'api/plugin/plugin_info.dart';
 import 'api/plugin/traits.dart';
 import 'api/plugin/types.dart';
 import 'api/stem.dart';
+import 'api/visualizer.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'frb_generated.dart';

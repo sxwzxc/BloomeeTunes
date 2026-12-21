@@ -9,6 +9,141 @@ class AppLocalizationsJa extends AppLocalizations {
   AppLocalizationsJa([String locale = 'ja']) : super(locale);
 
   @override
+  String get visualizerTitle => 'ミュージックビジュアライザー';
+
+  @override
+  String get visualizerPlayer => 'プレイヤー';
+
+  @override
+  String get visualizerStage => 'ビジュアライザー専用画面';
+
+  @override
+  String get visualizerOpenStage => 'ビジュアライザー専用画面を開く';
+
+  @override
+  String get visualizerFullscreen => '全画面表示';
+
+  @override
+  String get visualizerShowLyrics => '歌詞を表示';
+
+  @override
+  String get visualizerHideLyrics => '歌詞を隠す';
+
+  @override
+  String get visualizerShowControls => '操作ボタンを表示';
+
+  @override
+  String get visualizerHideControls => '操作ボタンを隠す';
+
+  @override
+  String get visualizerReplaceCover => 'ジャケットの代わりに表示';
+
+  @override
+  String get visualizerLyricsStrip => '歌詞と一緒にビジュアライザーを表示';
+
+  @override
+  String get visualizerStyle => 'スタイル';
+
+  @override
+  String get visualizerRetro => 'レトロスペクトル';
+
+  @override
+  String get visualizerHalo => '光の輪';
+
+  @override
+  String get visualizerAurora => 'オーロラ';
+
+  @override
+  String get visualizerScope => 'オシロスコープ';
+
+  @override
+  String get visualizerRidges => '山並み';
+
+  @override
+  String get visualizerStars => '星のトンネル';
+
+  @override
+  String get visualizerPalette => '配色';
+
+  @override
+  String get visualizerClassic => 'クラシックレベルメーター';
+
+  @override
+  String get visualizerCyan => 'VFDシアン';
+
+  @override
+  String get visualizerAmber => '暖かな琥珀色';
+
+  @override
+  String get visualizerBloom => 'バラ色の夕暮れ';
+
+  @override
+  String get visualizerArtwork => 'ジャケットの色に合わせる';
+
+  @override
+  String get visualizerBars => 'バーの形状';
+
+  @override
+  String get visualizerSegments => '分割';
+
+  @override
+  String get visualizerSolid => '塗りつぶし';
+
+  @override
+  String get visualizerBands => '周波数バンド数';
+
+  @override
+  String get visualizerFall => '下降速度';
+
+  @override
+  String get visualizerGrid => '消灯中のセグメントを表示';
+
+  @override
+  String get visualizerScopeGrid => '背景グリッド';
+
+  @override
+  String get visualizerResetStyle => 'このスタイルを初期設定に戻す';
+
+  @override
+  String get visualizerGlow => '発光';
+
+  @override
+  String get visualizerSensitivity => '感度';
+
+  @override
+  String get visualizerSpeed => '動きの速さ';
+
+  @override
+  String get visualizerHold => 'ピークホールド';
+
+  @override
+  String get visualizerTrails => '残像';
+
+  @override
+  String get visualizerDensity => '密度';
+
+  @override
+  String get visualizerUnavailable => 'この曲ではビジュアライザーを利用できません';
+
+  @override
+  String get visualizerSaveFailed => 'ビジュアライザーの設定を保存できませんでした。';
+
+  @override
+  String get visualizerStageTitle => 'ウィンドウ全体';
+
+  @override
+  String get visualizerPlayerSubtitle => 'プレイヤー、歌詞画面、ウィンドウ全体でそれぞれ異なるスタイルを選べます。';
+
+  @override
+  String get visualizerPlayHint => '曲を再生するとビジュアライザーが表示されます。';
+
+  @override
+  String get visualizerNoSignal => '音声信号がありません';
+
+  @override
+  String get visualizerReducedMotion => '端末の設定により動きが制限されています。';
+
+  @override
   String get audioEffectsTitle => 'オーディオ効果';
 
   @override
@@ -113,6 +248,14 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get audioEffectResetParameters => 'Reset parameters';
+
+  @override
+  String get audioEffectResetAll => 'すべてリセット';
+
+  @override
+  String audioEffectResetLibraryConfirm(String library) {
+    return '$library のすべてのエフェクトを初期値に戻し、オフにします。';
+  }
 
   @override
   String get audioEffectRackFull =>

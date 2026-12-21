@@ -6,6 +6,13 @@ converts its input to packed stereo float PCM and calls the independent
 [`bloomee_dsp`](../bloomee_dsp) C ABI. The same ABI can also be statically linked
 in platform builds. The filter does not capture OS audio or use OS effects.
 
+The [music visualizer](../../docs/music-visualizer.md) is independent of the
+filter. Its read-only `bloomee-spectrum` property exposes a cached FFT and
+waveform from each deck's output chain without enabling effects or changing
+the playback channel layout. Ship the rebuilt libmpv and `bloomee_dsp`
+together. Set `BLOOMEE_TEST_SPECTRUM=mpv` for the native Flutter test with
+this runtime. Stock desktop builds instead analyze supported local files.
+
 ## Windows x64 development build
 
 From an MSYS2 **UCRT64** shell, with Git, curl and rustup on `PATH`:

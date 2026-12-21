@@ -2,8 +2,11 @@ package ls.bloomee.musicplayer
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.view.WindowManager
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -24,6 +27,9 @@ class MainActivity : AudioServiceActivity() {
     private val main = Handler(Looper.getMainLooper())
     private var channel: MethodChannel? = null
     private var stemDisplay: MethodChannel? = null
+    private var stageDisplay: MethodChannel? = null
+    private var previousBarsBehavior: Int? = null
+    private var restoreBars = 0
     private val errors = ConcurrentLinkedQueue<String>()
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -38,6 +44,15 @@ class MainActivity : AudioServiceActivity() {
         stemExport.register(messenger)
         StemProcessingService.register(applicationContext, messenger)
         stemBenchmark.register(messenger)
+        stageDisplay = MethodChannel(messenger, "ls.bloomee/visualizer").apply {
+            setMethodCallHandler { call, result ->
+                if (call.method == "fullscreen") {
+                    result.success(setStageFullscreen(call.arguments == true))
+                } else {
+                    result.notImplemented()
+                }
+            }
+        }
         stemDisplay = MethodChannel(messenger, "ls.bloomee/stem_display").apply {
             setMethodCallHandler { call, result ->
                 if (call.method == "setAwake") {
@@ -97,6 +112,9 @@ class MainActivity : AudioServiceActivity() {
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         stemBenchmark.detach()
+        stageDisplay?.setMethodCallHandler(null)
+        stageDisplay = null
+        setStageFullscreen(false)
         stemDisplay?.setMethodCallHandler(null)
         stemDisplay = null
         setStemScreenAwake(false)
@@ -111,6 +129,29 @@ class MainActivity : AudioServiceActivity() {
     override fun onStop() {
         stemBenchmark.setVisible(false)
         super.onStop()
+    }
+
+    private fun setStageFullscreen(enabled: Boolean): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
+        val controller = window.insetsController ?: return false
+        if (enabled) {
+            if (previousBarsBehavior == null) {
+                previousBarsBehavior = controller.systemBarsBehavior
+                val insets = window.decorView.rootWindowInsets
+                restoreBars = 0
+                for (type in intArrayOf(WindowInsets.Type.statusBars(), WindowInsets.Type.navigationBars())) {
+                    if (insets?.isVisible(type) != false) restoreBars = restoreBars or type
+                }
+            }
+            controller.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
+        } else {
+            val previous = previousBarsBehavior ?: return true
+            controller.systemBarsBehavior = previous
+            if (restoreBars != 0) controller.show(restoreBars)
+            previousBarsBehavior = null
+        }
+        return true
     }
 
     private fun setStemScreenAwake(enabled: Boolean) {

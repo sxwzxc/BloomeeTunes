@@ -9,6 +9,143 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get visualizerTitle => 'Music visualizer';
+
+  @override
+  String get visualizerPlayer => 'Player';
+
+  @override
+  String get visualizerStage => 'Visualizer stage';
+
+  @override
+  String get visualizerOpenStage => 'Open visualizer stage';
+
+  @override
+  String get visualizerFullscreen => 'Enter fullscreen';
+
+  @override
+  String get visualizerShowLyrics => 'Show lyrics';
+
+  @override
+  String get visualizerHideLyrics => 'Hide lyrics';
+
+  @override
+  String get visualizerShowControls => 'Show controls';
+
+  @override
+  String get visualizerHideControls => 'Hide controls';
+
+  @override
+  String get visualizerReplaceCover => 'Replace album cover';
+
+  @override
+  String get visualizerLyricsStrip => 'Show visualizer with lyrics';
+
+  @override
+  String get visualizerStyle => 'Style';
+
+  @override
+  String get visualizerRetro => 'Retro spectrum';
+
+  @override
+  String get visualizerHalo => 'Corona';
+
+  @override
+  String get visualizerAurora => 'Aurora';
+
+  @override
+  String get visualizerScope => 'Oscilloscope';
+
+  @override
+  String get visualizerRidges => 'Mountain range';
+
+  @override
+  String get visualizerStars => 'Star tunnel';
+
+  @override
+  String get visualizerPalette => 'Colors';
+
+  @override
+  String get visualizerClassic => 'Classic levels';
+
+  @override
+  String get visualizerCyan => 'VFD cyan';
+
+  @override
+  String get visualizerAmber => 'Warm amber';
+
+  @override
+  String get visualizerBloom => 'Rose twilight';
+
+  @override
+  String get visualizerArtwork => 'From album cover';
+
+  @override
+  String get visualizerBars => 'Bar style';
+
+  @override
+  String get visualizerSegments => 'Segments';
+
+  @override
+  String get visualizerSolid => 'Solid';
+
+  @override
+  String get visualizerBands => 'Frequency bands';
+
+  @override
+  String get visualizerFall => 'Fall speed';
+
+  @override
+  String get visualizerGrid => 'Unlit segments';
+
+  @override
+  String get visualizerScopeGrid => 'Background grid';
+
+  @override
+  String get visualizerResetStyle => 'Reset this style';
+
+  @override
+  String get visualizerGlow => 'Glow';
+
+  @override
+  String get visualizerSensitivity => 'Sensitivity';
+
+  @override
+  String get visualizerSpeed => 'Motion speed';
+
+  @override
+  String get visualizerHold => 'Peak hold';
+
+  @override
+  String get visualizerTrails => 'Afterimages';
+
+  @override
+  String get visualizerDensity => 'Density';
+
+  @override
+  String get visualizerUnavailable => 'No visualization for this track';
+
+  @override
+  String get visualizerSaveFailed => 'Could not save visualizer settings.';
+
+  @override
+  String get visualizerStageTitle => 'Full window';
+
+  @override
+  String get visualizerPlayerSubtitle =>
+      'Choose a different look for the player, lyrics and full window.';
+
+  @override
+  String get visualizerPlayHint => 'Play a song to see the visualizer.';
+
+  @override
+  String get visualizerNoSignal => 'No audio signal';
+
+  @override
+  String get visualizerReducedMotion =>
+      'Motion is limited by your device settings.';
+
+  @override
   String get audioEffectsTitle => 'Audio Effects';
 
   @override
@@ -113,6 +250,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get audioEffectResetParameters => 'Reset parameters';
+
+  @override
+  String get audioEffectResetAll => 'Reset all';
+
+  @override
+  String audioEffectResetLibraryConfirm(String library) {
+    return 'All $library effects will be reset to their defaults and turned off.';
+  }
 
   @override
   String get audioEffectRackFull =>

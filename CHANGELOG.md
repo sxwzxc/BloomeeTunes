@@ -1,3 +1,13 @@
+## [5.0.4] - 2026-12-21
+
+### Added
+- **Music visualizer**: Replace the player artwork, add a strip below the lyrics, or open a dedicated stage with optional lyrics, playback controls and fullscreen. The album cover and lyrics-only view are still available. Settings has a Music visualizer page for all three views.
+- **Six looks**: Retro spectrum, Corona, Aurora, Oscilloscope, Mountain range and Star tunnel react to the playing audio. Choose a palette or follow the cover colors. Each view remembers its own settings for each style.
+- **Retro spectrum**: Switch between segments and solid bars, adjust 12–48 frequency bands, fall speed and peak hold, and toggle the unlit grid and glow. Bars and peaks settle on pause and mute. No microphone, haptics or audio effects are required.
+
+### Changed
+- **Languages**: The visualizer labels are translated.
+
 ## [5.0.3] - 2026-12-21
 
 ### Changed

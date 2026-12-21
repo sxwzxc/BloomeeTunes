@@ -182,6 +182,7 @@ UI never holds `PlaylistTypeDB`. All enum mapping happens inside DAO calls withi
 |---|---|---|
 | `BloomeePlayerCubit` | `blocs/media_player/` | Wraps `BloomeeMusicPlayer`; exposes player state |
 | `MiniPlayerCubit` | `blocs/mini_player/` | Playback status for the mini-player overlay |
+| `VisualizerCubit` | `blocs/visualizer/` | Device-local player, lyrics and stage presets, independent per style |
 | `LibraryItemsCubit` | `blocs/library/` | Library list with save/remove operations |
 | `DownloaderCubit` | `blocs/downloader/` | Offline download queue |
 | `SettingsCubit` | `blocs/settings/` | Reactive app settings |
@@ -267,6 +268,11 @@ Application-lifetime singletons registered in `ServiceLocator` (`get_it`).
 | `LyricsService` | Lyrics fetch and sync |
 | `SmartReplaceService` | Resolves dead/missing tracks using available plugins |
 | `CrossfadeService` | Audio crossfade transitions |
+
+`PlayerEngine.visualizerFrames` shares one demand-driven audio analysis feed.
+Keep sampled frames out of the settings bloc and widget rebuild path. See the
+[music visualizer](docs/music-visualizer.md) for the output tap, local-file
+fallback, system Music reader and validation matrix.
 
 `PlayerEngine` owns native buffering policy for both the active and standby
 players. Apply configuration before opening media: use at most 20 seconds of
@@ -367,6 +373,7 @@ App start
 | `button*` | Dialog/sheet action labels |
 | `dialog*` | Dialog title or body strings |
 | `player*` | Player-screen strings |
+| `visualizer*` | Music visualizer, presets and stage controls |
 | `plugin*` | Plugin system user-visible messages |
 
 **Rule**: All user-visible hardcoded strings must use `AppLocalizations`. Cubits and services that lack `BuildContext` must pass raw data (version numbers, IDs, names) to the UI layer so it can format user-facing text.
@@ -386,6 +393,8 @@ App start
 | L | Toggle like |
 | S | Toggle shuffle |
 | R | Cycle loop mode (Off → One → All) |
+| F11 / H (visualizer stage) | Toggle fullscreen / toggle controls |
+| Esc (visualizer stage) | Restore controls, leave stage-entered fullscreen, then return |
 
 `ShortcutIndicatorCubit` drives transient on-screen feedback overlays rendered by `ShortcutsIndicatorWidget`.
 

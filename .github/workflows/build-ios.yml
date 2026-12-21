@@ -122,6 +122,8 @@ jobs:
             'packages/bloomee_mpv/build-ios-steam-audio.sh',
             'packages/bloomee_mpv/fetch-steam-audio-sdk.sh', 'packages/bloomee_mpv/af_bloomee_*.c',
             'packages/bloomee_mpv/inject_legacy_filter.py', 'packages/bloomee_mpv/verify_runtime.py',
+            'packages/bloomee_mpv/inject_spectrum.py', 'packages/bloomee_mpv/bloomee_spectrum.*',
+            'packages/bloomee_spectrum/Cargo.toml', 'packages/bloomee_spectrum/src/**',
             'packages/bloomee_dsp/Cargo.*', 'packages/bloomee_dsp/build.rs', 'packages/bloomee_dsp/include/**',
             'packages/bloomee_dsp/native/**', 'packages/bloomee_dsp/src/**') }}
       - name: Test iOS native build and packaging rules

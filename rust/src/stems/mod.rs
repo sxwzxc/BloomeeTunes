@@ -1,7 +1,6 @@
 mod affinity;
 mod audio;
 mod benchmark;
-mod bmff;
 mod flac;
 mod inference;
 mod inference_options;

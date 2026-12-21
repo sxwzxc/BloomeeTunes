@@ -1,5 +1,6 @@
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
+import 'package:Bloomee/core/models/catalog_effect_settings.dart';
 import 'package:Bloomee/core/models/playback_audio_settings.dart';
 import 'package:Bloomee/core/models/effect_catalog.dart';
 import 'package:Bloomee/core/models/steam_audio_settings.dart';
@@ -14,6 +15,7 @@ import 'package:Bloomee/screens/screen/home_views/setting_views/setting_shared_w
 import 'package:Bloomee/screens/screen/home_views/setting_views/setting_slider_tile.dart';
 import 'package:Bloomee/screens/screen/player_views/playback_audio_view.dart';
 import 'package:Bloomee/screens/screen/player_views/steam_audio_editor.dart';
+import 'package:Bloomee/screens/widgets/bloomee_ui_kit/bloomee_dialog.dart';
 import 'package:Bloomee/services/player/player_engine.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -163,6 +165,102 @@ void main() {
           player.engine.playbackAudioSettings.catalog['daisysp.autowah'].values
               .first,
           greaterThan(.65));
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  for (final (library, size, locale) in [
+    (EffectLibrary.daisysp, const Size(375, 667), const Locale('zh')),
+    (EffectLibrary.airwindows, const Size(375, 667), const Locale('de')),
+    (EffectLibrary.airwindows, const Size(740, 400), const Locale('en')),
+    (EffectLibrary.daisysp, const Size(1280, 800), const Locale('zh')),
+  ]) {
+    testWidgets('reset affects all ${library.name} effects at $size ($locale)',
+        (tester) async {
+      final player = _Player();
+      addTearDown(player.closeStreams);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      addTearDown(tester.view.reset);
+      final effects = (await tester.runAsync(CatalogEffect.load))!;
+      final daisy = library == EffectLibrary.daisysp;
+      final active = daisy ? 'daisysp.overdrive' : 'airwindows.mojo';
+      final disabled = daisy ? 'daisysp.wavefolder' : 'airwindows.dyno';
+      final other = daisy ? 'airwindows.mojo' : 'daisysp.overdrive';
+      List<double> changedValues(String id) => List.filled(
+          effects.firstWhere((effect) => effect.id == id).parameters.length,
+          .9);
+      final unchanged = CatalogEffectRack.empty
+          .update(other, enabled: true, values: changedValues(other));
+      final initial = PlaybackAudioSettings.defaults.copyWith(
+        preGainDb: -6,
+        catalog: unchanged
+            .update(active, enabled: true, values: changedValues(active))
+            .update(disabled, values: changedValues(disabled)),
+      );
+      player.audioEngine.settings.add(initial);
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme().defaultThemeData,
+        locale: locale,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+              textScaler: const TextScaler.linear(1.8),
+              disableAnimations: true),
+          child: child!,
+        ),
+        home: AudioEffectsSettings(player: player, library: library),
+      ));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.byKey(const ValueKey('audio-effect-search')), active);
+      await tester.pumpAndSettle();
+      expect(find.byKey(ValueKey(disabled)), findsNothing);
+
+      final l10n = await AppLocalizations.delegate.load(locale);
+      final reset = find.byKey(const ValueKey('audio-effect-reset-library'));
+      final dialog = find.byType(BloomeeDialogSurface);
+      Finder dialogLabel(String text) =>
+          find.descendant(of: dialog, matching: find.text(text));
+      Future<void> openReset() async {
+        await tester.ensureVisible(reset);
+        await tester.tap(reset);
+        await tester.pumpAndSettle();
+        expect(dialogLabel(l10n.audioEffectResetLibraryConfirm(library.label)),
+            findsOneWidget);
+      }
+
+      expect(tester.getSize(reset).height, greaterThanOrEqualTo(48));
+      await openReset();
+      await tester.tap(dialogLabel(l10n.buttonCancel));
+      await tester.pumpAndSettle();
+      expect(player.engine.playbackAudioSettings, initial);
+
+      await openReset();
+      await tester.tap(dialogLabel(l10n.storageResetButton));
+      await tester.pumpAndSettle();
+      expect(player.engine.playbackAudioSettings,
+          initial.copyWith(catalog: unchanged));
+      expect(tester.widget<ListTile>(reset).enabled, isFalse);
+
+      final row = find.byKey(ValueKey(active));
+      await tester.ensureVisible(row);
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      final toggle = find.byKey(const ValueKey('audio-effect-enable'));
+      expect(tester.widget<SettingToggleTile>(toggle).value, isFalse);
+      final slider = find.descendant(
+        of: find.byKey(const ValueKey('effect-parameter-0')),
+        matching: find.byType(Slider),
+      );
+      final expected = effects.firstWhere((effect) => effect.id == active);
+      await tester.scrollUntilVisible(slider, 80,
+          scrollable: find.byType(Scrollable).first);
+      expect(tester.widget<Slider>(slider).value,
+          expected.parameters.first.initial);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     });
