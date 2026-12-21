@@ -43,6 +43,21 @@ recipes build the catalog when rebuilding the custom runtime. The Windows
 UCRT64 and Apple recipes use the same source; stock desktop runtimes do not
 gain DSP from the Flutter settings page alone.
 
+## Export with effects
+
+**Settings > Audio effects > Export audio with effects** lists the current
+song first and searches local songs by title, artist and album. Select a song
+to render its original file with the saved playback graph, including EQ,
+tempo, the native DSP rack and Steam Audio when enabled. The export does not
+include device volume, crossfades or temporary preview edits. It never
+changes the current queue, playback position or the original audio file.
+
+An isolated libmpv handle writes a 16-bit WAV without opening an audio device.
+iOS linked folders use their existing read-only access and must already be
+downloaded. System Music library references cannot be exported. Android uses
+a separate read descriptor for `content://` sources. Cancelled renders are
+discarded; closing the save picker lets you save the same WAV again.
+
 ## Regenerate and test
 
 Use the exact upstream revisions in `packages/bloomee_dsp/tools/import_effects.py`.

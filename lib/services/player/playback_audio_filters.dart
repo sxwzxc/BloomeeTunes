@@ -3,6 +3,8 @@ import 'package:Bloomee/core/models/steam_audio_settings.dart';
 
 enum PlaybackDspSupport { none, original, expanded, oversampling, catalog }
 
+typedef AudioEffectsRenderProfile = ({String filterGraph, double speed});
+
 final _dspMarker = RegExp(
     r'-bloomee-dsp4(?:-viper([23]))?(-catalog1)?(?:-steam-audio1)?(?:$|\s)');
 

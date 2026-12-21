@@ -11,6 +11,7 @@ class StemTrackTile extends StatelessWidget {
   final IconData fallbackIcon;
   final Widget? trailing;
   final bool selected;
+  final VoidCallback? onTap;
 
   const StemTrackTile({
     super.key,
@@ -20,6 +21,7 @@ class StemTrackTile extends StatelessWidget {
     this.fallbackIcon = Icons.music_note_rounded,
     this.trailing,
     this.selected = false,
+    this.onTap,
   });
 
   @override
@@ -32,6 +34,7 @@ class StemTrackTile extends StatelessWidget {
       minLeadingWidth: 40,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       selected: selected,
+      onTap: onTap,
       selectedTileColor: AppTheme.accentColor2.withValues(alpha: 0.09),
       iconColor: AppTheme.primaryColor2.withValues(alpha: 0.72),
       selectedColor: AppTheme.primaryColor2,

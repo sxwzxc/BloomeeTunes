@@ -54,7 +54,8 @@ class IosMusicLibrary {
           {bool preloading = false}) =>
       _acquire(preloading ? 'acquirePreload' : 'acquirePlayback', uri);
 
-  static Future<IosMusicFileAccess> acquireForStem(Uri uri) =>
+  /// Opens a managed or linked file without downloading an iCloud placeholder.
+  static Future<IosMusicFileAccess> acquireForProcessing(Uri uri) =>
       _acquire('acquireStemSource', uri);
 
   static Future<IosMusicFileAccess> _acquire(String method, Uri uri) async {

@@ -1,3 +1,11 @@
+## [5.0.1] - 2026-12-21
+
+### Added
+- **Export audio with effects**: From Audio effects, export the current song or another local song as a WAV with the saved equalizer, tempo, effects, and Steam Audio. The original file, queue, and playback position stay unchanged. Device volume, crossfades, and temporary previews are not included. iPhone system Music library tracks cannot be exported; a linked song must already be downloaded. Leaving the app stops the export. Closing the save picker keeps the WAV so you can save it again.
+
+### Changed
+- **Languages**: English and Chinese include the export labels.
+
 ## [5.0.0] - 2026-12-18
 
 ### Added

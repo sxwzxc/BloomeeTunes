@@ -9,6 +9,8 @@ import 'package:Bloomee/services/bloomee_player.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import 'audio_effects_export_view.dart';
+import 'audio_effects_scaffold.dart';
 import 'setting_shared_widgets.dart';
 import 'setting_slider_tile.dart';
 
@@ -76,7 +78,7 @@ class _AudioEffectsSettingsState extends State<AudioEffectsSettings> {
     final chinese = Localizations.localeOf(context).languageCode == 'zh';
     final query = _search.text.trim();
     final browsing = library != null || query.isNotEmpty;
-    return _EffectsScaffold(
+    return AudioEffectsScaffold(
       title: library == null
           ? l10n.audioSettingsTitle
           : _libraryTitle(l10n, library),
@@ -141,6 +143,26 @@ class _AudioEffectsSettingsState extends State<AudioEffectsSettings> {
                       child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      if (library == null) ...[
+                        FilledButton.icon(
+                          key: const ValueKey('audio-effects-export'),
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size.fromHeight(48),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8)),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 12),
+                            backgroundColor: AppTheme.accentColor2,
+                            foregroundColor: AppTheme.themeColor,
+                          ),
+                          icon: const Icon(Icons.file_download_outlined),
+                          label: Text(l10n.audioEffectsExportTitle,
+                              textAlign: TextAlign.center),
+                          onPressed: () => _open(
+                              AudioEffectsExportView(player: widget.player)),
+                        ),
+                        const SizedBox(height: 16),
+                      ],
                       _searchField(l10n),
                       const SizedBox(height: 16),
                       if (library != null && names.isNotEmpty) ...[
@@ -388,7 +410,7 @@ class _EffectSettingsState extends State<_EffectSettings> {
           final values = slot.values.length == parameters.length
               ? slot.values
               : [for (final param in parameters) param.initial];
-          return _EffectsScaffold(
+          return AudioEffectsScaffold(
             title: effect.displayName(chinese),
             actions: [
               IconButton(
@@ -470,42 +492,10 @@ class _BuiltInEffects extends StatelessWidget {
   const _BuiltInEffects({required this.player});
 
   @override
-  Widget build(BuildContext context) => _EffectsScaffold(
+  Widget build(BuildContext context) => AudioEffectsScaffold(
         title: AppLocalizations.of(context)!.audioBuiltInEffects,
         body: ListView(padding: settingsPagePadding(context), children: [
           PlaybackAudioSettingsSection(player: player),
         ]),
-      );
-}
-
-class _EffectsScaffold extends StatelessWidget {
-  final String title;
-  final Widget body;
-  final List<Widget> actions;
-  const _EffectsScaffold(
-      {required this.title, required this.body, this.actions = const []});
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-        backgroundColor: AppTheme.themeColor,
-        appBar: AppBar(
-          backgroundColor: AppTheme.themeColor,
-          surfaceTintColor: Colors.transparent,
-          elevation: 0,
-          leadingWidth: 64,
-          leading: const Padding(
-              padding: EdgeInsets.only(left: 12), child: BackButton()),
-          title: Text(title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTheme.secondoryTextStyleMedium.copyWith(
-                color: AppTheme.primaryColor1,
-                fontSize: 22,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0,
-              )),
-          actions: actions,
-        ),
-        body: SafeArea(top: false, child: body),
       );
 }

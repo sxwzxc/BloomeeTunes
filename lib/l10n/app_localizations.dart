@@ -126,6 +126,114 @@ abstract class AppLocalizations {
   /// **'Audio effects'**
   String get audioSettingsTitle;
 
+  /// No description provided for @audioEffectsExportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Export audio with effects'**
+  String get audioEffectsExportTitle;
+
+  /// No description provided for @audioEffectsExportCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Current song'**
+  String get audioEffectsExportCurrent;
+
+  /// No description provided for @audioEffectsExportLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Local songs'**
+  String get audioEffectsExportLibrary;
+
+  /// No description provided for @audioEffectsExportEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No local songs available for export.'**
+  String get audioEffectsExportEmpty;
+
+  /// No description provided for @audioEffectsExportLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load local songs. Try again.'**
+  String get audioEffectsExportLoadFailed;
+
+  /// No description provided for @audioEffectsExportSource.
+  ///
+  /// In en, this message translates to:
+  /// **'This song cannot be exported. Choose a readable local audio file.'**
+  String get audioEffectsExportSource;
+
+  /// No description provided for @audioEffectsExportDownloadFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Download this song in Files before exporting it.'**
+  String get audioEffectsExportDownloadFirst;
+
+  /// No description provided for @audioEffectsExportRuntime.
+  ///
+  /// In en, this message translates to:
+  /// **'This build cannot export with the selected audio effects.'**
+  String get audioEffectsExportRuntime;
+
+  /// No description provided for @audioEffectsExportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not process this audio. Check the source file and available storage.'**
+  String get audioEffectsExportFailed;
+
+  /// No description provided for @audioEffectsExportWorking.
+  ///
+  /// In en, this message translates to:
+  /// **'Processing audio'**
+  String get audioEffectsExportWorking;
+
+  /// No description provided for @audioEffectsExportCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Export cancelled.'**
+  String get audioEffectsExportCancelled;
+
+  /// No description provided for @audioEffectsExportBackground.
+  ///
+  /// In en, this message translates to:
+  /// **'Export stopped when the app went to the background.'**
+  String get audioEffectsExportBackground;
+
+  /// No description provided for @audioEffectsExportReady.
+  ///
+  /// In en, this message translates to:
+  /// **'WAV ready to save'**
+  String get audioEffectsExportReady;
+
+  /// No description provided for @audioEffectsExportSaving.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving audio'**
+  String get audioEffectsExportSaving;
+
+  /// No description provided for @audioEffectsExportSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save WAV'**
+  String get audioEffectsExportSave;
+
+  /// No description provided for @audioEffectsExportSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the WAV file. Try another destination.'**
+  String get audioEffectsExportSaveFailed;
+
+  /// No description provided for @audioEffectsExportAnother.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose another song'**
+  String get audioEffectsExportAnother;
+
+  /// No description provided for @audioEffectsExportSuffix.
+  ///
+  /// In en, this message translates to:
+  /// **'Effects'**
+  String get audioEffectsExportSuffix;
+
   /// No description provided for @audioBuiltInEffects.
   ///
   /// In en, this message translates to:

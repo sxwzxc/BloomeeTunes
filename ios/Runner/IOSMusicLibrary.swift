@@ -59,9 +59,13 @@ final class IOSMusicLibrary: NSObject, UIDocumentPickerDelegate {
       .setMethodCallHandler { [self] call, result in handle(call, result) }
     FlutterMethodChannel(name: "ls.bloomee/stem_export", binaryMessenger: messenger)
       .setMethodCallHandler { [self] call, result in
-        guard call.method == "save" else { result(FlutterMethodNotImplemented); return }
+        guard call.method == "save" || call.method == "saveEffect" else {
+          result(FlutterMethodNotImplemented); return
+        }
         let args = call.arguments as? [String: String] ?? [:]
-        exportStem(args["path"], result: result)
+        let effects = call.method == "saveEffect"
+        exportAudio(args["path"], prefix: effects ? "bloomee_effect_export_" : "bloomee_stem_export_",
+                    extensionName: effects ? "wav" : "flac", result: result)
       }
   }
 
@@ -249,7 +253,8 @@ final class IOSMusicLibrary: NSObject, UIDocumentPickerDelegate {
     presentPicker(picker, mode: mode, replacement: replacement, result: result)
   }
 
-  private func exportStem(_ path: String?, result: @escaping FlutterResult) {
+  private func exportAudio(_ path: String?, prefix: String, extensionName: String,
+                           result: @escaping FlutterResult) {
     do {
       guard let path else { throw LibraryError.invalidReference }
       let root = try fm.url(for: .cachesDirectory, in: .userDomainMask,
@@ -257,13 +262,13 @@ final class IOSMusicLibrary: NSObject, UIDocumentPickerDelegate {
       let file = URL(fileURLWithPath: path).resolvingSymlinksInPath()
       let stage = file.deletingLastPathComponent()
       guard stage.deletingLastPathComponent().path == root.path,
-            stage.lastPathComponent.hasPrefix("bloomee_stem_export_"),
-            file.pathExtension == "flac",
+            stage.lastPathComponent.hasPrefix(prefix),
+            file.pathExtension == extensionName,
             try file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
         throw LibraryError.invalidReference
       }
       let picker = UIDocumentPickerViewController(forExporting: [file], asCopy: true)
-      presentPicker(picker, mode: "exportStem", replacement: nil, result: result)
+      presentPicker(picker, mode: "exportAudio", replacement: nil, result: result)
     } catch {
       result(flutterError(error))
     }
@@ -331,7 +336,7 @@ final class IOSMusicLibrary: NSObject, UIDocumentPickerDelegate {
     let mode = request.mode
     let replacement = request.replacement
     let result = request.result
-    if mode == "exportStem" {
+    if mode == "exportAudio" {
       result(!urls.isEmpty)
       return
     }

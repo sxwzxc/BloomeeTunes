@@ -127,6 +127,9 @@ void main() {
       expect(find.text(l10n.audioDaisyEffects), findsOneWidget);
       expect(find.text(l10n.audioAirwindowsEffects), findsOneWidget);
       final search = find.byKey(const ValueKey('audio-effect-search'));
+      final export = find.byKey(const ValueKey('audio-effects-export'));
+      expect(tester.getBottomLeft(export).dy,
+          lessThan(tester.getTopLeft(search).dy));
       await tester.enterText(search, 'DaisySP 自动哇音');
       await tester.pumpAndSettle();
       final result = find.byKey(const ValueKey('daisysp.autowah'));

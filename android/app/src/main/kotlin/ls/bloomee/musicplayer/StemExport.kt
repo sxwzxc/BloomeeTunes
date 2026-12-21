@@ -20,7 +20,7 @@ internal class StemExport(private val activity: Activity) {
 
     @Suppress("DEPRECATION")
     private fun handle(call: MethodCall, result: MethodChannel.Result) {
-        if (call.method != "save") {
+        if (call.method != "save" && call.method != "saveEffect") {
             result.notImplemented()
             return
         }
@@ -29,15 +29,24 @@ internal class StemExport(private val activity: Activity) {
             return
         }
         try {
-            val root = File(activity.filesDir, "stem_store/v1").canonicalFile
             val source = File(requireNotNull(call.argument<String>("path"))).canonicalFile
-            val relative = source.relativeToOrNull(root)?.invariantSeparatorsPath.orEmpty()
-            require(stemPath.matches(relative) && source.isFile)
             val name = requireNotNull(call.argument<String>("name"))
-            require(name.endsWith(".flac") && '/' !in name && '\\' !in name)
+            require(source.isFile && '/' !in name && '\\' !in name)
+            val mime = if (call.method == "saveEffect") {
+                val stage = requireNotNull(source.parentFile)
+                require(stage.parentFile == activity.cacheDir.canonicalFile &&
+                    stage.name.startsWith("bloomee_effect_export_") &&
+                    name == source.name && name.endsWith(".wav"))
+                "audio/wav"
+            } else {
+                val root = File(activity.filesDir, "stem_store/v1").canonicalFile
+                val relative = source.relativeToOrNull(root)?.invariantSeparatorsPath.orEmpty()
+                require(stemPath.matches(relative) && name.endsWith(".flac"))
+                "audio/flac"
+            }
             val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
-                type = "audio/flac"
+                type = mime
                 putExtra(Intent.EXTRA_TITLE, name)
             }
             pending = Export(source, result)
@@ -70,7 +79,7 @@ internal class StemExport(private val activity: Activity) {
                         input.copyTo(output, 128 * 1024)
                     }
                 }
-                check(copied > 0L) { "No audio data was written" }
+                check(copied > 0L && copied == export.source.length()) { "Incomplete audio export" }
             }
             activity.runOnUiThread {
                 writing = false

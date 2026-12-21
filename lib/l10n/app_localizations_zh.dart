@@ -15,6 +15,60 @@ class AppLocalizationsZh extends AppLocalizations {
   String get audioSettingsTitle => '音效设置';
 
   @override
+  String get audioEffectsExportTitle => '导出带音效的音频';
+
+  @override
+  String get audioEffectsExportCurrent => '当前歌曲';
+
+  @override
+  String get audioEffectsExportLibrary => '本地歌曲';
+
+  @override
+  String get audioEffectsExportEmpty => '没有可导出的本地歌曲。';
+
+  @override
+  String get audioEffectsExportLoadFailed => '无法读取本地歌曲，请重试。';
+
+  @override
+  String get audioEffectsExportSource => '这首歌无法导出，请选择可读取的本地音频。';
+
+  @override
+  String get audioEffectsExportDownloadFirst => '请先在「文件」中下载这首歌，再导出。';
+
+  @override
+  String get audioEffectsExportRuntime => '当前版本无法使用所选音效导出音频。';
+
+  @override
+  String get audioEffectsExportFailed => '无法处理音频，请检查原文件和可用存储空间。';
+
+  @override
+  String get audioEffectsExportWorking => '正在处理音频';
+
+  @override
+  String get audioEffectsExportCancelled => '已取消导出。';
+
+  @override
+  String get audioEffectsExportBackground => '应用切到后台，已停止导出。';
+
+  @override
+  String get audioEffectsExportReady => 'WAV 已生成';
+
+  @override
+  String get audioEffectsExportSaving => '正在保存音频';
+
+  @override
+  String get audioEffectsExportSave => '保存 WAV';
+
+  @override
+  String get audioEffectsExportSaveFailed => '无法保存 WAV 文件，请换一个保存位置。';
+
+  @override
+  String get audioEffectsExportAnother => '选择其他歌曲';
+
+  @override
+  String get audioEffectsExportSuffix => '音效';
+
+  @override
   String get audioBuiltInEffects => '内置音效';
 
   @override

@@ -82,7 +82,7 @@ final class LocalStemSource implements StemSourceAccess {
 
   Future<IosMusicFileAccess> _acquireIos(Uri uri) async {
     try {
-      return await IosMusicLibrary.acquireForStem(uri);
+      return await IosMusicLibrary.acquireForProcessing(uri);
     } on PlatformException catch (error) {
       final issue = error.code == 'stem_source_not_downloaded'
           ? StemIssue.sourceNotDownloaded

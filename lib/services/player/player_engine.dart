@@ -1584,19 +1584,41 @@ class PlayerEngine {
         '${point.azimuth}/${point.elevation}',
       ]);
 
+  String _buildAudioGraph(PlaybackAudioSettings settings,
+          {SteamAudioPoint? preview, bool livePreview = false}) =>
+      buildPlaybackAudioFilter(settings,
+          dspAvailable: _bloomeeDspAvailable,
+          expandedViper: expandedViperAvailable,
+          preGainAvailable: _nativePreGainAvailable,
+          oversamplingAvailable: _supportsOversampling,
+          catalogAvailable: _dspSupport == PlaybackDspSupport.catalog,
+          steamAudioAvailable: _nativeSteamAudioAvailable == true,
+          steamAudioPreview: preview,
+          liveSteamAudioPreview: livePreview,
+          equalizer: _eqEnabled ? _equalizerFilters() : const []);
+
+  /// Snapshot committed effects, including EQ and tempo, for another file
+  /// decoder. Hardware volume, the current deck and editor previews are excluded.
+  Future<AudioEffectsRenderProfile?> captureAudioEffects() async {
+    await _nativeConfiguration;
+    await _audioUpdate;
+    if (_disposed || _playerA.platform is! NativePlayer) return null;
+    final settings = playbackAudioSettings;
+    final actual = _buildAudioGraph(settings);
+    final requested = buildPlaybackAudioFilter(settings,
+        catalogAvailable: true,
+        steamAudioAvailable: true,
+        equalizer: _eqEnabled ? _equalizerFilters() : const []);
+    // An export must not silently omit an effect saved on a different runtime.
+    if (actual != requested) return null;
+    return (filterGraph: actual, speed: settings.speed);
+  }
+
   Future<void> _applyAudioFilters(PlaybackAudioSettings settings) async {
     final point = steamAudioAvailable ? _steamAudioPreviewPoint : null;
     final livePreview = point != null && _nativeSteamAudioPreviewAvailable;
-    String build(SteamAudioPoint? preview) => buildPlaybackAudioFilter(settings,
-        dspAvailable: _bloomeeDspAvailable,
-        expandedViper: expandedViperAvailable,
-        preGainAvailable: _nativePreGainAvailable,
-        oversamplingAvailable: _supportsOversampling,
-        catalogAvailable: _dspSupport == PlaybackDspSupport.catalog,
-        steamAudioAvailable: _nativeSteamAudioAvailable == true,
-        steamAudioPreview: preview,
-        liveSteamAudioPreview: livePreview,
-        equalizer: _eqEnabled ? _equalizerFilters() : const []);
+    String build(SteamAudioPoint? preview) =>
+        _buildAudioGraph(settings, preview: preview, livePreview: livePreview);
     // A live preview's point can change without changing its filter graph.
     final filter = (
       graph: build(livePreview ? SteamAudioPoint.front : point),

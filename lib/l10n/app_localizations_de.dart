@@ -15,6 +15,67 @@ class AppLocalizationsDe extends AppLocalizations {
   String get audioSettingsTitle => 'Audio effects';
 
   @override
+  String get audioEffectsExportTitle => 'Export audio with effects';
+
+  @override
+  String get audioEffectsExportCurrent => 'Current song';
+
+  @override
+  String get audioEffectsExportLibrary => 'Local songs';
+
+  @override
+  String get audioEffectsExportEmpty => 'No local songs available for export.';
+
+  @override
+  String get audioEffectsExportLoadFailed =>
+      'Could not load local songs. Try again.';
+
+  @override
+  String get audioEffectsExportSource =>
+      'This song cannot be exported. Choose a readable local audio file.';
+
+  @override
+  String get audioEffectsExportDownloadFirst =>
+      'Download this song in Files before exporting it.';
+
+  @override
+  String get audioEffectsExportRuntime =>
+      'This build cannot export with the selected audio effects.';
+
+  @override
+  String get audioEffectsExportFailed =>
+      'Could not process this audio. Check the source file and available storage.';
+
+  @override
+  String get audioEffectsExportWorking => 'Processing audio';
+
+  @override
+  String get audioEffectsExportCancelled => 'Export cancelled.';
+
+  @override
+  String get audioEffectsExportBackground =>
+      'Export stopped when the app went to the background.';
+
+  @override
+  String get audioEffectsExportReady => 'WAV ready to save';
+
+  @override
+  String get audioEffectsExportSaving => 'Saving audio';
+
+  @override
+  String get audioEffectsExportSave => 'Save WAV';
+
+  @override
+  String get audioEffectsExportSaveFailed =>
+      'Could not save the WAV file. Try another destination.';
+
+  @override
+  String get audioEffectsExportAnother => 'Choose another song';
+
+  @override
+  String get audioEffectsExportSuffix => 'Effects';
+
+  @override
   String get audioBuiltInEffects => 'Built-in effects';
 
   @override
