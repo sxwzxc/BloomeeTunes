@@ -32,6 +32,8 @@ import 'package:Bloomee/screens/screen/player_screen.dart';
 import 'package:Bloomee/screens/screen/player_views/fullscreen_lyrics_view.dart';
 import 'package:Bloomee/screens/screen/player_views/stem_queue_view.dart';
 import 'package:Bloomee/screens/widgets/more_bottom_sheet.dart';
+import 'package:Bloomee/screens/widgets/gradient_progress_bar.dart';
+import 'package:Bloomee/screens/widgets/media_metadata_links.dart';
 import 'package:Bloomee/screens/widgets/player_overlay_wrapper.dart';
 import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:Bloomee/screens/widgets/up_next_panel.dart';
@@ -46,6 +48,7 @@ import 'package:Bloomee/services/stems/stem_store.dart';
 import 'package:Bloomee/utils/ticker.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -215,6 +218,20 @@ void main() {
   );
   final lyricsPage = find.byType(FullscreenLyricsView);
   final playerScreen = find.byType(AudioPlayerView);
+  testWidgets('player toolbar keeps controls without a playback-source title',
+      (tester) async {
+    final player = await mount(tester, const Size(375, 812),
+        locale: const Locale('zh'), reduceMotion: true);
+    player.queueTitle.add('歌曲');
+    await tester.pumpAndSettle();
+    final toolbar = find.descendant(of: playerScreen, matching: find.byType(AppBar));
+    final appBar = tester.widget<AppBar>(toolbar);
+    expect(appBar.title, isNull);
+    expect(appBar.leading, isA<IconButton>());
+    expect(appBar.actions, isNotEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('the player and lyrics share custom colors and follow brightness',
       (tester) async {
     await mount(tester, const Size(390, 844));
@@ -510,6 +527,56 @@ void main() {
     expect(player.lastSeek, isNull);
     expect(playerScreen, findsOneWidget);
     expect(lyricsPage, findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('long-pressing each artist or album copies that text only',
+      (tester) async {
+    final copies = recordClipboardWrites(tester);
+    final player = await mount(tester, const Size(375, 812));
+    const track = Track(
+      id: 'local::metadata',
+      title: 'Test Song',
+      artists: [
+        ArtistSummary(id: 'a', name: 'Ada'),
+        ArtistSummary(id: 'b', name: 'Bea'),
+      ],
+      album: AlbumSummary(id: 'album', title: 'Live', artists: []),
+      thumbnail: Artwork(url: '', layout: ImageLayout.square),
+      isExplicit: false,
+    );
+    player.setCurrentTrack(track);
+    await tester.pumpAndSettle();
+    final line = find.descendant(
+      of: find.byType(TrackMetadataLinks),
+      matching: find.byType(RichText),
+    );
+    for (final label in ['Bea', 'Live', 'Ada']) {
+      final paragraph = tester.renderObject<RenderParagraph>(line);
+      final start = paragraph.text.toPlainText().indexOf(label);
+      final rect = paragraph.getBoxesForSelection(TextSelection(
+        baseOffset: start,
+        extentOffset: start + label.length,
+      )).single.toRect();
+      await tester.longPressAt(paragraph.localToGlobal(rect.center));
+      await tester.pumpAndSettle();
+    }
+    expect(copies, ['Bea', 'Live', 'Ada']);
+    expect(lyricsPage, findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('local playback shows time and seeking without a buffered layer',
+      (tester) async {
+    final player = await mount(tester, const Size(375, 812));
+    final progress = tester.widget<GradientProgressBar>(
+        find.byType(GradientProgressBar));
+    expect(await player.engine.bufferedStream.first, const Duration(minutes: 1));
+    expect(progress.progress, const Duration(seconds: 31));
+    expect(progress.total, const Duration(minutes: 3));
+    expect(progress.buffered, Duration.zero);
+    progress.onSeek!(const Duration(seconds: 25));
+    expect(player.lastSeek, const Duration(seconds: 25));
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -863,13 +930,14 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('queue scrolling wins, and a swipe from the header folds it',
+  testWidgets('queue header swipes open and close without stealing list scrolls',
       (tester) async {
     await mount(tester, const Size(360, 700));
     final header = find.text('Up Next');
     final queue = find.byType(UpNextPanel);
     final panel = tester.widget<UpNextPanel>(queue).controller!;
-    await tester.tap(header);
+    expect(panel.isExpanded, isFalse);
+    await tester.drag(header, const Offset(0, -112));
     await tester.pumpAndSettle();
     expect(panel.isExpanded, isTrue);
 
@@ -892,6 +960,13 @@ void main() {
     expect(panel.isExpanded, isFalse);
     expect(playerScreen, findsOneWidget);
     expect(previousPage, findsNothing);
+
+    await tester.tap(header);
+    await tester.pumpAndSettle();
+    expect(panel.isExpanded, isTrue);
+    await tester.tap(header);
+    await tester.pumpAndSettle();
+    expect(panel.isExpanded, isFalse);
 
     await tester.tap(find.byIcon(Icons.keyboard_arrow_down_rounded));
     await tester.pumpAndSettle();

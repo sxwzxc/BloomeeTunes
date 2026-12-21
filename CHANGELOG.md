@@ -1,3 +1,19 @@
+## [5.4.0] - 2026-12-21
+
+### Added
+- **Local artwork and lyrics**: Read embedded artwork and lyrics from local audio on iPhone, Android and desktop. Use a same-folder album image when embedded artwork is missing; a valid same-name LRC takes priority over embedded lyrics. Folder copies on iPhone preserve accessible companion files. On Android, selecting a music folder grants read access to those files.
+- **Mobile navigation**: Swipe left or right on the main Songs, Playlists and Settings pages to switch tabs without losing your scroll position.
+- **Player gestures**: Swipe up on Up Next to expand the queue and down to collapse it. Long-press an artist or album name to copy that text separately.
+
+### Changed
+- **Playlists**: The Library tab and page are now called Playlists, with updated labels and empty-state text across supported languages.
+- **Mini player**: The bottom player uses a rounded, translucent frosted surface. Only the area inside its rounded outline blurs the page behind it.
+- **Now Playing**: Remove the playback-source heading and the buffering stripe on local playback. The position, duration and seeking controls remain.
+- **Dynamic backgrounds**: Color bands move more visibly during playback without affecting wallpaper mode or reduced-motion preferences.
+
+### Fixed
+- **iPhone linked folders**: Scan Now can restore missing cover art for existing tracks without changing their IDs, playlist entries or favorites.
+
 ## [5.3.0] - 2026-12-21
 
 ### Added

@@ -36,17 +36,18 @@ class IosMusicLibrary {
   static Future<T> withMetadataPath<T>(
     IosMusicReference ref,
     Future<T> Function(String path) read,
+  ) =>
+      withMetadataAccess(ref, (access) => read(access.uri.toFilePath()));
+
+  static Future<T> withMetadataAccess<T>(
+    IosMusicReference ref,
+    Future<T> Function(IosMusicFileAccess access) read,
   ) async {
-    final result = await channel.invokeMapMethod<String, String>(
-      'acquireMetadata',
-      {'uri': ref.uri.toString()},
-    );
-    if (result == null) throw const FileSystemException('File not readable');
+    final access = await _acquire('acquireMetadata', ref.uri);
     try {
-      return await read(result['path']!);
+      return await read(access);
     } finally {
-      await channel
-          .invokeMethod<void>('releaseAccess', {'token': result['token']});
+      await access.release();
     }
   }
 
@@ -72,6 +73,12 @@ class IosMusicFileAccess {
   final Uri uri;
   final String _token;
   const IosMusicFileAccess(this.uri, this._token);
+
+  Future<Uint8List?> readArtwork() => IosMusicLibrary.channel
+      .invokeMethod<Uint8List>('readArtwork', {'token': _token});
+
+  Future<Uint8List?> readSidecarLyrics() => IosMusicLibrary.channel
+      .invokeMethod<Uint8List>('readSidecarLyrics', {'token': _token});
 
   Future<void> release() => IosMusicLibrary.channel.invokeMethod<void>(
         'releaseAccess',

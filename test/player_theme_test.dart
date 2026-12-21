@@ -195,6 +195,54 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  for (final (tone, size) in [
+    (PlayerTone.dark, const Size(375, 812)),
+    (PlayerTone.light, const Size(740, 375)),
+  ]) {
+    testWidgets('flow has visible motion at its default speed in $tone',
+        (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      addTearDown(tester.view.reset);
+      final key = GlobalKey();
+      await tester.pumpWidget(MediaQuery(
+        data: MediaQueryData.fromView(tester.view),
+        child: RepaintBoundary(
+          key: key,
+          child: PlayerFlow(
+            theme: PlayerTheme.defaults.copyWith(tone: tone),
+            imageUrl: '',
+            playing: true,
+          ),
+        ),
+      ));
+      Future<Uint8List> capture() async => (await tester.runAsync(() async {
+            final boundary = key.currentContext!.findRenderObject()!
+                as RenderRepaintBoundary;
+            final image = await boundary.toImage(pixelRatio: .12);
+            final bytes =
+                await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+            image.dispose();
+            return bytes!.buffer.asUint8List();
+          }))!;
+
+      final before = await capture();
+      for (var frame = 0; frame < 40; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      final after = await capture();
+      var noticeablyChanged = 0;
+      for (var i = 0; i < before.length; i += 4) {
+        final delta = (before[i] - after[i]).abs() +
+            (before[i + 1] - after[i + 1]).abs() +
+            (before[i + 2] - after[i + 2]).abs();
+        if (delta >= 30) noticeablyChanged++;
+      }
+      expect(noticeablyChanged / (before.length ~/ 4), greaterThan(.3));
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
   Future<TestSettingsCubit> mountSettings(WidgetTester tester, Size size,
       {bool large = false}) async {
     final player = TestMusicPlayer();

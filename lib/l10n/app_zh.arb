@@ -345,7 +345,7 @@
   "onboardingSubtitle": "让我们开始设置您的语言和地区。",
   "continueButton": "继续",
   "navHome": "首页",
-  "navLibrary": "音乐库",
+  "navLibrary": "歌单",
   "navSearch": "搜索",
   "navLocal": "歌曲",
   "navOffline": "离线",
@@ -569,8 +569,8 @@
   "exploreRecently": "最近播放",
   "exploreLastFmPicks": "Last.Fm 精选",
   "exploreFailedToLoad": "加载主页版块失败。",
-  "libraryTitle": "音乐库",
-  "libraryEmptyState": "您的音乐库有些冷清。添加一些音乐让它亮起来吧！",
+  "libraryTitle": "歌单",
+  "libraryEmptyState": "还没有歌单。新建一个歌单来整理歌曲。",
   "libraryIn": "位于 {playlistName}",
   "@libraryIn": {
     "placeholders": {

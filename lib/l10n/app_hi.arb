@@ -310,7 +310,7 @@
   "onboardingSubtitle": "आइए आपकी भाषा और क्षेत्र सेट करें।",
   "continueButton": "आगे बढ़ें",
   "navHome": "होम",
-  "navLibrary": "लाइब्रेरी",
+  "navLibrary": "प्लेलिस्ट",
   "navSearch": "खोजें",
   "navLocal": "गाने",
   "navOffline": "ऑफ़लाइन",
@@ -534,8 +534,8 @@
   "exploreRecently": "हाल ही में बजाए गए",
   "exploreLastFmPicks": "Last.Fm पिक्स",
   "exploreFailedToLoad": "होम सेक्शन लोड नहीं हो पाया।",
-  "libraryTitle": "लाइब्रेरी",
-  "libraryEmptyState": "आपकी लाइब्रेरी एकदम सूनी है। अपनी पसंद के कुछ बेहतरीन गाने जोड़ें!",
+  "libraryTitle": "प्लेलिस्ट",
+  "libraryEmptyState": "अभी कोई प्लेलिस्ट नहीं है। अपने गाने व्यवस्थित करने के लिए एक प्लेलिस्ट बनाएँ।",
   "libraryIn": "{playlistName} में",
   "@libraryIn": {
     "placeholders": {

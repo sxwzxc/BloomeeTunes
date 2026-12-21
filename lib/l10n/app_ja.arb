@@ -310,7 +310,7 @@
   "onboardingSubtitle": "言語と地域の設定を行いましょう。",
   "continueButton": "次へ",
   "navHome": "ホーム",
-  "navLibrary": "ライブラリ",
+  "navLibrary": "プレイリスト",
   "navSearch": "検索",
   "navLocal": "曲",
   "navOffline": "オフライン",
@@ -534,8 +534,8 @@
   "exploreRecently": "最近の再生",
   "exploreLastFmPicks": "Last.Fm のおすすめ",
   "exploreFailedToLoad": "ホームセクションの読み込みに失敗しました。",
-  "libraryTitle": "ライブラリ",
-  "libraryEmptyState": "ライブラリが空です。お気に入りの曲を追加しましょう！",
+  "libraryTitle": "プレイリスト",
+  "libraryEmptyState": "プレイリストはまだありません。プレイリストを作成して曲を整理しましょう。",
   "libraryIn": "{playlistName} 内",
   "@libraryIn": {
     "placeholders": {

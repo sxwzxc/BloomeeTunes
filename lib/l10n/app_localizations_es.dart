@@ -1080,7 +1080,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get navHome => 'Inicio';
 
   @override
-  String get navLibrary => 'Biblioteca';
+  String get navLibrary => 'Listas';
 
   @override
   String get navSearch => 'Buscar';
@@ -1560,11 +1560,11 @@ class AppLocalizationsEs extends AppLocalizations {
   String get exploreFailedToLoad => 'Error al cargar las secciones de inicio.';
 
   @override
-  String get libraryTitle => 'Biblioteca';
+  String get libraryTitle => 'Listas de reproducción';
 
   @override
   String get libraryEmptyState =>
-      'Tu biblioteca está vacía. Añade canciones y listas de reproducción para empezar.';
+      'Aún no hay listas de reproducción. Crea una para organizar tus canciones.';
 
   @override
   String libraryIn(String playlistName) {

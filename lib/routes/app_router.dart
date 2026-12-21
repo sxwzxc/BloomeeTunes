@@ -41,7 +41,7 @@ class AppRouter {
               GlobalFooter(navigationShell: navigationShell),
           navigatorContainerBuilder: (context, navigationShell, children) =>
               ShellBranchContainer(
-                currentIndex: navigationShell.currentIndex,
+                navigationShell: navigationShell,
                 children: children,
               ),
           branches: [
@@ -63,8 +63,13 @@ class AppRouter {
                       path: RoutePaths.playlistView,
                       builder: (context, state) {
                         final initialPlaylistName = state.extra as String?;
-                        return PlaylistView(
-                          initialPlaylistName: initialPlaylistName,
+                        return SafeArea(
+                          top: false,
+                          left: false,
+                          right: false,
+                          child: PlaylistView(
+                            initialPlaylistName: initialPlaylistName,
+                          ),
                         );
                       },
                     ),

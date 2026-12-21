@@ -47,7 +47,8 @@ class SettingsView extends StatelessWidget {
           constraints: const BoxConstraints(
               maxWidth: 640), // Desktop & tablet responsive
           child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            padding: EdgeInsets.fromLTRB(
+                16, 16, 16, 8 + MediaQuery.paddingOf(context).bottom),
             children: [
               // ── Group 2: Playback & Media ──
               _SettingsSection(
@@ -146,8 +147,6 @@ class SettingsView extends StatelessWidget {
                   ),
                 ],
               ),
-
-              const SizedBox(height: 32), // Bottom padding
             ],
           ),
         ),
@@ -158,7 +157,14 @@ class SettingsView extends StatelessWidget {
   void _navigate(BuildContext context, Widget screen) {
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (context) => screen),
+      MaterialPageRoute(
+        builder: (_) => SafeArea(
+          top: false,
+          left: false,
+          right: false,
+          child: screen,
+        ),
+      ),
     );
   }
 }

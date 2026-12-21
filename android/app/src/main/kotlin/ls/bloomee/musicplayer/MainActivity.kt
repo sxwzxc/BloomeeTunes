@@ -1,5 +1,6 @@
 package ls.bloomee.musicplayer
 
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -20,6 +21,8 @@ import java.util.concurrent.ConcurrentLinkedQueue
 
 /** Consume document URIs while their grants are valid; Flutter receives private files. */
 class MainActivity : AudioServiceActivity() {
+    private val musicFolderRequest = 46317
+    private var musicFolderResult: MethodChannel.Result? = null
     private val downloadStorage by lazy { DownloadStorage(this) }
     private val stemExport by lazy { StemExport(this) }
     private val stemBenchmark by lazy { StemForegroundBenchmark(applicationContext) }
@@ -69,14 +72,28 @@ class MainActivity : AudioServiceActivity() {
             StandardMethodCodec.INSTANCE,
             messenger.makeBackgroundTaskQueue(),
         ).setMethodCallHandler { call, result ->
-            if (call.method == "indexedPaths") {
-                val ids = call.argument<List<String>>("ids").orEmpty()
-                runCatching { LocalMusicPaths.indexedPaths(contentResolver, ids) }
-                    .onSuccess { result.success(it) }
-                    .onFailure { result.error("audio_index", it.message, null) }
-            } else {
-                result.notImplemented()
+            val response = runCatching {
+                when (call.method) {
+                    "indexedPaths" -> LocalMusicPaths.indexedPaths(contentResolver,
+                        call.argument<List<String>>("ids").orEmpty())
+                    "readSidecarLyrics", "readAlbumArtwork" -> LocalMusicPaths.readCompanion(applicationContext,
+                        requireNotNull(call.argument<String>("id")), artwork = call.method == "readAlbumArtwork")
+                    "releaseFolder" -> {
+                        val path = requireNotNull(call.argument<String>("path"))
+                        contentResolver.persistedUriPermissions.filter { it.isReadPermission }.forEach { grant ->
+                            if (LocalMusicPaths.folderPath(this, grant.uri)?.path == path) {
+                                contentResolver.releasePersistableUriPermission(grant.uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                        }
+                        null
+                    }
+                    else -> return@setMethodCallHandler result.notImplemented()
+                }
             }
+            response.onSuccess { result.success(it) }.onFailure { result.error("audio_index", it.message, null) }
+        }
+        MethodChannel(messenger, "ls.bloomee/local_music_folders").setMethodCallHandler { call, result ->
+            if (call.method == "pick") pickMusicFolder(result) else result.notImplemented()
         }
         channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ls.bloomee/imports")
         channel!!.setMethodCallHandler { call, result ->
@@ -161,8 +178,39 @@ class MainActivity : AudioServiceActivity() {
 
     @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == musicFolderRequest) {
+            val result = musicFolderResult ?: return
+            musicFolderResult = null
+            val tree = data?.data
+            if (resultCode != Activity.RESULT_OK || tree == null) {
+                result.success(null)
+                return
+            }
+            runCatching {
+                val folder = checkNotNull(LocalMusicPaths.folderPath(this, tree)) { "Choose a folder on local storage" }
+                contentResolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                folder.path
+            }.onSuccess { result.success(it) }.onFailure { result.error("music_folder", it.message, null) }
+            return
+        }
         if (!stemExport.onActivityResult(requestCode, resultCode, data)) {
             super.onActivityResult(requestCode, resultCode, data)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun pickMusicFolder(result: MethodChannel.Result) {
+        if (musicFolderResult != null) {
+            result.error("music_folder_busy", "Folder picker is already open", null)
+            return
+        }
+        musicFolderResult = result
+        val picker = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION,
+        )
+        runCatching { startActivityForResult(picker, musicFolderRequest) }.onFailure {
+            musicFolderResult = null
+            result.error("music_folder", it.message, null)
         }
     }
 

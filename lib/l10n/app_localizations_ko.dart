@@ -1064,7 +1064,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get navHome => '홈';
 
   @override
-  String get navLibrary => '보관함';
+  String get navLibrary => '재생 목록';
 
   @override
   String get navSearch => '검색';
@@ -1517,10 +1517,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get exploreFailedToLoad => '섹션을 불러오지 못했습니다.';
 
   @override
-  String get libraryTitle => '보관함';
+  String get libraryTitle => '재생 목록';
 
   @override
-  String get libraryEmptyState => '보관함이 비어 있습니다. 좋아하는 음악을 채워보세요!';
+  String get libraryEmptyState => '아직 재생 목록이 없습니다. 재생 목록을 만들어 곡을 정리하세요.';
 
   @override
   String libraryIn(String playlistName) {

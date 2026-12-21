@@ -1078,7 +1078,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get navHome => 'Accueil';
 
   @override
-  String get navLibrary => 'Bibliothèque';
+  String get navLibrary => 'Playlists';
 
   @override
   String get navSearch => 'Rechercher';
@@ -1561,11 +1561,11 @@ class AppLocalizationsFr extends AppLocalizations {
       'Impossible de charger les rubriques de l\'accueil.';
 
   @override
-  String get libraryTitle => 'Bibliothèque';
+  String get libraryTitle => 'Playlists';
 
   @override
   String get libraryEmptyState =>
-      'Votre bibliothèque est vide. Ajoutez des morceaux et des playlists pour commencer.';
+      'Aucune playlist pour le moment. Créez-en une pour organiser vos morceaux.';
 
   @override
   String libraryIn(String playlistName) {

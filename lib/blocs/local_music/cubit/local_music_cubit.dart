@@ -146,7 +146,9 @@ class LocalMusicCubit extends Cubit<LocalMusicState> {
           if (!excluded) await _pickIosFolder();
           return;
         }
-        final result = await FilePicker.platform.getDirectoryPath();
+        final result = Platform.isAndroid && !excluded
+            ? await LocalMusicService.pickAndroidFolder()
+            : await FilePicker.platform.getDirectoryPath();
         if (result == null || isClosed) return;
         await _service.addFolder(result, excluded: excluded);
         await _refreshLoadedTracks();

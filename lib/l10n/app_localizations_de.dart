@@ -1077,7 +1077,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get navHome => 'Start';
 
   @override
-  String get navLibrary => 'Mediathek';
+  String get navLibrary => 'Playlists';
 
   @override
   String get navSearch => 'Suche';
@@ -1554,11 +1554,11 @@ class AppLocalizationsDe extends AppLocalizations {
       'Startbildschirm konnte nicht geladen werden.';
 
   @override
-  String get libraryTitle => 'Mediathek';
+  String get libraryTitle => 'Playlists';
 
   @override
   String get libraryEmptyState =>
-      'Deine Mediathek wirkt etwas einsam. Füge ein paar Titel hinzu, um sie zum Leben zu erwecken!';
+      'Noch keine Playlists. Erstelle eine Playlist, um deine Titel zu organisieren.';
 
   @override
   String libraryIn(String playlistName) {

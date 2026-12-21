@@ -1073,7 +1073,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get navHome => 'होम';
 
   @override
-  String get navLibrary => 'लाइब्रेरी';
+  String get navLibrary => 'प्लेलिस्ट';
 
   @override
   String get navSearch => 'खोजें';
@@ -1548,11 +1548,11 @@ class AppLocalizationsHi extends AppLocalizations {
   String get exploreFailedToLoad => 'होम सेक्शन लोड नहीं हो पाया।';
 
   @override
-  String get libraryTitle => 'लाइब्रेरी';
+  String get libraryTitle => 'प्लेलिस्ट';
 
   @override
   String get libraryEmptyState =>
-      'आपकी लाइब्रेरी एकदम सूनी है। अपनी पसंद के कुछ बेहतरीन गाने जोड़ें!';
+      'अभी कोई प्लेलिस्ट नहीं है। अपने गाने व्यवस्थित करने के लिए एक प्लेलिस्ट बनाएँ।';
 
   @override
   String libraryIn(String playlistName) {

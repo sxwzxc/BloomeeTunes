@@ -1053,7 +1053,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get navHome => '首页';
 
   @override
-  String get navLibrary => '音乐库';
+  String get navLibrary => '歌单';
 
   @override
   String get navSearch => '搜索';
@@ -1502,10 +1502,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get exploreFailedToLoad => '加载主页版块失败。';
 
   @override
-  String get libraryTitle => '音乐库';
+  String get libraryTitle => '歌单';
 
   @override
-  String get libraryEmptyState => '您的音乐库有些冷清。添加一些音乐让它亮起来吧！';
+  String get libraryEmptyState => '还没有歌单。新建一个歌单来整理歌曲。';
 
   @override
   String libraryIn(String playlistName) {

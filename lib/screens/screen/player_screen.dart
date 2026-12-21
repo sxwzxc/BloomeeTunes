@@ -129,7 +129,6 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
             iconTheme: IconThemeData(color: colors.ink),
             actionsIconTheme: IconThemeData(color: colors.ink),
             systemOverlayStyle: colors.overlay,
-            centerTitle: true,
             leading: IconButton(
               tooltip: MaterialLocalizations.of(context).backButtonTooltip,
               icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 32),
@@ -212,37 +211,6 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
                     size: 25, color: colors.ink),
               )
             ],
-            title: Column(
-              children: [
-                if (MediaQuery.textScalerOf(context).scale(12) <= 16)
-                  Text(
-                    l10n.playerEnjoyingFrom,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: colors.ink,
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                    ).merge(Default_Theme.secondoryTextStyle),
-                  ),
-                StreamBuilder<String>(
-                  stream: musicPlayer.queueTitle,
-                  builder: (context, snapshot) {
-                    return Text(
-                      snapshot.data ?? l10n.playerUnknownQueue,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: colors.secondary,
-                        fontSize: 12,
-                      ).merge(Default_Theme.secondoryTextStyle),
-                    );
-                  },
-                ),
-              ],
-            ),
           ),
           body: isMobile
               ? LayoutBuilder(
@@ -553,6 +521,9 @@ class _SongInfoRow extends StatelessWidget {
                   TrackMetadataLinks(
                     track: currentTrack,
                     showAlbum: currentTrack.album != null,
+                    onCopy: isTrackNull(currentTrack)
+                        ? null
+                        : (text) => SnackbarService.copyText(context, text),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Default_Theme.secondoryTextStyle.merge(TextStyle(

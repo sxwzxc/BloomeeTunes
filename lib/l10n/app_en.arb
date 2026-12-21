@@ -353,7 +353,7 @@
   "onboardingSubtitle": "Let's set up your language and region.",
   "continueButton": "Continue",
   "navHome": "Home",
-  "navLibrary": "Library",
+  "navLibrary": "Playlists",
   "navSearch": "Search",
   "navLocal": "Songs",
   "navOffline": "Offline",
@@ -579,8 +579,8 @@
   "exploreRecently": "Recently",
   "exploreLastFmPicks": "Last.Fm Picks",
   "exploreFailedToLoad": "Failed to load home sections.",
-  "libraryTitle": "Library",
-  "libraryEmptyState": "Your library is empty. Add songs and playlists to get started.",
+  "libraryTitle": "Playlists",
+  "libraryEmptyState": "No playlists yet. Create a playlist to organize your songs.",
   "libraryIn": "in {playlistName}",
   "@libraryIn": {
     "placeholders": {

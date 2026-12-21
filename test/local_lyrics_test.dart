@@ -1,16 +1,21 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:Bloomee/blocs/lyrics/lyrics_cubit.dart';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/core/models/lyrics_models.dart';
+import 'package:Bloomee/plugins/utils/media_id.dart';
 import 'package:Bloomee/services/db/dao/download_dao.dart';
 import 'package:Bloomee/services/db/dao/lyrics_dao.dart';
 import 'package:Bloomee/services/db/global_db.dart';
 import 'package:Bloomee/services/local_lyrics_service.dart';
+import 'package:Bloomee/services/ios_music_library.dart';
+import 'package:Bloomee/src/rust/frb_generated.dart';
 import 'package:Bloomee/src/rust/api/plugin/models.dart'
     show Track, Artwork, ImageLayout;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/services.dart';
 import 'package:isar_community/isar.dart';
 import 'package:path/path.dart' as p;
 
@@ -35,13 +40,34 @@ class _Downloads implements DownloadDAO {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _EmbeddedTags implements RustLibApi {
+  final paths = <String>[];
+  @override
+  Future<String?> crateApiLocalMusicReadEmbeddedLyrics(
+      {required String filePath}) async {
+    paths.add(filePath);
+    return 'Embedded lyrics';
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   const track = Track(
       id: 'current',
       title: 'Diagnostic song',
       artists: [],
       thumbnail: Artwork(url: '', layout: ImageLayout.square),
       isExplicit: false);
+  Track trackWithId(String id) => Track(
+        id: id,
+        title: track.title,
+        artists: track.artists,
+        thumbnail: track.thumbnail,
+        isExplicit: track.isExplicit,
+      );
 
   LyricsCubit setup({DownloadDB? file}) {
     final player = TestMusicPlayer();
@@ -97,4 +123,85 @@ void main() {
           words);
     });
   }
+
+  test('reads a UTF-16 LRC beside the exact audio basename', () async {
+    final folder = await Directory.systemTemp.createTemp('local-lyrics-');
+    addTearDown(() => folder.delete(recursive: true));
+    await File(p.join(folder.path, 'Demo track.LrC')).writeAsBytes([
+      0xff,
+      0xfe,
+      for (final unit in '[00:03.25]First line'.codeUnits) ...[
+        unit & 0xff,
+        unit >> 8,
+      ],
+    ]);
+    final cubit = setup(
+        file: DownloadDB(
+      mediaId: track.id,
+      fileName: 'Demo track.mp3',
+      filePath: folder.path,
+      lastDownloaded: null,
+    ));
+    await cubit.getLyrics(track);
+    expect(cubit.state, isA<LyricsLoaded>());
+    expect(cubit.state.lyrics.lyricsPlain, 'First line');
+    expect(cubit.state.lyrics.parsedLyrics?.lyrics.single.start.inMilliseconds,
+        3250);
+  });
+
+  test('iOS reads the companion while scoped and falls back to embedded text',
+      () async {
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final root = await Directory.systemTemp.createTemp('local-lyrics-');
+    final audioPath = p.join(root.path, 'File.mp3');
+    final tags = _EmbeddedTags();
+    RustLib.initMock(api: tags);
+    addTearDown(RustLib.dispose);
+    addTearDown(() => root.delete(recursive: true));
+    addTearDown(() =>
+        messenger.setMockMethodCallHandler(IosMusicLibrary.channel, null));
+    const ref = IosMusicReference(IosMusicKind.folder, [
+      '6A71E19B-F339-4A08-B46C-3F6776EA4BC0',
+      'Album',
+      'File.mp3',
+    ]);
+    var sidecar = '[00:02.30]Folder lyrics';
+    final calls = <String>[];
+    messenger.setMockMethodCallHandler(IosMusicLibrary.channel, (call) async {
+      calls.add(call.method);
+      return switch (call.method) {
+        'acquireMetadata' => {'path': audioPath, 'token': 'lease'},
+        'readSidecarLyrics' => Uint8List.fromList(utf8.encode(sidecar)),
+        'releaseAccess' => null,
+        _ => throw UnsupportedError(call.method),
+      };
+    });
+    final service = LocalLyricsService(_Downloads(null));
+    final linked = trackWithId(ref.mediaId);
+    expect((await service.load(linked))?.lyricsPlain, 'Folder lyrics');
+    expect(tags.paths, isEmpty);
+    expect(calls, ['acquireMetadata', 'readSidecarLyrics', 'releaseAccess']);
+
+    sidecar = '[ar:Metadata only]';
+    expect((await service.load(linked))?.lyricsPlain, 'Embedded lyrics');
+    expect(tags.paths, [audioPath]);
+    expect(calls.last, 'releaseAccess');
+  });
+
+  test('Android reads the original-directory companion before its cached copy',
+      () async {
+    const channel = MethodChannel('ls.bloomee/local_music');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'readSidecarLyrics');
+      expect(call.arguments, {'id': '3001'});
+      return Uint8List.fromList(utf8.encode('[00:01.01]Original directory'));
+    });
+    final service = LocalLyricsService(_Downloads(null));
+    final android = trackWithId(buildMobileLocalMediaId('3001'));
+    expect((await service.load(android))?.lyricsPlain, 'Original directory');
+  });
 }

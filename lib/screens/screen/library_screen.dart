@@ -139,8 +139,12 @@ class _LibraryScreenViewState extends State<_LibraryScreenView> {
     return Scaffold(
       backgroundColor: Default_Theme.themeColor,
       body: SafeArea(
+        bottom: false,
         child: BlocBuilder<LibraryItemsCubit, LibraryItemsState>(
           builder: (context, itemsState) {
+            final footerPadding = SliverPadding(
+              padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+            );
             if (itemsState is LibraryItemsLoading) {
               return const Center(child: CircularProgressIndicator());
             }
@@ -171,6 +175,7 @@ class _LibraryScreenViewState extends State<_LibraryScreenView> {
                       ),
                     ),
                   ),
+                  footerPadding,
                 ],
               );
             }
@@ -244,6 +249,7 @@ class _LibraryScreenViewState extends State<_LibraryScreenView> {
                         ),
                       ],
                     ],
+                    footerPadding,
                   ],
                 );
               },

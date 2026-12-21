@@ -9,18 +9,42 @@ import 'package:Bloomee/services/download/download_storage.dart';
 import 'package:Bloomee/services/ios_music_library.dart';
 import 'package:Bloomee/src/rust/api/local_music.dart';
 import 'package:Bloomee/src/rust/api/plugin/models.dart' show Track;
+import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
 class LocalLyricsService {
+  static const _maxSidecarBytes = 1024 * 1024;
+  static const _sidecarExtensions = [
+    '.lrc',
+    '.LRC',
+    '.Lrc',
+    '.lRc',
+    '.lrC',
+    '.LRc',
+    '.lRC',
+    '.LrC',
+  ];
   final DownloadDAO _downloads;
 
   const LocalLyricsService(this._downloads);
 
   Future<Lyrics?> load(Track track) async {
     final ios = IosMusicReference.fromMediaId(track.id);
-    if (ios != null && Platform.isIOS) {
-      return IosMusicLibrary.withMetadataPath(
-          ios, (path) => _read(track, path));
+    if (ios != null && ios.kind != IosMusicKind.system) {
+      return IosMusicLibrary.withMetadataAccess(ios, (access) async {
+        final sidecar =
+            await _readPlatformSidecar(track, access.readSidecarLyrics);
+        return sidecar ?? await _read(track, access.uri.toFilePath());
+      });
+    }
+
+    final assetId = isLocalMediaId(track.id) ? localIdOf(track.id) : null;
+    if (assetId != null && int.tryParse(assetId) != null) {
+      final sidecar = await _readPlatformSidecar(
+          track,
+          () => const MethodChannel('ls.bloomee/local_music')
+              .invokeMethod<Uint8List>('readSidecarLyrics', {'id': assetId}));
+      if (sidecar != null) return sidecar;
     }
 
     final record = await _downloads.getDownloadRecord(track.id);
@@ -31,24 +55,65 @@ class LocalLyricsService {
   }
 
   static Future<Lyrics?> _read(Track track, String audioPath) async {
-    for (final extension in ['.lrc', '.LRC']) {
+    for (final extension in _sidecarExtensions) {
       final file = File(p.setExtension(audioPath, extension));
       try {
-        final stat = await file.stat();
-        if (stat.type != FileSystemEntityType.file || stat.size > 1024 * 1024) {
-          continue;
+        if (await FileSystemEntity.type(file.path, followLinks: false) !=
+            FileSystemEntityType.file) continue;
+        final handle = await file.open();
+        List<int> bytes;
+        try {
+          bytes = await handle.read(_maxSidecarBytes + 1);
+        } finally {
+          await handle.close();
         }
-        final lyrics = _document(track, utf8.decode(await file.readAsBytes()));
+        final lyrics = _sidecarDocument(track, bytes);
         if (lyrics != null) return lyrics;
       } on FileSystemException catch (error) {
         log('Could not read lyric file: $error', name: 'LocalLyricsService');
-      } on FormatException {
-        log('Lyric file is not valid UTF-8', name: 'LocalLyricsService');
       }
     }
 
     final embedded = await readEmbeddedLyrics(filePath: audioPath);
     return embedded == null ? null : _document(track, embedded);
+  }
+
+  static Future<Lyrics?> _readPlatformSidecar(
+      Track track, Future<List<int>?> Function() read) async {
+    try {
+      final bytes = await read();
+      return bytes == null ? null : _sidecarDocument(track, bytes);
+    } on MissingPluginException {
+      return null;
+    } on PlatformException catch (error) {
+      log('Could not read platform lyric file',
+          name: 'LocalLyricsService', error: error);
+      return null;
+    }
+  }
+
+  static Lyrics? _sidecarDocument(Track track, List<int> bytes) {
+    if (bytes.isEmpty || bytes.length > _maxSidecarBytes) return null;
+    final littleEndian =
+        bytes.length >= 2 && bytes[0] == 0xff && bytes[1] == 0xfe;
+    final bigEndian = bytes.length >= 2 && bytes[0] == 0xfe && bytes[1] == 0xff;
+    try {
+      if (littleEndian || bigEndian) {
+        if (bytes.length.isOdd) return null;
+        return _document(
+            track,
+            String.fromCharCodes([
+              for (var i = 2; i < bytes.length; i += 2)
+                if (littleEndian)
+                  bytes[i] | (bytes[i + 1] << 8)
+                else
+                  (bytes[i] << 8) | bytes[i + 1],
+            ]));
+      }
+      return _document(track, utf8.decode(bytes));
+    } on FormatException {
+      return null;
+    }
   }
 
   static Lyrics? _document(Track track, String input) {

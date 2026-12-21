@@ -1,6 +1,9 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
+import 'package:go_router/go_router.dart';
 
 /// Container for the [StatefulShellRoute] branch navigators.
 ///
@@ -15,19 +18,20 @@ import 'package:flutter/widgets.dart';
 class ShellBranchContainer extends StatelessWidget {
   const ShellBranchContainer({
     super.key,
-    required this.currentIndex,
+    required this.navigationShell,
     required this.children,
   });
 
-  final int currentIndex;
+  final StatefulNavigationShell navigationShell;
   final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
+    final currentIndex = navigationShell.currentIndex;
     final mediaQuery = MediaQuery.of(context);
     final noInsets = mediaQuery.copyWith(viewInsets: EdgeInsets.zero);
 
-    return LayoutBuilder(
+    final branches = LayoutBuilder(
       builder: (context, constraints) {
         // The shell body starts at the top of the screen, so whatever is
         // below it (the bottom bar) is the height the keyboard covers first.
@@ -37,7 +41,14 @@ class ShellBranchContainer extends StatelessWidget {
         final activeInsets = mediaQuery.viewInsets.copyWith(
           bottom: math.max(0.0, mediaQuery.viewInsets.bottom - coveredBelow),
         );
-        final activeData = mediaQuery.copyWith(viewInsets: activeInsets);
+        // An extending footer contributes padding rather than reducing the
+        // body height. The keyboard already covers that part of the footer.
+        final activeData = mediaQuery.copyWith(
+          viewInsets: activeInsets,
+          padding: mediaQuery.padding.copyWith(
+            bottom: math.max(0.0, mediaQuery.padding.bottom - activeInsets.bottom),
+          ),
+        );
 
         return IndexedStack(
           index: currentIndex,
@@ -59,5 +70,71 @@ class ShellBranchContainer extends StatelessWidget {
         );
       },
     );
+
+    final supportsSwipe = !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.iOS ||
+            defaultTargetPlatform == TargetPlatform.android);
+    if (!supportsSwipe) return branches;
+
+    final router = GoRouter.of(context);
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final leftEdge = math.max(
+        24.0,
+        math.max(
+            mediaQuery.systemGestureInsets.left, mediaQuery.viewPadding.left));
+    final rightEdge = math.max(
+        24.0,
+        math.max(mediaQuery.systemGestureInsets.right,
+            mediaQuery.viewPadding.right));
+    bool canSwipe() => mediaQuery.viewInsets.bottom == 0 && !router.canPop();
+
+    return RawGestureDetector(
+      behavior: HitTestBehavior.translucent,
+      excludeFromSemantics: true,
+      gestures: {
+        _TabSwipeRecognizer:
+            GestureRecognizerFactoryWithHandlers<_TabSwipeRecognizer>(
+          _TabSwipeRecognizer.new,
+          (recognizer) {
+            // Leave platform back gestures and nested routes out of the arena.
+            recognizer.canStart = (position) =>
+                canSwipe() &&
+                position.dx >= leftEdge &&
+                position.dx < mediaQuery.size.width - rightEdge;
+            recognizer.onSwipe = (dx) {
+              if (!canSwipe()) return;
+              final forward = rtl ? dx > 0 : dx < 0;
+              final next = currentIndex + (forward ? 1 : -1);
+              if (next >= 0 && next < children.length) {
+                navigationShell.goBranch(next);
+              }
+            };
+          },
+        ),
+      },
+      child: branches,
+    );
   }
+}
+
+class _TabSwipeRecognizer extends HorizontalDragGestureRecognizer {
+  _TabSwipeRecognizer()
+      : super(supportedDevices: const {PointerDeviceKind.touch}) {
+    dragStartBehavior = DragStartBehavior.down;
+    onStart = (details) => _start = details.globalPosition;
+    onEnd = (details) {
+      final delta = details.globalPosition - _start;
+      if (delta.dx.abs() >= 56 && delta.dx.abs() > delta.dy.abs() * 1.35) {
+        onSwipe(delta.dx);
+      }
+    };
+  }
+
+  Offset _start = Offset.zero;
+  late bool Function(Offset position) canStart;
+  late ValueChanged<double> onSwipe;
+
+  @override
+  bool isPointerAllowed(PointerEvent event) =>
+      super.isPointerAllowed(event) && canStart(event.position);
 }

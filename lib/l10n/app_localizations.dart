@@ -2187,7 +2187,7 @@ abstract class AppLocalizations {
   /// No description provided for @navLibrary.
   ///
   /// In en, this message translates to:
-  /// **'Library'**
+  /// **'Playlists'**
   String get navLibrary;
 
   /// No description provided for @navSearch.
@@ -3033,13 +3033,13 @@ abstract class AppLocalizations {
   /// No description provided for @libraryTitle.
   ///
   /// In en, this message translates to:
-  /// **'Library'**
+  /// **'Playlists'**
   String get libraryTitle;
 
   /// No description provided for @libraryEmptyState.
   ///
   /// In en, this message translates to:
-  /// **'Your library is empty. Add songs and playlists to get started.'**
+  /// **'No playlists yet. Create a playlist to organize your songs.'**
   String get libraryEmptyState;
 
   /// No description provided for @libraryIn.

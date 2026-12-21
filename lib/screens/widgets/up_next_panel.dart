@@ -168,18 +168,24 @@ class _UpNextPanelState extends State<UpNextPanel> {
   void _toggleSheet() {
     if (!_sheetController.isAttached) return;
     if (_sheetController.size < _minSheetSize + 0.1) {
-      _sheetController.animateTo(_maxSheetSize,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOutExpo);
+      _expandSheet();
     } else {
       _collapseSheet();
     }
   }
 
-  void _collapseSheet() {
+  void _expandSheet() => _moveSheet(_maxSheetSize);
+
+  void _collapseSheet() => _moveSheet(_minSheetSize);
+
+  void _moveSheet(double size) {
     if (!_sheetController.isAttached) return;
-    _sheetController.animateTo(_minSheetSize,
-        duration: const Duration(milliseconds: 300), curve: Curves.easeOutExpo);
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _sheetController.jumpTo(size);
+    } else {
+      _sheetController.animateTo(size,
+          duration: const Duration(milliseconds: 300), curve: Curves.easeOutExpo);
+    }
   }
 
   @override
@@ -206,6 +212,7 @@ class _UpNextPanelState extends State<UpNextPanel> {
             peekHeight: widget.peekHeight,
             isExpanded: _isExpanded,
             onHeaderTap: _toggleSheet,
+            onHeaderExpand: _expandSheet,
             onHeaderCollapse: _collapseSheet,
             scrollController: scrollController,
             playerCubit: _playerCubit,
@@ -220,6 +227,7 @@ class _PanelContent extends StatelessWidget {
   final double peekHeight;
   final bool isExpanded;
   final VoidCallback onHeaderTap;
+  final VoidCallback onHeaderExpand;
   final VoidCallback onHeaderCollapse;
   final ScrollController scrollController;
   final BloomeePlayerCubit playerCubit;
@@ -228,6 +236,7 @@ class _PanelContent extends StatelessWidget {
     required this.peekHeight,
     required this.isExpanded,
     required this.onHeaderTap,
+    required this.onHeaderExpand,
     required this.onHeaderCollapse,
     required this.scrollController,
     required this.playerCubit,
@@ -261,6 +270,7 @@ class _PanelContent extends StatelessWidget {
                 children: [
                   _QueueHeaderGesture(
                     onTap: onHeaderTap,
+                    onExpand: isExpanded ? null : onHeaderExpand,
                     onCollapse: isExpanded ? onHeaderCollapse : null,
                     child: Semantics(
                       button: true,
@@ -304,11 +314,13 @@ class _QueueHeaderGesture extends StatefulWidget {
   const _QueueHeaderGesture({
     required this.child,
     this.onTap,
+    this.onExpand,
     this.onCollapse,
   });
 
   final Widget child;
   final VoidCallback? onTap;
+  final VoidCallback? onExpand;
   final VoidCallback? onCollapse;
 
   @override
@@ -323,14 +335,17 @@ class _QueueHeaderGestureState extends State<_QueueHeaderGesture> {
     _origin = null;
     if (origin == null) return;
     final delta = details.globalPosition - origin;
-    if (delta.dy >= 40 && delta.dy > delta.dx.abs()) {
+    if (delta.dy.abs() < 40 || delta.dy.abs() <= delta.dx.abs()) return;
+    if (delta.dy < 0) {
+      widget.onExpand?.call();
+    } else {
       widget.onCollapse?.call();
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final canCollapse = widget.onCollapse != null;
+    final canSwipe = widget.onExpand != null || widget.onCollapse != null;
     return Listener(
       onPointerCancel: (_) => _origin = null,
       child: GestureDetector(
@@ -338,9 +353,9 @@ class _QueueHeaderGestureState extends State<_QueueHeaderGesture> {
         onTap: widget.onTap,
         dragStartBehavior: DragStartBehavior.down,
         onVerticalDragStart:
-            canCollapse ? (details) => _origin = details.globalPosition : null,
-        onVerticalDragEnd: canCollapse ? _onDragEnd : null,
-        onVerticalDragCancel: canCollapse ? () => _origin = null : null,
+            canSwipe ? (details) => _origin = details.globalPosition : null,
+        onVerticalDragEnd: canSwipe ? _onDragEnd : null,
+        onVerticalDragCancel: canSwipe ? () => _origin = null : null,
         child: widget.child,
       ),
     );
@@ -366,7 +381,9 @@ class _CompactHeader extends StatelessWidget {
           const SizedBox(width: 6),
           AnimatedRotation(
             turns: isExpanded ? 0.5 : 0,
-            duration: const Duration(milliseconds: 200),
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 200),
             child: Icon(Icons.keyboard_arrow_up_rounded,
                 color: Default_Theme.primaryColor2.withValues(alpha: 0.5),
                 size: 20),

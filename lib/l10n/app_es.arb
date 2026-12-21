@@ -310,7 +310,7 @@
   "onboardingSubtitle": "Selecciona tu idioma y región.",
   "continueButton": "Continuar",
   "navHome": "Inicio",
-  "navLibrary": "Biblioteca",
+  "navLibrary": "Listas",
   "navSearch": "Buscar",
   "navLocal": "Canciones",
   "navOffline": "Sin conexión",
@@ -534,8 +534,8 @@
   "exploreRecently": "Escuchado recientemente",
   "exploreLastFmPicks": "Recomendaciones de Last.fm",
   "exploreFailedToLoad": "Error al cargar las secciones de inicio.",
-  "libraryTitle": "Biblioteca",
-  "libraryEmptyState": "Tu biblioteca está vacía. Añade canciones y listas de reproducción para empezar.",
+  "libraryTitle": "Listas de reproducción",
+  "libraryEmptyState": "Aún no hay listas de reproducción. Crea una para organizar tus canciones.",
   "libraryIn": "en {playlistName}",
   "@libraryIn": {
     "placeholders": {

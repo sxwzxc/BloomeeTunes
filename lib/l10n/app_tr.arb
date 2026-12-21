@@ -310,7 +310,7 @@
   "onboardingSubtitle": "Dilinizi ve bölgenizi seçin.",
   "continueButton": "Devam",
   "navHome": "Ana sayfa",
-  "navLibrary": "Kitaplık",
+  "navLibrary": "Listeler",
   "navSearch": "Ara",
   "navLocal": "Şarkılar",
   "navOffline": "Çevrimdışı",
@@ -534,8 +534,8 @@
   "exploreRecently": "Son dinlenenler",
   "exploreLastFmPicks": "Last.fm önerileri",
   "exploreFailedToLoad": "Ana sayfa bölümleri yüklenemedi.",
-  "libraryTitle": "Kitaplık",
-  "libraryEmptyState": "Kitaplığınız henüz boş. Buraya şarkı ve çalma listesi ekleyebilirsiniz.",
+  "libraryTitle": "Çalma listeleri",
+  "libraryEmptyState": "Henüz çalma listesi yok. Şarkılarınızı düzenlemek için bir çalma listesi oluşturun.",
   "libraryIn": "{playlistName} listesinde",
   "@libraryIn": {
     "placeholders": {

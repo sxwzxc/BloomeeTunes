@@ -116,6 +116,23 @@ signing materials. It does not publish to GitHub Releases or upload to Apple.
 - Removing a linked item, a Music item, or an existing download from Local
   Music does not delete the file. Existing downloads retain their original IDs.
 
+### Local artwork and lyrics
+
+Local audio on iOS, Android and desktop can use embedded cover art. For files
+without embedded artwork, use `cover.jpg`, `folder.png`, `front.jpg` or another
+supported album image name in the same directory. Put `Song.lrc` beside
+`Song.flac` to use local timed or plain lyrics; a valid sidecar takes priority
+over embedded lyrics. LRC text can use UTF-8 or BOM-marked UTF-16. Manually
+saved lyrics in Bloomee still take priority.
+
+On iOS, run **Scan Now** to refresh tracks already linked to a folder without
+reimporting them. **Import Folder Copy** also preserves accessible companion
+files; to add companions to an older managed copy, select its source folder
+again. iCloud placeholders must be available offline. On Android, select the
+music folder in Bloomee to grant read access to accompanying non-audio files;
+select it again if it was added before this permission was stored. These
+folder rules do not apply to tracks from the separate iPhone Music Library.
+
 ### Importing inside LiveContainer
 
 If tapping **Open** in the Files picker has no effect, open Bloomee's app

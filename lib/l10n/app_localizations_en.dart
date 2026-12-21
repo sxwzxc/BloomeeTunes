@@ -1073,7 +1073,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navHome => 'Home';
 
   @override
-  String get navLibrary => 'Library';
+  String get navLibrary => 'Playlists';
 
   @override
   String get navSearch => 'Search';
@@ -1546,11 +1546,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exploreFailedToLoad => 'Failed to load home sections.';
 
   @override
-  String get libraryTitle => 'Library';
+  String get libraryTitle => 'Playlists';
 
   @override
   String get libraryEmptyState =>
-      'Your library is empty. Add songs and playlists to get started.';
+      'No playlists yet. Create a playlist to organize your songs.';
 
   @override
   String libraryIn(String playlistName) {

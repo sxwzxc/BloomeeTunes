@@ -104,6 +104,7 @@ class GlobalFooter extends StatelessWidget {
             // tab, so each keyboard frame would relayout all of them. The
             // active tab handles insets itself (see ShellBranchContainer).
             resizeToAvoidBottomInset: false,
+            extendBody: true,
             // Tabs switch instantly. A fade/scale transition here wrapped the
             // whole page in an offscreen layer for every frame of the switch,
             // which measured at 25-115ms raster frames per tab change.
@@ -120,21 +121,28 @@ class GlobalFooter extends StatelessWidget {
                       ),
                     ],
                   ),
-            bottomNavigationBar: SafeArea(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.end,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const MiniPlayerWidget(),
-                  if (isMobile)
-                    Container(
-                      color: Colors.transparent,
-                      margin: const EdgeInsets.symmetric(
-                          vertical: 5, horizontal: 10),
-                      child: HorizontalNavBar(navigationShell: navigationShell),
+            bottomNavigationBar: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SafeArea(
+                  top: false,
+                  bottom: !isMobile,
+                  child: const MiniPlayerWidget(),
+                ),
+                if (isMobile)
+                  ColoredBox(
+                    color: Default_Theme.themeColor,
+                    child: SafeArea(
+                      top: false,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            vertical: 5, horizontal: 10),
+                        child: HorizontalNavBar(navigationShell: navigationShell),
+                      ),
                     ),
-                ],
-              ),
+                  ),
+              ],
             ),
           ),
         ),

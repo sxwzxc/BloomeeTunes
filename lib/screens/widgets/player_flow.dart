@@ -28,6 +28,7 @@ class PlayerFlow extends StatefulWidget {
 
 class _PlayerFlowState extends State<PlayerFlow>
     with SingleTickerProviderStateMixin {
+  static const _radiansPerSecond = .92;
   final _phase = ValueNotifier(0.0);
   late final Ticker _ticker = createTicker(_tick);
   late final AppLifecycleListener _lifecycle;
@@ -113,8 +114,12 @@ class _PlayerFlowState extends State<PlayerFlow>
     final elapsed = (now - _last).inMicroseconds;
     if (elapsed < 32000) return;
     _last = now;
-    _phase.value +=
-        math.min(elapsed, 100000) / 1e6 * .22 * widget.theme.speed / 100;
+    final advance = math.min(elapsed, 100000) /
+        1e6 *
+        _radiansPerSecond *
+        widget.theme.speed /
+        100;
+    _phase.value = (_phase.value + advance) % (2 * math.pi);
   }
 
   @override
@@ -165,8 +170,8 @@ class _PaletteTween extends Tween<FlowColors> {
       );
 }
 
-/// A low-resolution color mesh, interpolated by the GPU in one draw. Warping
-/// the sampling coordinates bends the highlights without a screen-sized blur.
+/// A diagonal sweep through a low-resolution color mesh. Interpolation gives
+/// the ribbons soft edges without a screen-sized blur or extra paint passes.
 class _FlowPainter extends CustomPainter {
   _FlowPainter(this.palette, this.base, this.phase) : super(repaint: phase);
   final FlowColors palette;
@@ -190,36 +195,49 @@ class _FlowPainter extends CustomPainter {
       ],
   ]);
   final _pixels = Int32List(_side * _side);
+  final _columns = Float64List(_side);
+  final _rows = Float64List(_side);
+  final _paint = Paint();
+
+  static double _crest(double wave) {
+    final strength = .5 + .5 * wave;
+    final squared = strength * strength;
+    return squared * squared;
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
     final t = phase.value;
     final (a, b, c) = palette;
-    final ax = .22 + .18 * math.sin(t), ay = .26 + .16 * math.cos(.8 * t);
-    final bx = .8 + .14 * math.cos(.85 * t), by = .29 + .22 * math.sin(t);
-    final cx = .54 + .27 * math.sin(.68 * t),
-        cy = .83 + .11 * math.cos(1.2 * t);
-    for (var i = 0; i < _pixels.length; i++) {
-      final u = _positions[i * 2], v = _positions[i * 2 + 1];
-      final x = u + .13 * math.sin(5.6 * v + t + u * 2.4);
-      final y = v + .12 * math.sin(6 * x - t * .82) - .08 * math.cos(v * 5 + t);
-      final wa = math.exp(-6 * (x - ax) * (x - ax) - 9 * (y - ay) * (y - ay));
-      final wb = math.exp(-9 * (x - bx) * (x - bx) - 6 * (y - by) * (y - by));
-      final wc = math.exp(-5 * (x - cx) * (x - cx) - 12 * (y - cy) * (y - cy));
-      final bed = .13 + .54 * (1 - math.max(wa, math.max(wb, wc)));
-      final scale = 255 / (wa + wb + wc + bed);
-      int mix(double a, double b, double c, double d) =>
-          ((a * wa + b * wb + c * wc + d * bed) * scale).round();
-      _pixels[i] = 0xff000000 |
-          (mix(a.r, b.r, c.r, base.r) << 16) |
-          (mix(a.g, b.g, c.g, base.g) << 8) |
-          mix(a.b, b.b, c.b, base.b);
+    for (var i = 0; i < _side; i++) {
+      final fraction = i / _n;
+      _columns[i] = 5.4 * fraction + .22 * math.sin(3.8 * fraction + t);
+      _rows[i] = 4.6 * fraction + .62 * math.sin(5.2 * fraction - t) - t;
+    }
+    for (var row = 0, i = 0; row < _side; row++) {
+      for (var column = 0; column < _side; column++, i++) {
+        final angle = _columns[column] + _rows[row];
+        final wave = math.cos(angle);
+        // The other two crests are spaced 120 degrees apart.
+        final offset = .8660254038 * math.sin(angle);
+        final wa = _crest(wave);
+        final wb = _crest(-.5 * wave - offset);
+        final wc = _crest(-.5 * wave + offset);
+        final bed = .10 + .68 * (1 - math.max(wa, math.max(wb, wc)));
+        final scale = 255 / (wa + wb + wc + bed);
+        int mix(double a, double b, double c, double d) =>
+            ((a * wa + b * wb + c * wc + d * bed) * scale).round();
+        _pixels[i] = 0xff000000 |
+            (mix(a.r, b.r, c.r, base.r) << 16) |
+            (mix(a.g, b.g, c.g, base.g) << 8) |
+            mix(a.b, b.b, c.b, base.b);
+      }
     }
     final mesh = ui.Vertices.raw(ui.VertexMode.triangles, _positions,
         colors: _pixels, indices: _indices);
     canvas.save();
     canvas.scale(size.width, size.height);
-    canvas.drawVertices(mesh, BlendMode.src, Paint());
+    canvas.drawVertices(mesh, BlendMode.dst, _paint);
     canvas.restore();
     mesh.dispose();
   }

@@ -9,7 +9,6 @@ import 'package:Bloomee/core/constants/route_paths.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/screens/widgets/media_metadata_links.dart';
 import 'package:Bloomee/screens/widgets/player_view_activity.dart';
-import 'package:Bloomee/screens/widgets/ambient_artwork_texture.dart';
 import 'package:Bloomee/utils/load_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -26,7 +25,9 @@ class MiniPlayerWidget extends StatelessWidget {
     return BlocBuilder<MiniPlayerCubit, MiniPlayerState>(
       builder: (context, state) {
         return AnimatedSwitcher(
-          duration: const Duration(milliseconds: 350),
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 350),
           switchInCurve: Curves.easeOutCubic,
           switchOutCurve: Curves.easeInCubic,
           transitionBuilder: (child, animation) {
@@ -38,10 +39,7 @@ class MiniPlayerWidget extends StatelessWidget {
                 parent: animation,
                 curve: Curves.easeOutCubic,
               )),
-              child: FadeTransition(
-                opacity: animation,
-                child: child,
-              ),
+              child: child,
             );
           },
           child: state.isVisible
@@ -170,15 +168,12 @@ class _MiniPlayerCardState extends State<MiniPlayerCard>
       child: Transform.translate(
         offset: Offset(_dragOffset, 0),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          child: _MiniPlayerGlass(
             child: SizedBox(
               height: _cardHeight,
               child: Stack(
                 children: [
-                  _BlurredBackground(imageUrl: thumbUrl),
-                  _GlassOverlay(),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     child: Row(
@@ -234,21 +229,6 @@ class _MiniPlayerCardState extends State<MiniPlayerCard>
                     ),
                   ),
                   if (!widget.state.isCompleted) const _GlowingProgressBar(),
-                  Positioned(
-                    top: 0,
-                    left: 24,
-                    right: 24,
-                    child: Container(
-                      height: 0.5,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(colors: [
-                          Colors.white.withValues(alpha: 0),
-                          Colors.white.withValues(alpha: 0.15),
-                          Colors.white.withValues(alpha: 0),
-                        ]),
-                      ),
-                    ),
-                  ),
                 ],
               ),
             ),
@@ -259,40 +239,39 @@ class _MiniPlayerCardState extends State<MiniPlayerCard>
   }
 }
 
-class _BlurredBackground extends StatelessWidget {
-  final String imageUrl;
-  const _BlurredBackground({required this.imageUrl});
+class _MiniPlayerGlass extends StatelessWidget {
+  const _MiniPlayerGlass({required this.child});
+
+  final Widget child;
+
+  static const _radius = BorderRadius.all(Radius.circular(24));
+  static final _blur = ImageFilter.blur(sigmaX: 12, sigmaY: 12);
+  static final _tint = BoxDecoration(
+    borderRadius: _radius,
+    gradient: LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [
+        Color.lerp(Default_Theme.themeColor, Default_Theme.primaryColor2, .06)!
+            .withValues(alpha: .68),
+        Default_Theme.themeColor.withValues(alpha: .79),
+      ],
+    ),
+    border: Border.all(
+      color: Default_Theme.primaryColor2.withValues(alpha: .18),
+      width: .75,
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
-    return Positioned.fill(
-      child: RepaintBoundary(
-        child: AmbientArtworkTexture(imageUrl: imageUrl),
-      ),
-    );
-  }
-}
-
-class _GlassOverlay extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Positioned.fill(
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Colors.black.withValues(alpha: 0.45),
-              Colors.black.withValues(alpha: 0.60),
-            ],
-          ),
-          border: Border.all(
-            color: Colors.white.withValues(alpha: 0.06),
-            width: 0.5,
-          ),
-          borderRadius: BorderRadius.circular(16),
-        ),
+    // Only the rounded glass samples the page; the margins paint nothing.
+    return ClipRRect(
+      borderRadius: _radius,
+      child: BackdropFilter(
+        enabled: PlayerViewActivity.isActive(context),
+        filter: _blur,
+        child: DecoratedBox(decoration: _tint, child: child),
       ),
     );
   }
@@ -384,7 +363,7 @@ class _TrackInfo extends StatelessWidget {
             fontFamily: 'Unageo',
             fontWeight: FontWeight.w600,
             fontSize: 11.5,
-            color: Colors.white.withValues(alpha: 0.55),
+            color: Colors.white.withValues(alpha: 0.86),
             letterSpacing: 0.1,
           ),
           maxLines: 1,

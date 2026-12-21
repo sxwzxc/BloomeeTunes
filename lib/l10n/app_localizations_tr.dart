@@ -1076,7 +1076,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get navHome => 'Ana sayfa';
 
   @override
-  String get navLibrary => 'Kitaplık';
+  String get navLibrary => 'Listeler';
 
   @override
   String get navSearch => 'Ara';
@@ -1546,11 +1546,11 @@ class AppLocalizationsTr extends AppLocalizations {
   String get exploreFailedToLoad => 'Ana sayfa bölümleri yüklenemedi.';
 
   @override
-  String get libraryTitle => 'Kitaplık';
+  String get libraryTitle => 'Çalma listeleri';
 
   @override
   String get libraryEmptyState =>
-      'Kitaplığınız henüz boş. Buraya şarkı ve çalma listesi ekleyebilirsiniz.';
+      'Henüz çalma listesi yok. Şarkılarınızı düzenlemek için bir çalma listesi oluşturun.';
 
   @override
   String libraryIn(String playlistName) {

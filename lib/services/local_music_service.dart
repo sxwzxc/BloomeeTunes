@@ -19,7 +19,8 @@ import 'package:Bloomee/services/file_tools/windows_file_tools.dart';
 import 'package:Bloomee/src/rust/api/local_music.dart';
 import 'package:Bloomee/src/rust/api/plugin/models.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/foundation.dart' show ValueNotifier;
+import 'package:flutter/foundation.dart' show ValueNotifier, visibleForTesting;
+import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:photo_manager/photo_manager.dart';
@@ -42,6 +43,7 @@ class LocalMusicService {
   static const _manualRecordings = 'desktopImportedRecordings';
   static const _hiddenRecordings = 'desktopHiddenRecordings';
   static const _watchFolders = 'windowsWatchMusicFolders';
+  static const _desktopArtworkRevision = 'desktopLocalArtworkRevision';
   static const desktopAudioExtensions = [
     'mp3', 'flac', 'm4a', 'ogg', 'opus', 'wav', 'aac', 'aiff', 'wv', 'ape',
     'mpc', 'oga', 'spx', 'wma', 'webm',
@@ -55,6 +57,9 @@ class LocalMusicService {
   void cancelDesktopScan() => ++_scanCancellation;
   IosMusicScanReport iosReport = const IosMusicScanReport();
   static const _audioIndex = MethodChannel('ls.bloomee/local_music');
+  static Future<String?> pickAndroidFolder() =>
+      const MethodChannel('ls.bloomee/local_music_folders')
+          .invokeMethod<String>('pick');
   static const PermissionRequestOption _audioPermissionRequest =
       PermissionRequestOption(
     androidPermission: AndroidPermission(
@@ -137,7 +142,7 @@ class LocalMusicService {
   Future<List<Track>> scanAndPersist() async {
     final cancellation = _scanCancellation;
     if (Platform.isIOS) {
-      await _scanIos();
+      await scanIos();
     } else {
       final scope = LocalMusicScanScope(
         included: await getFolders(),
@@ -167,7 +172,8 @@ class LocalMusicService {
     }
   }
 
-  Future<void> _scanIos() async {
+  @visibleForTesting
+  Future<void> scanIos() async {
     final response =
         await IosMusicLibrary.channel.invokeMapMethod<String, Object?>('scan');
     if (response == null) return;
@@ -185,8 +191,9 @@ class LocalMusicService {
     final covers = await _getCoverCacheDir();
     final playlistId =
         await _playlistDao.ensurePlaylist(SettingKeys.localMusicPlaylist);
-    final existing = {for (final track in await getLocalTracks()) track.id};
+    final existing = {for (final track in await getLocalTracks()) track.id: track};
     final seen = <String>{};
+    final pending = <Track>[];
     final hidden = await _iosHidden();
     final versions = <String, String>{};
     try {
@@ -208,10 +215,14 @@ class LocalMusicService {
         continue;
       }
       seen.add(id);
-      final version = '${row['size']}:${row['mtime']}';
+      final version = 'art-v2:${row['size']}:${row['mtime']}:${row['directoryMtime']}';
+      final previous = existing[id];
       if (kind != IosMusicKind.system &&
-          existing.contains(id) &&
-          (versions[id] == version || row['offline'] == true)) {
+          previous != null &&
+          (row['offline'] == true ||
+              (versions[id] == version &&
+                  (previous.thumbnail.url.isEmpty ||
+                      await File(previous.thumbnail.url).exists())))) {
         continue;
       }
 
@@ -236,19 +247,51 @@ class LocalMusicService {
       );
       if (kind != IosMusicKind.system && row['offline'] != true) {
         try {
-          final meta = await IosMusicLibrary.withMetadataPath(
-              reference,
-              (path) =>
-                  readAudioMetadata(filePath: path, coverCacheDir: covers));
-          track = _metaToTrack(meta, id, meta.coverArtPath);
-          versions[id] = version;
+          final metadataRead = await IosMusicLibrary.withMetadataAccess(
+            reference,
+            (access) async {
+              LocalTrackMeta? meta;
+              try {
+                meta = await readAudioMetadata(
+                    filePath: access.uri.toFilePath(), coverCacheDir: covers);
+              } catch (error) {
+                log('Could not read iOS audio tags',
+                    name: 'LocalMusicService', error: error);
+              }
+              final artPath = meta?.coverArtPath ??
+                  await _cacheIosArtwork(access, covers);
+              if (meta != null) {
+                track = _metaToTrack(meta, id, artPath);
+              } else if (artPath != null) {
+                final original = previous ?? track;
+                track = Track(
+                  id: id,
+                  title: original.title,
+                  artists: original.artists,
+                  album: original.album,
+                  durationMs: original.durationMs,
+                  isExplicit: original.isExplicit,
+                  url: original.url,
+                  lyrics: original.lyrics,
+                  thumbnail: Artwork(url: artPath, urlLow: artPath,
+                      layout: ImageLayout.square),
+                );
+              }
+              return meta != null || artPath != null;
+            },
+          );
+          if (metadataRead) {
+            versions[id] = version;
+          } else if (previous != null) {
+            continue;
+          }
         } catch (error) {
           log('Could not read iOS track metadata',
               name: 'LocalMusicService', error: error);
-          if (existing.contains(id)) continue;
+          if (previous != null) continue;
         }
       }
-      await _playlistDao.addTrackToPlaylist(playlistId, track);
+      pending.add(track);
     }
 
     // Reuse downloaded tracks and their existing IDs, never index them as copies.
@@ -259,11 +302,14 @@ class LocalMusicService {
       final record = await _downloadDao.getDownloadRecord(track.id);
       if (record == null) continue;
       seen.add(track.id);
-      if (!existing.contains(track.id)) {
-        await _playlistDao.addTrackToPlaylist(playlistId, track);
+      if (!existing.containsKey(track.id)) {
+        pending.add(track);
       }
     }
-    for (final id in existing.difference(seen)) {
+    if (pending.isNotEmpty) {
+      await _playlistDao.addTracksToPlaylist(playlistId, pending);
+    }
+    for (final id in existing.keys.where((id) => !seen.contains(id))) {
       final reference = IosMusicReference.fromMediaId(id);
       if (reference != null && complete.contains(reference.source)) {
         await _playlistDao.removeTrackFromPlaylist(playlistId, id);
@@ -272,6 +318,37 @@ class LocalMusicService {
     }
     await _settingsDao.putSettingStr(
         'iosMusicContentVersions', jsonEncode(versions));
+  }
+
+  Future<String?> _cacheIosArtwork(IosMusicFileAccess access, String covers) async {
+    try {
+      final bytes = await access.readArtwork();
+      return await _cacheArtworkBytes(bytes, covers);
+    } catch (error) {
+      log('Could not read iOS artwork', name: 'LocalMusicService', error: error);
+      return null;
+    }
+  }
+
+  Future<String?> _cacheAndroidArtwork(String id, String covers) async {
+    try {
+      final bytes = await _audioIndex.invokeMethod<Uint8List>(
+          'readAlbumArtwork', {'id': id});
+      return await _cacheArtworkBytes(bytes, covers);
+    } catch (error) {
+      log('Could not read Android artwork', name: 'LocalMusicService', error: error);
+      return null;
+    }
+  }
+
+  static Future<String?> _cacheArtworkBytes(List<int>? bytes, String covers) async {
+    if (bytes == null || bytes.isEmpty) return null;
+    final file = File(p.join(covers, '${sha256.convert(bytes)}.jpg'));
+    if (!await file.exists()) {
+      await file.parent.create(recursive: true);
+      await file.writeAsBytes(bytes, flush: true);
+    }
+    return file.path;
   }
 
   /// Android: MediaStore enumeration via photo_manager → Lofty metadata.
@@ -320,8 +397,8 @@ class LocalMusicService {
             coverCacheDir: coverCacheDir,
           );
 
-          // Fall back to MediaStore thumbnail when embedded art is absent.
           String? artPath = meta.coverArtPath;
+          artPath ??= await _cacheAndroidArtwork(asset.id, coverCacheDir);
           artPath ??= await _cacheMobileThumbnail(
             asset: asset,
             coverCacheDir: coverCacheDir,
@@ -352,8 +429,10 @@ class LocalMusicService {
     bool cancelled() => cancellation != _scanCancellation;
     if (cancelled()) return;
     var incomplete = false;
+    final refreshArtwork = await _settingsDao.getSettingStr(_desktopArtworkRevision) != '2';
     final tracks = await _indexDesktop(
       _walkScanFolders(scope, onError: () => incomplete = true),
+      refreshArtwork: refreshArtwork,
       cancelled: cancelled,
       onScanned: (count) => desktopScanProgress.value = count,
     );
@@ -365,6 +444,7 @@ class LocalMusicService {
       ...await _readRecordingIds(_manualRecordings),
       ...tracks.map((track) => track.id),
     });
+    if (refreshArtwork) await _settingsDao.putSettingStr(_desktopArtworkRevision, '2');
   }
 
   Future<List<Track>> importDesktopFiles(List<String> paths) =>
@@ -532,6 +612,7 @@ class LocalMusicService {
   }
 
   Future<List<Track>> _indexDesktop(Stream<String> paths, {bool explicit = false,
+      bool refreshArtwork = false,
       bool Function()? cancelled, void Function(int)? onScanned}) async {
     final hidden = explicit ? <String>{} : await _readRecordingIds(_hiddenRecordings);
     final existing = {for (final track in await getLocalTracks()) track.id: track};
@@ -580,7 +661,10 @@ class LocalMusicService {
       if (stat.type != FileSystemEntityType.file) continue;
       reserved.add(id);
       final track = existing[id];
-      if (track != null && old?.lastDownloaded == stat.modified) {
+      if (track != null && old?.lastDownloaded == stat.modified &&
+          (track.thumbnail.url.isEmpty
+              ? !refreshArtwork && !explicit
+              : await File(track.thumbnail.url).exists())) {
         ordered[id] = track;
       } else {
         ordered[id] = track;
@@ -915,6 +999,9 @@ class LocalMusicService {
     final folders = excluded ? await getExcludedFolders() : await getFolders();
     folders.removeWhere((folder) => p.equals(folder, path));
     await _saveFolders(folders, excluded: excluded);
+    if (Platform.isAndroid && !excluded) {
+      await _audioIndex.invokeMethod<void>('releaseFolder', {'path': path});
+    }
   }
 
   // ── Private ─────────────────────────────────────────────────────────────────

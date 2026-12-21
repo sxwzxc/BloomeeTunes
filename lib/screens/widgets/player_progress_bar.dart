@@ -7,6 +7,7 @@ import 'package:Bloomee/l10n/app_localizations.dart';
 import 'gradient_progress_bar.dart';
 import 'player_view_activity.dart';
 
+/// A scrubber for local playback; decoder read-ahead isn't download progress.
 class PlayerProgressBar extends StatelessWidget {
   const PlayerProgressBar({super.key, this.stage = false});
 
@@ -32,7 +33,6 @@ class PlayerProgressBar extends StatelessWidget {
           return GradientProgressBar(
             progress: data?.position ?? Duration.zero,
             total: data?.duration ?? Duration.zero,
-            buffered: data?.buffered ?? Duration.zero,
             onSeek: playerCubit.bloomeePlayer.seek,
             isPlaying: data?.isPlaying ?? false,
             activeGradientColors: [
@@ -102,8 +102,6 @@ class _StageScrubberState extends State<_StageScrubber> {
           label: AppLocalizations.of(context)!.discordShowProgress,
           value: position,
           max: total,
-          secondaryTrackValue:
-              data.buffered.inMilliseconds.toDouble().clamp(0.0, total),
           padding: const EdgeInsets.symmetric(horizontal: 8),
           activeColor:
               data.isPlaying ? AppTheme.accentColor1 : AppTheme.accentColor2,

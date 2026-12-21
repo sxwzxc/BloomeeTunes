@@ -153,7 +153,14 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
       case _MusicAction.openPlaylist:
         await DesktopFilesHost.importPlaylist(context);
       case _MusicAction.musicTools:
-        await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => const MusicTools()));
+        await Navigator.of(context).push<void>(MaterialPageRoute(
+          builder: (_) => const SafeArea(
+            top: false,
+            left: false,
+            right: false,
+            child: MusicTools(),
+          ),
+        ));
       case _MusicAction.importFiles:
         await _importIosMusic();
       case _MusicAction.addFolder:
@@ -223,6 +230,7 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
   @override
   Widget build(BuildContext context) {
     return SafeArea(
+      bottom: false,
       child: Scaffold(
         backgroundColor: Default_Theme.themeColor,
         body: BlocConsumer<LocalMusicCubit, LocalMusicState>(
@@ -236,6 +244,10 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
               slivers: [
                 _buildSliverAppBar(context, state),
                 ..._buildBody(context, state),
+                SliverPadding(
+                  padding: EdgeInsets.only(
+                      bottom: 16 + MediaQuery.paddingOf(context).bottom),
+                ),
               ],
             );
           },
@@ -555,7 +567,6 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
           ),
         ),
       );
-      widgets.add(const SliverPadding(padding: EdgeInsets.only(bottom: 80)));
     }
 
     return widgets;

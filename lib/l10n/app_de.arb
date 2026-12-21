@@ -310,7 +310,7 @@
   "onboardingSubtitle": "Richten wir deine Sprache und Region ein.",
   "continueButton": "Weiter",
   "navHome": "Start",
-  "navLibrary": "Mediathek",
+  "navLibrary": "Playlists",
   "navSearch": "Suche",
   "navLocal": "Titel",
   "navOffline": "Offline",
@@ -534,8 +534,8 @@
   "exploreRecently": "Zuletzt gehört",
   "exploreLastFmPicks": "Last.Fm Empfehlungen",
   "exploreFailedToLoad": "Startbildschirm konnte nicht geladen werden.",
-  "libraryTitle": "Mediathek",
-  "libraryEmptyState": "Deine Mediathek wirkt etwas einsam. Füge ein paar Titel hinzu, um sie zum Leben zu erwecken!",
+  "libraryTitle": "Playlists",
+  "libraryEmptyState": "Noch keine Playlists. Erstelle eine Playlist, um deine Titel zu organisieren.",
   "libraryIn": "in {playlistName}",
   "@libraryIn": {
     "placeholders": {

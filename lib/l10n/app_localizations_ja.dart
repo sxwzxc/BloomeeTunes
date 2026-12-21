@@ -1064,7 +1064,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get navHome => 'ホーム';
 
   @override
-  String get navLibrary => 'ライブラリ';
+  String get navLibrary => 'プレイリスト';
 
   @override
   String get navSearch => '検索';
@@ -1518,10 +1518,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get exploreFailedToLoad => 'ホームセクションの読み込みに失敗しました。';
 
   @override
-  String get libraryTitle => 'ライブラリ';
+  String get libraryTitle => 'プレイリスト';
 
   @override
-  String get libraryEmptyState => 'ライブラリが空です。お気に入りの曲を追加しましょう！';
+  String get libraryEmptyState => 'プレイリストはまだありません。プレイリストを作成して曲を整理しましょう。';
 
   @override
   String libraryIn(String playlistName) {

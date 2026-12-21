@@ -177,14 +177,37 @@ final class IOSMusicLibrary: NSObject, UIDocumentPickerDelegate {
             let token = UUID().uuidString
             leases[token] = lease
             value = ["token": token, "path": lease.url.path]
+          case "readArtwork":
+            guard let token = args["token"] as? String, let lease = leases[token] else {
+              throw LibraryError.invalidReference
+            }
+            Task { @MainActor in
+              let artwork = await Self.readArtwork(lease.url)
+              withExtendedLifetime(lease) {
+                result(artwork.map { FlutterStandardTypedData(bytes: $0) })
+              }
+            }
+            return
+          case "readSidecarLyrics":
+            guard let token = args["token"] as? String, let lease = leases[token] else {
+              throw LibraryError.invalidReference
+            }
+            value = lyricCandidates(lease.url).lazy.compactMap { item -> Data? in
+              guard let values = try? item.resourceValues(forKeys: self.keys),
+                    values.isRegularFile == true, !self.isPlaceholder(values) else { return nil }
+              return try? self.coordinated(item) { try self.readCompanion($0, limit: 1024 * 1024) }
+            }.first.map { FlutterStandardTypedData(bytes: $0) }
           case "releaseAccess":
             if let token = args["token"] as? String { leases.removeValue(forKey: token) }
             value = nil
           case "deleteManaged":
             let lease = try resolve(args["uri"] as? String ?? "", managedOnly: true)
             try fm.removeItem(at: lease.url)
-            // This is a content-hash directory; remove it only when empty.
+            // Only these exact companion names belong to the imported copy.
             let parent = lease.url.deletingLastPathComponent()
+            for companion in lyricCandidates(lease.url) + coverCandidates(lease.url) {
+              try? fm.removeItem(at: companion)
+            }
             if (try? fm.contentsOfDirectory(atPath: parent.path).isEmpty) == true {
               try? fm.removeItem(at: parent)
             }
@@ -205,6 +228,28 @@ final class IOSMusicLibrary: NSObject, UIDocumentPickerDelegate {
 
   private func flutterError(_ error: Error) -> FlutterError {
     FlutterError(code: "ios_music", message: String(describing: error), details: nil)
+  }
+
+  @MainActor
+  private static func readArtwork(_ url: URL) async -> Data? {
+    let asset = AVURLAsset(url: url)
+    guard let metadata = try? await asset.load(.commonMetadata) else { return nil }
+    for item in metadata where item.commonKey == .commonKeyArtwork {
+      guard let bytes = try? await item.load(.dataValue), bytes.count <= 16 * 1024 * 1024,
+            let image = UIImage(data: bytes) else { continue }
+      let largest = max(image.size.width, image.size.height)
+      guard largest > 0 else { continue }
+      let scale = min(1, 512 / largest)
+      let size = CGSize(width: max(1, image.size.width * scale),
+                        height: max(1, image.size.height * scale))
+      let format = UIGraphicsImageRendererFormat()
+      format.scale = 1
+      format.opaque = true
+      return UIGraphicsImageRenderer(size: size, format: format).jpegData(withCompressionQuality: 0.85) { _ in
+        image.draw(in: CGRect(origin: .zero, size: size))
+      }
+    }
+    return nil
   }
 
   private static func inspectSystemAudio(_ url: URL) async -> [String: Any] {
@@ -387,7 +432,8 @@ final class IOSMusicLibrary: NSObject, UIDocumentPickerDelegate {
             // Coordinate the directory once; do not nest file coordination.
             try self.walk(folder) { source, _ in
               do {
-                if try self.copy(source, to: root) { imported += 1 } else { duplicate += 1 }
+                if try self.copy(source, to: root, includeCompanions: true) { imported += 1 }
+                else { duplicate += 1 }
               } catch { failed += 1 }
             }
           }
@@ -400,7 +446,7 @@ final class IOSMusicLibrary: NSObject, UIDocumentPickerDelegate {
     return ["imported": imported, "duplicate": duplicate, "failed": failed]
   }
 
-  private func copy(_ source: URL, to root: URL) throws -> Bool {
+  private func copy(_ source: URL, to root: URL, includeCompanions: Bool = false) throws -> Bool {
     let values = try source.resourceValues(forKeys: keys)
     guard values.isRegularFile == true, values.isSymbolicLink != true else { throw LibraryError.unavailable }
     let staging = root.appendingPathComponent(".\(UUID().uuidString)", isDirectory: true)
@@ -414,12 +460,61 @@ final class IOSMusicLibrary: NSObject, UIDocumentPickerDelegate {
     while let data = try handle.read(upToCount: 256 * 1024), !data.isEmpty { hash.update(data: data) }
     let name = hash.finalize().map { String(format: "%02x", Int($0)) }.joined()
     let destination = root.appendingPathComponent(name, isDirectory: true)
-    if fm.fileExists(atPath: destination.path) { return false }
+    if fm.fileExists(atPath: destination.path) {
+      if includeCompanions, let existing = try? fm.contentsOfDirectory(at: destination,
+          includingPropertiesForKeys: nil).first(where: { extensions.contains($0.pathExtension.lowercased()) }) {
+        copyCompanions(source, to: existing)
+      }
+      return false
+    }
+    if includeCompanions { copyCompanions(source, to: copy) }
     try fm.moveItem(at: staging, to: destination)
     // Imports should remain readable when the device locks after first unlock.
     try? fm.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
                           ofItemAtPath: destination.appendingPathComponent(source.lastPathComponent).path)
     return true
+  }
+
+  private func lyricCandidates(_ audio: URL) -> [URL] {
+    ["lrc", "LRC", "Lrc", "lRc", "lrC", "LRc", "lRC", "LrC"].map {
+      audio.deletingPathExtension().appendingPathExtension($0)
+    }
+  }
+
+  private func coverCandidates(_ audio: URL) -> [URL] {
+    let parent = audio.deletingLastPathComponent()
+    return ["cover", "Cover", "folder", "Folder", "front", "Front", "album", "Album"].flatMap { stem in
+      ["jpg", "jpeg", "png", "webp", "JPG", "JPEG", "PNG", "WEBP"].map {
+        parent.appendingPathComponent("\(stem).\($0)")
+      }
+    }
+  }
+
+  private func readCompanion(_ url: URL, limit: Int) throws -> Data? {
+    let values = try url.resourceValues(forKeys: keys)
+    guard values.isRegularFile == true, values.isSymbolicLink != true, !isPlaceholder(values),
+          let size = values.fileSize, size > 0, size <= limit else { return nil }
+    let file = try FileHandle(forReadingFrom: url)
+    defer { try? file.close() }
+    guard let bytes = try file.read(upToCount: limit + 1), bytes.count <= limit else { return nil }
+    return bytes
+  }
+
+  private func copyCompanions(_ source: URL, to audio: URL) {
+    if !lyricCandidates(audio).contains(where: { fm.fileExists(atPath: $0.path) }) {
+      for item in lyricCandidates(source) {
+        guard let data = try? readCompanion(item, limit: 1024 * 1024) else { continue }
+        try? data.write(to: audio.deletingPathExtension().appendingPathExtension("lrc"), options: .atomic)
+        break
+      }
+    }
+    if !coverCandidates(audio).contains(where: { fm.fileExists(atPath: $0.path) }) {
+      for item in coverCandidates(source) {
+        guard let data = try? readCompanion(item, limit: 16 * 1024 * 1024) else { continue }
+        try? data.write(to: audio.deletingLastPathComponent().appendingPathComponent(item.lastPathComponent), options: .atomic)
+        break
+      }
+    }
   }
 
   private func resolveBookmark(_ data: Data) throws -> (URL, Bool) {
@@ -475,6 +570,7 @@ final class IOSMusicLibrary: NSObject, UIDocumentPickerDelegate {
     var entries: [[String: Any]] = []
     var complete: [String] = []
     var unavailable: [String] = []
+    var directoryVersions: [URL: Int64] = [:]
     for id in ["managed"] + folders.keys.sorted() {
       do {
         let lease = try id == "managed" ? IOSMusicLease(managedRoot()) : folderLease(id)
@@ -484,10 +580,18 @@ final class IOSMusicLibrary: NSObject, UIDocumentPickerDelegate {
             try walk(root) { url, values in
               let path = Array(url.pathComponents.dropFirst(root.pathComponents.count))
               guard !path.isEmpty else { return }
+              let parent = url.deletingLastPathComponent()
+              let directoryVersion = directoryVersions[parent] ?? {
+                let date = try? parent.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+                let version = Int64((date?.timeIntervalSince1970 ?? 0) * 1000)
+                directoryVersions[parent] = version
+                return version
+              }()
               entries.append(["kind": id == "managed" ? "managed" : "folder", "source": id,
                               "path": path, "title": url.deletingPathExtension().lastPathComponent,
                               "size": values.fileSize ?? 0,
                               "mtime": Int64((values.contentModificationDate?.timeIntervalSince1970 ?? 0) * 1000),
+                              "directoryMtime": directoryVersion,
                               "offline": self.isPlaceholder(values)])
             }
           }
