@@ -9,6 +9,77 @@ class AppLocalizationsEs extends AppLocalizations {
   AppLocalizationsEs([String locale = 'es']) : super(locale);
 
   @override
+  String get playerThemeTitle => 'Ajustes del tema';
+
+  @override
+  String get playerThemeSummary =>
+      'Degradados y fondo para el reproductor y las letras';
+
+  @override
+  String get playerThemeSource => 'Fondo';
+
+  @override
+  String get playerThemePreset => 'Predeterminado';
+
+  @override
+  String get playerThemeCustom => 'Colores propios';
+
+  @override
+  String get playerThemeWallpaper => 'Imagen';
+
+  @override
+  String get playerThemeArtworkHint =>
+      'Si falta la portada o es en blanco y negro, se usan los colores predeterminados.';
+
+  @override
+  String get playerThemeTone => 'Apariencia';
+
+  @override
+  String get playerThemeSystem => 'Sistema';
+
+  @override
+  String get playerThemeLight => 'Claro';
+
+  @override
+  String get playerThemeDark => 'Oscuro';
+
+  @override
+  String get playerThemeMotion => 'Animar colores';
+
+  @override
+  String get playerThemeMotionHint =>
+      'La animación se pausa con la música. Desactívala para un degradado estático.';
+
+  @override
+  String get playerThemePick => 'Elegir imagen';
+
+  @override
+  String get playerThemeReplace => 'Cambiar imagen';
+
+  @override
+  String get playerThemeRemove => 'Quitar imagen';
+
+  @override
+  String get playerThemeError =>
+      'No se pudo cargar el fondo. Elige una imagen de menos de 32 MB.';
+
+  @override
+  String get playerThemeSaveError =>
+      'No se pudo guardar el tema. Inténtalo de nuevo.';
+
+  @override
+  String get playerThemeColor => 'Color';
+
+  @override
+  String get playerThemeHue => 'Tono';
+
+  @override
+  String get playerThemeSaturation => 'Saturación';
+
+  @override
+  String get playerThemeLightness => 'Luminosidad';
+
+  @override
   String get visualizerTitle => 'Visualizador musical';
 
   @override
@@ -1290,7 +1361,8 @@ class AppLocalizationsEs extends AppLocalizations {
   String get settingsPlayer => 'Ajustes del reproductor';
 
   @override
-  String get settingsPlayerSubtitle => 'Háptica musical y separación vocal.';
+  String get settingsPlayerSubtitle =>
+      'Temas, háptica musical y separación vocal.';
 
   @override
   String get settingsPluginDefaults => 'Complementos predeterminados';

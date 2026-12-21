@@ -9,6 +9,77 @@ class AppLocalizationsDe extends AppLocalizations {
   AppLocalizationsDe([String locale = 'de']) : super(locale);
 
   @override
+  String get playerThemeTitle => 'Designeinstellungen';
+
+  @override
+  String get playerThemeSummary =>
+      'Farbverläufe und Hintergrundbild für Player und Songtexte';
+
+  @override
+  String get playerThemeSource => 'Hintergrund';
+
+  @override
+  String get playerThemePreset => 'Standardverlauf';
+
+  @override
+  String get playerThemeCustom => 'Eigene Farben';
+
+  @override
+  String get playerThemeWallpaper => 'Hintergrundbild';
+
+  @override
+  String get playerThemeArtworkHint =>
+      'Bei fehlenden oder grauen Covern gelten die Standardfarben.';
+
+  @override
+  String get playerThemeTone => 'Darstellung';
+
+  @override
+  String get playerThemeSystem => 'System';
+
+  @override
+  String get playerThemeLight => 'Hell';
+
+  @override
+  String get playerThemeDark => 'Dunkel';
+
+  @override
+  String get playerThemeMotion => 'Farben animieren';
+
+  @override
+  String get playerThemeMotionHint =>
+      'Die Bewegung pausiert mit der Musik. Für einen statischen Verlauf ausschalten.';
+
+  @override
+  String get playerThemePick => 'Bild auswählen';
+
+  @override
+  String get playerThemeReplace => 'Bild ändern';
+
+  @override
+  String get playerThemeRemove => 'Bild entfernen';
+
+  @override
+  String get playerThemeError =>
+      'Bild nicht lesbar. Wähle ein Bild unter 32 MB.';
+
+  @override
+  String get playerThemeSaveError =>
+      'Design nicht gespeichert. Versuche es erneut.';
+
+  @override
+  String get playerThemeColor => 'Farbe';
+
+  @override
+  String get playerThemeHue => 'Farbton';
+
+  @override
+  String get playerThemeSaturation => 'Sättigung';
+
+  @override
+  String get playerThemeLightness => 'Helligkeit';
+
+  @override
   String get visualizerTitle => 'Musikvisualisierung';
 
   @override
@@ -1284,7 +1355,8 @@ class AppLocalizationsDe extends AppLocalizations {
   String get settingsPlayer => 'Player-Einstellungen';
 
   @override
-  String get settingsPlayerSubtitle => 'Musikhaptik und Gesangstrennung.';
+  String get settingsPlayerSubtitle =>
+      'Designs, Musikhaptik und Gesangstrennung.';
 
   @override
   String get settingsPluginDefaults => 'Plugin-Standards';

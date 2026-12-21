@@ -1,3 +1,5 @@
+import 'package:Bloomee/blocs/library/cubit/library_items_cubit.dart';
+import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
 import 'package:Bloomee/blocs/visualizer/visualizer_cubit.dart';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/blocs/mini_player/mini_player_cubit.dart';
@@ -6,7 +8,7 @@ import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/screens/screen/player_screen.dart';
 import 'package:Bloomee/screens/widgets/up_next_panel.dart';
-import 'package:Bloomee/screens/widgets/artwork_ambient_background.dart';
+import 'package:Bloomee/screens/widgets/player_flow.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -37,6 +39,8 @@ void main() {
     await tester.pumpWidget(MultiBlocProvider(
       providers: [
         BlocProvider(create: (_) => VisualizerCubit(null)),
+        BlocProvider<LibraryItemsCubit>(create: (_) => TestLibraryCubit()),
+        BlocProvider<SettingsCubit>(create: (_) => TestSettingsCubit()),
         BlocProvider.value(value: cubit),
         BlocProvider.value(value: mini),
         BlocProvider.value(value: overlay),
@@ -65,8 +69,7 @@ void main() {
     expect(controls.left, greaterThan(art.right));
     expect(controls.center.dy, closeTo(art.center.dy, 1));
     expect(find.text('Up Next'), findsOneWidget);
-    expect(tester.getSize(find.byType(ArtworkAmbientBackground)),
-        const Size(1580, 880));
+    expect(tester.getSize(find.byType(PlayerFlow)), const Size(1580, 880));
     await tester.tap(find.byTooltip('Haptic Monitor'));
     await tester.pumpAndSettle();
     expect(find.text('Haptic Monitor'), findsOneWidget);
@@ -85,11 +88,7 @@ void main() {
     player.mediaItem
         .add(MediaItem(id: 'next', title: 'Next track', artUri: nextArt));
     await tester.pumpAndSettle();
-    expect(
-        tester
-            .widget<ArtworkAmbientBackground>(
-                find.byType(ArtworkAmbientBackground))
-            .imageUrl,
+    expect(tester.widget<PlayerFlow>(find.byType(PlayerFlow)).imageUrl,
         nextArt.toString());
     player.mediaItem.add(originalMedia);
     await tester.pumpAndSettle();
@@ -128,9 +127,8 @@ void main() {
       tester.view.physicalSize = Size(width, 880);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: 'window width $width');
-      expect(find.byType(ArtworkAmbientBackground), findsOneWidget);
-      expect(tester.getSize(find.byType(ArtworkAmbientBackground)),
-          Size(width, 880));
+      expect(find.byType(PlayerFlow), findsOneWidget);
+      expect(tester.getSize(find.byType(PlayerFlow)), Size(width, 880));
     }
     for (final size in [const Size(801, 480), const Size(1580, 400)]) {
       tester.view.physicalSize = size;

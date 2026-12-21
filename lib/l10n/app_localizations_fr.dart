@@ -9,6 +9,76 @@ class AppLocalizationsFr extends AppLocalizations {
   AppLocalizationsFr([String locale = 'fr']) : super(locale);
 
   @override
+  String get playerThemeTitle => 'Réglages du thème';
+
+  @override
+  String get playerThemeSummary =>
+      'Dégradés et fond d’écran du lecteur et des paroles';
+
+  @override
+  String get playerThemeSource => 'Arrière-plan';
+
+  @override
+  String get playerThemePreset => 'Par défaut';
+
+  @override
+  String get playerThemeCustom => 'Mes couleurs';
+
+  @override
+  String get playerThemeWallpaper => 'Image';
+
+  @override
+  String get playerThemeArtworkHint =>
+      'Les couleurs par défaut remplacent les pochettes absentes ou en noir et blanc.';
+
+  @override
+  String get playerThemeTone => 'Apparence';
+
+  @override
+  String get playerThemeSystem => 'Système';
+
+  @override
+  String get playerThemeLight => 'Clair';
+
+  @override
+  String get playerThemeDark => 'Sombre';
+
+  @override
+  String get playerThemeMotion => 'Animer les couleurs';
+
+  @override
+  String get playerThemeMotionHint =>
+      'L’animation suit la lecture. Désactivez-la pour un dégradé fixe.';
+
+  @override
+  String get playerThemePick => 'Choisir une image';
+
+  @override
+  String get playerThemeReplace => 'Changer l’image';
+
+  @override
+  String get playerThemeRemove => 'Retirer l’image';
+
+  @override
+  String get playerThemeError =>
+      'Image illisible. Choisissez une image de moins de 32 Mo.';
+
+  @override
+  String get playerThemeSaveError => 'Thème non enregistré. Réessayez.';
+
+  @override
+  String get playerThemeColor => 'Couleur';
+
+  @override
+  String get playerThemeHue => 'Teinte';
+
+  @override
+  String get playerThemeSaturation => 'Saturation';
+
+  @override
+  String get playerThemeLightness => 'Luminosité';
+
+  @override
   String get visualizerTitle => 'Visualiseur musical';
 
   @override
@@ -1292,7 +1362,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get settingsPlayerSubtitle =>
-      'Haptique musicale et séparation des voix.';
+      'Thèmes, haptique musicale et séparation des voix.';
 
   @override
   String get settingsPluginDefaults => 'Extensions par défaut';

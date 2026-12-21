@@ -9,6 +9,72 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get playerThemeTitle => '主题设置';
+
+  @override
+  String get playerThemeSummary => '播放页和歌词页的流光与壁纸';
+
+  @override
+  String get playerThemeSource => '背景';
+
+  @override
+  String get playerThemePreset => '默认流光';
+
+  @override
+  String get playerThemeCustom => '自选颜色';
+
+  @override
+  String get playerThemeWallpaper => '壁纸';
+
+  @override
+  String get playerThemeArtworkHint => '封面缺失或接近黑白时，使用默认流光。';
+
+  @override
+  String get playerThemeTone => '明暗模式';
+
+  @override
+  String get playerThemeSystem => '跟随系统';
+
+  @override
+  String get playerThemeLight => '亮色';
+
+  @override
+  String get playerThemeDark => '暗色';
+
+  @override
+  String get playerThemeMotion => '动态流光';
+
+  @override
+  String get playerThemeMotionHint => '暂停播放时停驻。关闭后始终显示静态流光。';
+
+  @override
+  String get playerThemePick => '选择壁纸';
+
+  @override
+  String get playerThemeReplace => '更换壁纸';
+
+  @override
+  String get playerThemeRemove => '移除壁纸';
+
+  @override
+  String get playerThemeError => '无法读取壁纸，请选择 32 MB 以内的图片。';
+
+  @override
+  String get playerThemeSaveError => '主题未保存，请重试。';
+
+  @override
+  String get playerThemeColor => '颜色';
+
+  @override
+  String get playerThemeHue => '色相';
+
+  @override
+  String get playerThemeSaturation => '饱和度';
+
+  @override
+  String get playerThemeLightness => '明度';
+
+  @override
   String get visualizerTitle => '音乐可视化';
 
   @override
@@ -1247,7 +1313,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsPlayer => '播放器设置';
 
   @override
-  String get settingsPlayerSubtitle => '音乐触感和人声分离。';
+  String get settingsPlayerSubtitle => '主题、音乐触感和人声分离。';
 
   @override
   String get settingsPluginDefaults => '插件默认项';

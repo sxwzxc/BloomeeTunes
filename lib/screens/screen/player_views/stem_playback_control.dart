@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:Bloomee/core/theme/player_colors.dart';
 import 'package:Bloomee/core/models/exported.dart' show Track;
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
@@ -157,8 +158,8 @@ class StemPlaybackButton extends StatelessWidget {
                     tooltip: l10n.stemSeparate,
                     isSelected: selected,
                     color: selected
-                        ? AppTheme.accentColor1
-                        : AppTheme.primaryColor1,
+                        ? PlayerColors.of(context).accent
+                        : PlayerColors.of(context).ink,
                     icon: working
                         ? Badge(
                             backgroundColor: AppTheme.accentColor1, child: icon)

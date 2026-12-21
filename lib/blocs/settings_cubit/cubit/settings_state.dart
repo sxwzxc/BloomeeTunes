@@ -16,6 +16,7 @@ class SettingsState extends Equatable {
   final bool autoSaveLyrics;
   final bool autoPlay;
   final bool autoResolveUnavailableTracks;
+  final PlayerTheme playerTheme;
   final bool musicHapticsEnabled;
   final MusicHapticsConfig musicHapticsConfig;
   final String languageCode;
@@ -54,6 +55,7 @@ class SettingsState extends Equatable {
     required this.chartMap,
     required this.autoPlay,
     required this.autoResolveUnavailableTracks,
+    this.playerTheme = PlayerTheme.defaults,
     this.musicHapticsEnabled = false,
     this.musicHapticsConfig = MusicHapticsConfig.defaults,
     required this.crossfadeDuration,
@@ -86,6 +88,7 @@ class SettingsState extends Equatable {
     bool? autoSaveLyrics,
     bool? autoPlay,
     bool? autoResolveUnavailableTracks,
+    PlayerTheme? playerTheme,
     bool? musicHapticsEnabled,
     MusicHapticsConfig? musicHapticsConfig,
     int? crossfadeDuration,
@@ -118,6 +121,7 @@ class SettingsState extends Equatable {
       autoPlay: autoPlay ?? this.autoPlay,
       autoResolveUnavailableTracks:
           autoResolveUnavailableTracks ?? this.autoResolveUnavailableTracks,
+      playerTheme: playerTheme ?? this.playerTheme,
       musicHapticsEnabled:
           musicHapticsEnabled ?? musicHapticsConfig?.enabled ?? this.musicHapticsEnabled,
       musicHapticsConfig: musicHapticsConfig ??
@@ -162,6 +166,7 @@ class SettingsState extends Equatable {
         autoSaveLyrics,
         autoPlay,
         autoResolveUnavailableTracks,
+        playerTheme,
         musicHapticsEnabled,
         musicHapticsConfig,
         crossfadeDuration,

@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:Bloomee/core/theme/app_theme.dart';
+import 'package:Bloomee/core/theme/player_colors.dart';
 import 'package:icons_plus/icons_plus.dart';
 
 class PlayPauseButton extends StatefulWidget {
@@ -23,8 +24,6 @@ class PlayPauseButton extends StatefulWidget {
 class _PlayPauseButtonState extends State<PlayPauseButton>
     with SingleTickerProviderStateMixin {
   late AnimationController _colorController;
-  late Animation<Color?> _colorAnimation;
-  late Animation<Color?> _glowAnimation;
 
   @override
   void initState() {
@@ -34,30 +33,10 @@ class _PlayPauseButtonState extends State<PlayPauseButton>
       duration: const Duration(milliseconds: 200),
     );
 
-    _setupAnimations();
-
     // Set initial state
     if (widget.isPlaying) {
       _colorController.value = 1.0;
     }
-  }
-
-  void _setupAnimations() {
-    _colorAnimation = ColorTween(
-      begin: Default_Theme.accentColor2, // Pink (paused)
-      end: Default_Theme.accentColor1, // Sky Blue (playing)
-    ).animate(CurvedAnimation(
-      parent: _colorController,
-      curve: Curves.easeOutCubic,
-    ));
-
-    _glowAnimation = ColorTween(
-      begin: Default_Theme.accentColor2.withValues(alpha: 0.6),
-      end: Default_Theme.accentColor1.withValues(alpha: 0.6),
-    ).animate(CurvedAnimation(
-      parent: _colorController,
-      curve: Curves.easeOutCubic,
-    ));
   }
 
   @override
@@ -89,23 +68,28 @@ class _PlayPauseButtonState extends State<PlayPauseButton>
   @override
   Widget build(BuildContext context) {
     final size = widget.size;
+    final colors = PlayerColors.of(context);
+    final playing = colors.light ? colors.accent : Default_Theme.accentColor1;
+    final paused = colors.light ? colors.rose : Default_Theme.accentColor2;
 
     return GestureDetector(
       onTap: _togglePlayPause,
       child: AnimatedBuilder(
         animation: _colorController,
         builder: (context, child) {
+          final color = Color.lerp(paused, playing,
+              Curves.easeOutCubic.transform(_colorController.value))!;
           return Container(
             decoration: BoxDecoration(
               boxShadow: [
                 BoxShadow(
-                  color: _glowAnimation.value ?? Default_Theme.accentColor2,
+                  color: color.withValues(alpha: colors.light ? .25 : .6),
                   spreadRadius: 1,
                   blurRadius: 20,
                 )
               ],
               shape: BoxShape.circle,
-              color: _colorAnimation.value,
+              color: color,
             ),
             width: size,
             height: size,
@@ -133,13 +117,17 @@ class _PlayPauseButtonState extends State<PlayPauseButton>
                         FontAwesome.pause_solid,
                         key: const ValueKey('pause'),
                         size: size * 0.5,
-                        color: Default_Theme.primaryColor1,
+                        color: colors.light
+                            ? Colors.white
+                            : Default_Theme.primaryColor1,
                       )
                     : Icon(
                         MingCute.play_fill,
                         key: const ValueKey('play'),
                         size: size * 0.5,
-                        color: Default_Theme.primaryColor1,
+                        color: colors.light
+                            ? Colors.white
+                            : Default_Theme.primaryColor1,
                       ),
               ),
             ),

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:Bloomee/core/theme/player_colors.dart';
 import 'package:Bloomee/core/models/lyrics_models.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
@@ -88,7 +89,9 @@ class _SyncedLyricLineState extends State<SyncedLyricLine> {
                         )
                       : Text(widget.line.text,
                           style: widget.textStyle.copyWith(
-                            color: Colors.white.withValues(alpha: value),
+                            color: PlayerColors.of(context)
+                                .ink
+                                .withValues(alpha: value),
                           ));
                   return ImageFiltered(
                     enabled: sigma > 0,
@@ -160,7 +163,9 @@ class _TimedLyricTextState extends State<_TimedLyricText> {
           line: widget.line,
           clock: widget.clock,
           bright: style.copyWith(
-              color: Colors.white.withValues(alpha: widget.brightness)),
+              color: PlayerColors.of(context)
+                  .ink
+                  .withValues(alpha: widget.brightness)),
           direction: direction,
           scaler: scaler,
           locale: locale,
@@ -171,7 +176,8 @@ class _TimedLyricTextState extends State<_TimedLyricText> {
         child: Text(
           widget.line.text,
           style: style.copyWith(
-            color: Colors.white
+            color: PlayerColors.of(context)
+                .ink
                 .withValues(alpha: widget.highContrast ? 0.76 : 0.52),
           ),
           textDirection: direction,
@@ -335,16 +341,16 @@ class LyricInterludeDots extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
         child: CustomPaint(
-          painter: _InterludePainter(
-              clock, start, end, reducedMotion, Directionality.of(context)),
+          painter: _InterludePainter(clock, start, end, reducedMotion,
+              Directionality.of(context), PlayerColors.of(context).ink),
           child: const SizedBox.expand(),
         ),
       );
 }
 
 class _InterludePainter extends CustomPainter {
-  _InterludePainter(
-      this.clock, this.start, this.end, this.reducedMotion, this.direction)
+  _InterludePainter(this.clock, this.start, this.end, this.reducedMotion,
+      this.direction, this.ink)
       : super(repaint: clock);
 
   final ValueListenable<double> clock;
@@ -352,6 +358,7 @@ class _InterludePainter extends CustomPainter {
   final Duration end;
   final bool reducedMotion;
   final TextDirection direction;
+  final Color ink;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -372,7 +379,7 @@ class _InterludePainter extends CustomPainter {
       final inset = 20.0 + i * 19;
       final x = direction == TextDirection.ltr ? inset : size.width - inset;
       canvas.drawCircle(Offset(x, size.height / 2), 5.5 + 0.8 * pulse,
-          brush..color = Colors.white.withValues(alpha: alpha));
+          brush..color = ink.withValues(alpha: alpha));
     }
   }
 
@@ -381,5 +388,6 @@ class _InterludePainter extends CustomPainter {
       oldDelegate.start != start ||
       oldDelegate.end != end ||
       oldDelegate.reducedMotion != reducedMotion ||
-      oldDelegate.direction != direction;
+      oldDelegate.direction != direction ||
+      oldDelegate.ink != ink;
 }

@@ -213,7 +213,7 @@ class _SettingToggleTileState extends State<SettingToggleTile> {
 class SettingNavTile extends StatelessWidget {
   final IconData icon;
   final String title;
-  final String subtitle;
+  final String? subtitle;
   final String? badge;
   final VoidCallback onTap;
   final bool roundBottom;
@@ -221,7 +221,7 @@ class SettingNavTile extends StatelessWidget {
   const SettingNavTile({
     required this.icon,
     required this.title,
-    required this.subtitle,
+    this.subtitle,
     required this.onTap,
     this.badge,
     this.roundBottom = false,
@@ -259,16 +259,17 @@ class SettingNavTile extends StatelessWidget {
                         letterSpacing: -0.2,
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle,
-                      style: Default_Theme.secondoryTextStyle.copyWith(
-                        color:
-                            Default_Theme.primaryColor2.withValues(alpha: 0.5),
-                        fontSize: 13,
-                        fontWeight: FontWeight.w400,
+                    if (subtitle case final details?) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        details,
+                        style: Default_Theme.secondoryTextStyle.copyWith(
+                          color: Default_Theme.primaryColor2.withValues(alpha: 0.5),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w400,
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),

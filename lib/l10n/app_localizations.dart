@@ -114,6 +114,138 @@ abstract class AppLocalizations {
     Locale('zh')
   ];
 
+  /// No description provided for @playerThemeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme settings'**
+  String get playerThemeTitle;
+
+  /// No description provided for @playerThemeSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Color flow and wallpaper for the player and lyrics'**
+  String get playerThemeSummary;
+
+  /// No description provided for @playerThemeSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Background'**
+  String get playerThemeSource;
+
+  /// No description provided for @playerThemePreset.
+  ///
+  /// In en, this message translates to:
+  /// **'Default flow'**
+  String get playerThemePreset;
+
+  /// No description provided for @playerThemeCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom colors'**
+  String get playerThemeCustom;
+
+  /// No description provided for @playerThemeWallpaper.
+  ///
+  /// In en, this message translates to:
+  /// **'Wallpaper'**
+  String get playerThemeWallpaper;
+
+  /// No description provided for @playerThemeArtworkHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Default colors are used for missing or grayscale covers.'**
+  String get playerThemeArtworkHint;
+
+  /// No description provided for @playerThemeTone.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get playerThemeTone;
+
+  /// No description provided for @playerThemeSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get playerThemeSystem;
+
+  /// No description provided for @playerThemeLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get playerThemeLight;
+
+  /// No description provided for @playerThemeDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get playerThemeDark;
+
+  /// No description provided for @playerThemeMotion.
+  ///
+  /// In en, this message translates to:
+  /// **'Animate colors'**
+  String get playerThemeMotion;
+
+  /// No description provided for @playerThemeMotionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Motion pauses with playback. Turn off for a static gradient.'**
+  String get playerThemeMotionHint;
+
+  /// No description provided for @playerThemePick.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose wallpaper'**
+  String get playerThemePick;
+
+  /// No description provided for @playerThemeReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Change wallpaper'**
+  String get playerThemeReplace;
+
+  /// No description provided for @playerThemeRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove wallpaper'**
+  String get playerThemeRemove;
+
+  /// No description provided for @playerThemeError.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot load wallpaper. Choose an image under 32 MB.'**
+  String get playerThemeError;
+
+  /// No description provided for @playerThemeSaveError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the theme. Try again.'**
+  String get playerThemeSaveError;
+
+  /// No description provided for @playerThemeColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Color'**
+  String get playerThemeColor;
+
+  /// No description provided for @playerThemeHue.
+  ///
+  /// In en, this message translates to:
+  /// **'Hue'**
+  String get playerThemeHue;
+
+  /// No description provided for @playerThemeSaturation.
+  ///
+  /// In en, this message translates to:
+  /// **'Saturation'**
+  String get playerThemeSaturation;
+
+  /// No description provided for @playerThemeLightness.
+  ///
+  /// In en, this message translates to:
+  /// **'Lightness'**
+  String get playerThemeLightness;
+
   /// No description provided for @visualizerTitle.
   ///
   /// In en, this message translates to:
@@ -2547,7 +2679,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsPlayerSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Music haptics and vocal separation.'**
+  /// **'Themes, music haptics and vocal separation.'**
   String get settingsPlayerSubtitle;
 
   /// No description provided for @settingsPluginDefaults.

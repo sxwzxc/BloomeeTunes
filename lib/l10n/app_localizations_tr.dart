@@ -9,6 +9,76 @@ class AppLocalizationsTr extends AppLocalizations {
   AppLocalizationsTr([String locale = 'tr']) : super(locale);
 
   @override
+  String get playerThemeTitle => 'Tema ayarları';
+
+  @override
+  String get playerThemeSummary =>
+      'Oynatıcı ve şarkı sözleri için renk geçişleri ve duvar kâğıdı';
+
+  @override
+  String get playerThemeSource => 'Arka plan';
+
+  @override
+  String get playerThemePreset => 'Varsayılan';
+
+  @override
+  String get playerThemeCustom => 'Özel renkler';
+
+  @override
+  String get playerThemeWallpaper => 'Duvar kâğıdı';
+
+  @override
+  String get playerThemeArtworkHint =>
+      'Kapak yoksa veya siyah beyazsa varsayılan renkler kullanılır.';
+
+  @override
+  String get playerThemeTone => 'Görünüm';
+
+  @override
+  String get playerThemeSystem => 'Sistem';
+
+  @override
+  String get playerThemeLight => 'Açık';
+
+  @override
+  String get playerThemeDark => 'Koyu';
+
+  @override
+  String get playerThemeMotion => 'Renkleri canlandır';
+
+  @override
+  String get playerThemeMotionHint =>
+      'Müzik duraklatılınca hareket durur. Sabit geçiş için kapatın.';
+
+  @override
+  String get playerThemePick => 'Duvar kâğıdı seç';
+
+  @override
+  String get playerThemeReplace => 'Duvar kâğıdını değiştir';
+
+  @override
+  String get playerThemeRemove => 'Duvar kâğıdını kaldır';
+
+  @override
+  String get playerThemeError =>
+      'Duvar kâğıdı yüklenemedi. 32 MB altında bir resim seçin.';
+
+  @override
+  String get playerThemeSaveError => 'Tema kaydedilemedi. Tekrar deneyin.';
+
+  @override
+  String get playerThemeColor => 'Renk';
+
+  @override
+  String get playerThemeHue => 'Ton';
+
+  @override
+  String get playerThemeSaturation => 'Doygunluk';
+
+  @override
+  String get playerThemeLightness => 'Açıklık';
+
+  @override
   String get visualizerTitle => 'Müzik görselleştirici';
 
   @override
@@ -1278,7 +1348,8 @@ class AppLocalizationsTr extends AppLocalizations {
   String get settingsPlayer => 'Oynatıcı ayarları';
 
   @override
-  String get settingsPlayerSubtitle => 'Müzik titreşimi ve vokal ayırma.';
+  String get settingsPlayerSubtitle =>
+      'Temalar, müzik titreşimi ve vokal ayırma.';
 
   @override
   String get settingsPluginDefaults => 'Varsayılan eklentiler';

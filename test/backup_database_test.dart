@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:Bloomee/core/constants/setting_keys.dart';
 import 'package:Bloomee/core/models/backup/backup_document.dart';
+import 'package:Bloomee/core/models/player_theme.dart';
 import 'package:Bloomee/repository/backup/backup_repository.dart';
 import 'package:Bloomee/services/db/dao/backup_dao.dart';
 import 'package:Bloomee/services/db/dao/history_dao.dart';
@@ -601,7 +602,16 @@ void main() {
       expect(state.eqPreset, 'Rock');
       expect(state.eqSource, 'device');
       expect(state.homePluginId, 'home-plugin');
+      final theme = PlayerTheme.defaults.copyWith(
+        source: PlayerBackgroundSource.custom,
+        tone: PlayerTone.dark,
+        colors: [0xff7700, 0x30aa00, 0x0000ee],
+        animated: false,
+      );
+      await cubit.setPlayerTheme(theme);
+      expect(await settings.getSettingStr(SettingKeys.playerTheme), theme.toJson());
       await cubit.reload();
+      expect(cubit.state.playerTheme, theme);
       expect(cubit.state.languageCode, 'hi');
     } finally {
       await cubit.close();

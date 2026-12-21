@@ -16,7 +16,9 @@ import 'package:Bloomee/screens/screen/home_views/setting_views/player_setting.d
 import 'package:Bloomee/screens/screen/home_views/timer_view.dart';
 import 'package:Bloomee/screens/widgets/player_progress_bar.dart';
 import 'package:Bloomee/screens/widgets/desktop_player_layout.dart';
-import 'package:Bloomee/screens/widgets/artwork_ambient_background.dart';
+import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
+import 'package:Bloomee/core/theme/player_colors.dart';
+import 'package:Bloomee/screens/widgets/player_backdrop.dart';
 import 'package:Bloomee/screens/widgets/more_bottom_sheet.dart';
 import 'package:Bloomee/screens/widgets/up_next_panel.dart';
 import 'package:Bloomee/screens/widgets/volume_slider.dart';
@@ -25,6 +27,7 @@ import 'package:Bloomee/screens/screen/player_views/music_haptics_view.dart';
 import 'package:Bloomee/screens/screen/player_views/haptic_monitor_view.dart';
 import 'package:Bloomee/screens/screen/player_views/stem_playback_control.dart';
 import 'package:Bloomee/services/player/music_haptics.dart';
+import 'package:Bloomee/services/player/player_engine.dart' show LoopMode;
 import 'package:Bloomee/services/bloomee_player.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/gestures.dart';
@@ -108,24 +111,12 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
         minimumSize: const Size.square(48),
         visualDensity: VisualDensity.standard);
 
+    final colors = PlayerColors.resolve(context,
+        context.select((SettingsCubit c) => c.state.playerTheme.tone));
     final player = Stack(
       fit: StackFit.expand,
       children: [
-        Positioned.fill(
-          child: StreamBuilder<MediaItem?>(
-            stream: musicPlayer.mediaItem,
-            initialData: musicPlayer.mediaItem.valueOrNull,
-            builder: (context, snapshot) {
-              final track = snapshot.data == null
-                  ? musicPlayer.currentTrackInfo
-                  : mediaItemToTrack(snapshot.data!);
-              return ArtworkAmbientBackground(
-                imageUrl: track.thumbnail.urlHigh ?? track.thumbnail.url,
-                fallbackUrl: track.thumbnail.urlLow ?? track.thumbnail.url,
-              );
-            },
-          ),
-        ),
+        const Positioned.fill(child: PlayerBackdrop()),
         Scaffold(
           backgroundColor: Colors.transparent,
           resizeToAvoidBottomInset: false,
@@ -134,7 +125,10 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
             backgroundColor: Colors.transparent,
             surfaceTintColor: Colors.transparent,
             elevation: 0,
-            foregroundColor: Default_Theme.primaryColor1,
+            foregroundColor: colors.ink,
+            iconTheme: IconThemeData(color: colors.ink),
+            actionsIconTheme: IconThemeData(color: colors.ink),
+            systemOverlayStyle: colors.overlay,
             centerTitle: true,
             leading: IconButton(
               tooltip: MaterialLocalizations.of(context).backButtonTooltip,
@@ -161,8 +155,8 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
                   tooltip: l10n.upNextTitle,
                   onPressed: () =>
                       setState(() => _desktopQueueOpen = !_desktopQueueOpen),
-                  icon: const Icon(Icons.queue_music_rounded,
-                      size: 22, color: Default_Theme.primaryColor1),
+                  icon: Icon(Icons.queue_music_rounded,
+                      size: 22, color: colors.ink),
                 ),
               if (MusicHaptics.isMobile)
                 FutureBuilder<bool>(
@@ -190,8 +184,8 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
                                 : MingCute.cellphone_vibration_line,
                             size: 22,
                             color: active
-                                ? Default_Theme.accentColor2
-                                : Default_Theme.primaryColor1,
+                                ? colors.rose
+                                : colors.ink,
                           ),
                         );
                       },
@@ -214,8 +208,8 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
                     MaterialPageRoute<void>(builder: (_) => const TimerView()),
                   ),
                 ),
-                icon: const Icon(MingCute.more_2_fill,
-                    size: 25, color: Default_Theme.primaryColor1),
+                icon: Icon(MingCute.more_2_fill,
+                    size: 25, color: colors.ink),
               )
             ],
             title: Column(
@@ -226,8 +220,8 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Default_Theme.primaryColor1,
+                    style: TextStyle(
+                      color: colors.ink,
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
                     ).merge(Default_Theme.secondoryTextStyle),
@@ -240,8 +234,8 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Default_Theme.primaryColor2,
+                      style: TextStyle(
+                        color: colors.secondary,
                         fontSize: 12,
                       ).merge(Default_Theme.secondoryTextStyle),
                     );
@@ -364,7 +358,7 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
         },
         onVerticalDragEnd: _onDismissSwipeEnd,
         onVerticalDragCancel: () => _dismissSwipeOrigin = null,
-        child: player,
+        child: PlayerColorScope(colors: colors, child: player),
       ),
     );
   }
@@ -547,10 +541,10 @@ class _SongInfoRow extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Default_Theme.secondoryTextStyle.merge(
-                        const TextStyle(
+                        TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.w700,
-                          color: Default_Theme.primaryColor1,
+                          color: PlayerColors.of(context).ink,
                         ),
                       ),
                     ),
@@ -564,7 +558,7 @@ class _SongInfoRow extends StatelessWidget {
                     style: Default_Theme.secondoryTextStyle.merge(TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w500,
-                      color: Default_Theme.primaryColor1.withValues(alpha: 0.7),
+                      color: PlayerColors.of(context).secondary,
                     )),
                   ),
                 ],
@@ -575,7 +569,7 @@ class _SongInfoRow extends StatelessWidget {
               IconButton(
                 tooltip: AppLocalizations.of(context)!.tooltipSongInfo,
                 icon: const Icon(MingCute.information_line),
-                color: Default_Theme.primaryColor1,
+                color: PlayerColors.of(context).ink,
                 style: IconButton.styleFrom(
                   minimumSize: const Size.square(48),
                   visualDensity: VisualDensity.standard,
@@ -723,8 +717,8 @@ class _PlayerControlsRow extends StatelessWidget {
         ),
         _buildControlColumn(
           top: IconButton(
-            icon: const Icon(MingCute.skip_previous_fill,
-                color: Default_Theme.primaryColor1, size: 35),
+            icon: Icon(MingCute.skip_previous_fill,
+                color: PlayerColors.of(context).ink, size: 35),
             onPressed: musicPlayer.skipToPrevious,
           ),
           bottom: IconButton(
@@ -735,7 +729,7 @@ class _PlayerControlsRow extends StatelessWidget {
                 '\u8bcd',
                 textScaler: TextScaler.noScaling,
                 style: TextStyle(
-                  color: Default_Theme.primaryColor1.withValues(alpha: 0.9),
+                  color: PlayerColors.of(context).ink,
                   fontSize: 20,
                   fontWeight: FontWeight.w500,
                   height: 1,
@@ -752,15 +746,15 @@ class _PlayerControlsRow extends StatelessWidget {
         ),
         _buildControlColumn(
           top: IconButton(
-            icon: const Icon(MingCute.skip_forward_fill,
-                color: Default_Theme.primaryColor1, size: 35),
+            icon: Icon(MingCute.skip_forward_fill,
+                color: PlayerColors.of(context).ink, size: 35),
             onPressed: musicPlayer.skipToNext,
           ),
           bottom: IconButton(
             tooltip: l10n.audioSettingsTitle,
             constraints: const BoxConstraints.tightFor(width: 48, height: 48),
-            icon: const Icon(Icons.graphic_eq_rounded,
-                color: Default_Theme.primaryColor1, size: 24),
+            icon: Icon(Icons.graphic_eq_rounded,
+                color: PlayerColors.of(context).ink, size: 24),
             onPressed: () => Navigator.of(context).push<void>(
               MaterialPageRoute(
                 builder: (_) => AudioEffectsSettings(player: musicPlayer),
@@ -800,8 +794,8 @@ class _LoopControl extends StatelessWidget {
           icon: Icon(
             icon,
             color: loopMode == LoopMode.off
-                ? Default_Theme.primaryColor1
-                : Default_Theme.accentColor1,
+                ? PlayerColors.of(context).ink
+                : PlayerColors.of(context).accent,
             size: 28,
           ),
           onPressed: () =>
@@ -825,7 +819,7 @@ class _AddToPlaylistControl extends StatelessWidget {
       initialData: musicPlayer.mediaItem.valueOrNull,
       builder: (context, _) => IconButton(
         tooltip: l10n.menuAddToPlaylist,
-        color: Default_Theme.primaryColor1,
+        color: PlayerColors.of(context).ink,
         icon: const Icon(MingCute.add_line, size: 24),
         onPressed: isTrackNull(musicPlayer.currentTrackInfo)
             ? null
@@ -854,8 +848,8 @@ class _ShuffleControl extends StatelessWidget {
           icon: Icon(
             MingCute.shuffle_2_fill,
             color: isShuffle
-                ? Default_Theme.accentColor1
-                : Default_Theme.primaryColor1,
+                ? PlayerColors.of(context).accent
+                : PlayerColors.of(context).ink,
             size: 28,
           ),
           onPressed: () => player.shuffle(!isShuffle),
@@ -873,8 +867,8 @@ class _HapticMonitorControl extends StatelessWidget {
     final player = context.read<BloomeePlayerCubit>();
     return IconButton(
       tooltip: AppLocalizations.of(context)!.hapticsMonitorTitle,
-      icon: const Icon(MingCute.heartbeat_2_line,
-          color: Default_Theme.primaryColor1, size: 24),
+      icon: Icon(MingCute.heartbeat_2_line,
+          color: PlayerColors.of(context).ink, size: 24),
       onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => HapticMonitorView(
           readFrame: (known) => MusicHaptics.readMonitor(
@@ -895,18 +889,19 @@ class _PlayPauseButton extends StatelessWidget {
     return BlocBuilder<MiniPlayerCubit, MiniPlayerState>(
       builder: (context, state) {
         Widget child;
-        Color buttonColor = Default_Theme.accentColor2;
+        final colors = PlayerColors.of(context);
+        final playing = colors.light ? colors.accent : Default_Theme.accentColor1;
+        final paused = colors.light ? colors.rose : Default_Theme.accentColor2;
+        Color buttonColor = paused;
 
         if (state.isLoading || state.isResolving) {
           child = const CircularProgressIndicator(
               strokeWidth: 3, color: Default_Theme.primaryColor1);
-          buttonColor = state.isPlaying
-              ? Default_Theme.accentColor1
-              : Default_Theme.accentColor2;
+          buttonColor = state.isPlaying ? playing : paused;
         } else if (state.isCompleted) {
           child = const Icon(FontAwesome.rotate_right_solid,
               color: Default_Theme.primaryColor1, size: 32);
-          buttonColor = Default_Theme.accentColor1;
+          buttonColor = playing;
         } else if (state.hasError) {
           child = const Icon(MingCute.warning_line,
               color: Default_Theme.primaryColor1, size: 32);

@@ -9,6 +9,76 @@ class AppLocalizationsHi extends AppLocalizations {
   AppLocalizationsHi([String locale = 'hi']) : super(locale);
 
   @override
+  String get playerThemeTitle => 'थीम सेटिंग्स';
+
+  @override
+  String get playerThemeSummary =>
+      'प्लेयर और गीत के बोल के लिए ग्रेडिएंट और वॉलपेपर';
+
+  @override
+  String get playerThemeSource => 'बैकग्राउंड';
+
+  @override
+  String get playerThemePreset => 'डिफ़ॉल्ट रंग';
+
+  @override
+  String get playerThemeCustom => 'अपने रंग';
+
+  @override
+  String get playerThemeWallpaper => 'वॉलपेपर';
+
+  @override
+  String get playerThemeArtworkHint =>
+      'कवर नहीं होने या काले-सफ़ेद होने पर डिफ़ॉल्ट रंग दिखते हैं।';
+
+  @override
+  String get playerThemeTone => 'रूप';
+
+  @override
+  String get playerThemeSystem => 'सिस्टम';
+
+  @override
+  String get playerThemeLight => 'हल्का';
+
+  @override
+  String get playerThemeDark => 'गहरा';
+
+  @override
+  String get playerThemeMotion => 'रंगों में हलचल';
+
+  @override
+  String get playerThemeMotionHint =>
+      'संगीत रुकने पर हलचल रुकती है। स्थिर रंगों के लिए इसे बंद करें।';
+
+  @override
+  String get playerThemePick => 'वॉलपेपर चुनें';
+
+  @override
+  String get playerThemeReplace => 'वॉलपेपर बदलें';
+
+  @override
+  String get playerThemeRemove => 'वॉलपेपर हटाएँ';
+
+  @override
+  String get playerThemeError =>
+      'वॉलपेपर लोड नहीं हुआ। 32 MB से छोटी इमेज चुनें।';
+
+  @override
+  String get playerThemeSaveError => 'थीम सेव नहीं हुई। फिर से कोशिश करें।';
+
+  @override
+  String get playerThemeColor => 'रंग';
+
+  @override
+  String get playerThemeHue => 'रंगत';
+
+  @override
+  String get playerThemeSaturation => 'संतृप्ति';
+
+  @override
+  String get playerThemeLightness => 'चमक';
+
+  @override
   String get visualizerTitle => 'म्यूज़िक विज़ुअलाइज़र';
 
   @override
@@ -1281,7 +1351,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get settingsPlayer => 'प्लेयर सेटिंग्स';
 
   @override
-  String get settingsPlayerSubtitle => 'संगीत हैप्टिक्स और स्वर पृथक्करण।';
+  String get settingsPlayerSubtitle => 'थीम, संगीत हैप्टिक्स और स्वर पृथक्करण।';
 
   @override
   String get settingsPluginDefaults => 'प्लगइन डिफ़ॉल्ट्स';

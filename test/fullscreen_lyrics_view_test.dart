@@ -1,3 +1,4 @@
+import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
 import 'package:Bloomee/blocs/lyrics/lyrics_cubit.dart';
 import 'package:Bloomee/blocs/visualizer/visualizer_cubit.dart';
 import 'package:Bloomee/screens/widgets/visualizer/music_visualizer.dart';
@@ -10,7 +11,7 @@ import 'package:Bloomee/src/rust/api/plugin/models.dart'
     show Track, Artwork, ImageLayout;
 import 'package:Bloomee/screens/screen/player_views/fullscreen_lyrics_view.dart';
 import 'package:Bloomee/screens/screen/player_views/synced_lyric_text.dart';
-import 'package:Bloomee/screens/widgets/artwork_ambient_background.dart';
+import 'package:Bloomee/screens/widgets/player_flow.dart';
 import 'package:Bloomee/screens/widgets/gradient_progress_bar.dart';
 import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:Bloomee/screens/widgets/up_next_panel.dart';
@@ -94,6 +95,7 @@ void main() {
     await tester.pumpWidget(MultiBlocProvider(
       providers: [
         BlocProvider(create: (_) => VisualizerCubit(null)),
+        BlocProvider<SettingsCubit>(create: (_) => TestSettingsCubit()),
         BlocProvider.value(value: cubit),
         BlocProvider.value(value: mini),
         BlocProvider<LyricsCubit>.value(value: lyrics),
@@ -186,7 +188,7 @@ void main() {
       'shared ambient, persistent controls, and correct pre-roll highlight',
       (tester) async {
     final (player, _) = await mount(tester);
-    expect(find.byType(ArtworkAmbientBackground), findsOneWidget);
+    expect(find.byType(PlayerFlow), findsOneWidget);
     expect(find.byType(GradientProgressBar), findsOneWidget);
     expect(selectedLines(), findsNothing);
     (player.engine as TestPlayerEngine)

@@ -7,7 +7,9 @@ import 'package:Bloomee/screens/widgets/visualizer/music_visualizer.dart';
 import 'package:Bloomee/core/adapters/track_adapter.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
-import 'package:Bloomee/screens/widgets/artwork_ambient_background.dart';
+import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
+import 'package:Bloomee/core/theme/player_colors.dart';
+import 'package:Bloomee/screens/widgets/player_backdrop.dart';
 import 'package:Bloomee/screens/widgets/player_progress_bar.dart';
 import 'package:Bloomee/screens/widgets/media_metadata_links.dart';
 import 'package:Bloomee/screens/widgets/play_pause_widget.dart';
@@ -180,13 +182,14 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final player = context.read<BloomeePlayerCubit>().bloomeePlayer;
+    final colors = PlayerColors.resolve(
+        context, context.select((SettingsCubit c) => c.state.playerTheme.tone));
     final desktop = MediaQuery.sizeOf(context).width > 800;
     final showStrip = context.select(
             (VisualizerCubit c) => c.state[VisualSurface.lyrics].enabled) &&
         !_lyricsOnly &&
         !_editingTiming;
-    return CallbackShortcuts(
+    final page = CallbackShortcuts(
         bindings: {const SingleActivator(LogicalKeyboardKey.escape): _back},
         child: Focus(
             autofocus: true,
@@ -199,23 +202,7 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    Positioned.fill(
-                      child: StreamBuilder<MediaItem?>(
-                        stream: player.mediaItem,
-                        initialData: player.mediaItem.valueOrNull,
-                        builder: (context, snapshot) {
-                          final track = snapshot.data == null
-                              ? player.currentTrackInfo
-                              : mediaItemToTrack(snapshot.data!);
-                          return ArtworkAmbientBackground(
-                            imageUrl:
-                                track.thumbnail.urlHigh ?? track.thumbnail.url,
-                            fallbackUrl:
-                                track.thumbnail.urlLow ?? track.thumbnail.url,
-                          );
-                        },
-                      ),
-                    ),
+                    const Positioned.fill(child: PlayerBackdrop()),
                     Scaffold(
                       backgroundColor: Colors.transparent,
                       appBar: _lyricsOnly
@@ -223,6 +210,11 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
                           : AppBar(
                               backgroundColor: Colors.transparent,
                               surfaceTintColor: Colors.transparent,
+                              foregroundColor: colors.ink,
+                              iconTheme: IconThemeData(color: colors.ink),
+                              actionsIconTheme:
+                                  IconThemeData(color: colors.ink),
+                              systemOverlayStyle: colors.overlay,
                               leading: IconButton(
                                 tooltip: MaterialLocalizations.of(context)
                                     .backButtonTooltip,
@@ -339,6 +331,7 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
                                     top: MediaQuery.paddingOf(context).top + 8,
                                     right: 16,
                                     child: IconButton(
+                                      color: colors.ink,
                                       tooltip: l10n.lyricsExitFullscreen,
                                       onPressed: () =>
                                           setState(() => _lyricsOnly = false),
@@ -356,6 +349,13 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
                 ),
               ),
             )));
+    return PlayerColorScope(
+      colors: colors,
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: colors.overlay,
+        child: page,
+      ),
+    );
   }
 
   Widget _lyricsPane(bool desktop, bool showStrip) {
@@ -425,13 +425,14 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(MingCute.music_2_line,
-                    size: 32, color: Colors.white54),
+                Icon(MingCute.music_2_line,
+                    size: 32, color: PlayerColors.of(context).secondary),
                 const SizedBox(height: 16),
                 Text(l10n.playerNoLyricsFound,
                     textAlign: TextAlign.center,
-                    style: Default_Theme.secondoryTextStyle
-                        .copyWith(fontSize: 18, color: Colors.white70)),
+                    style: Default_Theme.secondoryTextStyle.copyWith(
+                        fontSize: 18,
+                        color: PlayerColors.of(context).secondary)),
               ],
             ),
           ),
@@ -444,7 +445,7 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
     final l10n = AppLocalizations.of(context)!;
     final seconds = _offset.inMilliseconds / 1000;
     return Material(
-      color: Colors.black.withValues(alpha: 0.25),
+      color: AppTheme.themeColor.withValues(alpha: .92),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         child: Center(
@@ -526,14 +527,16 @@ class _LyricsTrackHeader extends StatelessWidget {
               child: Text(track.id == 'Null' ? title : track.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Default_Theme.secondoryTextStyle
-                      .copyWith(fontSize: 17, fontWeight: FontWeight.w600)),
+                  style: Default_Theme.secondoryTextStyle.copyWith(
+                      fontSize: 17,
+                      color: PlayerColors.of(context).ink,
+                      fontWeight: FontWeight.w600)),
             ),
             TrackMetadataLinks(
                 track: track,
                 maxLines: 1,
-                style: Default_Theme.secondoryTextStyle
-                    .copyWith(fontSize: 12, color: Colors.white60)),
+                style: Default_Theme.secondoryTextStyle.copyWith(
+                    fontSize: 12, color: PlayerColors.of(context).secondary)),
           ],
         );
       },
@@ -550,9 +553,10 @@ class _LyricsTransport extends StatelessWidget {
     final player = cubit.bloomeePlayer;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.2),
+        color: PlayerColors.of(context).panel,
         border: Border(
-            top: BorderSide(color: Colors.white.withValues(alpha: 0.07))),
+            top: BorderSide(
+                color: PlayerColors.of(context).ink.withValues(alpha: 0.1))),
       ),
       child: Center(
         heightFactor: 1,
@@ -568,6 +572,7 @@ class _LyricsTransport extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     IconButton(
+                        color: PlayerColors.of(context).ink,
                         onPressed: player.skipToPrevious,
                         icon: const Icon(MingCute.skip_previous_fill),
                         iconSize: 28),
@@ -599,6 +604,7 @@ class _LyricsTransport extends StatelessWidget {
                       ),
                     ),
                     IconButton(
+                        color: PlayerColors.of(context).ink,
                         onPressed: player.skipToNext,
                         icon: const Icon(MingCute.skip_forward_fill),
                         iconSize: 28),
@@ -635,7 +641,7 @@ class _PlainLyrics extends StatelessWidget {
                         fontSize: desktop ? 25 : 21,
                         height: 1.75,
                         fontWeight: FontWeight.w500,
-                        color: Colors.white.withValues(alpha: 0.85))),
+                        color: PlayerColors.of(context).ink)),
               ),
             ),
           ),

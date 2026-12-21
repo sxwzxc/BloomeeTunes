@@ -45,7 +45,7 @@ class _CheckUpdateViewState extends State<CheckUpdateView> {
               _ when available => l10n.updateNewVersionAvailable,
               _ => l10n.updateUpToDate,
             };
-            final action = available ? data?['download_url'] : data?['releases_url'];
+            final action = data?[available ? 'download_url' : 'releases_url'];
             final url = action is String ? Uri.tryParse(action) : null;
             return ListView(
               padding: settingsPagePadding(context),

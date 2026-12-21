@@ -1,3 +1,5 @@
+import 'package:Bloomee/blocs/library/cubit/library_items_cubit.dart';
+import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
 import 'package:Bloomee/blocs/visualizer/visualizer_cubit.dart';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/blocs/mini_player/mini_player_cubit.dart';
@@ -11,6 +13,26 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/player_test_fixture.dart';
+
+class _PlayerCubit extends BloomeePlayerCubit {
+  _PlayerCubit(super.bloomeePlayer);
+
+  final progress = BehaviorSubject<ProgressBarStreams>.seeded(ProgressBarStreams(
+    position: Duration.zero,
+    duration: const Duration(minutes: 3),
+    buffered: Duration.zero,
+    isPlaying: true,
+  ));
+
+  @override
+  ValueStream<ProgressBarStreams> get progressStreams => progress;
+
+  @override
+  Future<void> close() async {
+    await progress.close();
+    await super.close();
+  }
+}
 
 void main() {
   Future<void> finishTransition(WidgetTester tester) async {
@@ -26,15 +48,7 @@ void main() {
     final player = TestMusicPlayer();
     // No palette/network work is needed for these lifecycle tests.
     player.mediaItem.add(player.mediaItem.value!.copyWith(artUri: null));
-    final playerCubit = BloomeePlayerCubit(player);
-    final progress =
-        BehaviorSubject<ProgressBarStreams>.seeded(ProgressBarStreams(
-      position: Duration.zero,
-      duration: const Duration(minutes: 3),
-      buffered: Duration.zero,
-      isPlaying: true,
-    ));
-    playerCubit.progressStreams = progress;
+    final playerCubit = _PlayerCubit(player);
     final mini = MiniPlayerCubit(playerCubit: playerCubit);
     final overlay = PlayerOverlayCubit();
     if (initiallyVisible) overlay.showPlayer();
@@ -43,7 +57,6 @@ void main() {
       await playerCubit.close();
       await overlay.close();
       await player.closeStreams();
-      await progress.close();
     });
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(1580, 880);
@@ -52,7 +65,9 @@ void main() {
     await tester.pumpWidget(MultiBlocProvider(
       providers: [
         BlocProvider(create: (_) => VisualizerCubit(null)),
-        BlocProvider.value(value: playerCubit),
+        BlocProvider<LibraryItemsCubit>(create: (_) => TestLibraryCubit()),
+        BlocProvider<SettingsCubit>(create: (_) => TestSettingsCubit()),
+        BlocProvider<BloomeePlayerCubit>.value(value: playerCubit),
         BlocProvider.value(value: mini),
         BlocProvider.value(value: overlay),
       ],

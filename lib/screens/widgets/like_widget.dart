@@ -1,5 +1,5 @@
+import 'package:Bloomee/core/theme/player_colors.dart';
 import 'package:flutter/material.dart';
-import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:icons_plus/icons_plus.dart';
 
 class LikeBtnWidget extends StatefulWidget {
@@ -24,7 +24,6 @@ class LikeBtnWidget extends StatefulWidget {
 class _LikeBtnWidgetState extends State<LikeBtnWidget>
     with SingleTickerProviderStateMixin {
   late AnimationController _colorController;
-  late Animation<Color?> _colorAnimation;
 
   @override
   void initState() {
@@ -33,20 +32,9 @@ class _LikeBtnWidgetState extends State<LikeBtnWidget>
       vsync: this,
       duration: const Duration(milliseconds: 200),
     );
-    _setupAnimation();
     if (widget.isPlaying) {
       _colorController.value = 1.0;
     }
-  }
-
-  void _setupAnimation() {
-    _colorAnimation = ColorTween(
-      begin: Default_Theme.accentColor2, // Pink (paused)
-      end: Default_Theme.accentColor1, // Sky Blue (playing)
-    ).animate(CurvedAnimation(
-      parent: _colorController,
-      curve: Curves.easeOutCubic,
-    ));
   }
 
   @override
@@ -82,7 +70,10 @@ class _LikeBtnWidgetState extends State<LikeBtnWidget>
           },
           icon: Icon(
             widget.isLiked ? AntDesign.heart_fill : AntDesign.heart_outline,
-            color: _colorAnimation.value,
+            color: Color.lerp(
+                PlayerColors.of(context).rose,
+                PlayerColors.of(context).accent,
+                Curves.easeOutCubic.transform(_colorController.value)),
             size: widget.iconSize,
           ),
         );

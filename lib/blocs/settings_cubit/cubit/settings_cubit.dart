@@ -4,6 +4,7 @@ import 'dart:developer';
 
 import 'package:Bloomee/core/constants/cache_keys.dart';
 import 'package:Bloomee/core/constants/setting_keys.dart';
+import 'package:Bloomee/core/models/player_theme.dart';
 import 'package:Bloomee/repository/backup/backup_repository.dart';
 import 'package:Bloomee/repository/bloomee/settings_repository.dart';
 import 'package:Bloomee/services/backup/serial_executor.dart';
@@ -185,6 +186,9 @@ class SettingsCubit extends Cubit<SettingsState> {
             defaultValue: ''),
         SettingKeys.suggestionPluginId,
       ),
+      // [22] playerTheme
+      _readSetting(() => _settingsRepo.getSettingStr(SettingKeys.playerTheme),
+          SettingKeys.playerTheme),
     ]);
     if (isClosed || request != _loading) return;
     final playback = results[16] as PlaybackPreferences?;
@@ -270,6 +274,7 @@ class SettingsCubit extends Cubit<SettingsState> {
       resolverPriority: resolverPriority,
       lyricsPriority: lyricsPriority,
       suggestionPluginId: (results[21] as String?) ?? '',
+      playerTheme: PlayerTheme.fromJson(results[22] as String?),
       musicHapticsEnabled: playback?.haptics.enabled ?? state.musicHapticsEnabled,
       musicHapticsConfig: playback?.haptics ?? state.musicHapticsConfig,
     ));
@@ -313,6 +318,11 @@ class SettingsCubit extends Cubit<SettingsState> {
   }
 
   // Setters
+
+  Future<void> setPlayerTheme(PlayerTheme theme) => _writes.run(() async {
+        await _settingsRepo.putSettingStr(SettingKeys.playerTheme, theme.toJson());
+        if (!isClosed) emit(state.copyWith(playerTheme: theme));
+      });
 
   void setChartShow(String title, bool value) {
     final m = Map.from(state.chartMap)..[title] = value;

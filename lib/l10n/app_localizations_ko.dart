@@ -9,6 +9,72 @@ class AppLocalizationsKo extends AppLocalizations {
   AppLocalizationsKo([String locale = 'ko']) : super(locale);
 
   @override
+  String get playerThemeTitle => '테마 설정';
+
+  @override
+  String get playerThemeSummary => '플레이어 및 가사 화면의 그라데이션과 배경화면';
+
+  @override
+  String get playerThemeSource => '배경';
+
+  @override
+  String get playerThemePreset => '기본 색상';
+
+  @override
+  String get playerThemeCustom => '사용자 색상';
+
+  @override
+  String get playerThemeWallpaper => '배경화면';
+
+  @override
+  String get playerThemeArtworkHint => '커버가 없거나 흑백이면 기본 색상을 사용합니다.';
+
+  @override
+  String get playerThemeTone => '화면 모드';
+
+  @override
+  String get playerThemeSystem => '시스템';
+
+  @override
+  String get playerThemeLight => '라이트';
+
+  @override
+  String get playerThemeDark => '다크';
+
+  @override
+  String get playerThemeMotion => '색상 애니메이션';
+
+  @override
+  String get playerThemeMotionHint => '음악을 일시 정지하면 멈춥니다. 끄면 고정된 그라데이션이 표시됩니다.';
+
+  @override
+  String get playerThemePick => '배경화면 선택';
+
+  @override
+  String get playerThemeReplace => '배경화면 변경';
+
+  @override
+  String get playerThemeRemove => '배경화면 삭제';
+
+  @override
+  String get playerThemeError => '배경화면을 불러올 수 없습니다. 32MB 이하의 이미지를 선택하세요.';
+
+  @override
+  String get playerThemeSaveError => '테마를 저장하지 못했습니다. 다시 시도하세요.';
+
+  @override
+  String get playerThemeColor => '색상';
+
+  @override
+  String get playerThemeHue => '색조';
+
+  @override
+  String get playerThemeSaturation => '채도';
+
+  @override
+  String get playerThemeLightness => '명도';
+
+  @override
   String get visualizerTitle => '음악 시각화';
 
   @override
@@ -1262,7 +1328,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingsPlayer => '플레이어 설정';
 
   @override
-  String get settingsPlayerSubtitle => '음악 햅틱 및 보컬 분리.';
+  String get settingsPlayerSubtitle => '테마, 음악 햅틱 및 보컬 분리.';
 
   @override
   String get settingsPluginDefaults => '기본 플러그인';

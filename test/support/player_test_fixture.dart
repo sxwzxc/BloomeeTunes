@@ -1,7 +1,12 @@
+import 'package:Bloomee/blocs/library/cubit/library_items_cubit.dart';
 import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
 import 'package:Bloomee/core/adapters/track_adapter.dart';
 import 'package:Bloomee/core/models/exported.dart' hide MediaItem;
 import 'package:Bloomee/core/models/playback_audio_settings.dart';
+import 'package:Bloomee/core/models/player_theme.dart';
+import 'package:Bloomee/services/player/audio_output.dart';
+import 'package:Bloomee/services/player/playback_session.dart';
+import 'package:media_kit/media_kit.dart' as kit;
 import 'package:Bloomee/core/models/visualizer_frame.dart';
 import 'package:Bloomee/services/bloomee_player.dart';
 import 'package:Bloomee/services/player/music_haptics.dart';
@@ -12,8 +17,27 @@ import 'package:audio_service/audio_service.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:rxdart/rxdart.dart';
 
+class TestLibraryCubit extends Cubit<LibraryItemsState>
+    implements LibraryItemsCubit {
+  TestLibraryCubit() : super(const LibraryItemsLoaded(playlists: []));
+
+  @override
+  Future<bool> isTrackLiked(Track track) async => false;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class TestSettingsCubit extends Cubit<SettingsState> implements SettingsCubit {
-  TestSettingsCubit() : super(SettingsInitial());
+  TestSettingsCubit({PlayerTheme? theme})
+      : super(SettingsInitial().copyWith(
+            settingsReady: true,
+            playerTheme:
+                theme ?? PlayerTheme.defaults.copyWith(animated: false)));
+
+  @override
+  Future<void> setPlayerTheme(PlayerTheme theme) async =>
+      emit(state.copyWith(playerTheme: theme));
 
   @override
   void setCrossfadeDuration(int seconds) =>
@@ -24,7 +48,18 @@ class TestSettingsCubit extends Cubit<SettingsState> implements SettingsCubit {
 }
 
 // Exercise the production screen and controls without native audio or a DB.
+class _TestDeck implements kit.Player {
+  @override
+  kit.PlatformPlayer? get platform => null;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class TestPlayerEngine implements PlayerEngine {
+  @override
+  final audioOutput =
+      AudioOutput(_TestDeck(), _TestDeck(), active: _TestDeck.new);
   final signals =
       BehaviorSubject.seeded(const VisualizerFrame(SignalState.quiet));
   @override
@@ -84,6 +119,12 @@ class TestPlayerEngine implements PlayerEngine {
 class TestMusicPlayer implements BloomeeMusicPlayer {
   @override
   PlayerEngine engine = TestPlayerEngine();
+  @override
+  late final BehaviorSubject<PlayerEngine> engines =
+      BehaviorSubject.seeded(engine);
+  @override
+  final BehaviorSubject<ResumeOptions> resumeOptions =
+      BehaviorSubject.seeded((position: false, volume: false));
   @override
   final StemService? stemService;
   final _stemModes = BehaviorSubject.seeded(StemMode.original);
@@ -177,6 +218,8 @@ class TestMusicPlayer implements BloomeeMusicPlayer {
       await (engine as TestPlayerEngine).closeStreams();
     }
     await Future.wait([
+      engines.close(),
+      resumeOptions.close(),
       mediaItem.close(),
       queue.close(),
       queueTitle.close(),

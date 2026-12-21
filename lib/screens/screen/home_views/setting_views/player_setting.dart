@@ -7,6 +7,7 @@ import 'package:Bloomee/core/di/service_locator.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/desktop_labels.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/audio_output_settings.dart';
+import 'package:Bloomee/screens/screen/home_views/setting_views/player_theme_settings.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/setting_shared_widgets.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/stem_expert_setting.dart';
 import 'package:Bloomee/screens/screen/player_views/music_haptics_view.dart';
@@ -66,6 +67,20 @@ class PlayerSettings extends StatelessWidget {
             physics: const BouncingScrollPhysics(),
             padding: settingsPagePadding(context),
             children: [
+              SettingSectionHeader(label: l10n.discordSectionCard),
+              SettingCard(children: [
+                SettingNavTile(
+                  icon: Icons.palette_outlined,
+                  title: l10n.playerThemeTitle,
+                  subtitle: l10n.playerThemeSummary,
+                  onTap: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute(
+                      builder: (_) => const PlayerThemeSettings(),
+                    ),
+                  ),
+                ),
+              ]),
+              const SizedBox(height: 20),
               if (Platform.isWindows) ...[
                 SettingSectionHeader(label: l10n.audioOutputTitle),
                 const AudioOutputSettings(),
@@ -171,11 +186,8 @@ class PlayerSettings extends StatelessWidget {
                   },
                 ),
               ],
-              if (!Platform.isWindows && !showHaptics && stemService == null)
-                if (snapshot.connectionState == ConnectionState.waiting)
-                  const LinearProgressIndicator()
-                else
-                  SettingInfoText(text: l10n.playerSettingNoOptions),
+              if (snapshot.connectionState == ConnectionState.waiting)
+                const LinearProgressIndicator(),
               const SizedBox(height: 40),
             ],
           );

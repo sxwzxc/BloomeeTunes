@@ -9,6 +9,76 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get playerThemeTitle => 'Theme settings';
+
+  @override
+  String get playerThemeSummary =>
+      'Color flow and wallpaper for the player and lyrics';
+
+  @override
+  String get playerThemeSource => 'Background';
+
+  @override
+  String get playerThemePreset => 'Default flow';
+
+  @override
+  String get playerThemeCustom => 'Custom colors';
+
+  @override
+  String get playerThemeWallpaper => 'Wallpaper';
+
+  @override
+  String get playerThemeArtworkHint =>
+      'Default colors are used for missing or grayscale covers.';
+
+  @override
+  String get playerThemeTone => 'Appearance';
+
+  @override
+  String get playerThemeSystem => 'System';
+
+  @override
+  String get playerThemeLight => 'Light';
+
+  @override
+  String get playerThemeDark => 'Dark';
+
+  @override
+  String get playerThemeMotion => 'Animate colors';
+
+  @override
+  String get playerThemeMotionHint =>
+      'Motion pauses with playback. Turn off for a static gradient.';
+
+  @override
+  String get playerThemePick => 'Choose wallpaper';
+
+  @override
+  String get playerThemeReplace => 'Change wallpaper';
+
+  @override
+  String get playerThemeRemove => 'Remove wallpaper';
+
+  @override
+  String get playerThemeError =>
+      'Cannot load wallpaper. Choose an image under 32 MB.';
+
+  @override
+  String get playerThemeSaveError => 'Could not save the theme. Try again.';
+
+  @override
+  String get playerThemeColor => 'Color';
+
+  @override
+  String get playerThemeHue => 'Hue';
+
+  @override
+  String get playerThemeSaturation => 'Saturation';
+
+  @override
+  String get playerThemeLightness => 'Lightness';
+
+  @override
   String get visualizerTitle => 'Music visualizer';
 
   @override
@@ -1279,7 +1349,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsPlayer => 'Player Settings';
 
   @override
-  String get settingsPlayerSubtitle => 'Music haptics and vocal separation.';
+  String get settingsPlayerSubtitle =>
+      'Themes, music haptics and vocal separation.';
 
   @override
   String get settingsPluginDefaults => 'Plugin Defaults';

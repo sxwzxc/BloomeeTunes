@@ -162,6 +162,7 @@ jobs:
           key: ${{ steps.native-cache.outputs.cache-primary-key }}
       - name: Build unsigned device app
         if: env.IOS_EXPORT_METHOD == 'none'
+        id: unsigned-build
         shell: bash
         run: |
           set -euo pipefail
@@ -171,11 +172,25 @@ jobs:
             --build-number "$GITHUB_RUN_NUMBER" > "$log" 2>&1; then
             tail -n 10 "$log"
           else
-            # A non-verbose Flutter build can hide the error above clang's summary.
+            status=$?
+            trap - EXIT
+            printf 'log=%s\n' "$log" >> "$GITHUB_OUTPUT"
+            printf 'Flutter iOS build exited with status %s.\n' "$status" >&2
+            # Keep linker diagnostics that may be far above Flutter's exit summary.
             grep -iE 'undefined symbol|symbol\(s\) not found|(^|[[:space:]])ld:|clang: error:|error: linking|error: could not compile|fatal error:|error \(Xcode\)' \
               "$log" | tail -n 100 || true
-            exit 1
+            printf '\nLast 150 lines of the verbose Flutter log:\n'
+            tail -n 150 "$log" || true
+            exit "$status"
           fi
+      - name: Upload unsigned iOS build failure log
+        if: ${{ failure() && steps.unsigned-build.outcome == 'failure' && steps.unsigned-build.outputs.log != '' }}
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: Bloomee-iOS-build-log-${{ github.run_attempt }}
+          path: ${{ steps.unsigned-build.outputs.log }}
+          if-no-files-found: error
+          retention-days: 7
       - name: Package and verify unsigned IPA
         if: env.IOS_EXPORT_METHOD == 'none'
         run: |

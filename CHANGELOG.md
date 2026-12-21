@@ -1,3 +1,14 @@
+## [5.3.0] - 2026-12-21
+
+### Added
+- **Player theme**: In Player Settings, choose the player and lyrics background from the album cover, the default flow, three custom colors, or a wallpaper under 32 MB. Missing or grayscale covers use the default colors. Appearance can follow the system, or stay light or dark. Color motion pauses with playback, and can be turned off for a still gradient.
+
+### Fixed
+- **Update page**: When no newer version is available, the page can still open the releases list.
+
+### Changed
+- **Languages**: The theme labels are translated.
+
 ## [5.2.0] - 2026-12-21
 
 ### Added

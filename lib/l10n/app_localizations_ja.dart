@@ -9,6 +9,72 @@ class AppLocalizationsJa extends AppLocalizations {
   AppLocalizationsJa([String locale = 'ja']) : super(locale);
 
   @override
+  String get playerThemeTitle => 'テーマ設定';
+
+  @override
+  String get playerThemeSummary => 'プレーヤーと歌詞のグラデーションと壁紙';
+
+  @override
+  String get playerThemeSource => '背景';
+
+  @override
+  String get playerThemePreset => '標準の配色';
+
+  @override
+  String get playerThemeCustom => 'カスタムカラー';
+
+  @override
+  String get playerThemeWallpaper => '壁紙';
+
+  @override
+  String get playerThemeArtworkHint => 'ジャケットがない場合や白黒の場合は標準の配色を使います。';
+
+  @override
+  String get playerThemeTone => '外観';
+
+  @override
+  String get playerThemeSystem => 'システム';
+
+  @override
+  String get playerThemeLight => 'ライト';
+
+  @override
+  String get playerThemeDark => 'ダーク';
+
+  @override
+  String get playerThemeMotion => '色を動かす';
+
+  @override
+  String get playerThemeMotionHint => '一時停止すると動きが止まります。オフで静止したグラデーションになります。';
+
+  @override
+  String get playerThemePick => '壁紙を選択';
+
+  @override
+  String get playerThemeReplace => '壁紙を変更';
+
+  @override
+  String get playerThemeRemove => '壁紙を削除';
+
+  @override
+  String get playerThemeError => '壁紙を読み込めません。32 MB 以下の画像を選んでください。';
+
+  @override
+  String get playerThemeSaveError => 'テーマを保存できません。もう一度お試しください。';
+
+  @override
+  String get playerThemeColor => '色';
+
+  @override
+  String get playerThemeHue => '色相';
+
+  @override
+  String get playerThemeSaturation => '彩度';
+
+  @override
+  String get playerThemeLightness => '明度';
+
+  @override
   String get visualizerTitle => 'ミュージックビジュアライザー';
 
   @override
@@ -1263,7 +1329,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsPlayer => 'プレイヤー設定';
 
   @override
-  String get settingsPlayerSubtitle => '音楽の触覚フィードバックとボーカル分離。';
+  String get settingsPlayerSubtitle => 'テーマ、音楽の触覚フィードバック、ボーカル分離。';
 
   @override
   String get settingsPluginDefaults => 'プラグインのデフォルト';

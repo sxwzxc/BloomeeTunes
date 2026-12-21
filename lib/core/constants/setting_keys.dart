@@ -19,6 +19,7 @@ class SettingKeys {
   static const String musicHapticsConfig = "musicHapticsConfig";
   static const String playbackAudioSettings = "playbackAudioSettings";
   static const String visualizer = 'visualizer';
+  static const String playerTheme = 'playerTheme';
   static const String stemAutoLookahead = 'stemAutoLookahead';
   static const String stemInference = 'stemInference';
 

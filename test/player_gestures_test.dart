@@ -6,6 +6,9 @@ import 'package:Bloomee/blocs/library/cubit/library_items_cubit.dart';
 import 'package:Bloomee/blocs/lyrics/lyrics_cubit.dart';
 import 'package:Bloomee/blocs/visualizer/visualizer_cubit.dart';
 import 'package:Bloomee/core/models/visualizer_settings.dart';
+import 'package:Bloomee/core/models/player_theme.dart';
+import 'package:Bloomee/core/theme/player_colors.dart';
+import 'package:Bloomee/screens/widgets/player_flow.dart';
 import 'package:Bloomee/screens/widgets/visualizer/music_visualizer.dart';
 import 'package:Bloomee/screens/screen/player_views/visualizer_stage.dart';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
@@ -212,6 +215,35 @@ void main() {
   );
   final lyricsPage = find.byType(FullscreenLyricsView);
   final playerScreen = find.byType(AudioPlayerView);
+  testWidgets('the player and lyrics share custom colors and follow brightness',
+      (tester) async {
+    await mount(tester, const Size(390, 844));
+    final settings = tester.element(playerScreen).read<SettingsCubit>();
+    final theme = PlayerTheme.defaults.copyWith(
+        animated: false, source: PlayerBackgroundSource.custom,
+        colors: [0xffbc0a, 0x1188cc, 0x375522]);
+    await settings.setPlayerTheme(theme);
+    final platform = tester.binding.platformDispatcher;
+    addTearDown(platform.clearPlatformBrightnessTestValue);
+    platform.platformBrightnessTestValue = Brightness.light;
+    await tester.pumpAndSettle();
+    final flow = find.byType(PlayerFlow);
+    expect(tester.widget<PlayerFlow>(flow).theme, theme);
+    expect(PlayerColors.of(tester.element(flow)).light, isTrue);
+    await tester.tap(artwork);
+    await tester.pumpAndSettle();
+    expect(lyricsPage, findsOneWidget);
+    expect(tester.widget<PlayerFlow>(flow).theme, theme);
+    expect(PlayerColors.of(tester.element(flow)).light, isTrue);
+    platform.platformBrightnessTestValue = Brightness.dark;
+    await tester.pumpAndSettle();
+    expect(PlayerColors.of(tester.element(flow)).light, isFalse);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(PlayerColors.of(tester.element(flow)).light, isFalse);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('the player, lyrics strip and stage keep independent styles',
       (tester) async {
     final player = await mount(tester, const Size(390, 844));
@@ -642,7 +674,12 @@ void main() {
       await tester.tap(playerSettings);
       await tester.pumpAndSettle();
       expect(find.byType(PlayerSettings), findsOneWidget);
-      expect(find.text(l10n.playerSettingNoOptions), findsOneWidget);
+      expect(find.text(l10n.playerSettingNoOptions), findsNothing);
+      await tester.tap(find.text('主题设置'));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.playerThemeTone), findsOneWidget);
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
       expect(sheet, findsNothing);
       await backFrom(find.byType(PlayerSettings));
       expect(playerScreen.hitTestable(), findsOneWidget);

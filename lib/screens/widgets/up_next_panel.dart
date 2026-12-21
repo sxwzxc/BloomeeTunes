@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'package:Bloomee/core/theme/player_colors.dart';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/utils/artwork_glow_color.dart';
 import 'package:Bloomee/core/adapters/track_adapter.dart';
@@ -543,7 +544,8 @@ class _GlassQueueSurfaceState extends State<_GlassQueueSurface> {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          const ColoredBox(color: Color(0x6107090E)),
+          ColoredBox(color: PlayerColors.of(context).light
+              ? const Color(0xD307090E) : const Color(0x6107090E)),
           RepaintBoundary(
             child: TweenAnimationBuilder<Color?>(
               tween: ColorTween(end: _light),

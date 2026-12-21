@@ -1,7 +1,7 @@
 import 'package:Bloomee/screens/widgets/ambient_artwork_texture.dart';
 import 'package:flutter/material.dart';
 
-/// A single, non-interactive artwork layer behind player and lyrics views.
+/// A non-interactive artwork layer for playlists and the visualizer stage.
 /// The blur is baked once per cover into a small, reusable image.
 class ArtworkAmbientBackground extends StatelessWidget {
   final String imageUrl;
