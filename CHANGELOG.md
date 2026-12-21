@@ -1,4 +1,4 @@
-## [5.0.4] - 2026-12-21
+## [5.1.0] - 2026-12-21
 
 ### Added
 - **Music visualizer**: Replace the player artwork, add a strip below the lyrics, or open a dedicated stage with optional lyrics, playback controls and fullscreen. The album cover and lyrics-only view are still available. Settings has a Music visualizer page for all three views.
