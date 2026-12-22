@@ -4071,6 +4071,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get stemClearAll => '分離キャッシュを消去';
 
   @override
+  String get stemQueueDeleteAll => '分離済みのトラックをすべて削除';
+
+  @override
+  String get stemQueueDeleteAllConfirm =>
+      '保存したボーカルと伴奏をすべて削除しますか？元の曲は保持され、未完了の分離はキャンセルされません。';
+
+  @override
   String get stemClearTrackConfirm =>
       'この曲のボーカルと伴奏ファイルを削除しますか？オリジナルはライブラリに残ります。';
 

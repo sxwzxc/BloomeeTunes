@@ -688,7 +688,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
     return _enqueuePlayTrack(track, resultChoice: (bundle: bundle, mode: mode));
   }
 
-  Future<int> clearStemCache({String? trackId}) async {
+  Future<int> clearStemCache({String? trackId, bool cancelJobs = true}) async {
     final service = stemService;
     if (service == null) return 0;
     if (!_isDisposed &&
@@ -700,7 +700,8 @@ class BloomeeMusicPlayer extends BaseAudioHandler
       _clearPreloadedMarker();
       await engine.clearPreload();
     }
-    final deferred = await service.clear(trackId: trackId);
+    final deferred =
+        await service.clear(trackId: trackId, cancelJobs: cancelJobs);
     if (!_isDisposed) _refreshPreloadIfStale(force: true);
     return deferred;
   }

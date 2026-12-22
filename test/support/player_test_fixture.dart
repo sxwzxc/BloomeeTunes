@@ -216,8 +216,8 @@ class TestMusicPlayer implements BloomeeMusicPlayer {
   }
 
   @override
-  Future<int> clearStemCache({String? trackId}) async =>
-      await stemService?.clear(trackId: trackId) ?? 0;
+  Future<int> clearStemCache({String? trackId, bool cancelJobs = true}) async =>
+      await stemService?.clear(trackId: trackId, cancelJobs: cancelJobs) ?? 0;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

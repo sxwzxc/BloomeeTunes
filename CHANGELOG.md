@@ -1,3 +1,8 @@
+## [5.6.2] - 2026-12-22
+
+### Added
+- **Delete separated stems**: The Separated tab in the AI separation queue can delete all saved vocal and instrumental files after confirmation. Original songs and active or pending separation jobs are kept.
+
 ## [5.6.1] - 2026-12-22
 
 ### Added

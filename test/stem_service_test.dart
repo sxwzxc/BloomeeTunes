@@ -675,6 +675,44 @@ void main() {
     expect(bundles.single.trackTitle, current.title);
   });
 
+  test('deleting published results preserves active and waiting jobs', () async {
+    final f = await _TestService.create();
+    addTearDown(f.dispose);
+    final completed = _track('completed');
+    final active = _track('active');
+    final pending = _track('pending');
+    final firstStarted = f.runner.starts.stream.first;
+    await f.service.requestBatch([completed, active, pending]);
+    final first = await firstStarted;
+    final secondStarted = f.runner.starts.stream.first;
+    first.release.complete();
+    final run = await secondStarted;
+    final bundle = (await f.service.cachedBundles()).single;
+    expect(bundle.trackId, completed.id);
+    final lease = (await f.service.acquire(bundle))!;
+
+    try {
+      expect(
+          await f.service
+              .clear(cancelJobs: false)
+              .timeout(const Duration(seconds: 5)),
+          1);
+      expect(await f.service.cachedBundles(), isEmpty);
+      expect(bundle.file(StemMode.vocals).existsSync(), isTrue);
+      expect(f.runner.active, same(run));
+      expect(f.service.queueState.value.active?.track.id, active.id);
+      expect(f.service.queueState.value.waiting.single.track.id, pending.id);
+    } finally {
+      await lease.release();
+    }
+    expect(bundle.file(StemMode.vocals).existsSync(), isFalse);
+
+    final finished = _watch(f.service, active, StemPhase.succeeded);
+    run.release.complete();
+    await finished;
+    expect((await f.service.cachedBundles()).single.trackId, active.id);
+  });
+
   test('the playing song keeps queued lookahead ahead of other waiting work',
       () async {
     final f = await _TestService.create();

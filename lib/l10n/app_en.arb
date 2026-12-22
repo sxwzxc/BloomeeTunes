@@ -1847,6 +1847,8 @@
   "@stemCacheSummary": { "placeholders": { "count": { "type": "int" }, "space": { "type": "String" } } },
   "stemClearTrack": "Delete this song’s stems",
   "stemClearAll": "Clear separation cache",
+  "stemQueueDeleteAll": "Delete all separated stems",
+  "stemQueueDeleteAllConfirm": "Delete all saved vocals and instrumentals? Original songs and unfinished separation jobs will be kept.",
   "stemClearTrackConfirm": "Delete the vocals and instrumental files for this song? The original stays in your library.",
   "stemClearAllConfirm": "Delete all saved vocal and instrumental tracks and cancel pending separation? Original songs are kept.",
   "stemCacheDeferred": "Files in use will be deleted when playback releases them.",

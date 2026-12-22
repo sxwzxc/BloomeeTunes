@@ -1728,6 +1728,8 @@
   "stemCacheSummary": "已分离 {count} 首 · {space}",
   "stemClearTrack": "删除本曲分轨",
   "stemClearAll": "清理全部分离缓存",
+  "stemQueueDeleteAll": "删除全部已分离结果",
+  "stemQueueDeleteAllConfirm": "删除所有已保存的人声和伴奏文件？原曲会保留，正在分离和排队的任务不会取消。",
   "stemClearTrackConfirm": "删除本曲的人声和伴奏文件？原曲仍保留在曲库中。",
   "stemClearAllConfirm": "删除所有已保存的人声和伴奏文件，并取消待处理的分离任务？原曲不会删除。",
   "stemCacheDeferred": "正在使用的分轨会在播放器释放后删除。",

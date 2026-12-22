@@ -845,8 +845,10 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
     await job.done.future;
   }
 
-  Future<int> clear({String? trackId}) async {
+  /// When [cancelJobs] is false, only published results are removed.
+  Future<int> clear({String? trackId, bool cancelJobs = true}) async {
     await initialize();
+    if (!cancelJobs) return _clearResults(trackId);
     _clearing++;
     try {
       final jobs = [..._queue.values, if (_active != null) _active!]
@@ -857,13 +859,17 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
         _autoBlocked.add(_desiredLookahead!);
       }
       await Future.wait(jobs.map(_stop));
-      final result = await _store.clear(trackId: trackId);
-      if (!_disposed) _bundles.add(trackId);
-      return result;
+      return await _clearResults(trackId);
     } finally {
       _clearing--;
       _drain();
     }
+  }
+
+  Future<int> _clearResults(String? trackId) async {
+    final result = await _store.clear(trackId: trackId);
+    if (!_disposed) _bundles.add(trackId);
+    return result;
   }
 
   @override

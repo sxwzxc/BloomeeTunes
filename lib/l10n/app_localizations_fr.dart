@@ -4314,6 +4314,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get stemClearAll => 'Vider le cache de séparation';
 
   @override
+  String get stemQueueDeleteAll => 'Supprimer toutes les pistes séparées';
+
+  @override
+  String get stemQueueDeleteAllConfirm =>
+      'Supprimer toutes les pistes vocales et instrumentales enregistrées ? Les morceaux originaux sont conservés et les séparations non terminées ne sont pas annulées.';
+
+  @override
   String get stemClearTrackConfirm =>
       'Supprimer les fichiers voix et instrumental de ce morceau ? L’original reste dans votre bibliothèque.';
 

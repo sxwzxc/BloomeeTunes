@@ -1688,6 +1688,8 @@
   "stemCacheSummary": "分離済み：{count}曲 · {space}",
   "stemClearTrack": "この曲の分離ファイルを削除",
   "stemClearAll": "分離キャッシュを消去",
+  "stemQueueDeleteAll": "分離済みのトラックをすべて削除",
+  "stemQueueDeleteAllConfirm": "保存したボーカルと伴奏をすべて削除しますか？元の曲は保持され、未完了の分離はキャンセルされません。",
   "stemClearTrackConfirm": "この曲のボーカルと伴奏ファイルを削除しますか？オリジナルはライブラリに残ります。",
   "stemClearAllConfirm": "保存した分離ファイルをすべて削除し、待機中の分離をキャンセルしますか？オリジナルは削除されません。",
   "stemCacheDeferred": "使用中のファイルは再生で使われなくなった時点で削除されます。",

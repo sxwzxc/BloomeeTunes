@@ -7778,6 +7778,18 @@ abstract class AppLocalizations {
   /// **'Clear separation cache'**
   String get stemClearAll;
 
+  /// No description provided for @stemQueueDeleteAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete all separated stems'**
+  String get stemQueueDeleteAll;
+
+  /// No description provided for @stemQueueDeleteAllConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete all saved vocals and instrumentals? Original songs and unfinished separation jobs will be kept.'**
+  String get stemQueueDeleteAllConfirm;
+
   /// No description provided for @stemClearTrackConfirm.
   ///
   /// In en, this message translates to:

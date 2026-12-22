@@ -1688,6 +1688,8 @@
   "stemCacheSummary": "분리한 곡 {count}개 · {space}",
   "stemClearTrack": "이 곡의 분리 파일 삭제",
   "stemClearAll": "분리 캐시 지우기",
+  "stemQueueDeleteAll": "분리된 트랙 모두 삭제",
+  "stemQueueDeleteAllConfirm": "저장한 보컬과 반주를 모두 삭제할까요? 원곡은 보존되며 완료되지 않은 분리 작업은 취소되지 않습니다.",
   "stemClearTrackConfirm": "이 곡의 보컬 및 반주 파일을 삭제할까요? 원곡은 라이브러리에 남습니다.",
   "stemClearAllConfirm": "저장한 분리 파일을 모두 삭제하고 대기 중인 분리를 취소할까요? 원곡은 보존됩니다.",
   "stemCacheDeferred": "사용 중인 파일은 재생에서 사용이 끝나면 삭제됩니다.",

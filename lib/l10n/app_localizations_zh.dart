@@ -4033,6 +4033,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get stemClearAll => '清理全部分离缓存';
 
   @override
+  String get stemQueueDeleteAll => '删除全部已分离结果';
+
+  @override
+  String get stemQueueDeleteAllConfirm =>
+      '删除所有已保存的人声和伴奏文件？原曲会保留，正在分离和排队的任务不会取消。';
+
+  @override
   String get stemClearTrackConfirm => '删除本曲的人声和伴奏文件？原曲仍保留在曲库中。';
 
   @override

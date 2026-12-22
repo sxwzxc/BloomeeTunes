@@ -4257,6 +4257,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stemClearAll => 'Clear separation cache';
 
   @override
+  String get stemQueueDeleteAll => 'Delete all separated stems';
+
+  @override
+  String get stemQueueDeleteAllConfirm =>
+      'Delete all saved vocals and instrumentals? Original songs and unfinished separation jobs will be kept.';
+
+  @override
   String get stemClearTrackConfirm =>
       'Delete the vocals and instrumental files for this song? The original stays in your library.';
 

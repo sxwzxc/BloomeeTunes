@@ -1688,6 +1688,8 @@
   "stemCacheSummary": "Morceaux séparés : {count} · {space}",
   "stemClearTrack": "Supprimer les pistes de ce morceau",
   "stemClearAll": "Vider le cache de séparation",
+  "stemQueueDeleteAll": "Supprimer toutes les pistes séparées",
+  "stemQueueDeleteAllConfirm": "Supprimer toutes les pistes vocales et instrumentales enregistrées ? Les morceaux originaux sont conservés et les séparations non terminées ne sont pas annulées.",
   "stemClearTrackConfirm": "Supprimer les fichiers voix et instrumental de ce morceau ? L’original reste dans votre bibliothèque.",
   "stemClearAllConfirm": "Supprimer toutes les pistes enregistrées et annuler les séparations en attente ? Les originaux seront conservés.",
   "stemCacheDeferred": "Les fichiers utilisés seront supprimés lorsque le lecteur les libérera.",

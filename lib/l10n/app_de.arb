@@ -1688,6 +1688,8 @@
   "stemCacheSummary": "Getrennte Titel: {count} · {space}",
   "stemClearTrack": "Spuren dieses Titels löschen",
   "stemClearAll": "Trenncache leeren",
+  "stemQueueDeleteAll": "Alle getrennten Spuren löschen",
+  "stemQueueDeleteAllConfirm": "Alle gespeicherten Gesangs- und Instrumentalspuren löschen? Die Originale bleiben erhalten und laufende oder wartende Aufgaben werden nicht abgebrochen.",
   "stemClearTrackConfirm": "Gesangs- und Instrumentaldateien dieses Titels löschen? Das Original bleibt in deiner Mediathek.",
   "stemClearAllConfirm": "Alle gespeicherten Spuren löschen und ausstehende Trennungen abbrechen? Die Originale bleiben erhalten.",
   "stemCacheDeferred": "Verwendete Dateien werden gelöscht, sobald die Wiedergabe sie freigibt.",

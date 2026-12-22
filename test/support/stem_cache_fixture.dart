@@ -51,7 +51,11 @@ final class TestStemCache {
     return fixture;
   }
 
-  Future<StemBundle> publish({List<int>? playableAudio}) async {
+  Future<StemBundle> publish(
+      {Track track = testStemSong, List<int>? playableAudio}) async {
+    final source = track.id == this.source.trackId
+        ? this.source
+        : StemSource(track.id, original.uri, 'other-revision', 3);
     final job = 'a' * 32;
     final work = await store.createWork(job);
     final vocals = await File.fromUri(work.uri.resolve('vocals.flac'))
@@ -67,7 +71,7 @@ final class TestStemCache {
         work: work,
         output: StemOutput(1, await stemFileSha256(vocals.path),
             await stemFileSha256(instrumental.path)),
-        trackTitle: testStemSong.title,
+        trackTitle: track.title,
         cancellation: StemCancellation(),
       );
     } finally {

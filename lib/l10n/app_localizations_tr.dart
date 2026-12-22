@@ -4208,6 +4208,13 @@ class AppLocalizationsTr extends AppLocalizations {
   String get stemClearAll => 'Ayırma önbelleğini temizle';
 
   @override
+  String get stemQueueDeleteAll => 'Ayrılan tüm parçaları sil';
+
+  @override
+  String get stemQueueDeleteAllConfirm =>
+      'Kaydedilen tüm vokal ve enstrümantal parçalar silinsin mi? Orijinal şarkılar korunur ve tamamlanmamış ayırma işleri iptal edilmez.';
+
+  @override
   String get stemClearTrackConfirm =>
       'Bu şarkının vokal ve enstrümantal dosyaları silinsin mi? Orijinal şarkı kitaplıkta kalır.';
 

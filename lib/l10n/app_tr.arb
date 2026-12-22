@@ -1688,6 +1688,8 @@
   "stemCacheSummary": "Ayrılan şarkı sayısı: {count} · {space}",
   "stemClearTrack": "Bu şarkının ayrılmış seslerini sil",
   "stemClearAll": "Ayırma önbelleğini temizle",
+  "stemQueueDeleteAll": "Ayrılan tüm parçaları sil",
+  "stemQueueDeleteAllConfirm": "Kaydedilen tüm vokal ve enstrümantal parçalar silinsin mi? Orijinal şarkılar korunur ve tamamlanmamış ayırma işleri iptal edilmez.",
   "stemClearTrackConfirm": "Bu şarkının vokal ve enstrümantal dosyaları silinsin mi? Orijinal şarkı kitaplıkta kalır.",
   "stemClearAllConfirm": "Kaydedilen tüm ayrılmış sesler silinsin ve bekleyen ayırmalar iptal edilsin mi? Orijinaller korunur.",
   "stemCacheDeferred": "Kullanılan dosyalar oynatıcı bunları bıraktığında silinecek.",

@@ -4286,6 +4286,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get stemClearAll => 'Trenncache leeren';
 
   @override
+  String get stemQueueDeleteAll => 'Alle getrennten Spuren löschen';
+
+  @override
+  String get stemQueueDeleteAllConfirm =>
+      'Alle gespeicherten Gesangs- und Instrumentalspuren löschen? Die Originale bleiben erhalten und laufende oder wartende Aufgaben werden nicht abgebrochen.';
+
+  @override
   String get stemClearTrackConfirm =>
       'Gesangs- und Instrumentaldateien dieses Titels löschen? Das Original bleibt in deiner Mediathek.';
 

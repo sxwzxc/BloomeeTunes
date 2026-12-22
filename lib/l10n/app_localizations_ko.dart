@@ -4073,6 +4073,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get stemClearAll => '분리 캐시 지우기';
 
   @override
+  String get stemQueueDeleteAll => '분리된 트랙 모두 삭제';
+
+  @override
+  String get stemQueueDeleteAllConfirm =>
+      '저장한 보컬과 반주를 모두 삭제할까요? 원곡은 보존되며 완료되지 않은 분리 작업은 취소되지 않습니다.';
+
+  @override
   String get stemClearTrackConfirm =>
       '이 곡의 보컬 및 반주 파일을 삭제할까요? 원곡은 라이브러리에 남습니다.';
 

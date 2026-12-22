@@ -64,6 +64,7 @@ class _StemQueueViewState extends State<StemQueueView> {
   bool _adding = false;
   bool _saving = false;
   bool _startingPlayback = false;
+  bool _clearingResults = false;
 
   StemService get _service => widget.service;
 
@@ -123,7 +124,7 @@ class _StemQueueViewState extends State<StemQueueView> {
       );
 
   Future<void> _playResult(_Result result, StemMode mode) async {
-    if (_startingPlayback) return;
+    if (_startingPlayback || _clearingResults) return;
     final l10n = AppLocalizations.of(context)!;
     final track = result.track ??
         Track(
@@ -201,7 +202,7 @@ class _StemQueueViewState extends State<StemQueueView> {
   }
 
   Future<void> _exportBatch(List<_Result> results, StemMode mode) async {
-    if (_saving || results.isEmpty) return;
+    if (_saving || _clearingResults || results.isEmpty) return;
     final labels = AppLocalizations.of(context)!;
     setState(() => _saving = true);
     try {
@@ -229,6 +230,7 @@ class _StemQueueViewState extends State<StemQueueView> {
   }
 
   Future<void> _manageResult(_Result result, _ResultAction action) async {
+    if (_clearingResults) return;
     if (action == _ResultAction.delete) {
       await confirmStemCacheClear(context, widget.player,
           trackId: result.bundle.trackId);
@@ -253,6 +255,52 @@ class _StemQueueViewState extends State<StemQueueView> {
     }
   }
 
+  Future<void> _clearResults() async {
+    if (_clearingResults || _saving || _startingPlayback) return;
+    setState(() => _clearingResults = true);
+    try {
+      await confirmStemCacheClear(context, widget.player, cancelJobs: false);
+    } finally {
+      if (mounted) setState(() => _clearingResults = false);
+    }
+  }
+
+  Widget _clearResultsAction(AppLocalizations l10n) => Builder(
+        builder: (context) {
+          final tabs = DefaultTabController.of(context);
+          return ListenableBuilder(
+            listenable: tabs,
+            builder: (context, _) {
+              if (tabs.index != 1) return const SizedBox.shrink();
+              return FutureBuilder<List<_Result>>(
+                future: _results,
+                builder: (context, snapshot) {
+                  final enabled =
+                      snapshot.connectionState == ConnectionState.done &&
+                          snapshot.data?.isNotEmpty == true &&
+                          !_clearingResults &&
+                          !_saving &&
+                          !_startingPlayback;
+                  return IconButton(
+                    icon: const Icon(Icons.delete_sweep_rounded),
+                    tooltip: l10n.stemQueueDeleteAll,
+                    style: IconButton.styleFrom(
+                      foregroundColor: AppTheme.colorsOf(context).error,
+                      fixedSize: const Size.square(48),
+                      visualDensity: VisualDensity.standard,
+                      animationDuration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : null,
+                    ),
+                    onPressed: enabled ? _clearResults : null,
+                  );
+                },
+              );
+            },
+          );
+        },
+      );
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -276,6 +324,7 @@ class _StemQueueViewState extends State<StemQueueView> {
               tooltip: l10n.stemQueueAdd,
               onPressed: _adding ? null : _addTracks,
             ),
+            _clearResultsAction(l10n),
           ],
         ),
         body: _queueBody(
@@ -337,7 +386,7 @@ class _StemQueueViewState extends State<StemQueueView> {
                   leading: const Icon(Icons.download_rounded),
                   title: Text(l10n.desktopStemExportBatch),
                   trailing: PopupMenuButton<StemMode>(
-                    enabled: !_saving,
+                    enabled: !_saving && !_clearingResults,
                     onSelected: (mode) => _exportBatch(results, mode),
                     itemBuilder: (_) => [
                       PopupMenuItem(
@@ -357,7 +406,7 @@ class _StemQueueViewState extends State<StemQueueView> {
                 subtitle: result.subtitle,
                 artwork: result.artwork,
                 fallbackIcon: Icons.graphic_eq_rounded,
-                onTap: _startingPlayback
+                onTap: _startingPlayback || _clearingResults
                     ? null
                     : () => _playResult(result, StemMode.original),
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -367,7 +416,7 @@ class _StemQueueViewState extends State<StemQueueView> {
                     constraints:
                         const BoxConstraints.tightFor(width: 48, height: 48),
                     visualDensity: VisualDensity.standard,
-                    onPressed: _startingPlayback
+                    onPressed: _startingPlayback || _clearingResults
                         ? null
                         : () => _playResult(result, StemMode.vocals),
                   ),
@@ -377,7 +426,7 @@ class _StemQueueViewState extends State<StemQueueView> {
                     constraints:
                         const BoxConstraints.tightFor(width: 48, height: 48),
                     visualDensity: VisualDensity.standard,
-                    onPressed: _startingPlayback
+                    onPressed: _startingPlayback || _clearingResults
                         ? null
                         : () => _playResult(result, StemMode.instrumental),
                   ),
@@ -385,7 +434,7 @@ class _StemQueueViewState extends State<StemQueueView> {
                     icon: const Icon(Icons.more_horiz_rounded),
                     tooltip:
                         MaterialLocalizations.of(context).moreButtonTooltip,
-                    enabled: !_saving,
+                    enabled: !_saving && !_clearingResults,
                     onSelected: (action) => _manageResult(result, action),
                     itemBuilder: (_) => [
                       PopupMenuItem(

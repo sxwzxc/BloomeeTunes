@@ -1688,6 +1688,8 @@
   "stemCacheSummary": "Canciones separadas: {count} · {space}",
   "stemClearTrack": "Eliminar las pistas de esta canción",
   "stemClearAll": "Vaciar la caché de separación",
+  "stemQueueDeleteAll": "Eliminar todas las pistas separadas",
+  "stemQueueDeleteAllConfirm": "¿Eliminar todas las pistas de voz e instrumentales guardadas? Se conservarán las canciones originales y no se cancelarán las separaciones sin terminar.",
   "stemClearTrackConfirm": "¿Eliminar los archivos de voz e instrumental de esta canción? El original seguirá en tu biblioteca.",
   "stemClearAllConfirm": "¿Eliminar todas las pistas guardadas y cancelar las separaciones pendientes? Se conservarán los originales.",
   "stemCacheDeferred": "Los archivos en uso se eliminarán cuando el reproductor los libere.",

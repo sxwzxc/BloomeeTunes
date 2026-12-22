@@ -4255,6 +4255,13 @@ class AppLocalizationsHi extends AppLocalizations {
   String get stemClearAll => 'पृथक्करण कैश साफ़ करें';
 
   @override
+  String get stemQueueDeleteAll => 'सभी अलग किए गए ट्रैक हटाएँ';
+
+  @override
+  String get stemQueueDeleteAllConfirm =>
+      'सभी सहेजे गए वोकल और वाद्य ट्रैक हटाएँ? मूल गाने नहीं हटेंगे और अधूरे काम रद्द नहीं होंगे।';
+
+  @override
   String get stemClearTrackConfirm =>
       'इस गाने के स्वर और वाद्य संगीत की फ़ाइलें हटाएँ? मूल गाना लाइब्रेरी में रहेगा।';
 
