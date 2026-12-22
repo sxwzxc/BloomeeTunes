@@ -15,6 +15,7 @@ import 'package:Bloomee/services/stems/stem_models.dart';
 import 'package:Bloomee/services/stems/stem_service.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter/material.dart' show ThemeMode;
 import 'package:rxdart/rxdart.dart';
 
 class TestLibraryCubit extends Cubit<LibraryItemsState>
@@ -38,6 +39,10 @@ class TestSettingsCubit extends Cubit<SettingsState> implements SettingsCubit {
   @override
   Future<void> setPlayerTheme(PlayerTheme theme) async =>
       emit(state.copyWith(playerTheme: theme));
+
+  @override
+  Future<void> setThemeMode(ThemeMode mode) async =>
+      emit(state.copyWith(themeMode: mode));
 
   @override
   void setCrossfadeDuration(int seconds) =>

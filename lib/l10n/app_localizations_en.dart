@@ -1339,7 +1339,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Download Path, Download Quality and more...';
 
   @override
-  String get settingsLocalTracks => 'Local Tracks';
+  String get settingsLocalTracks => 'Scan local music';
 
   @override
   String get settingsLocalTracksSubtitle =>

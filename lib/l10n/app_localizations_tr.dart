@@ -1338,7 +1338,7 @@ class AppLocalizationsTr extends AppLocalizations {
       'İndirme klasörü, ses kalitesi ve diğer seçenekler';
 
   @override
-  String get settingsLocalTracks => 'Cihazdaki parçalar';
+  String get settingsLocalTracks => 'Yerel müziği tara';
 
   @override
   String get settingsLocalTracksSubtitle =>

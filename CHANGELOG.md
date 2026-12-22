@@ -1,3 +1,17 @@
+## [5.4.1] - 2026-12-22
+
+### Added
+- **App appearance**: Settings can follow the system, or use light or dark for the main pages and settings. Player theme appearance stays separate.
+- **Play separated songs**: In the Separated list, tap a song to play the original, or use the vocal and instrumental buttons. Later songs keep the preferred playback mode.
+
+### Changed
+- **Settings and lists**: Main pages and settings follow the chosen appearance. The local-music settings entry is named Scan local music.
+- **Steam Audio**: After the mix is placed as one point, its loudness is brought closer to the original stereo.
+- **Languages**: The updated labels are translated.
+
+### Fixed
+- **Audio interruptions**: If a lowered volume turns into a pause, playback volume returns when the interruption ends.
+
 ## [5.4.0] - 2026-12-21
 
 ### Added

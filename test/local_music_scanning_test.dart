@@ -4,6 +4,7 @@ import 'package:Bloomee/blocs/local_music/cubit/local_music_cubit.dart';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/blocs/mini_player/mini_player_cubit.dart';
 import 'package:Bloomee/blocs/player_overlay/player_overlay_cubit.dart';
+import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/routes/app_router.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_view.dart';
@@ -349,6 +350,7 @@ void main() {
 
     await tester.pumpWidget(MultiBlocProvider(
       providers: [
+        BlocProvider<SettingsCubit>(create: (_) => TestSettingsCubit()),
         BlocProvider.value(value: local),
         BlocProvider<MiniPlayerCubit>.value(value: mini),
         BlocProvider.value(value: overlay),

@@ -21,6 +21,7 @@ import 'package:Bloomee/blocs/current_playlist/cubit/current_playlist_cubit.dart
 import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
 import 'package:Bloomee/repository/bloomee/settings_repository.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/material.dart' show ThemeMode;
 import 'support/isar_test_support.dart';
 
 class DelayedPlaylistDAO extends PlaylistDAO {
@@ -602,6 +603,7 @@ void main() {
       expect(state.eqPreset, 'Rock');
       expect(state.eqSource, 'device');
       expect(state.homePluginId, 'home-plugin');
+      expect(state.themeMode, ThemeMode.system);
       final theme = PlayerTheme.defaults.copyWith(
         source: PlayerBackgroundSource.custom,
         tone: PlayerTone.dark,
@@ -613,6 +615,16 @@ void main() {
       await cubit.reload();
       expect(cubit.state.playerTheme, theme);
       expect(cubit.state.languageCode, 'hi');
+      for (final mode in [ThemeMode.light, ThemeMode.dark, ThemeMode.system]) {
+        await cubit.setThemeMode(mode);
+        expect(await settings.getSettingStr(SettingKeys.appThemeMode), mode.name);
+        await cubit.reload();
+        expect(cubit.state.themeMode, mode);
+        expect(cubit.state.playerTheme, theme);
+      }
+      await settings.putSettingStr(SettingKeys.appThemeMode, 'invalid');
+      await cubit.reload();
+      expect(cubit.state.themeMode, ThemeMode.system);
     } finally {
       await cubit.close();
       binding.setMockMethodCallHandler(

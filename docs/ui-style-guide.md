@@ -1,6 +1,7 @@
 # Bloomee UI Style
 
-Bloomee has two expressions of one dark, music-first style. Playback, lyrics, albums,
+Bloomee uses a music-first style. The app shell, main tabs and standard settings
+can be light or dark, with the same typography and rose accent. Playback, lyrics, albums,
 and playlists let the cover art set the mood. Settings, queues, and other tools use the
 same typography and accents on quiet, nearly black surfaces. New screens should feel
 like an extension of the closest existing surface.
@@ -14,7 +15,7 @@ like an extension of the closest existing surface.
 
 ## Building Blocks
 
-- Use [AppTheme](../lib/core/theme/app_theme.dart): nearly black `themeColor`, pale primary text, rose `accentColor2` for primary actions, selection and progress, and `accentColor1` where the player already uses cyan. Keep most controls neutral and use semantic error colors for destructive actions and failures.
+- Use [AppTheme](../lib/core/theme/app_theme.dart) and its `ColorScheme` for standard surfaces: pair `surface` with `onSurface`, use `onSurfaceVariant` for secondary text, and use `primary` for rose actions and selection. Use semantic error colors for destructive actions and failures. Artwork-led surfaces may define their own contrasting foregrounds.
 - Use Gilroy on tool surfaces. Follow the settings hierarchy: roughly 22 for page titles, 16 for row titles, 13 for secondary text, and 12 for section labels. Let localized labels wrap or reflow at larger system text sizes.
 - Reuse [settings widgets](../lib/screens/screen/home_views/setting_views/setting_shared_widgets.dart) for grouped controls, small icon tiles and dividers. Use flat rows for long lists and one quiet frame for a compact control group or the active task.
 - Use the existing rounded Material or MingCute icons. Pair a primary action with a clear label; give icon-only actions tooltips. Use tabs for views, segmented controls for modes, switches for binary settings, sliders for ranges, and trailing menus for secondary actions.

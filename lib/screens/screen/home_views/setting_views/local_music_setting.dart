@@ -152,9 +152,9 @@ class _LocalMusicSettingsState extends State<LocalMusicSettings> {
         ) ||
         _scanning;
     return Scaffold(
-      backgroundColor: Default_Theme.themeColor,
+      backgroundColor: AppTheme.colorsOf(context).surface,
       appBar: AppBar(
-        backgroundColor: Default_Theme.themeColor,
+        backgroundColor: AppTheme.colorsOf(context).surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         leadingWidth: 64,
@@ -162,9 +162,9 @@ class _LocalMusicSettingsState extends State<LocalMusicSettings> {
           padding: const EdgeInsets.only(left: 12.0),
           child: Center(
             child: IconButton(
-              icon: const Icon(
+              icon: Icon(
                 Icons.arrow_back_rounded,
-                color: Default_Theme.primaryColor1,
+                color: AppTheme.colorsOf(context).onSurface,
                 size: 24,
               ),
               onPressed: () => Navigator.pop(context),
@@ -173,8 +173,8 @@ class _LocalMusicSettingsState extends State<LocalMusicSettings> {
         ),
         title: Text(
           l10n.localSettingTitle,
-          style: const TextStyle(
-            color: Default_Theme.primaryColor1,
+          style: TextStyle(
+            color: AppTheme.colorsOf(context).onSurface,
             fontSize: 22,
             fontWeight: FontWeight.w700,
             letterSpacing: -0.5,
@@ -241,9 +241,9 @@ class _LocalMusicSettingsState extends State<LocalMusicSettings> {
                     borderRadius: const BorderRadius.vertical(
                         bottom: Radius.circular(20)),
                     highlightColor:
-                        Default_Theme.primaryColor2.withValues(alpha: 0.05),
+                        AppTheme.colorsOf(context).onSurfaceVariant.withValues(alpha: 0.05),
                     splashColor:
-                        Default_Theme.primaryColor2.withValues(alpha: 0.05),
+                        AppTheme.colorsOf(context).onSurfaceVariant.withValues(alpha: 0.05),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 16, vertical: 16),
@@ -261,8 +261,8 @@ class _LocalMusicSettingsState extends State<LocalMusicSettings> {
                               children: [
                                 Text(
                                   l10n.localMusicScanNow,
-                                  style: const TextStyle(
-                                    color: Default_Theme.primaryColor2,
+                                  style: TextStyle(
+                                    color: AppTheme.colorsOf(context).onSurfaceVariant,
                                     fontSize: 16,
                                     fontWeight: FontWeight.w600,
                                     letterSpacing: -0.2,
@@ -274,7 +274,7 @@ class _LocalMusicSettingsState extends State<LocalMusicSettings> {
                                       ? l10n.localSettingScanInProgress
                                       : l10n.localSettingScanNowSubtitle,
                                   style: TextStyle(
-                                    color: Default_Theme.primaryColor2
+                                    color: AppTheme.colorsOf(context).onSurfaceVariant
                                         .withValues(alpha: 0.5),
                                     fontSize: 13,
                                   ),
@@ -283,12 +283,12 @@ class _LocalMusicSettingsState extends State<LocalMusicSettings> {
                             ),
                           ),
                           if (scanning)
-                            const SizedBox(
+                            SizedBox(
                               width: 20,
                               height: 20,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                color: Default_Theme.accentColor2,
+                                color: AppTheme.colorsOf(context).primary,
                               ),
                             ),
                         ],

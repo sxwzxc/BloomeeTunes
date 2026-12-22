@@ -246,32 +246,31 @@ class _MiniPlayerGlass extends StatelessWidget {
 
   static const _radius = BorderRadius.all(Radius.circular(24));
   static final _blur = ImageFilter.blur(sigmaX: 12, sigmaY: 12);
-  static final _tint = BoxDecoration(
-    borderRadius: _radius,
-    gradient: LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [
-        Color.lerp(Default_Theme.themeColor, Default_Theme.primaryColor2, .06)!
-            .withValues(alpha: .68),
-        Default_Theme.themeColor.withValues(alpha: .79),
-      ],
-    ),
-    border: Border.all(
-      color: Default_Theme.primaryColor2.withValues(alpha: .18),
-      width: .75,
-    ),
-  );
-
   @override
   Widget build(BuildContext context) {
+    final colors = AppTheme.colorsOf(context);
+    final light = colors.brightness == Brightness.light;
+    final tint = BoxDecoration(
+      borderRadius: _radius,
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          Color.lerp(colors.surface, colors.onSurface, .06)!
+              .withValues(alpha: light ? .78 : .68),
+          colors.surface.withValues(alpha: light ? .88 : .79),
+        ],
+      ),
+      border: Border.all(
+          color: colors.onSurface.withValues(alpha: .18), width: .75),
+    );
     // Only the rounded glass samples the page; the margins paint nothing.
     return ClipRRect(
       borderRadius: _radius,
       child: BackdropFilter(
         enabled: PlayerViewActivity.isActive(context),
         filter: _blur,
-        child: DecoratedBox(decoration: _tint, child: child),
+        child: DecoratedBox(decoration: tint, child: child),
       ),
     );
   }
@@ -343,12 +342,11 @@ class _TrackInfo extends StatelessWidget {
             Expanded(
               child: Text(
                 song.title,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'Unageo',
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
-                  color: Colors.white,
-                  letterSpacing: 0.2,
+                  color: AppTheme.colorsOf(context).onSurface,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -363,8 +361,7 @@ class _TrackInfo extends StatelessWidget {
             fontFamily: 'Unageo',
             fontWeight: FontWeight.w600,
             fontSize: 11.5,
-            color: Colors.white.withValues(alpha: 0.86),
-            letterSpacing: 0.1,
+            color: AppTheme.colorsOf(context).onSurfaceVariant,
           ),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
@@ -383,7 +380,8 @@ class _NowPlayingWave extends StatelessWidget {
     return RepaintBoundary(
       child: CustomPaint(
         size: const Size(18, 14),
-        painter: _WavePainter(animation: controller, color: Colors.white),
+        painter: _WavePainter(
+            animation: controller, color: AppTheme.colorsOf(context).onSurface),
       ),
     );
   }
@@ -427,14 +425,15 @@ class _PlayPauseButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ink = AppTheme.colorsOf(context).onSurface;
     if (state.isLoading || state.isResolving) {
-      return const Padding(
-        padding: EdgeInsets.all(12),
+      return Padding(
+        padding: const EdgeInsets.all(12),
         child: SizedBox.square(
           dimension: 22,
           child: CircularProgressIndicator(
             strokeWidth: 2.5,
-            color: Colors.white,
+            color: ink,
           ),
         ),
       );
@@ -464,9 +463,8 @@ class _PlayPauseButton extends StatelessWidget {
         margin: const EdgeInsets.symmetric(horizontal: 2),
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: Colors.white.withValues(alpha: 0.12),
-          border: Border.all(
-              color: Colors.white.withValues(alpha: 0.15), width: 0.5),
+          color: ink.withValues(alpha: 0.12),
+          border: Border.all(color: ink.withValues(alpha: 0.15), width: 0.5),
         ),
         child: Center(
           child: AnimatedSwitcher(
@@ -479,7 +477,7 @@ class _PlayPauseButton extends StatelessWidget {
                   : FontAwesome.play_solid,
               key: ValueKey(state.isPlaying),
               size: 18,
-              color: Colors.white,
+              color: ink,
             ),
           ),
         ),
@@ -509,7 +507,9 @@ class _ControlButton extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(10),
           child: Icon(icon,
-              size: size, color: Colors.white.withValues(alpha: 0.85)),
+              size: size,
+              color:
+                  AppTheme.colorsOf(context).onSurface.withValues(alpha: .85)),
         ),
       ),
     );
@@ -551,7 +551,8 @@ class _GlowingProgressBar extends StatelessWidget {
                       decoration: BoxDecoration(
                         boxShadow: [
                           BoxShadow(
-                            color: Default_Theme.accentColor2
+                            color: AppTheme.colorsOf(context)
+                                .primary
                                 .withValues(alpha: 0.6),
                             blurRadius: 8,
                             spreadRadius: 1,
@@ -572,8 +573,12 @@ class _GlowingProgressBar extends StatelessWidget {
                           right: Radius.circular(2),
                         ),
                         gradient: LinearGradient(colors: [
-                          Colors.white.withValues(alpha: 0.8),
-                          Colors.white.withValues(alpha: 0.6),
+                          AppTheme.colorsOf(context)
+                              .primary
+                              .withValues(alpha: 0.85),
+                          AppTheme.colorsOf(context)
+                              .primary
+                              .withValues(alpha: 0.65),
                         ]),
                       ),
                     ),

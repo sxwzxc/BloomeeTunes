@@ -137,7 +137,7 @@ class _LibraryScreenViewState extends State<_LibraryScreenView> {
 
   Widget _buildScaffold(BuildContext context) {
     return Scaffold(
-      backgroundColor: Default_Theme.themeColor,
+      backgroundColor: AppTheme.colorsOf(context).surface,
       body: SafeArea(
         bottom: false,
         child: BlocBuilder<LibraryItemsCubit, LibraryItemsState>(
@@ -215,7 +215,7 @@ class _LibraryScreenViewState extends State<_LibraryScreenView> {
                               height: 16,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                color: Default_Theme.accentColor1
+                                color: AppTheme.colorsOf(context).secondary
                                     .withValues(alpha: 0.6),
                               ),
                             ),
@@ -267,7 +267,7 @@ class _LibraryScreenViewState extends State<_LibraryScreenView> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Container(
         decoration: BoxDecoration(
-          color: Default_Theme.primaryColor1.withValues(alpha: 0.08),
+          color: AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(12),
         ),
         child: TextField(
@@ -276,8 +276,8 @@ class _LibraryScreenViewState extends State<_LibraryScreenView> {
           autofocus: false,
           textInputAction: TextInputAction.search,
           style: Default_Theme.secondoryTextStyle.merge(
-            const TextStyle(
-              color: Default_Theme.primaryColor1,
+            TextStyle(
+              color: AppTheme.colorsOf(context).onSurface,
               fontSize: 15,
             ),
           ),
@@ -285,13 +285,13 @@ class _LibraryScreenViewState extends State<_LibraryScreenView> {
             hintText: AppLocalizations.of(context)!.searchHintLibrary,
             hintStyle: Default_Theme.secondoryTextStyle.merge(
               TextStyle(
-                color: Default_Theme.primaryColor1.withValues(alpha: 0.4),
+                color: AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.4),
                 fontSize: 15,
               ),
             ),
             prefixIcon: Icon(
               MingCute.search_line,
-              color: Default_Theme.primaryColor1.withValues(alpha: 0.5),
+              color: AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.5),
               size: 20,
             ),
             suffixIcon: ValueListenableBuilder<String>(
@@ -305,7 +305,7 @@ class _LibraryScreenViewState extends State<_LibraryScreenView> {
                           key: const ValueKey('clear'),
                           icon: Icon(
                             MingCute.close_fill,
-                            color: Default_Theme.primaryColor1
+                            color: AppTheme.colorsOf(context).onSurface
                                 .withValues(alpha: 0.5),
                             size: 18,
                           ),
@@ -373,16 +373,16 @@ class _LibraryScreenViewState extends State<_LibraryScreenView> {
     return SliverAppBar(
       floating: true,
       pinned: false, // Set to false if you don't want it to stick at the top
-      surfaceTintColor: Default_Theme.themeColor,
-      backgroundColor: Default_Theme.themeColor,
+      surfaceTintColor: AppTheme.colorsOf(context).surface,
+      backgroundColor: AppTheme.colorsOf(context).surface,
       title: Row(
         children: [
           Text(
             AppLocalizations.of(context)!.libraryTitle,
             style: Default_Theme.primaryTextStyle.merge(
-              const TextStyle(
+              TextStyle(
                 fontSize: 34,
-                color: Default_Theme.primaryColor1,
+                color: AppTheme.colorsOf(context).onSurface,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -424,8 +424,8 @@ class _LibraryScreenViewState extends State<_LibraryScreenView> {
             _isSearching ? MingCute.close_fill : MingCute.search_line,
             size: 24,
             color: _isSearching
-                ? Default_Theme.accentColor2
-                : Default_Theme.primaryColor1,
+                ? AppTheme.colorsOf(context).primary
+                : AppTheme.colorsOf(context).onSurface,
           ),
         ),
         if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows)
@@ -437,8 +437,8 @@ class _LibraryScreenViewState extends State<_LibraryScreenView> {
         IconButton(
           padding: const EdgeInsets.all(8),
           onPressed: () => createPlaylistDialog(context),
-          icon: const Icon(MingCute.add_fill,
-              size: 25, color: Default_Theme.primaryColor1),
+          icon: Icon(MingCute.add_fill,
+              size: 25, color: AppTheme.colorsOf(context).onSurface),
         ),
       ],
     );
@@ -457,8 +457,8 @@ class _DoneButton extends StatelessWidget {
       child: FilledButton(
         onPressed: onPressed,
         style: FilledButton.styleFrom(
-          backgroundColor: Default_Theme.primaryColor1,
-          foregroundColor: Default_Theme.themeColor,
+          backgroundColor: AppTheme.colorsOf(context).onSurface,
+          foregroundColor: AppTheme.colorsOf(context).surface,
           minimumSize: const Size(0, 34),
           padding: const EdgeInsets.symmetric(horizontal: 18),
           shape: const StadiumBorder(),
@@ -496,7 +496,7 @@ class _ReorderHint extends StatelessWidget {
                   Icon(
                     Icons.swap_vert_rounded,
                     size: 16,
-                    color: Default_Theme.primaryColor2.withValues(alpha: 0.45),
+                    color: AppTheme.colorsOf(context).onSurfaceVariant.withValues(alpha: 0.45),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -508,7 +508,7 @@ class _ReorderHint extends StatelessWidget {
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
                         color:
-                            Default_Theme.primaryColor2.withValues(alpha: 0.55),
+                            AppTheme.colorsOf(context).onSurfaceVariant.withValues(alpha: 0.55),
                       )),
                     ),
                   ),
@@ -602,7 +602,7 @@ class _ListOfPlaylists extends StatelessWidget {
                 child: Icon(
                   Icons.drag_handle_rounded,
                   size: 22,
-                  color: Default_Theme.primaryColor1.withValues(alpha: 0.45),
+                  color: AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.45),
                 ),
               ),
             ),
@@ -632,9 +632,6 @@ class _ListOfPlaylists extends StatelessWidget {
   }
 }
 
-// Same raised surface as the theme's surfaceContainerHighest.
-const _liftedSurface = Color(0xFF1A111B);
-
 /// The lifted row: a slightly raised surface with a soft neutral shadow.
 Widget _proxyDecorator(Widget child, int index, Animation<double> animation) {
   return AnimatedBuilder(
@@ -645,7 +642,8 @@ Widget _proxyDecorator(Widget child, int index, Animation<double> animation) {
         scale: lerpDouble(1, 1.02, t)!,
         child: Material(
           elevation: lerpDouble(0, 10, t)!,
-          color: Color.lerp(Default_Theme.themeColor, _liftedSurface, t),
+          color: Color.lerp(AppTheme.colorsOf(context).surface,
+              AppTheme.colorsOf(context).surfaceContainerHighest, t),
           shadowColor: Colors.black,
           borderRadius: BorderRadius.circular(12),
           clipBehavior: Clip.antiAlias,

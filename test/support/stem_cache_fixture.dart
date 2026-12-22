@@ -51,14 +51,14 @@ final class TestStemCache {
     return fixture;
   }
 
-  Future<StemBundle> publish() async {
+  Future<StemBundle> publish({List<int>? playableAudio}) async {
     final job = 'a' * 32;
     final work = await store.createWork(job);
     final vocals = await File.fromUri(work.uri.resolve('vocals.flac'))
-        .writeAsBytes(vocalBytes);
+        .writeAsBytes(playableAudio ?? vocalBytes);
     final instrumental =
         await File.fromUri(work.uri.resolve('instrumental.flac'))
-            .writeAsBytes(instrumentalBytes);
+            .writeAsBytes(playableAudio ?? instrumentalBytes);
     try {
       return await store.commit(
         jobId: job,

@@ -1345,7 +1345,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get settingsDownloadsSubtitle => 'Speicherpfad, Qualität und mehr...';
 
   @override
-  String get settingsLocalTracks => 'Lokale Titel';
+  String get settingsLocalTracks => 'Lokale Musik scannen';
 
   @override
   String get settingsLocalTracksSubtitle =>

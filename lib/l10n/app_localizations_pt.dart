@@ -1350,7 +1350,7 @@ class AppLocalizationsPt extends AppLocalizations {
       'Pasta de downloads, qualidade de áudio e outras opções';
 
   @override
-  String get settingsLocalTracks => 'Faixas do dispositivo';
+  String get settingsLocalTracks => 'Buscar músicas locais';
 
   @override
   String get settingsLocalTracksSubtitle =>

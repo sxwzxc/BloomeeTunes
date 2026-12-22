@@ -37,6 +37,7 @@ import 'package:rxdart/rxdart.dart';
 enum PlaylistPlayAction { resume, resyncAndResume, load }
 
 typedef _PreparedPlan = ({PlaybackPlan plan, int generation});
+typedef _ResolvedPlayback = ({PlaybackPlan selected, PlaybackPlan? fallback});
 
 /// BloomeeTunes main audio player.
 ///
@@ -101,10 +102,10 @@ class BloomeeMusicPlayer extends BaseAudioHandler
   Future<void> _audioSettingsWrite = Future.value();
 
   // ── Concurrency tokens ─────────────────────────────────────────────────────
-  CancelableCompleter<void>? _playCompleter;
+  CancelableCompleter<EngineResult>? _playCompleter;
   bool _playRequested = false;
   Duration _retryPosition = Duration.zero;
-  CancelableOperation<StemPlaybackPlans>? _currentResolveOp;
+  CancelableOperation<_ResolvedPlayback>? _currentResolveOp;
   bool _isAdvancing = false;
 
   // ── Preload identity ───────────────────────────────────────────────────────
@@ -264,7 +265,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
     if (event.begin) {
       switch (event.type) {
         case AudioInterruptionType.duck:
-          unawaited(engine.setDucked(true));
+          break;
 
         case AudioInterruptionType.pause:
         case AudioInterruptionType.unknown:
@@ -275,13 +276,15 @@ class BloomeeMusicPlayer extends BaseAudioHandler
           _transportRequest++;
           engine.pause(); // fire-and-forget — engine queues the command
       }
+      unawaited(applyInterruptionVolume(engine, event));
       return;
     }
 
     // — Interruption ended —
+    unawaited(applyInterruptionVolume(engine, event));
     switch (event.type) {
       case AudioInterruptionType.duck:
-        unawaited(engine.setDucked(false));
+        break;
 
       case AudioInterruptionType.pause:
         // e.g. short phone call ended, alarm finished → auto-resume.
@@ -297,6 +300,12 @@ class BloomeeMusicPlayer extends BaseAudioHandler
         _shouldResumeAfterInterruption = false;
     }
   }
+
+  @visibleForTesting
+  static Future<void> applyInterruptionVolume(
+      PlayerEngine engine, AudioInterruptionEvent event) =>
+      // Focus can escalate from duck to pause/loss without a duck-end event.
+      engine.setDucked(event.begin && event.type == AudioInterruptionType.duck);
 
   /// Re-requests audio focus and resumes playback after an interruption ends.
   /// Called fire-and-forget from the synchronous handler.
@@ -663,6 +672,21 @@ class BloomeeMusicPlayer extends BaseAudioHandler
 
   Future<EngineResult> selectStemMode(StemMode mode) => _selectStemMode(mode);
 
+  /// Start a single song from the separation results without changing the
+  /// preferred playback mode for subsequent songs.
+  Future<EngineResult> playStemResult(Track track, StemBundle bundle,
+      StemMode mode, {required String queueTitle}) async {
+    if (_isDisposed) return EngineCanceled();
+    if (bundle.trackId != track.id) {
+      return EngineFailure('Mismatched stem bundle');
+    }
+    _errorHandler.resetCircuitBreaker();
+    _shouldResumeAfterInterruption = false;
+    _clearPreloadedMarker();
+    _queueManager.loadTracks([track], title: queueTitle);
+    return _enqueuePlayTrack(track, resultChoice: (bundle: bundle, mode: mode));
+  }
+
   Future<int> clearStemCache({String? trackId}) async {
     final service = stemService;
     if (service == null) return 0;
@@ -881,12 +905,13 @@ class BloomeeMusicPlayer extends BaseAudioHandler
     _preloadTarget = null;
   }
 
-  Future<void> _enqueuePlayTrack(
+  Future<EngineResult> _enqueuePlayTrack(
     Track track, {
     bool doPlay = true,
     Duration? initialPosition,
-  }) {
-    if (_isDisposed) return Future.value();
+    ({StemBundle bundle, StemMode mode})? resultChoice,
+  }) async {
+    if (_isDisposed) return EngineCanceled();
     _transportRequest++;
     _resetAudibleStem();
     _playRequested = doPlay;
@@ -896,7 +921,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
 
     // Cancel any in-flight play operation — user changed track.
     final prev = _playCompleter;
-    final completer = CancelableCompleter<void>(
+    final completer = CancelableCompleter<EngineResult>(
       onCancel: () => log('Track load cancelled: ${track.title}',
           name: 'BloomeeMusicPlayer'),
     );
@@ -904,19 +929,38 @@ class BloomeeMusicPlayer extends BaseAudioHandler
     prev?.operation.cancel();
 
     _errorHandler.registerAttempt(track.id);
-    _doPlay(track, completer, doPlay: doPlay, initialPosition: initialPosition);
-    return completer.operation.valueOrCancellation().then((_) {});
+    unawaited(_doPlay(track, completer,
+        doPlay: doPlay, initialPosition: initialPosition, resultChoice: resultChoice));
+    return (await completer.operation.valueOrCancellation()) ?? EngineCanceled();
   }
 
   Future<void> _doPlay(
     Track track,
-    CancelableCompleter<void> token, {
+    CancelableCompleter<EngineResult> token, {
     bool doPlay = true,
     Duration? initialPosition,
+    ({StemBundle bundle, StemMode mode})? resultChoice,
   }) async {
     bool alive() => !token.isCanceled && !_isDisposed;
-    void complete() {
-      if (!token.isCompleted && !token.isCanceled) token.complete();
+    void complete(EngineResult result) {
+      if (!token.isCompleted && !token.isCanceled) token.complete(result);
+    }
+
+    Future<void> fail(EngineFailure result) async {
+      isResolving.add(false);
+      if (resultChoice == null) {
+        _errorHandler.handleError(_errorHandler.categorizeError(result.error),
+            result.error.toString(), track, result.error);
+      } else {
+        // An explicit choice must not retry with a different audio source.
+        try {
+          await _stopPlaybackEngine();
+        } catch (error) {
+          log('Could not stop after a failed separation playback request',
+              name: 'BloomeeMusicPlayer', error: error);
+        }
+      }
+      if (alive()) complete(result);
     }
 
     if (!alive()) return;
@@ -934,7 +978,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
           _playRequested = false;
           isResolving.add(false);
           _notices.add(const PlaybackNotice(PlaybackNoticeKind.focusDenied));
-          return complete();
+          return complete(EngineCanceled());
         }
       }
 
@@ -942,15 +986,29 @@ class BloomeeMusicPlayer extends BaseAudioHandler
       engine.setLoadingState();
       isResolving.add(true);
 
-      _currentResolveOp = CancelableOperation.fromFuture(
-          _stemResolver.forPlayback(track, _preferredStemMode));
+      Future<_ResolvedPlayback> resolve() async {
+        final choice = resultChoice;
+        if (choice != null && choice.mode != StemMode.original) {
+          return (
+            selected: StemPlaybackResolver.cached(choice.bundle, choice.mode),
+            fallback: null,
+          );
+        }
+        final plans = await _stemResolver.forPlayback(
+            track, choice == null ? _preferredStemMode : StemMode.original);
+        return (selected: plans.selected, fallback: plans.original);
+      }
+
+      _currentResolveOp = CancelableOperation.fromFuture(resolve());
       final resolved = await _currentResolveOp!.valueOrCancellation();
       if (resolved == null || !alive()) return;
       var plan = resolved.selected;
+      final fallback = resolved.fallback;
       final originalStandby = prepared;
       final bundle = plan.bundle;
       if (bundle != null &&
-          originalStandby?.plan.key == resolved.original.key &&
+          fallback != null &&
+          originalStandby?.plan.key == fallback.key &&
           engine.allowsOverlap && engine.playing &&
           engine.position < engine.duration &&
           engine.crossfadeDuration > Duration.zero &&
@@ -1025,7 +1083,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
         return engine.openDirect(
           target.uri,
           analysisUri: target.analysisUri,
-          slice: PlaybackSlice.parse(target.key.trackId),
+          slice: target.bundle == null ? PlaybackSlice.parse(target.key.trackId) : null,
           autoPlay: false,
           initialPosition: initialPosition,
           release: lease?.release,
@@ -1035,25 +1093,20 @@ class BloomeeMusicPlayer extends BaseAudioHandler
       var result = await open(plan);
       if (result is EngineFailure && plan.bundle != null && alive()) {
         await _invalidateStem(plan.bundle!);
-        plan = resolved.original;
-        if (alive()) result = await open(plan);
+        if (fallback != null) {
+          plan = fallback;
+          if (alive()) result = await open(plan);
+        }
       }
       if (!alive()) return;
 
       if (result is EngineFailure) {
-        isResolving.add(false);
-        _errorHandler.handleError(
-          _errorHandler.categorizeError(result.error),
-          result.error.toString(),
-          track,
-          result.error,
-        );
-        return complete();
+        return await fail(result);
       }
 
       if (result is EngineCanceled) {
         isResolving.add(false);
-        return complete();
+        return complete(result);
       }
 
       _setAudibleStem(plan);
@@ -1067,15 +1120,12 @@ class BloomeeMusicPlayer extends BaseAudioHandler
       isResolving.add(false);
       _errorHandler.clearError();
       _preResolveNextTrack();
-      complete();
+      complete(result);
     } catch (e, stack) {
       if (!alive()) return;
-      isResolving.add(false);
       log('Play failed: ${track.title}: $e',
           name: 'BloomeeMusicPlayer', stackTrace: stack);
-      _errorHandler.handleError(
-          _errorHandler.categorizeError(e), e.toString(), track, e);
-      complete();
+      await fail(EngineFailure(e));
     }
   }
 

@@ -3,13 +3,30 @@ import 'package:Bloomee/core/models/exported.dart'
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/screens/screen/player_views/stem_queue_view.dart';
 import 'package:Bloomee/screens/widgets/snackbar.dart';
+import 'package:Bloomee/services/player/player_engine.dart';
 import 'package:Bloomee/services/stems/stem_exporter.dart';
+import 'package:Bloomee/services/stems/stem_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/player_test_fixture.dart';
 import 'support/stem_cache_fixture.dart';
+
+class _ResultPlayer extends TestMusicPlayer {
+  _ResultPlayer({required super.stemService});
+
+  final choices = <(String, StemMode)>[];
+
+  @override
+  Future<EngineResult> playStemResult(Track track, StemBundle bundle,
+      StemMode mode, {required String queueTitle}) async {
+    expect(track.id, bundle.trackId);
+    expect(track.title, testStemSong.title);
+    choices.add((track.id, mode));
+    return EngineSuccess();
+  }
+}
 
 Track _track(String name) => Track(
       id: 'local::$name',
@@ -41,8 +58,7 @@ void main() {
       addTearDown(cache.close);
       cache.service.didChangeAppLifecycleState(AppLifecycleState.hidden);
       cache.service.setCurrentTrack(b.id);
-      final player = TestMusicPlayer(stemService: cache.service)
-        ..setCurrentTrack(b);
+      final player = _ResultPlayer(stemService: cache.service)..setCurrentTrack(b);
       addTearDown(player.closeStreams);
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -131,6 +147,25 @@ void main() {
       await tester.tap(find.text(l10n.stemQueueReady));
       final result = find.widgetWithText(ListTile, testStemSong.title);
       await _until(tester, () => result.hitTestable().evaluate().isNotEmpty);
+
+      final vocals = find.descendant(
+          of: result, matching: find.byTooltip(l10n.stemModeVocals));
+      final instrumental = find.descendant(
+          of: result, matching: find.byTooltip(l10n.stemModeInstrumental));
+      final menu = find.descendant(of: result, matching: find.byTooltip(more));
+      expect(tester.getCenter(vocals).dx, lessThan(tester.getCenter(instrumental).dx));
+      expect(tester.getCenter(instrumental).dx, lessThan(tester.getCenter(menu).dx));
+      await tester.tap(find.text(testStemSong.title));
+      await tester.pumpAndSettle();
+      await tester.tap(vocals);
+      await tester.pumpAndSettle();
+      await tester.tap(instrumental);
+      await tester.pumpAndSettle();
+      expect(player.choices, [
+        (testStemSong.id, StemMode.original),
+        (testStemSong.id, StemMode.vocals),
+        (testStemSong.id, StemMode.instrumental),
+      ]);
 
       await openRowMenu(result);
       await tester.tap(find.text(l10n.stemExportVocals));

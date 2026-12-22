@@ -10,6 +10,7 @@ import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/custom_switch.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/player_theme_settings.dart';
 import 'package:Bloomee/screens/widgets/player_flow.dart';
+import 'package:Bloomee/screens/widgets/player_view_activity.dart';
 import 'package:Bloomee/services/player/player_wallpaper.dart';
 import 'package:Bloomee/utils/artwork_glow_color.dart';
 import 'package:file_picker/file_picker.dart';
@@ -20,6 +21,33 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/player_test_fixture.dart';
+
+Future<Uint8List> _flowPixels(WidgetTester tester, GlobalKey key,
+        {double pixelRatio = .25}) async =>
+    (await tester.runAsync(() async {
+      final boundary =
+          key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final image = await boundary.toImage(pixelRatio: pixelRatio);
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+      image.dispose();
+      return bytes!.buffer.asUint8List();
+    }))!;
+
+Future<void> _frames(WidgetTester tester, int count) async {
+  for (var i = 0; i < count; i++) {
+    await tester.pump(const Duration(milliseconds: 16));
+  }
+}
+
+double _meanRgbDelta(Uint8List a, Uint8List b) {
+  var sum = 0;
+  for (var i = 0; i < a.length; i += 4) {
+    sum += (a[i] - b[i]).abs() +
+        (a[i + 1] - b[i + 1]).abs() +
+        (a[i + 2] - b[i + 2]).abs();
+  }
+  return sum / (a.length * .75);
+}
 
 class _Picker extends FilePicker {
   FilePickerResult? result;
@@ -73,6 +101,11 @@ void main() {
 
     final grey = sample([0x010101ff, 0xccccccff, 0x00ff0000, 0xffffffff]);
     expect(ArtworkGlowColor.palette(grey), isNull);
+    expect(ArtworkGlowColor.palette(sample([0xfbfaffff, 0x181619ff])), isNull);
+    expect(
+        ArtworkGlowColor.palette(
+            sample([0xff0000ff, ...List.filled(50, 0x888888ff)])),
+        isNull);
     final palette = ArtworkGlowColor.palette(sample([
       0xff0000ff,
       0xff0000ff,
@@ -82,6 +115,12 @@ void main() {
     expect(HSVColor.fromColor(palette.$1).hue, closeTo(0, 1));
     expect(HSVColor.fromColor(palette.$2).hue, closeTo(240, 1));
     expect(palette.$3, isNot(palette.$1));
+    expect(
+        palette.$4.computeLuminance(), lessThan(palette.$1.computeLuminance()));
+    final single = ArtworkGlowColor.palette(sample([0xf5a438ff, 0xeea33aff]))!;
+    expect(HSVColor.fromColor(single.$2).hue,
+        closeTo(HSVColor.fromColor(single.$1).hue, 15));
+    expect(HSVColor.fromColor(single.$2).value, lessThan(.8));
   });
 
   test('bounded artwork decode, wallpaper import and failures', () async {
@@ -145,44 +184,72 @@ void main() {
     }
   });
 
-  testWidgets(
-      'rendered mesh changes with playback, not pause, static or reduced motion',
+  testWidgets('flow ramps, freezes out of view, and honors reduced motion',
       (tester) async {
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    addTearDown(() =>
+        binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed));
     final key = GlobalKey();
     Future<void> mount(
         {bool reduced = false,
         bool playing = true,
         bool animated = true,
+        bool active = true,
+        bool tickerEnabled = true,
         PlayerTone tone = PlayerTone.dark}) async {
       await tester.pumpWidget(MediaQuery(
           data: MediaQueryData(disableAnimations: reduced),
-          child: RepaintBoundary(
-              key: key,
-              child: PlayerFlow(
-                  theme: PlayerTheme.defaults
-                      .copyWith(animated: animated, tone: tone),
-                  imageUrl: '',
-                  playing: playing))));
+          child: TickerMode(
+            enabled: tickerEnabled,
+            child: PlayerViewActivity(
+              active: active,
+              child: RepaintBoundary(
+                  key: key,
+                  child: PlayerFlow(
+                      theme: PlayerTheme.defaults
+                          .copyWith(animated: animated, tone: tone),
+                      imageUrl: '',
+                      playing: playing)),
+            ),
+          )));
     }
 
-    Future<List<int>?> pixels() => tester.runAsync(() async {
-          final boundary =
-              key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-          final image = await boundary.toImage(pixelRatio: .05);
-          final bytes = await image.toByteData();
-          image.dispose();
-          return bytes!.buffer.asUint8List().toList();
-        });
+    Future<Uint8List> pixels() => _flowPixels(tester, key);
     await mount();
-    await tester.pump();
     final dark = await pixels();
-    expect(dark!.toSet().length, greaterThan(80));
-    await tester.pump(const Duration(milliseconds: 95));
+    await _frames(tester, 45);
     final playing = await pixels();
     expect(playing, isNot(equals(dark)));
     await mount(playing: false);
+    await _frames(tester, 22);
+    final braking = await pixels();
+    expect(braking, isNot(equals(playing)));
+    await _frames(tester, 24);
+    final paused = await pixels();
+    expect(paused, isNot(equals(braking)));
     await tester.pumpAndSettle();
-    expect(await pixels(), playing);
+    expect(await pixels(), paused);
+    await mount();
+    await _frames(tester, 32);
+    final resumed = await pixels();
+    expect(resumed, isNot(equals(paused)));
+
+    await mount(active: false);
+    expect(tester.binding.transientCallbackCount, 0);
+    await tester.pump(const Duration(seconds: 2));
+    expect(await pixels(), resumed);
+    await mount(tickerEnabled: false);
+    expect(tester.binding.transientCallbackCount, 0);
+    expect(await pixels(), resumed);
+    await mount();
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    expect(tester.binding.transientCallbackCount, 0);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    await tester.pump(const Duration(seconds: 2));
+    expect(await pixels(), resumed);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+
     await mount(animated: false);
     await tester.pumpAndSettle();
     expect(await pixels(), dark);
@@ -198,8 +265,9 @@ void main() {
   for (final (tone, size) in [
     (PlayerTone.dark, const Size(375, 812)),
     (PlayerTone.light, const Size(740, 375)),
+    (PlayerTone.dark, const Size(1580, 880)),
   ]) {
-    testWidgets('flow has visible motion at its default speed in $tone',
+    testWidgets('flow drifts slowly and stays legible at $size in $tone',
         (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = size;
@@ -216,32 +284,85 @@ void main() {
           ),
         ),
       ));
-      Future<Uint8List> capture() async => (await tester.runAsync(() async {
-            final boundary = key.currentContext!.findRenderObject()!
-                as RenderRepaintBoundary;
-            final image = await boundary.toImage(pixelRatio: .12);
-            final bytes =
-                await image.toByteData(format: ui.ImageByteFormat.rawRgba);
-            image.dispose();
-            return bytes!.buffer.asUint8List();
-          }))!;
+      final before = await _flowPixels(tester, key);
+      await _frames(tester, 40);
+      final shortDelta = _meanRgbDelta(before, await _flowPixels(tester, key));
+      await _frames(tester, 240);
+      final after = await _flowPixels(tester, key);
+      final longDelta = _meanRgbDelta(before, after);
+      expect(shortDelta, inExclusiveRange(0, 3));
+      expect(longDelta, greaterThan(2));
+      expect(longDelta, greaterThan(shortDelta * 2));
 
-      final before = await capture();
-      for (var frame = 0; frame < 40; frame++) {
-        await tester.pump(const Duration(milliseconds: 16));
+      final light = tone == PlayerTone.light;
+      final ink = PlayerColors(light).secondary;
+      var minContrast = double.infinity;
+      for (var i = 0; i < after.length; i += 4) {
+        expect(after[i + 3], 255);
+        final bg = Color.fromARGB(255, after[i], after[i + 1], after[i + 2]);
+        final bgL = bg.computeLuminance() + .05;
+        final inkL = Color.alphaBlend(ink, bg).computeLuminance() + .05;
+        final contrast = light ? bgL / inkL : inkL / bgL;
+        if (contrast < minContrast) minContrast = contrast;
       }
-      final after = await capture();
-      var noticeablyChanged = 0;
-      for (var i = 0; i < before.length; i += 4) {
-        final delta = (before[i] - after[i]).abs() +
-            (before[i + 1] - after[i + 1]).abs() +
-            (before[i + 2] - after[i + 2]).abs();
-        if (delta >= 30) noticeablyChanged++;
-      }
-      expect(noticeablyChanged / (before.length ~/ 4), greaterThan(.3));
+      expect(minContrast, greaterThanOrEqualTo(4.5));
       await tester.pumpWidget(const SizedBox());
     });
   }
+
+  testWidgets('artwork cross-fades while paused and retargets without a jump',
+      (tester) async {
+    final urls = (await tester.runAsync(() async {
+      final root = await Directory.systemTemp.createTemp('player_flow_');
+      addTearDown(() => root.delete(recursive: true));
+      final urls = <String>[];
+      for (final color in [Colors.red, Colors.cyan, Colors.amber]) {
+        final recorder = ui.PictureRecorder();
+        Canvas(recorder).drawColor(color, BlendMode.src);
+        final picture = recorder.endRecording();
+        final image = await picture.toImage(24, 24);
+        final png = await image.toByteData(format: ui.ImageByteFormat.png);
+        image.dispose();
+        picture.dispose();
+        final cover = await File('${root.path}/${urls.length}.png')
+            .writeAsBytes(png!.buffer.asUint8List());
+        final url = cover.uri.toString();
+        expect((await ArtworkGlowColor.colors(url))?.flow, isNotNull);
+        urls.add(url);
+      }
+      return urls;
+    }))!;
+
+    final key = GlobalKey();
+    Future<Uint8List> mount(String url, {bool reduced = false}) async {
+      await tester.pumpWidget(MediaQuery(
+        data: MediaQueryData(disableAnimations: reduced),
+        child: RepaintBoundary(
+          key: key,
+          child: PlayerFlow(
+            theme: PlayerTheme.defaults.copyWith(tone: PlayerTone.dark),
+            imageUrl: url,
+            playing: false,
+          ),
+        ),
+      ));
+      return _flowPixels(tester, key);
+    }
+
+    final initial = await mount(urls[0]);
+    expect(await mount(urls[1]), initial);
+    await _frames(tester, 34);
+    final halfway = await _flowPixels(tester, key);
+    expect(_meanRgbDelta(initial, halfway), greaterThan(5));
+    expect(await mount(urls[2]), halfway);
+    await _frames(tester, 70);
+    final settled = await _flowPixels(tester, key);
+    expect(_meanRgbDelta(halfway, settled), greaterThan(5));
+    expect(tester.binding.transientCallbackCount, 0);
+    expect(await mount(urls[2], reduced: true), settled);
+    expect(await mount(urls[0], reduced: true), initial);
+    expect(tester.binding.transientCallbackCount, 0);
+  });
 
   Future<TestSettingsCubit> mountSettings(WidgetTester tester, Size size,
       {bool large = false}) async {

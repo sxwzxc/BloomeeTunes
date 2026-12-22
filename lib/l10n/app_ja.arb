@@ -430,7 +430,7 @@
   "settingsPluginsSubtitle": "プラグインのインストールと管理",
   "settingsDownloads": "ダウンロード",
   "settingsDownloadsSubtitle": "保存先、音質などの設定",
-  "settingsLocalTracks": "ローカル曲",
+  "settingsLocalTracks": "ローカル音楽をスキャン",
   "settingsLocalTracksSubtitle": "フォルダーのスキャンと管理",
   "settingsPlayer": "プレイヤー設定",
   "settingsPlayerSubtitle": "テーマ、音楽の触覚フィードバック、ボーカル分離。",

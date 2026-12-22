@@ -31,9 +31,33 @@ class PlayerColors {
   SystemUiOverlayStyle get overlay =>
       light ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light;
 
-  (Color, Color, Color) get defaults => light
-      ? const (Color(0xFFFFAE88), Color(0xFFBE9CFD), Color(0xFF58D1E0))
-      : const (Color(0xFF5941BD), Color(0xFF008499), Color(0xFFBC285E));
+  (Color, Color, Color, Color) get defaults => light
+      ? const (
+          Color(0xFFFFAE88),
+          Color(0xFFBE9CFD),
+          Color(0xFF58D1E0),
+          Color(0xFFE5DEED),
+        )
+      : const (
+          Color(0xFF5941BD),
+          Color(0xFF008499),
+          Color(0xFFBC285E),
+          Color(0xFF21263B),
+        );
+
+  (Color, Color, Color, Color) get artworkFallback => light
+      ? const (
+          Color(0xFFC1D4DD),
+          Color(0xFFE5CABB),
+          Color(0xFFD2C5D7),
+          Color(0xFFE1E2EB),
+        )
+      : const (
+          Color(0xFF435C70),
+          Color(0xFF80594F),
+          Color(0xFF604C6A),
+          Color(0xFF252938),
+        );
 
   // A common luminance bound keeps even a user-picked white or black behind
   // the text readable. Preserve the original hue as far as possible.

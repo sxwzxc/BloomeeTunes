@@ -2661,7 +2661,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsLocalTracks.
   ///
   /// In en, this message translates to:
-  /// **'Local Tracks'**
+  /// **'Scan local music'**
   String get settingsLocalTracks;
 
   /// No description provided for @settingsLocalTracksSubtitle.

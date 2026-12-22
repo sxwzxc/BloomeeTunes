@@ -1319,7 +1319,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingsDownloadsSubtitle => '경로, 품질 및 기타 설정';
 
   @override
-  String get settingsLocalTracks => '로컬 트랙';
+  String get settingsLocalTracks => '로컬 음악 검색';
 
   @override
   String get settingsLocalTracksSubtitle => '폴더 관리 및 자동 스캔';

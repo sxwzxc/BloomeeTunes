@@ -1341,7 +1341,7 @@ class AppLocalizationsHi extends AppLocalizations {
       'डाउनलोड पाथ, ऑडियो क्वालिटी और बहुत कुछ...';
 
   @override
-  String get settingsLocalTracks => 'लोकल ट्रैक्स';
+  String get settingsLocalTracks => 'स्थानीय संगीत स्कैन करें';
 
   @override
   String get settingsLocalTracksSubtitle =>

@@ -13,6 +13,7 @@ import 'package:Bloomee/services/player/playback_preferences.dart';
 import 'package:Bloomee/services/player/stream_quality_selector.dart';
 import 'package:Bloomee/utils/country_info.dart';
 import 'package:equatable/equatable.dart';
+import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:path_provider/path_provider.dart';
 part 'settings_state.dart';
@@ -189,6 +190,8 @@ class SettingsCubit extends Cubit<SettingsState> {
       // [22] playerTheme
       _readSetting(() => _settingsRepo.getSettingStr(SettingKeys.playerTheme),
           SettingKeys.playerTheme),
+      _readSetting(() => _settingsRepo.getSettingStr(SettingKeys.appThemeMode),
+          SettingKeys.appThemeMode),
     ]);
     if (isClosed || request != _loading) return;
     final playback = results[16] as PlaybackPreferences?;
@@ -275,6 +278,8 @@ class SettingsCubit extends Cubit<SettingsState> {
       lyricsPriority: lyricsPriority,
       suggestionPluginId: (results[21] as String?) ?? '',
       playerTheme: PlayerTheme.fromJson(results[22] as String?),
+      themeMode: ThemeMode.values.asNameMap()[results[23] as String?] ??
+          ThemeMode.system,
       musicHapticsEnabled: playback?.haptics.enabled ?? state.musicHapticsEnabled,
       musicHapticsConfig: playback?.haptics ?? state.musicHapticsConfig,
     ));
@@ -318,6 +323,12 @@ class SettingsCubit extends Cubit<SettingsState> {
   }
 
   // Setters
+
+  Future<void> setThemeMode(ThemeMode mode) => _writes.run(() async {
+        if (isClosed || mode == state.themeMode) return;
+        await _settingsRepo.putSettingStr(SettingKeys.appThemeMode, mode.name);
+        if (!isClosed) emit(state.copyWith(themeMode: mode));
+      });
 
   Future<void> setPlayerTheme(PlayerTheme theme) => _writes.run(() async {
         await _settingsRepo.putSettingStr(SettingKeys.playerTheme, theme.toJson());

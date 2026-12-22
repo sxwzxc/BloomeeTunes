@@ -1320,7 +1320,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsDownloadsSubtitle => '保存先、音質などの設定';
 
   @override
-  String get settingsLocalTracks => 'ローカル曲';
+  String get settingsLocalTracks => 'ローカル音楽をスキャン';
 
   @override
   String get settingsLocalTracksSubtitle => 'フォルダーのスキャンと管理';

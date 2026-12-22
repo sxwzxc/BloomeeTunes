@@ -22,6 +22,7 @@ final class DeckMixer {
 
   double get volume => _master;
   double get level => _master * _focus;
+  bool get ducked => _focus < 1;
   bool get fading => _incoming != null;
 
   Future<void> setVolume(double value) {

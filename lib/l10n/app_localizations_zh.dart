@@ -39,7 +39,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get playerThemeLight => '亮色';
 
   @override
-  String get playerThemeDark => '暗色';
+  String get playerThemeDark => '深色';
 
   @override
   String get playerThemeMotion => '动态流光';
@@ -1304,7 +1304,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsDownloadsSubtitle => '下载路径、音质等...';
 
   @override
-  String get settingsLocalTracks => '本地音轨';
+  String get settingsLocalTracks => '扫描本地音乐';
 
   @override
   String get settingsLocalTracksSubtitle => '扫描、管理文件夹和自动扫描设置。';

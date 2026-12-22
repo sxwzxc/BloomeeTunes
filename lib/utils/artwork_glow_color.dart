@@ -6,10 +6,10 @@ import 'dart:ui' as ui;
 import 'package:Bloomee/utils/load_image.dart';
 import 'package:flutter/material.dart';
 
-typedef FlowColors = (Color, Color, Color);
+typedef FlowColors = (Color, Color, Color, Color);
 typedef ArtworkColors = ({Color glow, FlowColors? flow});
 
-/// A bright rim light and up to three separated hues from the same sample.
+/// A bright rim light and a separate four-color backdrop from the same sample.
 ///
 /// The cover is decoded at 24x24 (576 pixels), so this is far cheaper than a
 /// full palette pass and safe to run on the UI isolate. Results are cached
@@ -80,38 +80,62 @@ class ArtworkGlowColor {
   /// dark, transparent and neutral pixels carry little usable chroma.
   static FlowColors? palette(ByteData data) {
     const bins = 24;
+    final masses = List.filled(bins, 0.0);
     final scores = List.filled(bins, 0.0);
     final hues = List.filled(bins, 0.0);
+    final saturations = List.filled(bins, 0.0);
+    final values = List.filled(bins, 0.0);
+    var opaque = 0;
+    var chromatic = 0;
     for (var i = 0; i + 3 < data.lengthInBytes; i += 4) {
       if (data.getUint8(i + 3) < 160) continue;
+      opaque++;
       final hsv = HSVColor.fromColor(Color.fromARGB(
           255, data.getUint8(i), data.getUint8(i + 1), data.getUint8(i + 2)));
-      if (hsv.value < .13 || hsv.saturation < .12) continue;
+      if (hsv.value < .12 || hsv.saturation * hsv.value < .09) continue;
+      chromatic++;
       final bucket = (hsv.hue / 360 * bins).floor() % bins;
-      final weight = hsv.saturation * hsv.value;
-      scores[bucket] += weight;
+      final weight = .35 + .65 * hsv.saturation * hsv.value;
+      masses[bucket] += weight;
+      scores[bucket] += weight * hsv.saturation;
       hues[bucket] += hsv.hue * weight;
+      saturations[bucket] += hsv.saturation * weight;
+      values[bucket] += hsv.value * weight;
     }
-    final selected = <double>[];
+    if (chromatic == 0 || chromatic / opaque < .025) return null;
+
     final order = List.generate(bins, (i) => i)
+      ..sort((a, b) => masses[b].compareTo(masses[a]));
+    HSVColor sampled(int i) => HSVColor.fromAHSV(1, hues[i] / masses[i],
+        saturations[i] / masses[i], values[i] / masses[i]);
+    final primary = sampled(order.first);
+    final threshold = masses[order.first] * .04;
+    final candidates = order
+        .skip(1)
+        .where((i) => masses[i] >= threshold)
+        .toList()
       ..sort((a, b) => scores[b].compareTo(scores[a]));
-    final threshold = math.max(.5, scores[order.first] * .035);
-    for (final index in order) {
-      if (scores[index] < threshold) break;
-      final hue = hues[index] / scores[index];
-      if (selected.every((h) => ((h - hue + 180) % 360 - 180).abs() >= 36)) {
-        selected.add(hue);
+    final selected = [primary];
+    for (final i in candidates) {
+      final color = sampled(i);
+      if (selected.every(
+          (other) => ((other.hue - color.hue + 180) % 360 - 180).abs() >= 29)) {
+        selected.add(color);
         if (selected.length == 3) break;
       }
     }
-    if (selected.isEmpty) return null;
-    Color tone(double hue) =>
-        HSVColor.fromAHSV(1, hue % 360, .85, .96).toColor();
-    final primary = selected.first;
+
+    Color tone(HSVColor color, double level, [double hueOffset = 0]) => color
+        .withHue((color.hue + hueOffset) % 360)
+        .withSaturation((color.saturation * 1.12).clamp(.23, .88))
+        .withValue((.19 + color.value * level).clamp(.22, .78))
+        .toColor();
+    final shadow = selected.reduce((a, b) => a.value < b.value ? a : b);
     return (
-      tone(primary),
-      tone(selected.length > 1 ? selected[1] : primary + 32),
-      tone(selected.length > 2 ? selected[2] : primary - 26),
+      tone(primary, .52),
+      selected.length > 1 ? tone(selected[1], .62) : tone(primary, .62, 13),
+      selected.length > 2 ? tone(selected[2], .48) : tone(primary, .29, -16),
+      tone(shadow, .12),
     );
   }
 

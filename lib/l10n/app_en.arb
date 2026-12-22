@@ -475,7 +475,7 @@
   "settingsPluginsSubtitle": "Install, load and manage plugins.",
   "settingsDownloads": "Downloads",
   "settingsDownloadsSubtitle": "Download Path, Download Quality and more...",
-  "settingsLocalTracks": "Local Tracks",
+  "settingsLocalTracks": "Scan local music",
   "settingsLocalTracksSubtitle": "Scan, manage folders and auto-scan settings.",
   "settingsPlayer": "Player Settings",
   "settingsPlayerSubtitle": "Themes, music haptics and vocal separation.",

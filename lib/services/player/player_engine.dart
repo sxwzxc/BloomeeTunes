@@ -1389,7 +1389,7 @@ class PlayerEngine {
   }
 
   Future<void> setDucked(bool active) async {
-    if (_disposed) return;
+    if (_disposed || active == _mixer.ducked) return;
     await _mixer.duck(active);
     await _iosPlayback?.send('volume', _userVolume);
   }

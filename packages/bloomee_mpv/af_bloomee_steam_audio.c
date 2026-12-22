@@ -22,6 +22,7 @@
 #define PREVIEW_RAMP_MS 80
 #define DEG_TO_RAD 0.01745329251994329577f
 #define OUTPUT_CEILING 0.98f
+#define SPATIAL_MAKEUP 1.15f
 
 struct position {
     float azimuth;
@@ -49,6 +50,7 @@ struct priv {
     int phase;
     float output_gain;
     float release_step;
+    float downmix_gain;
     float shelf_pole;
     float shelf_state;
     float mono[BLOCK_SIZE];
@@ -215,6 +217,7 @@ static void reset(struct mp_filter *filter)
     p->preview_remaining = 0;
     p->shelf_state = 0;
     p->output_gain = 1;
+    p->downmix_gain = 0;
     if (p->effect)
         iplBinauralEffectReset(p->effect);
     if (p->decoder) {
@@ -334,12 +337,38 @@ static void render_point(struct priv *p, IPLVector3 position, IPLAudioBuffer *ou
     iplBinauralEffectApply(p->effect, &params, &in, out);
 }
 
+static void downmix(struct priv *p, const float *pcm, int frames)
+{
+    float stereo_power = 0;
+    float mono_power = 0;
+    for (int i = 0; i < frames; i++) {
+        float l = isfinite(pcm[2 * i]) ? pcm[2 * i] : 0;
+        float r = isfinite(pcm[2 * i + 1]) ? pcm[2 * i + 1] : 0;
+        float mono = 0.5f * l + 0.5f * r;
+        p->mono[i] = mono;
+        stereo_power += 0.5f * (l * l + r * r);
+        mono_power += mono * mono;
+    }
+    // Match the stereo input's power, but don't chase cancellation in
+    // out-of-phase material. Compensate slowly to avoid gain pumping.
+    float target = p->downmix_gain;
+    if (stereo_power > 1e-12f && isfinite(stereo_power)) {
+        target = sqrtf(stereo_power / fmaxf(mono_power, 0.5f * stereo_power));
+    }
+    if (p->downmix_gain == 0)
+        p->downmix_gain = target;
+    float start = p->downmix_gain;
+    float smoothing = -expm1f(-(float)frames / (0.25f * p->rate));
+    p->downmix_gain += (target - start) * smoothing;
+    float step = (p->downmix_gain - start) / frames;
+    for (int i = 0; i < frames; i++) {
+        p->mono[i] *= SPATIAL_MAKEUP * (start + step * i);
+    }
+}
+
 static void spatialize(struct priv *p, float *pcm, int frames)
 {
-    for (int i = 0; i < frames; i++) {
-        float mono = 0.5f * pcm[2 * i] + 0.5f * pcm[2 * i + 1];
-        p->mono[i] = isfinite(mono) ? mono * 0.70710678f : 0;
-    }
+    downmix(p, pcm, frames);
     // Pad the last SDK block without adding samples to the playback timeline.
     memset(p->mono + frames, 0, (BLOCK_SIZE - frames) * sizeof(float));
     float *channels[] = {p->wet[0], p->wet[1]};

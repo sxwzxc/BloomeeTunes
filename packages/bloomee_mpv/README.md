@@ -97,6 +97,8 @@ block. This avoids both nearest-direction stalls and the cancellation from
 fading between two differently delayed ear signals. A fixed high shelf before
 encoding compensates for high-frequency loss in the order-limited field. Fixed
 positions outside the editor retain the less expensive point-source renderer.
+The stereo downmix uses bounded power compensation, and both ears share a peak
+limiter. Enabling spatial audio does not change the saved player volume.
 The filter runs after the existing effects to keep other stereo effects from
 altering its left/right ear cues. It uses the HRTF at 24, 44.1 or 48 kHz
 and converts other input rates while active. Turning the switch off removes the

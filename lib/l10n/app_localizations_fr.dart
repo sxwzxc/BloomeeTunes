@@ -1351,7 +1351,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Dossier de téléchargement, qualité audio et autres options';
 
   @override
-  String get settingsLocalTracks => 'Titres sur l\'appareil';
+  String get settingsLocalTracks => 'Rechercher la musique locale';
 
   @override
   String get settingsLocalTracksSubtitle =>

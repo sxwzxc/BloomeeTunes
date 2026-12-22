@@ -53,12 +53,17 @@ final class StemPlaybackResolver {
       Track track, StemMode mode, PlaybackPlan original) async {
     final bundle = (await _stems?.availability(track))?.bundle;
     if (bundle == null || mode == StemMode.original) return null;
+    return cached(bundle, mode, analysisUri: original.analysisUri ?? original.uri);
+  }
+
+  /// An explicit selection can use the verified cache without the source file.
+  static PlaybackPlan cached(StemBundle bundle, StemMode mode, {Uri? analysisUri}) {
     return PlaybackPlan((
-      trackId: track.id,
+      trackId: bundle.trackId,
       mode: mode,
       sourceRevision: bundle.sourceRevision,
       uri: bundle.file(mode).uri,
       bundleId: bundle.id
-    ), analysisUri: original.analysisUri ?? original.uri, bundle: bundle);
+    ), analysisUri: analysisUri, bundle: bundle);
   }
 }

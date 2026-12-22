@@ -1,5 +1,6 @@
 // ignore_for_file: public_member_api_docs, sort_constructors_first
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
+import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
 import 'package:Bloomee/core/models/visualizer_settings.dart';
 import 'package:Bloomee/screens/screen/player_views/visualizer_settings_sheet.dart';
 import 'package:Bloomee/core/utils/app_distribution.dart';
@@ -16,6 +17,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
+import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:icons_plus/icons_plus.dart';
 
 class SettingsView extends StatelessWidget {
@@ -23,19 +25,19 @@ class SettingsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppTheme.colorsOf(context);
     return Scaffold(
-      backgroundColor: Default_Theme.themeColor,
       appBar: AppBar(
         automaticallyImplyLeading: false,
         backgroundColor: Colors.transparent,
         elevation: 0,
         surfaceTintColor: Colors.transparent,
         centerTitle: true,
-        iconTheme: const IconThemeData(color: Default_Theme.primaryColor1),
+        iconTheme: IconThemeData(color: colors.onSurface),
         title: Text(
           AppLocalizations.of(context)!.settingsTitle,
-          style: const TextStyle(
-            color: Default_Theme.primaryColor1,
+          style: TextStyle(
+            color: colors.onSurface,
             fontSize: 22,
             fontWeight: FontWeight.w700,
             letterSpacing: -0.5,
@@ -50,6 +52,7 @@ class SettingsView extends StatelessWidget {
             padding: EdgeInsets.fromLTRB(
                 16, 16, 16, 8 + MediaQuery.paddingOf(context).bottom),
             children: [
+              const _SettingsSection(children: [_AppearanceTile()]),
               // ── Group 2: Playback & Media ──
               _SettingsSection(
                 children: [
@@ -58,14 +61,14 @@ class SettingsView extends StatelessWidget {
                     subtitle:
                         AppLocalizations.of(context)!.settingsPlayerSubtitle,
                     icon: MingCute.airpods_fill,
-                    iconColor: Default_Theme.accentColor2,
+                    iconColor: AppTheme.colorsOf(context).primary,
                     onTap: () => _navigate(context, const PlayerSettings()),
                   ),
                   _SettingsTile(
                     title: AppLocalizations.of(context)!.audioSettingsTitle,
                     subtitle: 'DaisySP / Airwindows',
                     icon: Icons.graphic_eq_rounded,
-                    iconColor: Default_Theme.accentColor2,
+                    iconColor: AppTheme.colorsOf(context).primary,
                     onTap: () => _navigate(
                         context,
                         AudioEffectsSettings(
@@ -78,7 +81,7 @@ class SettingsView extends StatelessWidget {
                     subtitle:
                         AppLocalizations.of(context)!.visualizerPlayerSubtitle,
                     icon: Icons.equalizer_rounded,
-                    iconColor: Default_Theme.accentColor2,
+                    iconColor: AppTheme.colorsOf(context).primary,
                     onTap: () =>
                         showVisualizerSettings(context, VisualSurface.player),
                   ),
@@ -87,7 +90,7 @@ class SettingsView extends StatelessWidget {
                     subtitle: AppLocalizations.of(context)!
                         .settingsLocalTracksSubtitle,
                     icon: MingCute.music_2_fill,
-                    iconColor: Default_Theme.accentColor2,
+                    iconColor: AppTheme.colorsOf(context).primary,
                     onTap: () => _navigate(context, const LocalMusicSettings()),
                   ),
                 ],
@@ -101,7 +104,7 @@ class SettingsView extends StatelessWidget {
                         .countrySettingLanguageLabel,
                     subtitle: '',
                     icon: MingCute.globe_fill,
-                    iconColor: Default_Theme.accentColor2,
+                    iconColor: AppTheme.colorsOf(context).primary,
                     onTap: () => _navigate(context, const CountrySettings()),
                   ),
                   _SettingsTile(
@@ -109,7 +112,7 @@ class SettingsView extends StatelessWidget {
                     subtitle:
                         AppLocalizations.of(context)!.settingsStorageSubtitle,
                     icon: MingCute.coin_2_fill,
-                    iconColor: Default_Theme.accentColor2,
+                    iconColor: AppTheme.colorsOf(context).primary,
                     onTap: () => _navigate(context, const BackupSettings()),
                   ),
                   if (DesktopWindow.isCustomFrame)
@@ -118,7 +121,7 @@ class SettingsView extends StatelessWidget {
                       subtitle:
                           AppLocalizations.of(context)!.settingsWindowSubtitle,
                       icon: MingCute.computer_fill,
-                      iconColor: Default_Theme.accentColor2,
+                      iconColor: AppTheme.colorsOf(context).primary,
                       onTap: () => _navigate(context, const WindowSettings()),
                     ),
                 ],
@@ -134,7 +137,7 @@ class SettingsView extends StatelessWidget {
                       subtitle:
                           AppLocalizations.of(context)!.updateCheckSubtitle,
                       icon: MingCute.download_3_fill,
-                      iconColor: Default_Theme.accentColor2,
+                      iconColor: AppTheme.colorsOf(context).primary,
                       onTap: () => _navigate(context, const CheckUpdateView()),
                     ),
                   _SettingsTile(
@@ -142,7 +145,7 @@ class SettingsView extends StatelessWidget {
                     subtitle:
                         AppLocalizations.of(context)!.settingsAboutSubtitle,
                     icon: MingCute.github_fill,
-                    iconColor: Default_Theme.accentColor2,
+                    iconColor: AppTheme.colorsOf(context).primary,
                     onTap: () => _navigate(context, const About()),
                   ),
                 ],
@@ -162,9 +165,66 @@ class SettingsView extends StatelessWidget {
           top: false,
           left: false,
           right: false,
-          child: screen,
+          // Older tools pair custom dark chrome with Material controls.
+          child: screen is LocalMusicSettings
+              ? screen
+              : Theme(data: AppTheme().defaultThemeData, child: screen),
         ),
       ),
+    );
+  }
+}
+
+class _AppearanceTile extends StatelessWidget {
+  const _AppearanceTile();
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = AppLocalizations.of(context)!;
+    final mode = context.select((SettingsCubit cubit) => cubit.state.themeMode);
+    String label(ThemeMode value) => switch (value) {
+          ThemeMode.system => labels.playerThemeSystem,
+          ThemeMode.light => labels.playerThemeLight,
+          ThemeMode.dark => labels.playerThemeDark,
+        };
+    return _SettingsTile(
+      title: labels.playerThemeTone,
+      subtitle: label(mode),
+      icon: Icons.brightness_6_rounded,
+      iconColor: AppTheme.colorsOf(context).primary,
+      onTap: () async {
+        final settings = context.read<SettingsCubit>();
+        final choice = await showDialog<ThemeMode>(
+          context: context,
+          builder: (dialogContext) => SimpleDialog(
+            title: Text(labels.playerThemeTone),
+            children: [
+              RadioGroup<ThemeMode>(
+                groupValue: mode,
+                onChanged: (value) => Navigator.pop(dialogContext, value),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final value in ThemeMode.values)
+                      RadioListTile<ThemeMode>(
+                        value: value,
+                        title: Text(label(value)),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+        if (choice == null || !context.mounted) return;
+        try {
+          await settings.setThemeMode(choice);
+        } catch (_) {
+          if (context.mounted) {
+            SnackbarService.showMessage(labels.playerThemeSaveError);
+          }
+        }
+      },
     );
   }
 }
@@ -182,7 +242,9 @@ class _SettingsSection extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 24),
       decoration: BoxDecoration(
         // Solid, subtle surface color with NO border. Looks much cleaner.
-        color: Default_Theme.primaryColor1.withValues(alpha: 0.02),
+        color: Theme.of(context).brightness == Brightness.light
+            ? AppTheme.colorsOf(context).surfaceContainerLow
+            : AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.02),
         borderRadius: BorderRadius.circular(20),
       ),
       child: ClipRRect(
@@ -192,14 +254,14 @@ class _SettingsSection extends StatelessWidget {
               .transparent, // Required to let the InkWell splash render correctly inside
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: _buildChildrenWithDividers(),
+            children: _buildChildrenWithDividers(context),
           ),
         ),
       ),
     );
   }
 
-  List<Widget> _buildChildrenWithDividers() {
+  List<Widget> _buildChildrenWithDividers(BuildContext context) {
     final List<Widget> result = [];
     for (int i = 0; i < children.length; i++) {
       result.add(children[i]);
@@ -208,7 +270,8 @@ class _SettingsSection extends StatelessWidget {
         result.add(
           Divider(
             height: 1,
-            color: Default_Theme.primaryColor1
+            color: AppTheme.colorsOf(context)
+                .onSurface
                 .withValues(alpha: 0.04), // Very faint line
             indent: 66, // Aligns perfectly with the text start
             endIndent: 16,
@@ -241,8 +304,9 @@ class _SettingsTile extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       // Overriding the default harsh white/blue splash with a subtle, cohesive dark tint
-      splashColor: Default_Theme.primaryColor1.withValues(alpha: 0.06),
-      highlightColor: Default_Theme.primaryColor1.withValues(alpha: 0.04),
+      splashColor: AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.06),
+      highlightColor:
+          AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.04),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         child: Row(
@@ -252,7 +316,9 @@ class _SettingsTile extends StatelessWidget {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: Default_Theme.primaryColor1.withValues(alpha: 0.06),
+                color: AppTheme.colorsOf(context)
+                    .onSurface
+                    .withValues(alpha: 0.06),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Icon(
@@ -271,11 +337,9 @@ class _SettingsTile extends StatelessWidget {
                   Text(
                     title,
                     style: TextStyle(
-                      // Using 0.92 opacity pure white prevents halation (harsh glow) on dark screens
-                      color: Colors.white.withValues(alpha: 0.92),
+                      color: AppTheme.colorsOf(context).onSurface,
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
-                      letterSpacing: 0.2,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -285,8 +349,7 @@ class _SettingsTile extends StatelessWidget {
                     Text(
                       subtitle,
                       style: TextStyle(
-                        color: Default_Theme.primaryColor2.withValues(
-                            alpha: 0.65), // Softer, highly readable description
+                        color: AppTheme.colorsOf(context).onSurfaceVariant,
                         fontSize: 12,
                         fontWeight: FontWeight.w400,
                       ),
@@ -300,7 +363,9 @@ class _SettingsTile extends StatelessWidget {
             // Dimmed right chevron hint
             Icon(
               Icons.chevron_right_rounded,
-              color: Default_Theme.primaryColor2.withValues(alpha: 0.3),
+              color: AppTheme.colorsOf(context)
+                  .onSurfaceVariant
+                  .withValues(alpha: 0.3),
               size: 22,
             ),
           ],

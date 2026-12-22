@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// Canonical app theme.
 ///
@@ -26,6 +27,38 @@ class AppTheme {
   static const accentColor2 = Color(0xFFFE385E);
   static const successColor = Color(0xFF5EFF43);
 
+  static ColorScheme colorsOf(BuildContext context) =>
+      Theme.of(context).colorScheme;
+
+  ThemeData get lightThemeData {
+    const scheme = ColorScheme.light(
+      primary: Color(0xFFA41646),
+      onPrimary: Colors.white,
+      secondary: Color(0xFF00647C),
+      onSecondary: Colors.white,
+      surface: Color(0xFFFCFAFD),
+      surfaceContainerLow: Color(0xFFF4EFF5),
+      surfaceContainerHighest: Color(0xFFEAE3EC),
+      onSurface: Color(0xFF211A25),
+      onSurfaceVariant: Color(0xFF4D4251),
+      outlineVariant: Color(0xFFD5CBD9),
+      error: Color(0xFFB42332),
+    );
+    return ThemeData(
+      useMaterial3: true,
+      colorScheme: scheme,
+      fontFamily: 'Gilroy',
+      scaffoldBackgroundColor: scheme.surface,
+      appBarTheme: AppBarTheme(
+        backgroundColor: scheme.surface,
+        foregroundColor: scheme.onSurface,
+        surfaceTintColor: Colors.transparent,
+        systemOverlayStyle: SystemUiOverlayStyle.dark,
+      ),
+      popupMenuTheme: PopupMenuThemeData(color: scheme.surfaceContainerLow),
+    );
+  }
+
   // ── Theme Data ───────────────────────────────────────────────────────────────
   ThemeData get defaultThemeData {
     const darkScheme = ColorScheme.dark(
@@ -36,6 +69,7 @@ class AppTheme {
       onPrimary: primaryColor1,
       onSecondary: primaryColor1,
       onSurface: primaryColor1,
+      onSurfaceVariant: primaryColor2,
     );
 
     return ThemeData(

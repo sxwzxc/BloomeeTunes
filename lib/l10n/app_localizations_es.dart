@@ -1351,7 +1351,7 @@ class AppLocalizationsEs extends AppLocalizations {
       'Carpeta de descargas, calidad de audio y otras opciones';
 
   @override
-  String get settingsLocalTracks => 'Pistas locales';
+  String get settingsLocalTracks => 'Buscar música local';
 
   @override
   String get settingsLocalTracksSubtitle =>

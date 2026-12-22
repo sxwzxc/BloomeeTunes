@@ -50,9 +50,12 @@ class LibItemCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(left: 8, right: 8),
       child: InkWell(
-        splashColor: Default_Theme.primaryColor2.withValues(alpha: 0.1),
-        hoverColor: Colors.white.withValues(alpha: 0.05),
-        highlightColor: Default_Theme.primaryColor2.withValues(alpha: 0.1),
+        splashColor:
+            AppTheme.colorsOf(context).onSurfaceVariant.withValues(alpha: 0.1),
+        hoverColor:
+            AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.05),
+        highlightColor:
+            AppTheme.colorsOf(context).onSurfaceVariant.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(10),
         onTap: onTap ?? () {},
         onSecondaryTap: onSecondaryTap ?? () {},
@@ -76,7 +79,8 @@ class LibItemCard extends StatelessWidget {
                             padding: const EdgeInsets.only(left: 8),
                             child: Icon(
                               FontAwesome.chart_simple_solid,
-                              color: Default_Theme.primaryColor2
+                              color: AppTheme.colorsOf(context)
+                                  .onSurfaceVariant
                                   .withValues(alpha: 1),
                               size: 15,
                             ),
@@ -107,11 +111,10 @@ class LibItemCard extends StatelessWidget {
                       title,
                       overflow: TextOverflow.ellipsis,
                       maxLines: 2,
-                      style: Default_Theme.secondoryTextStyle.merge(
-                          const TextStyle(
-                              fontSize: 16.5,
-                              fontWeight: FontWeight.w700,
-                              color: Default_Theme.primaryColor1)),
+                      style: Default_Theme.secondoryTextStyle.merge(TextStyle(
+                          fontSize: 16.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.colorsOf(context).onSurface)),
                     ),
                     Row(
                       children: [
@@ -119,7 +122,8 @@ class LibItemCard extends StatelessWidget {
                           Icon(
                             MingCute.pin_2_fill,
                             size: 12,
-                            color: Default_Theme.accentColor2
+                            color: AppTheme.colorsOf(context)
+                                .primary
                                 .withValues(alpha: 0.85),
                           ),
                           const SizedBox(width: 4),
@@ -129,11 +133,12 @@ class LibItemCard extends StatelessWidget {
                             subtitle,
                             maxLines: 1,
                             style: Default_Theme.secondoryTextStyle.merge(
-                                const TextStyle(
+                                TextStyle(
                                     fontSize: 14,
                                     overflow: TextOverflow.fade,
                                     fontWeight: FontWeight.w500,
-                                    color: Default_Theme.primaryColor1)),
+                                    color:
+                                        AppTheme.colorsOf(context).onSurface)),
                           ),
                         ),
                       ],
@@ -150,8 +155,9 @@ class LibItemCard extends StatelessWidget {
                     icon: Icon(
                       Icons.more_vert_rounded,
                       size: 20,
-                      color:
-                          Default_Theme.primaryColor1.withValues(alpha: 0.72),
+                      color: AppTheme.colorsOf(context)
+                          .onSurface
+                          .withValues(alpha: 0.72),
                     ),
                   ),
                 ),

@@ -72,12 +72,12 @@ class _BloomeeSwitchState extends State<BloomeeSwitch> {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(15),
                   color: value
-                      ? Default_Theme.accentColor2.withValues(alpha: 0.15)
-                      : Default_Theme.primaryColor2.withValues(alpha: 0.05),
+                      ? AppTheme.colorsOf(context).primary.withValues(alpha: 0.15)
+                      : AppTheme.colorsOf(context).onSurfaceVariant.withValues(alpha: 0.05),
                   border: Border.all(
                     color: value
-                        ? Default_Theme.accentColor2.withValues(alpha: 0.5)
-                        : Default_Theme.primaryColor2.withValues(alpha: 0.15),
+                        ? AppTheme.colorsOf(context).primary.withValues(alpha: 0.5)
+                        : AppTheme.colorsOf(context).onSurfaceVariant.withValues(alpha: 0.15),
                     width: 1.5,
                   ),
                 ),
@@ -93,9 +93,9 @@ class _BloomeeSwitchState extends State<BloomeeSwitch> {
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(10),
                       color: value
-                          ? Default_Theme.accentColor2
+                          ? AppTheme.colorsOf(context).primary
                               .withValues(alpha: enabled ? 1 : 0.5)
-                          : Default_Theme.primaryColor2
+                          : AppTheme.colorsOf(context).onSurfaceVariant
                               .withValues(alpha: enabled ? 0.4 : 0.25),
                     ),
                   ),

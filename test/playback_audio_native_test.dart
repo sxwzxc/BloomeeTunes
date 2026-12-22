@@ -3,6 +3,8 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:Bloomee/services/bloomee_player.dart';
+import 'package:audio_session/audio_session.dart';
 import 'package:Bloomee/core/models/playback_audio_settings.dart';
 import 'package:Bloomee/core/models/steam_audio_settings.dart';
 import 'package:Bloomee/core/models/visualizer_frame.dart';
@@ -24,6 +26,45 @@ void main() {
   final effectsExpected =
       Platform.environment['BLOOMEE_TEST_LIBMPV_EFFECTS'] != '0';
   final steamExpected = Platform.environment['BLOOMEE_TEST_STEAM_AUDIO'] == '1';
+
+  test('focus regain clears ducking even after it escalates to an interruption',
+      () async {
+    MediaKit.ensureInitialized(libmpv: libmpv);
+    final a = Player();
+    final b = Player();
+    final engine = PlayerEngine(playerA: a, playerB: b);
+    addTearDown(engine.dispose);
+    final native = a.platform as NativePlayer;
+
+    Future<void> focus(bool begin, AudioInterruptionType type) =>
+        BloomeeMusicPlayer.applyInterruptionVolume(
+            engine, AudioInterruptionEvent(begin, type));
+    Future<double> volume() async =>
+        double.parse(await native.getProperty('volume'));
+
+    await engine.setVolume(0.8);
+    await focus(true, AudioInterruptionType.duck);
+    expect(await volume(), closeTo(28, 0.001));
+    expect(engine.volume, 0.8);
+    await focus(true, AudioInterruptionType.pause);
+    await engine.setVolume(0.6);
+    await focus(false, AudioInterruptionType.pause);
+    expect(await volume(), closeTo(60, 0.001));
+    expect(engine.volume, 0.6);
+
+    await focus(true, AudioInterruptionType.duck);
+    await focus(true, AudioInterruptionType.unknown);
+    expect(await volume(), closeTo(60, 0.001));
+    await focus(true, AudioInterruptionType.duck);
+    await focus(false, AudioInterruptionType.pause);
+    expect(await volume(), closeTo(60, 0.001));
+
+    await focus(true, AudioInterruptionType.duck);
+    await engine.setVolume(0);
+    await focus(false, AudioInterruptionType.duck);
+    expect(await volume(), 0);
+    expect(engine.unmutedVolume, 0.6);
+  }, skip: libmpv == null);
 
   final spectrum = Platform.environment['BLOOMEE_TEST_SPECTRUM'];
   test('visualizer follows the playing source without enabling any filters',

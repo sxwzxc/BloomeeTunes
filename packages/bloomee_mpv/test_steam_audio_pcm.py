@@ -121,6 +121,30 @@ def verify_steady_tone(mpv, work):
     print(f'Steam Audio: 4.5 kHz tone, max dip {dip:.2f} dB, peak residual {error:.6f}.')
 
 
+def verify_loudness(mpv, work, source, dry):
+    def power(pcm):
+        return sum(x*x for x in pcm[4800:-2048])
+
+    wide = work / 'wide.wav'
+    rng = random.Random(2026)
+    pcm = array.array('h', (rng.randint(-12000, 12000) for _ in dry))
+    with wave.open(str(wide), 'wb') as output:
+        output.setparams((2, 2, 48000, 0, 'NONE', 'not compressed'))
+        output.writeframes(pcm.tobytes())
+    wide_dry = mpv.render(wide, work / 'wide-dry.raw')
+    for label, path, reference, af in [
+        ('fixed front', source, dry, steam('0/0')),
+        ('live preview', source, dry, steam('0/0') + ':preview=yes'),
+        ('clockwise', source, dry, steam('0/0;90/0;180/0;-90/0')),
+        ('wide stereo clockwise', wide, wide_dry, steam('0/0;90/0;180/0;-90/0')),
+    ]:
+        wet = mpv.render(path, work / 'level.raw', af=af)
+        assert len(wet) == len(reference)
+        db = 10 * math.log10(power(wet) / power(reference))
+        assert -2.5 < db < 2, f'{label}: level changed by {db:.2f} dB'
+        print(f'Steam Audio: {label} level {db:+.2f} dB relative to bypass.')
+
+
 def verify_live_preview(mpv, work):
     rate, block = 48000, 256
     rng = random.Random(918273)
@@ -183,10 +207,8 @@ def verify(runtime):
         assert l1 > r1 * 1.2 and r3 > l3 * 1.2, (l1, r1, l3, r3)
         assert dry != orbit and elevated != orbit
         assert max(abs(x) for x in orbit) < 1.0
-        # Motion must retain comparable broadband level, not just attenuate the signal.
-        level = sum(x*x for x in orbit) / sum(x*x for x in dry)
-        assert 0.25 < level < 0.9, level
-        print('Steam Audio: fixed directions, both orbits, elevation, level and exact frame count passed.')
+        print('Steam Audio: fixed directions, both orbits, elevation and exact frame count passed.')
+        verify_loudness(mpv, work, source, dry)
         verify_motion(mpv, work, 48000, 8, '0/0;90/0;180/0;-90/0')
         verify_motion(mpv, work, 44100, 3, '0/0;90/0;180/0;-90/0')
         verify_motion(mpv, work, 24000, 3, '0/0;90/20;180/65;-90/25')

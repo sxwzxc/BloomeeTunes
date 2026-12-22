@@ -13,7 +13,9 @@ class SettingSectionHeader extends StatelessWidget {
       child: Text(
         label.toUpperCase(),
         style: Default_Theme.secondoryTextStyleMedium.copyWith(
-          color: Default_Theme.primaryColor2.withValues(alpha: 0.5),
+          color: AppTheme.colorsOf(context)
+              .onSurfaceVariant
+              .withValues(alpha: 0.5),
           fontSize: 12,
           fontWeight: FontWeight.w700,
           letterSpacing: 1.5,
@@ -31,10 +33,13 @@ class SettingCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: Default_Theme.primaryColor2.withValues(alpha: 0.03),
+        color:
+            AppTheme.colorsOf(context).onSurfaceVariant.withValues(alpha: 0.03),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: Default_Theme.primaryColor2.withValues(alpha: 0.05),
+          color: AppTheme.colorsOf(context)
+              .onSurfaceVariant
+              .withValues(alpha: 0.05),
           width: 1,
         ),
       ),
@@ -54,7 +59,8 @@ class SettingDivider extends StatelessWidget {
         height: 1,
         indent: 16,
         endIndent: 16,
-        color: Default_Theme.primaryColor2.withValues(alpha: 0.05),
+        color:
+            AppTheme.colorsOf(context).onSurfaceVariant.withValues(alpha: 0.05),
       );
 }
 
@@ -69,17 +75,23 @@ class SettingIconBox extends StatelessWidget {
       width: 40,
       height: 40,
       decoration: BoxDecoration(
-        color: Default_Theme.primaryColor2.withValues(alpha: 0.05),
+        color:
+            AppTheme.colorsOf(context).onSurfaceVariant.withValues(alpha: 0.05),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: Default_Theme.primaryColor2.withValues(alpha: 0.05),
+          color: AppTheme.colorsOf(context)
+              .onSurfaceVariant
+              .withValues(alpha: 0.05),
         ),
       ),
       child: Center(
         child: Icon(
           icon,
           size: 20,
-          color: color ?? Default_Theme.primaryColor2.withValues(alpha: 0.7),
+          color: color ??
+              AppTheme.colorsOf(context)
+                  .onSurfaceVariant
+                  .withValues(alpha: 0.7),
         ),
       ),
     );
@@ -121,8 +133,10 @@ class SettingControlHeader extends StatelessWidget {
                   fontSize: compact ? 14 : 16,
                   fontWeight: FontWeight.w600,
                   color: compact
-                      ? Default_Theme.primaryColor2.withValues(alpha: 0.75)
-                      : Default_Theme.primaryColor2,
+                      ? AppTheme.colorsOf(context)
+                          .onSurfaceVariant
+                          .withValues(alpha: 0.75)
+                      : AppTheme.colorsOf(context).onSurfaceVariant,
                 ),
               ),
               if (subtitle != null && subtitle!.isNotEmpty) ...[
@@ -130,7 +144,9 @@ class SettingControlHeader extends StatelessWidget {
                 Text(
                   subtitle!,
                   style: Default_Theme.secondoryTextStyle.copyWith(
-                    color: Default_Theme.primaryColor2.withValues(alpha: 0.65),
+                    color: AppTheme.colorsOf(context)
+                        .onSurfaceVariant
+                        .withValues(alpha: 0.65),
                     fontSize: 13,
                   ),
                 ),
@@ -237,8 +253,10 @@ class SettingNavTile extends StatelessWidget {
         borderRadius: roundBottom
             ? const BorderRadius.vertical(bottom: Radius.circular(20))
             : BorderRadius.circular(20),
-        highlightColor: Default_Theme.primaryColor2.withValues(alpha: 0.05),
-        splashColor: Default_Theme.primaryColor2.withValues(alpha: 0.05),
+        highlightColor:
+            AppTheme.colorsOf(context).onSurfaceVariant.withValues(alpha: 0.05),
+        splashColor:
+            AppTheme.colorsOf(context).onSurfaceVariant.withValues(alpha: 0.05),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
           child: Row(
@@ -253,7 +271,7 @@ class SettingNavTile extends StatelessWidget {
                     Text(
                       title,
                       style: Default_Theme.secondoryTextStyleMedium.copyWith(
-                        color: Default_Theme.primaryColor2,
+                        color: AppTheme.colorsOf(context).onSurfaceVariant,
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
                         letterSpacing: -0.2,
@@ -264,7 +282,9 @@ class SettingNavTile extends StatelessWidget {
                       Text(
                         details,
                         style: Default_Theme.secondoryTextStyle.copyWith(
-                          color: Default_Theme.primaryColor2.withValues(alpha: 0.5),
+                          color: AppTheme.colorsOf(context)
+                              .onSurfaceVariant
+                              .withValues(alpha: 0.5),
                           fontSize: 13,
                           fontWeight: FontWeight.w400,
                         ),
@@ -278,17 +298,21 @@ class SettingNavTile extends StatelessWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: Default_Theme.accentColor2.withValues(alpha: 0.15),
+                    color: AppTheme.colorsOf(context)
+                        .primary
+                        .withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(6),
                     border: Border.all(
-                      color: Default_Theme.accentColor2.withValues(alpha: 0.5),
+                      color: AppTheme.colorsOf(context)
+                          .primary
+                          .withValues(alpha: 0.5),
                       width: 1,
                     ),
                   ),
                   child: Text(
                     badge!,
                     style: Default_Theme.secondoryTextStyle.copyWith(
-                      color: Default_Theme.accentColor2,
+                      color: AppTheme.colorsOf(context).primary,
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                     ),
@@ -297,7 +321,9 @@ class SettingNavTile extends StatelessWidget {
                 const SizedBox(width: 12),
               ],
               Icon(Icons.chevron_right_rounded,
-                  color: Default_Theme.primaryColor2.withValues(alpha: 0.4),
+                  color: AppTheme.colorsOf(context)
+                      .onSurfaceVariant
+                      .withValues(alpha: 0.4),
                   size: 22),
             ],
           ),
@@ -332,8 +358,10 @@ class SettingRadioTile<T> extends StatelessWidget {
       child: InkWell(
         onTap: () => onChanged(value),
         borderRadius: BorderRadius.circular(20),
-        highlightColor: Default_Theme.primaryColor2.withValues(alpha: 0.05),
-        splashColor: Default_Theme.primaryColor2.withValues(alpha: 0.05),
+        highlightColor:
+            AppTheme.colorsOf(context).onSurfaceVariant.withValues(alpha: 0.05),
+        splashColor:
+            AppTheme.colorsOf(context).onSurfaceVariant.withValues(alpha: 0.05),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           child: Row(
@@ -345,8 +373,10 @@ class SettingRadioTile<T> extends StatelessWidget {
                   shape: BoxShape.circle,
                   border: Border.all(
                     color: isSelected
-                        ? Default_Theme.accentColor2
-                        : Default_Theme.primaryColor2.withValues(alpha: 0.3),
+                        ? AppTheme.colorsOf(context).primary
+                        : AppTheme.colorsOf(context)
+                            .onSurfaceVariant
+                            .withValues(alpha: 0.3),
                     width: 2,
                   ),
                 ),
@@ -355,9 +385,9 @@ class SettingRadioTile<T> extends StatelessWidget {
                         child: Container(
                           width: 10,
                           height: 10,
-                          decoration: const BoxDecoration(
+                          decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: Default_Theme.accentColor2,
+                            color: AppTheme.colorsOf(context).primary,
                           ),
                         ),
                       )
@@ -373,8 +403,9 @@ class SettingRadioTile<T> extends StatelessWidget {
                       title,
                       style: Default_Theme.secondoryTextStyleMedium.copyWith(
                         color: isSelected
-                            ? Default_Theme.primaryColor2
-                            : Default_Theme.primaryColor2
+                            ? AppTheme.colorsOf(context).onSurfaceVariant
+                            : AppTheme.colorsOf(context)
+                                .onSurfaceVariant
                                 .withValues(alpha: 0.7),
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
@@ -385,8 +416,9 @@ class SettingRadioTile<T> extends StatelessWidget {
                     Text(
                       subtitle,
                       style: Default_Theme.secondoryTextStyle.copyWith(
-                        color:
-                            Default_Theme.primaryColor2.withValues(alpha: 0.45),
+                        color: AppTheme.colorsOf(context)
+                            .onSurfaceVariant
+                            .withValues(alpha: 0.45),
                         fontSize: 12,
                         fontWeight: FontWeight.w400,
                       ),
@@ -421,21 +453,26 @@ class SettingQualityChip extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(12),
-        splashColor: Default_Theme.accentColor2.withValues(alpha: 0.1),
-        highlightColor: Default_Theme.accentColor2.withValues(alpha: 0.05),
+        splashColor: AppTheme.colorsOf(context).primary.withValues(alpha: 0.1),
+        highlightColor:
+            AppTheme.colorsOf(context).primary.withValues(alpha: 0.05),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
           curve: Curves.easeInOut,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           decoration: BoxDecoration(
             color: isSelected
-                ? Default_Theme.accentColor2.withValues(alpha: 0.15)
-                : Default_Theme.primaryColor2.withValues(alpha: 0.04),
+                ? AppTheme.colorsOf(context).primary.withValues(alpha: 0.15)
+                : AppTheme.colorsOf(context)
+                    .onSurfaceVariant
+                    .withValues(alpha: 0.04),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
               color: isSelected
-                  ? Default_Theme.accentColor2.withValues(alpha: 0.5)
-                  : Default_Theme.primaryColor2.withValues(alpha: 0.05),
+                  ? AppTheme.colorsOf(context).primary.withValues(alpha: 0.5)
+                  : AppTheme.colorsOf(context)
+                      .onSurfaceVariant
+                      .withValues(alpha: 0.05),
               width: 1.5,
             ),
           ),
@@ -443,8 +480,10 @@ class SettingQualityChip extends StatelessWidget {
             label,
             style: Default_Theme.secondoryTextStyleMedium.copyWith(
               color: isSelected
-                  ? Default_Theme.accentColor2
-                  : Default_Theme.primaryColor2.withValues(alpha: 0.7),
+                  ? AppTheme.colorsOf(context).primary
+                  : AppTheme.colorsOf(context)
+                      .onSurfaceVariant
+                      .withValues(alpha: 0.7),
               fontSize: 13,
               fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
             ),
@@ -493,7 +532,7 @@ class SettingQualityChipRow extends StatelessWidget {
                     Text(
                       title,
                       style: Default_Theme.secondoryTextStyleMedium.copyWith(
-                        color: Default_Theme.primaryColor2,
+                        color: AppTheme.colorsOf(context).onSurfaceVariant,
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
                         letterSpacing: -0.2,
@@ -503,8 +542,9 @@ class SettingQualityChipRow extends StatelessWidget {
                     Text(
                       subtitle,
                       style: Default_Theme.secondoryTextStyle.copyWith(
-                        color:
-                            Default_Theme.primaryColor2.withValues(alpha: 0.5),
+                        color: AppTheme.colorsOf(context)
+                            .onSurfaceVariant
+                            .withValues(alpha: 0.5),
                         fontSize: 13,
                         fontWeight: FontWeight.w400,
                       ),
@@ -625,7 +665,10 @@ class SettingInfoText extends StatelessWidget {
       child: Text(
         text,
         style: Default_Theme.secondoryTextStyle.copyWith(
-          color: color ?? Default_Theme.primaryColor2.withValues(alpha: 0.5),
+          color: color ??
+              AppTheme.colorsOf(context)
+                  .onSurfaceVariant
+                  .withValues(alpha: 0.5),
           fontSize: 13,
           height: 1.5,
         ),
@@ -652,23 +695,27 @@ class SettingTextFieldTile extends StatelessWidget {
       child: TextField(
         controller: controller,
         keyboardType: keyboardType,
-        style: const TextStyle(
-          color: Default_Theme.primaryColor2,
+        style: TextStyle(
+          color: AppTheme.colorsOf(context).onSurfaceVariant,
           fontSize: 15,
           fontWeight: FontWeight.w500,
         ),
         decoration: InputDecoration(
           labelText: label,
           labelStyle: TextStyle(
-            color: Default_Theme.primaryColor2.withValues(alpha: 0.5),
+            color: AppTheme.colorsOf(context)
+                .onSurfaceVariant
+                .withValues(alpha: 0.5),
             fontSize: 13,
           ),
           enabledBorder: UnderlineInputBorder(
             borderSide: BorderSide(
-                color: Default_Theme.primaryColor2.withValues(alpha: 0.2)),
+                color: AppTheme.colorsOf(context)
+                    .onSurfaceVariant
+                    .withValues(alpha: 0.2)),
           ),
-          focusedBorder: const UnderlineInputBorder(
-            borderSide: BorderSide(color: Default_Theme.accentColor2),
+          focusedBorder: UnderlineInputBorder(
+            borderSide: BorderSide(color: AppTheme.colorsOf(context).primary),
           ),
         ),
       ),
@@ -741,8 +788,10 @@ class SettingDropdownTile<T> extends StatelessWidget {
       child: InkWell(
         onTap: onChanged == null ? null : () => _openSelector(context),
         borderRadius: BorderRadius.circular(20),
-        highlightColor: Default_Theme.primaryColor2.withValues(alpha: 0.05),
-        splashColor: Default_Theme.primaryColor2.withValues(alpha: 0.05),
+        highlightColor:
+            AppTheme.colorsOf(context).onSurfaceVariant.withValues(alpha: 0.05),
+        splashColor:
+            AppTheme.colorsOf(context).onSurfaceVariant.withValues(alpha: 0.05),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
           child: subtitle == null
@@ -753,7 +802,9 @@ class SettingDropdownTile<T> extends StatelessWidget {
                   trailing: Icon(
                     Icons.unfold_more_rounded,
                     size: 20,
-                    color: Default_Theme.primaryColor2.withValues(alpha: 0.60),
+                    color: AppTheme.colorsOf(context)
+                        .onSurfaceVariant
+                        .withValues(alpha: 0.60),
                   ),
                 )
               : Row(
@@ -770,7 +821,8 @@ class SettingDropdownTile<T> extends StatelessWidget {
                             title,
                             style:
                                 Default_Theme.secondoryTextStyleMedium.copyWith(
-                              color: Default_Theme.primaryColor2,
+                              color:
+                                  AppTheme.colorsOf(context).onSurfaceVariant,
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
                               letterSpacing: -0.2,
@@ -780,7 +832,8 @@ class SettingDropdownTile<T> extends StatelessWidget {
                           Text(
                             subtitle!,
                             style: Default_Theme.secondoryTextStyle.copyWith(
-                              color: Default_Theme.primaryColor2
+                              color: AppTheme.colorsOf(context)
+                                  .onSurfaceVariant
                                   .withValues(alpha: 0.5),
                               fontSize: 13,
                               fontWeight: FontWeight.w400,
@@ -794,11 +847,13 @@ class SettingDropdownTile<T> extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 7),
                       decoration: BoxDecoration(
-                        color:
-                            Default_Theme.accentColor2.withValues(alpha: 0.10),
+                        color: AppTheme.colorsOf(context)
+                            .primary
+                            .withValues(alpha: 0.10),
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(
-                          color: Default_Theme.accentColor2
+                          color: AppTheme.colorsOf(context)
+                              .primary
                               .withValues(alpha: 0.25),
                           width: 1,
                         ),
@@ -810,7 +865,7 @@ class SettingDropdownTile<T> extends StatelessWidget {
                             _selectedLabel(),
                             style:
                                 Default_Theme.secondoryTextStyleMedium.copyWith(
-                              color: Default_Theme.accentColor2,
+                              color: AppTheme.colorsOf(context).primary,
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
                               letterSpacing: -0.1,
@@ -819,7 +874,8 @@ class SettingDropdownTile<T> extends StatelessWidget {
                           const SizedBox(width: 4),
                           Icon(
                             Icons.unfold_more_rounded,
-                            color: Default_Theme.accentColor2
+                            color: AppTheme.colorsOf(context)
+                                .primary
                                 .withValues(alpha: 0.7),
                             size: 16,
                           ),
@@ -856,7 +912,9 @@ class _DropdownBottomSheet<T> extends StatelessWidget {
         color: const Color(0xFF141414),
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
-          color: Default_Theme.primaryColor2.withValues(alpha: 0.08),
+          color: AppTheme.colorsOf(context)
+              .onSurfaceVariant
+              .withValues(alpha: 0.08),
           width: 1,
         ),
         boxShadow: [
@@ -875,7 +933,9 @@ class _DropdownBottomSheet<T> extends StatelessWidget {
             width: 36,
             height: 4,
             decoration: BoxDecoration(
-              color: Default_Theme.primaryColor2.withValues(alpha: 0.15),
+              color: AppTheme.colorsOf(context)
+                  .onSurfaceVariant
+                  .withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(2),
             ),
           ),
@@ -886,7 +946,9 @@ class _DropdownBottomSheet<T> extends StatelessWidget {
               child: Text(
                 title.toUpperCase(),
                 style: Default_Theme.secondoryTextStyleMedium.copyWith(
-                  color: Default_Theme.primaryColor2.withValues(alpha: 0.45),
+                  color: AppTheme.colorsOf(context)
+                      .onSurfaceVariant
+                      .withValues(alpha: 0.45),
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 1.5,
@@ -937,21 +999,24 @@ class _DropdownOption<T> extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
-        highlightColor: Default_Theme.accentColor2.withValues(alpha: 0.06),
-        splashColor: Default_Theme.accentColor2.withValues(alpha: 0.08),
+        highlightColor:
+            AppTheme.colorsOf(context).primary.withValues(alpha: 0.06),
+        splashColor: AppTheme.colorsOf(context).primary.withValues(alpha: 0.08),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
           curve: Curves.easeInOut,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           decoration: BoxDecoration(
             color: isSelected
-                ? Default_Theme.accentColor2.withValues(alpha: 0.10)
+                ? AppTheme.colorsOf(context).primary.withValues(alpha: 0.10)
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: isSelected
-                  ? Default_Theme.accentColor2.withValues(alpha: 0.30)
-                  : Default_Theme.primaryColor2.withValues(alpha: 0.04),
+                  ? AppTheme.colorsOf(context).primary.withValues(alpha: 0.30)
+                  : AppTheme.colorsOf(context)
+                      .onSurfaceVariant
+                      .withValues(alpha: 0.04),
               width: 1,
             ),
           ),
@@ -963,8 +1028,12 @@ class _DropdownOption<T> extends StatelessWidget {
                   height: 36,
                   decoration: BoxDecoration(
                     color: isSelected
-                        ? Default_Theme.accentColor2.withValues(alpha: 0.12)
-                        : Default_Theme.primaryColor2.withValues(alpha: 0.05),
+                        ? AppTheme.colorsOf(context)
+                            .primary
+                            .withValues(alpha: 0.12)
+                        : AppTheme.colorsOf(context)
+                            .onSurfaceVariant
+                            .withValues(alpha: 0.05),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Center(
@@ -972,8 +1041,10 @@ class _DropdownOption<T> extends StatelessWidget {
                       item.icon,
                       size: 18,
                       color: isSelected
-                          ? Default_Theme.accentColor2
-                          : Default_Theme.primaryColor2.withValues(alpha: 0.5),
+                          ? AppTheme.colorsOf(context).primary
+                          : AppTheme.colorsOf(context)
+                              .onSurfaceVariant
+                              .withValues(alpha: 0.5),
                     ),
                   ),
                 ),
@@ -988,8 +1059,9 @@ class _DropdownOption<T> extends StatelessWidget {
                       item.label,
                       style: Default_Theme.secondoryTextStyleMedium.copyWith(
                         color: isSelected
-                            ? Default_Theme.primaryColor2
-                            : Default_Theme.primaryColor2
+                            ? AppTheme.colorsOf(context).onSurfaceVariant
+                            : AppTheme.colorsOf(context)
+                                .onSurfaceVariant
                                 .withValues(alpha: 0.7),
                         fontSize: 15,
                         fontWeight:
@@ -1002,7 +1074,8 @@ class _DropdownOption<T> extends StatelessWidget {
                       Text(
                         item.description!,
                         style: Default_Theme.secondoryTextStyle.copyWith(
-                          color: Default_Theme.primaryColor2
+                          color: AppTheme.colorsOf(context)
+                              .onSurfaceVariant
                               .withValues(alpha: 0.40),
                           fontSize: 12,
                           fontWeight: FontWeight.w400,
@@ -1020,12 +1093,14 @@ class _DropdownOption<T> extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: isSelected
-                      ? Default_Theme.accentColor2
+                      ? AppTheme.colorsOf(context).primary
                       : Colors.transparent,
                   border: Border.all(
                     color: isSelected
-                        ? Default_Theme.accentColor2
-                        : Default_Theme.primaryColor2.withValues(alpha: 0.20),
+                        ? AppTheme.colorsOf(context).primary
+                        : AppTheme.colorsOf(context)
+                            .onSurfaceVariant
+                            .withValues(alpha: 0.20),
                     width: 2,
                   ),
                 ),

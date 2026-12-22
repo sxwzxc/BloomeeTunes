@@ -2,17 +2,24 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:Bloomee/routes/app_router.dart';
+import 'package:Bloomee/services/bloomee_player.dart';
 import 'package:Bloomee/services/db/dao/download_dao.dart';
+import 'package:Bloomee/services/db/db_provider.dart';
 import 'package:Bloomee/services/db/global_db.dart';
 import 'package:Bloomee/services/player/local_playback_uri.dart';
 import 'package:Bloomee/services/player/media_resolver_service.dart';
 import 'package:Bloomee/services/player/player_engine.dart';
 import 'package:Bloomee/services/player/player_error_handler.dart';
+import 'package:Bloomee/services/stems/stem_models.dart';
 import 'package:Bloomee/src/rust/api/plugin/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:isar_community/isar.dart';
 import 'package:media_kit/media_kit.dart' show MediaKit;
 import 'package:path/path.dart' as p;
+
+import 'support/isar_test_support.dart';
+import 'support/stem_cache_fixture.dart';
 
 class _Downloads implements DownloadDAO {
   _Downloads([this.record]);
@@ -187,6 +194,51 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
     expect(retries, 0);
   });
+
+  test('native player opens cached stems directly without their original file',
+      () async {
+    MediaKit.ensureInitialized(libmpv: library);
+    await initializeTestIsar();
+    final cache = await TestStemCache.create(ready: false);
+    addTearDown(cache.close);
+    final audio = await _wav(cache.dir);
+    final bundle = await cache.publish(playableAudio: await audio.readAsBytes());
+    final db = await Isar.open(DBProvider.schemas,
+        directory: cache.dir.path, name: 'stem_result_playback', inspector: false);
+    DBProvider.db = Future.value(db);
+    addTearDown(db.close);
+    final player = BloomeeMusicPlayer(
+      stemService: cache.service,
+      resolver: MediaResolverService(downloadDao: _Downloads(DownloadDB(
+          mediaId: testStemSong.id,
+          fileName: p.basename(audio.path),
+          filePath: audio.parent.path,
+          lastDownloaded: null))),
+      recordPlay: (_) async {},
+    );
+    addTearDown(() async {
+      await player.stop();
+      await player.onTaskRemoved();
+    });
+    await player.sessionReady;
+    await player.engine.setVolume(0);
+
+    Future<EngineResult> play(StemMode mode) => player.playStemResult(
+        testStemSong, bundle, mode, queueTitle: 'Separated');
+    expect(await play(StemMode.original), isA<EngineSuccess>());
+    expect(player.stemMode, StemMode.original);
+    await audio.delete();
+    await cache.original.delete();
+
+    for (final mode in [StemMode.vocals, StemMode.instrumental]) {
+      expect(await play(mode), isA<EngineSuccess>());
+      expect(player.stemMode, mode);
+      expect(player.currentTrackInfo.id, testStemSong.id);
+      expect(player.queueTracks.single.id, testStemSong.id);
+    }
+    expect(await play(StemMode.original), isA<EngineFailure>());
+    expect(player.stemMode, StemMode.original);
+  }, skip: !canRun);
 
   test('native player rejects remote sources and still plays local WAVs',
       () async {

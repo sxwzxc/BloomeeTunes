@@ -98,8 +98,8 @@ class GlobalFooter extends StatelessWidget {
             await _handleHardwareBackPress(context);
           },
           child: Scaffold(
-            backgroundColor: Default_Theme.themeColor,
-            drawerScrimColor: Default_Theme.themeColor,
+            backgroundColor: AppTheme.colorsOf(context).surface,
+            drawerScrimColor: AppTheme.colorsOf(context).surface,
             // The shell must not resize for the keyboard: its body holds every
             // tab, so each keyboard frame would relayout all of them. The
             // active tab handles insets itself (see ShellBranchContainer).
@@ -132,13 +132,14 @@ class GlobalFooter extends StatelessWidget {
                 ),
                 if (isMobile)
                   ColoredBox(
-                    color: Default_Theme.themeColor,
+                    color: AppTheme.colorsOf(context).surface,
                     child: SafeArea(
                       top: false,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
                             vertical: 5, horizontal: 10),
-                        child: HorizontalNavBar(navigationShell: navigationShell),
+                        child:
+                            HorizontalNavBar(navigationShell: navigationShell),
                       ),
                     ),
                   ),
@@ -193,7 +194,8 @@ class VerticalNavBar extends StatelessWidget {
     final labels = _branchLabels(AppLocalizations.of(context)!);
 
     return NavigationRail(
-      backgroundColor: Default_Theme.themeColor.withValues(alpha: 0.3),
+      backgroundColor:
+          AppTheme.colorsOf(context).surface.withValues(alpha: 0.3),
       destinations: [
         for (var branch = 0; branch < labels.length; branch++)
           NavigationRailDestination(
@@ -206,8 +208,8 @@ class VerticalNavBar extends StatelessWidget {
       onDestinationSelected: (index) => navigationShell.goBranch(index),
       groupAlignment: 0.0,
       unselectedIconTheme:
-          const IconThemeData(color: Default_Theme.primaryColor2),
-      indicatorColor: Default_Theme.accentColor2,
+          IconThemeData(color: AppTheme.colorsOf(context).onSurfaceVariant),
+      indicatorColor: AppTheme.colorsOf(context).primary,
       indicatorShape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.all(Radius.circular(15)),
       ),
@@ -226,7 +228,7 @@ class HorizontalNavBar extends StatelessWidget {
     return LayoutBuilder(builder: (context, constraints) {
       final selectedIndex = navigationShell.currentIndex;
       final textStyle = Default_Theme.secondoryTextStyleMedium.merge(
-          const TextStyle(color: Default_Theme.accentColor2, fontSize: 18));
+          TextStyle(color: AppTheme.colorsOf(context).primary, fontSize: 18));
       final compact = constraints.maxWidth < 420 ||
           labels.any((label) {
             final painter = TextPainter(
@@ -249,14 +251,16 @@ class HorizontalNavBar extends StatelessWidget {
           .clamp(1.0, double.infinity);
       return GNav(
         gap: 7,
-        tabBackgroundColor: Default_Theme.accentColor2.withValues(alpha: 0.22),
-        color: Default_Theme.primaryColor2,
+        tabBackgroundColor:
+            AppTheme.colorsOf(context).primary.withValues(alpha: 0.22),
+        color: AppTheme.colorsOf(context).onSurfaceVariant,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        activeColor: Default_Theme.accentColor2,
+        activeColor: AppTheme.colorsOf(context).primary,
         textStyle: textStyle,
         padding:
             EdgeInsets.symmetric(horizontal: compact ? 12 : 16, vertical: 12),
-        backgroundColor: Default_Theme.themeColor.withValues(alpha: 0.3),
+        backgroundColor:
+            AppTheme.colorsOf(context).surface.withValues(alpha: 0.3),
         tabs: List.generate(labels.length, (index) {
           final selected = index == selectedIndex;
           final icon = _branchIcons[index];
@@ -271,8 +275,8 @@ class HorizontalNavBar extends StatelessWidget {
                       Icon(icon,
                           size: 24,
                           color: selected
-                              ? Default_Theme.accentColor2
-                              : Default_Theme.primaryColor2),
+                              ? AppTheme.colorsOf(context).primary
+                              : AppTheme.colorsOf(context).onSurfaceVariant),
                       if (selected) ...[
                         const SizedBox(width: 7),
                         ConstrainedBox(
@@ -281,7 +285,8 @@ class HorizontalNavBar extends StatelessWidget {
                               style: Default_Theme.secondoryTextStyleMedium
                                   .copyWith(
                                       fontSize: 16,
-                                      color: Default_Theme.accentColor2)),
+                                      color:
+                                          AppTheme.colorsOf(context).primary)),
                         ),
                         const SizedBox(width: selectedLabelEndPadding),
                       ],

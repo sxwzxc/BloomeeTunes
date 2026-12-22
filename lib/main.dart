@@ -290,9 +290,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
             );
           } else {
             return BlocBuilder<SettingsCubit, SettingsState>(
-              // Only the locale is read here; rebuilding the whole app on
+              // Only locale and appearance are read here; rebuilding on
               // every settings write (e.g. picking a search plugin) stutters.
-              buildWhen: (prev, curr) => prev.languageCode != curr.languageCode,
+              buildWhen: (prev, curr) => prev.languageCode != curr.languageCode ||
+                  prev.themeMode != curr.themeMode,
               builder: (context, settingsState) {
                 final locale =
                     localeForLanguageCode(settingsState.languageCode);
@@ -331,7 +332,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                     },
                     scaffoldMessengerKey: SnackbarService.messengerKey,
                     routerConfig: GlobalRoutes.globalRouter,
-                    theme: Default_Theme().defaultThemeData,
+                    theme: AppTheme().lightThemeData,
+                    darkTheme: AppTheme().defaultThemeData,
+                    themeMode: settingsState.themeMode,
+                    themeAnimationDuration: Duration.zero,
                     scrollBehavior: CustomScrollBehavior(),
                     debugShowCheckedModeBanner: false,
                 );

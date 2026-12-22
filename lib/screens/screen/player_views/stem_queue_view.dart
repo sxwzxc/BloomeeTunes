@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:Bloomee/core/adapters/track_adapter.dart';
-import 'package:Bloomee/core/models/exported.dart' show Artwork, Track;
+import 'package:Bloomee/core/models/exported.dart' show Artwork, ImageLayout, Track;
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/l10n/desktop_labels.dart';
@@ -11,6 +11,7 @@ import 'package:Bloomee/screens/screen/home_views/setting_views/setting_shared_w
 import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:Bloomee/screens/widgets/stem_cache_actions.dart';
 import 'package:Bloomee/services/bloomee_player.dart';
+import 'package:Bloomee/services/player/player_engine.dart' show EngineFailure;
 import 'package:Bloomee/services/stems/stem_exporter.dart';
 import 'package:Bloomee/services/stems/stem_library.dart';
 import 'package:Bloomee/services/stems/stem_models.dart';
@@ -50,6 +51,7 @@ class StemQueueView extends StatefulWidget {
 
 typedef _Result = ({
   StemBundle bundle,
+  Track? track,
   String? title,
   String subtitle,
   Artwork? artwork,
@@ -60,6 +62,7 @@ class _StemQueueViewState extends State<StemQueueView> {
   late final StreamSubscription<void> _changes;
   bool _adding = false;
   bool _saving = false;
+  bool _startingPlayback = false;
 
   StemService get _service => widget.service;
 
@@ -106,6 +109,7 @@ class _StemQueueViewState extends State<StemQueueView> {
 
   _Result _result(StemBundle bundle, Track? track) => (
         bundle: bundle,
+        track: track,
         title: [
           track?.title,
           bundle.trackTitle,
@@ -117,6 +121,31 @@ class _StemQueueViewState extends State<StemQueueView> {
         subtitle: track == null ? '' : _artists(track),
         artwork: track?.thumbnail,
       );
+
+  Future<void> _playResult(_Result result, StemMode mode) async {
+    if (_startingPlayback) return;
+    final l10n = AppLocalizations.of(context)!;
+    final track = result.track ??
+        Track(
+          id: result.bundle.trackId,
+          title: result.title ?? l10n.stemQueueUnknownTrack,
+          artists: const [],
+          thumbnail: const Artwork(url: '', layout: ImageLayout.square),
+          isExplicit: false,
+        );
+    setState(() => _startingPlayback = true);
+    try {
+      final played = await widget.player.playStemResult(track, result.bundle,
+          mode, queueTitle: l10n.stemQueueReady);
+      if (mounted && played is EngineFailure) {
+        SnackbarService.showMessage(mode == StemMode.original
+            ? l10n.stemSourceError
+            : l10n.stemSwitchError);
+      }
+    } finally {
+      if (mounted) setState(() => _startingPlayback = false);
+    }
+  }
 
   Future<void> _addTracks() async {
     if (_adding) return;
@@ -306,29 +335,53 @@ class _StemQueueViewState extends State<StemQueueView> {
               }
               final result = results[index - (windows ? 1 : 0)];
               return StemTrackTile(
+                key: ValueKey(result.bundle.trackId),
                 title: result.title ?? l10n.stemQueueUnknownTrack,
                 subtitle: result.subtitle,
                 artwork: result.artwork,
                 fallbackIcon: Icons.graphic_eq_rounded,
-                trailing: PopupMenuButton<_ResultAction>(
-                  icon: const Icon(Icons.more_horiz_rounded),
-                  tooltip: MaterialLocalizations.of(context).moreButtonTooltip,
-                  enabled: !_saving,
-                  onSelected: (action) => _manageResult(result, action),
-                  itemBuilder: (_) => [
-                    PopupMenuItem(
-                        value: _ResultAction.vocals,
-                        child: Text(l10n.stemExportVocals)),
-                    PopupMenuItem(
-                        value: _ResultAction.instrumental,
-                        child: Text(l10n.stemExportInstrumental)),
-                    PopupMenuItem(
-                        value: _ResultAction.delete,
-                        child: Text(l10n.stemClearTrack,
-                            style: TextStyle(
-                                color: Theme.of(context).colorScheme.error))),
-                  ],
-                ),
+                onTap: _startingPlayback
+                    ? null
+                    : () => _playResult(result, StemMode.original),
+                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  IconButton(
+                    icon: const Icon(Icons.mic_none_rounded, size: 22),
+                    tooltip: l10n.stemModeVocals,
+                    constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+                    visualDensity: VisualDensity.standard,
+                    onPressed: _startingPlayback
+                        ? null
+                        : () => _playResult(result, StemMode.vocals),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.piano_rounded, size: 22),
+                    tooltip: l10n.stemModeInstrumental,
+                    constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+                    visualDensity: VisualDensity.standard,
+                    onPressed: _startingPlayback
+                        ? null
+                        : () => _playResult(result, StemMode.instrumental),
+                  ),
+                  PopupMenuButton<_ResultAction>(
+                    icon: const Icon(Icons.more_horiz_rounded),
+                    tooltip: MaterialLocalizations.of(context).moreButtonTooltip,
+                    enabled: !_saving,
+                    onSelected: (action) => _manageResult(result, action),
+                    itemBuilder: (_) => [
+                      PopupMenuItem(
+                          value: _ResultAction.vocals,
+                          child: Text(l10n.stemExportVocals)),
+                      PopupMenuItem(
+                          value: _ResultAction.instrumental,
+                          child: Text(l10n.stemExportInstrumental)),
+                      PopupMenuItem(
+                          value: _ResultAction.delete,
+                          child: Text(l10n.stemClearTrack,
+                              style: TextStyle(
+                                  color: Theme.of(context).colorScheme.error))),
+                    ],
+                  ),
+                ]),
               );
             },
           );

@@ -20,6 +20,7 @@ class SettingKeys {
   static const String playbackAudioSettings = "playbackAudioSettings";
   static const String visualizer = 'visualizer';
   static const String playerTheme = 'playerTheme';
+  static const String appThemeMode = 'appThemeMode';
   static const String stemAutoLookahead = 'stemAutoLookahead';
   static const String stemInference = 'stemInference';
 
