@@ -3,15 +3,17 @@
 Bloomee uses a music-first style. The app shell, main tabs and standard settings
 can be light or dark, with the same typography and rose accent. Playback, lyrics, albums,
 and playlists let the cover art set the mood. Settings, queues, and other tools use the
-same typography and accents on quiet, nearly black surfaces. New screens should feel
-like an extension of the closest existing surface.
+same typography and accents on quiet surfaces from the active app theme. The app's
+appearance applies to routes, menus and dialogs even when it overrides the OS. The
+player's "Match app" option follows that resolved appearance; explicit player tones
+only change the artwork-led playback surface and its foreground text.
 
 | Surface | Reference | Pattern |
 | --- | --- | --- |
 | Settings and tools | [Player Settings](../lib/screens/screen/home_views/setting_views/player_setting.dart), [Music Haptics](../lib/screens/screen/player_views/music_haptics_view.dart) | Flat app bar, compact headings, subtle borders and dividers, control groups with clear labels and states. |
 | Media browsing and queues | [Library](../lib/screens/screen/library_screen.dart), [Album](../lib/screens/screen/common_views/album_view.dart), [Separation Queue](../lib/screens/screen/player_views/stem_queue_view.dart) | Repeated rows: square artwork, title, quieter metadata, and trailing actions. Highlight only the current or selected item and keep active work distinct from the list. |
 | Player and lyrics | [Player](../lib/screens/screen/player_screen.dart), [Desktop Player Layout](../lib/screens/widgets/desktop_player_layout.dart) | Give cover art, song title, and transport controls the main visual weight. Keep ambient color tied to the artwork and leave metadata and controls readable. |
-| Sheets and dialogs | [Song Actions](../lib/screens/widgets/more_bottom_sheet.dart), [Bloomee Dialog](../lib/screens/widgets/bloomee_ui_kit/bloomee_dialog.dart) | Opaque dark surface, subtle border, one obvious close or back action, safe-area spacing, and scrollable content. Show the affected item before its actions. |
+| Sheets and dialogs | [Song Actions](../lib/screens/widgets/more_bottom_sheet.dart), [Bloomee Dialog](../lib/screens/widgets/bloomee_ui_kit/bloomee_dialog.dart) | Opaque raised surface in the app theme, subtle border, one obvious close or back action, safe-area spacing, and scrollable content. Show the affected item before its actions. |
 
 ## Building Blocks
 
@@ -26,3 +28,4 @@ like an extension of the closest existing surface.
 1. Compare the new surface with its reference above: app bar, typography, spacing, state colors, and control placement should tell the same story.
 2. Check portrait, short landscape and wide desktop layouts against long localized text and enlarged system text. Keep actions reachable by scrolling, tapping, and keyboard focus; keep a menu alternative for drag-to-reorder.
 3. Cover empty, loading, active, completed, disabled, and error states where applicable. For each state, make the next action obvious without relying on color alone. Honor reduced-motion settings.
+4. Test explicit light over a dark OS and explicit dark over a light OS. Check actual page, sheet and list surfaces with their text colors rather than reading brightness alone. Target at least 4.5:1 for ordinary text in both themes.

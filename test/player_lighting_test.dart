@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -91,6 +92,10 @@ void main() {
           }))!;
       int pixel(ByteData frame, int x, int y) =>
           frame.getUint32((y * width + x) * 4);
+      int colorDelta(int first, int second) => [24, 16, 8]
+          .map((shift) =>
+              (((first >> shift) & 0xff) - ((second >> shift) & 0xff)).abs())
+          .reduce(math.max);
       Future<void> frames(int count) async {
         for (var i = 0; i < count; i++) {
           await tester.pump(const Duration(milliseconds: 16));
@@ -99,11 +104,25 @@ void main() {
 
       await mount(playing: true);
       final before = await capture();
+      final background = pixel(before, 55, 107);
+      expect(colorDelta(pixel(before, 81, 38), background),
+          greaterThanOrEqualTo(9), reason: 'the rail glow is visible off-track');
+      expect(colorDelta(pixel(before, 115, 107), background),
+          greaterThanOrEqualTo(light ? 28 : 44),
+          reason: 'the halo is visible 10 pixels outside the button');
       await frames(90);
       final after = await capture();
       expect(pixel(after, 81, 32), isNot(pixel(before, 81, 32)));
       expect(pixel(after, 220, 32), pixel(before, 220, 32));
-      expect(pixel(after, 115, 107), isNot(pixel(before, 115, 107)));
+      final haloSamples = [(115, 107), (205, 107), (160, 62), (160, 152)];
+      expect(
+        haloSamples.any((sample) {
+          final (x, y) = sample;
+          return pixel(after, x, y) != pixel(before, x, y);
+        }),
+        isTrue,
+        reason: 'light moves around the button during playback',
+      );
       expect(pixel(after, 55, 107), pixel(before, 55, 107));
 
       await mount(playing: false);

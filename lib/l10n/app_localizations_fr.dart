@@ -38,6 +38,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get playerThemeSystem => 'Système';
 
   @override
+  String get playerThemeFollowApp => 'Comme l’application';
+
+  @override
   String get playerThemeLight => 'Clair';
 
   @override
@@ -2820,6 +2823,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get upNextTitle => 'À suivre';
+
+  @override
+  String get playerPlaybackQueue => 'File d’attente de lecture';
 
   @override
   String upNextItemsInQueue(int count) {

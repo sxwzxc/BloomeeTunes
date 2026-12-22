@@ -9,6 +9,7 @@
   "playerThemeArtworkHint": "Default colors are used for missing or grayscale covers.",
   "playerThemeTone": "Appearance",
   "playerThemeSystem": "System",
+  "playerThemeFollowApp": "Match app",
   "playerThemeLight": "Light",
   "playerThemeDark": "Dark",
   "playerThemeMotion": "Animate colors",
@@ -1189,6 +1190,7 @@
   "lyricsSettingsDeleteSubtitle": "Remove offline lyrics data",
   "lyricsSyncTapToReset": "Tap to reset",
   "upNextTitle": "Up Next",
+  "playerPlaybackQueue": "Playback queue",
   "upNextItemsInQueue": "{count, plural, =1{1 item in queue} other{{count} items in queue}}",
   "@upNextItemsInQueue": {
     "placeholders": {

@@ -24,20 +24,20 @@ class CountrySettings extends StatelessWidget {
       ),
     ];
     return Scaffold(
-      backgroundColor: Default_Theme.themeColor,
+      backgroundColor: AppTheme.colorsOf(context).surface,
       appBar: AppBar(
-        backgroundColor: Default_Theme.themeColor,
+        backgroundColor: AppTheme.colorsOf(context).surface,
         surfaceTintColor: Colors.transparent,
         centerTitle: true,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded,
-              color: Default_Theme.primaryColor1),
+          icon: Icon(Icons.arrow_back_ios_new_rounded,
+              color: AppTheme.colorsOf(context).onSurface),
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: Text(
           l10n.countrySettingLanguageLabel,
-          style: const TextStyle(
-            color: Default_Theme.primaryColor1,
+          style: TextStyle(
+            color: AppTheme.colorsOf(context).onSurface,
             fontSize: 20,
             fontWeight: FontWeight.bold,
           ).merge(Default_Theme.secondoryTextStyle),

@@ -289,7 +289,7 @@ class _ChartScreenBodyState extends State<_ChartScreenBody> {
         if (context.mounted) context.pop();
       },
       child: Scaffold(
-        backgroundColor: Default_Theme.themeColor,
+        backgroundColor: AppTheme.colorsOf(context).surface,
         extendBodyBehindAppBar: true,
         appBar: AppBar(
           backgroundColor: Colors.transparent,
@@ -303,16 +303,19 @@ class _ChartScreenBodyState extends State<_ChartScreenBody> {
                 icon: Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: Default_Theme.themeColor.withValues(alpha: 0.5),
+                    color: AppTheme.colorsOf(context)
+                        .surface
+                        .withValues(alpha: 0.5),
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color:
-                          Default_Theme.primaryColor1.withValues(alpha: 0.15),
+                      color: AppTheme.colorsOf(context)
+                          .onSurface
+                          .withValues(alpha: 0.15),
                     ),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.arrow_back_rounded,
-                    color: Default_Theme.primaryColor1,
+                    color: AppTheme.colorsOf(context).onSurface,
                     size: 20,
                   ),
                 ),
@@ -340,26 +343,28 @@ class _ChartScreenBodyState extends State<_ChartScreenBody> {
                       icon: Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color:
-                              Default_Theme.themeColor.withValues(alpha: 0.5),
+                          color: AppTheme.colorsOf(context)
+                              .surface
+                              .withValues(alpha: 0.5),
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: Default_Theme.primaryColor1
+                            color: AppTheme.colorsOf(context)
+                                .onSurface
                                 .withValues(alpha: 0.15),
                           ),
                         ),
                         child: isLoading
-                            ? const SizedBox(
+                            ? SizedBox(
                                 width: 16,
                                 height: 16,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  color: Default_Theme.primaryColor1,
+                                  color: AppTheme.colorsOf(context).onSurface,
                                 ),
                               )
-                            : const Icon(
+                            : Icon(
                                 Icons.refresh_rounded,
-                                color: Default_Theme.primaryColor1,
+                                color: AppTheme.colorsOf(context).onSurface,
                                 size: 20,
                               ),
                       ),
@@ -373,9 +378,9 @@ class _ChartScreenBodyState extends State<_ChartScreenBody> {
         body: BlocBuilder<ChartBloc, ChartState>(
           builder: (context, state) {
             if (state.chartDetailStatus == ChartStatus.loading) {
-              return const Center(
+              return Center(
                 child: CircularProgressIndicator(
-                    color: Default_Theme.accentColor2),
+                    color: AppTheme.colorsOf(context).primary),
               );
             }
 
@@ -522,9 +527,9 @@ class _EditorialHeroMasthead extends StatelessWidget {
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [
-                      Default_Theme.themeColor.withValues(alpha: 0.05),
-                      Default_Theme.themeColor.withValues(alpha: 0.85),
-                      Default_Theme.themeColor,
+                      AppTheme.colorsOf(context).surface.withValues(alpha: .78),
+                      AppTheme.colorsOf(context).surface.withValues(alpha: .92),
+                      AppTheme.colorsOf(context).surface,
                     ],
                     stops: const [0.0, 0.65, 1.0],
                   ),
@@ -542,7 +547,7 @@ class _EditorialHeroMasthead extends StatelessWidget {
                   fontSize: isMobile ? 260 : 420,
                   fontWeight: FontWeight.w900,
                   height: 1.0,
-                  color: Colors.white.withValues(alpha: 0.06),
+                  color: AppTheme.colorsOf(context).onSurfaceVariant,
                 ),
               ),
             ),
@@ -569,7 +574,7 @@ class _EditorialHeroMasthead extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        _buildArtwork(imgUrl, imgUrl, 240),
+        _buildArtwork(context, imgUrl, imgUrl, 240),
         const SizedBox(width: 40),
         Expanded(
           child: Column(
@@ -578,10 +583,10 @@ class _EditorialHeroMasthead extends StatelessWidget {
             children: [
               _buildRankLabel(context),
               const SizedBox(height: 12),
-              _buildTitle(title, 48),
+              _buildTitle(context, title, 48),
               if (subtitle.isNotEmpty) ...[
                 const SizedBox(height: 6),
-                _buildSubtitle(subtitle, 20),
+                _buildSubtitle(context, subtitle, 20),
               ],
               const SizedBox(height: 20),
               _buildStatRow(context, topItem),
@@ -600,14 +605,14 @@ class _EditorialHeroMasthead extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         const SizedBox(height: 8),
-        Center(child: _buildArtwork(imgUrl, imgUrl, 220)),
+        Center(child: _buildArtwork(context, imgUrl, imgUrl, 220)),
         const SizedBox(height: 24),
         _buildRankLabel(context),
         const SizedBox(height: 10),
-        _buildTitle(title, 32),
+        _buildTitle(context, title, 32),
         if (subtitle.isNotEmpty) ...[
           const SizedBox(height: 6),
-          _buildSubtitle(subtitle, 16),
+          _buildSubtitle(context, subtitle, 16),
         ],
         const SizedBox(height: 18),
         _buildStatRow(context, topItem),
@@ -625,7 +630,7 @@ class _EditorialHeroMasthead extends StatelessWidget {
           fontSize: 11,
           fontWeight: FontWeight.w800,
           letterSpacing: 2.0,
-          color: Default_Theme.accentColor2.withValues(alpha: 0.9),
+          color: AppTheme.colorsOf(context).primary,
         ),
       ),
     );
@@ -655,12 +660,14 @@ class _EditorialHeroMasthead extends StatelessWidget {
     );
   }
 
-  Widget _buildArtwork(String url, String fallbackUrl, double size) {
+  Widget _buildArtwork(
+      BuildContext context, String url, String fallbackUrl, double size) {
+    final colors = AppTheme.colorsOf(context);
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: const Color(0xFF111111),
+        color: colors.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(6),
         boxShadow: [
           BoxShadow(
@@ -677,13 +684,13 @@ class _EditorialHeroMasthead extends StatelessWidget {
               fallbackUrl: fallbackUrl,
               fit: BoxFit.cover,
             )
-          : const Center(
-              child:
-                  Icon(MingCute.music_2_line, color: Colors.white24, size: 60)),
+          : Center(
+              child: Icon(MingCute.music_2_line,
+                  color: colors.onSurfaceVariant, size: 60)),
     );
   }
 
-  Widget _buildTitle(String title, double size) {
+  Widget _buildTitle(BuildContext context, String title, double size) {
     return Text(
       title,
       maxLines: 2,
@@ -694,13 +701,13 @@ class _EditorialHeroMasthead extends StatelessWidget {
           fontWeight: FontWeight.w900,
           letterSpacing: -0.8,
           height: 1.15,
-          color: Colors.white.withValues(alpha: 0.95),
+          color: AppTheme.colorsOf(context).onSurface,
         ),
       ),
     );
   }
 
-  Widget _buildSubtitle(String subtitle, double size) {
+  Widget _buildSubtitle(BuildContext context, String subtitle, double size) {
     return Text(
       subtitle,
       maxLines: 1,
@@ -709,7 +716,7 @@ class _EditorialHeroMasthead extends StatelessWidget {
         TextStyle(
           fontSize: size,
           fontWeight: FontWeight.w500,
-          color: Colors.white.withValues(alpha: 0.55),
+          color: AppTheme.colorsOf(context).onSurfaceVariant,
         ),
       ),
     );
@@ -719,25 +726,27 @@ class _EditorialHeroMasthead extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final stats = <Widget>[];
     if (item.peakRank != null) {
-      stats.add(_statChip(l10n.chartStatPeak, '#${item.peakRank}'));
+      stats.add(_statChip(context, l10n.chartStatPeak, '#${item.peakRank}'));
     }
     if (item.weeksOnChart != null) {
-      stats.add(_statChip(l10n.chartStatWeeks, '${item.weeksOnChart}'));
+      stats
+          .add(_statChip(context, l10n.chartStatWeeks, '${item.weeksOnChart}'));
     }
     if (item.change != null) {
-      stats.add(_statChip(l10n.chartStatChange, '${item.change}'));
+      stats.add(_statChip(context, l10n.chartStatChange, '${item.change}'));
     }
     if (stats.isEmpty) return const SizedBox.shrink();
     return Wrap(spacing: 8, runSpacing: 8, children: stats);
   }
 
-  Widget _statChip(String label, String value) {
+  Widget _statChip(BuildContext context, String label, String value) {
+    final colors = AppTheme.colorsOf(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.06),
+        color: colors.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
+        border: Border.all(color: colors.outlineVariant),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -748,7 +757,7 @@ class _EditorialHeroMasthead extends StatelessWidget {
               fontSize: 9,
               fontWeight: FontWeight.w700,
               letterSpacing: 0.8,
-              color: Colors.white.withValues(alpha: 0.4),
+              color: colors.onSurfaceVariant,
             ),
           ),
           const SizedBox(width: 6),
@@ -757,7 +766,7 @@ class _EditorialHeroMasthead extends StatelessWidget {
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w700,
-              color: Colors.white.withValues(alpha: 0.85),
+              color: colors.onSurface,
             ),
           ),
         ],
@@ -781,7 +790,7 @@ class _ChartControlBarDelegate extends SliverPersistentHeaderDelegate {
   Widget build(
       BuildContext context, double shrinkOffset, bool overlapsContent) {
     return Container(
-      color: Default_Theme.themeColor,
+      color: AppTheme.colorsOf(context).surface,
       padding: const EdgeInsets.symmetric(horizontal: 24.0),
       alignment: Alignment.bottomCenter,
       child: Padding(
@@ -793,11 +802,11 @@ class _ChartControlBarDelegate extends SliverPersistentHeaderDelegate {
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
             style: Default_Theme.secondoryTextStyleMedium.merge(
-              const TextStyle(
+              TextStyle(
                 fontSize: 26,
                 fontWeight: FontWeight.w900,
                 letterSpacing: -0.5,
-                color: Default_Theme.primaryColor1,
+                color: AppTheme.colorsOf(context).onSurface,
               ),
             ),
           ),
@@ -859,15 +868,16 @@ class _HeroPlayButton extends StatelessWidget {
       child: InkWell(
         onTap: onPressed,
         borderRadius: BorderRadius.circular(30),
-        splashColor: Default_Theme.accentColor2.withValues(alpha: 0.15),
-        highlightColor: Default_Theme.accentColor2.withValues(alpha: 0.08),
+        splashColor: AppTheme.colorsOf(context).primary.withValues(alpha: 0.15),
+        highlightColor:
+            AppTheme.colorsOf(context).primary.withValues(alpha: 0.08),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           decoration: BoxDecoration(
-            color: Default_Theme.accentColor2.withValues(alpha: 0.18),
+            color: AppTheme.colorsOf(context).primary.withValues(alpha: 0.18),
             borderRadius: BorderRadius.circular(30),
             border: Border.all(
-              color: Default_Theme.accentColor2.withValues(alpha: 0.4),
+              color: AppTheme.colorsOf(context).primary.withValues(alpha: 0.4),
             ),
           ),
           child: AnimatedSwitcher(
@@ -912,26 +922,27 @@ class _HeroActionContent extends StatelessWidget {
 
     switch (status) {
       case ChartResolveActionStatus.resolving:
-        leading = const SizedBox(
+        leading = SizedBox(
           width: 18,
           height: 18,
           child: CircularProgressIndicator(
             strokeWidth: 2.2,
-            color: Default_Theme.accentColor2,
+            color: AppTheme.colorsOf(context).primary,
           ),
         );
         label = AppLocalizations.of(context)!.chartResolving;
         break;
       case ChartResolveActionStatus.success:
-        leading = const Icon(
+        leading = Icon(
           Icons.check_rounded,
           size: 18,
-          color: Default_Theme.accentColor2,
+          color: AppTheme.colorsOf(context).primary,
         );
         label = AppLocalizations.of(context)!.chartReady;
         break;
       case ChartResolveActionStatus.idle:
-        leading = Icon(icon, size: 18, color: Default_Theme.accentColor2);
+        leading =
+            Icon(icon, size: 18, color: AppTheme.colorsOf(context).primary);
         label = idleLabel;
         break;
     }
@@ -944,8 +955,8 @@ class _HeroActionContent extends StatelessWidget {
         Text(
           label,
           style: Default_Theme.secondoryTextStyleMedium.merge(
-            const TextStyle(
-              color: Default_Theme.accentColor2,
+            TextStyle(
+              color: AppTheme.colorsOf(context).primary,
               fontSize: 14,
               fontWeight: FontWeight.w700,
             ),
@@ -977,16 +988,20 @@ class _HeroIconButton extends StatelessWidget {
         child: InkWell(
           onTap: onPressed,
           borderRadius: BorderRadius.circular(22),
-          splashColor: Colors.white.withValues(alpha: 0.08),
-          highlightColor: Colors.white.withValues(alpha: 0.04),
+          splashColor:
+              AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.08),
+          highlightColor:
+              AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.04),
           child: Container(
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.06),
+              color:
+                  AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.06),
               shape: BoxShape.circle,
               border: Border.all(
-                color: Colors.white.withValues(alpha: 0.1),
+                color:
+                    AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.1),
               ),
             ),
             child: AnimatedSwitcher(
@@ -1028,22 +1043,22 @@ class _HeroIconVisual extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return switch (status) {
-      ChartResolveActionStatus.resolving => const Padding(
+      ChartResolveActionStatus.resolving => Padding(
           padding: EdgeInsets.all(12),
           child: CircularProgressIndicator(
             strokeWidth: 2.1,
-            color: Colors.white,
+            color: AppTheme.colorsOf(context).onSurface,
           ),
         ),
       ChartResolveActionStatus.success => Icon(
           Icons.check_rounded,
           size: 20,
-          color: Colors.white.withValues(alpha: 0.85),
+          color: AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.85),
         ),
       ChartResolveActionStatus.idle => Icon(
           icon,
           size: 20,
-          color: Colors.white.withValues(alpha: 0.75),
+          color: AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.75),
         ),
     };
   }

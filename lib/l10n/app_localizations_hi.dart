@@ -38,6 +38,9 @@ class AppLocalizationsHi extends AppLocalizations {
   String get playerThemeSystem => 'सिस्टम';
 
   @override
+  String get playerThemeFollowApp => 'ऐप जैसा';
+
+  @override
   String get playerThemeLight => 'हल्का';
 
   @override
@@ -2791,6 +2794,9 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get upNextTitle => 'आगे क्या बजेगा';
+
+  @override
+  String get playerPlaybackQueue => 'प्लेबैक कतार';
 
   @override
   String upNextItemsInQueue(int count) {

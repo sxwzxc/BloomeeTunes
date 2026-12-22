@@ -168,6 +168,12 @@ abstract class AppLocalizations {
   /// **'System'**
   String get playerThemeSystem;
 
+  /// No description provided for @playerThemeFollowApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Match app'**
+  String get playerThemeFollowApp;
+
   /// No description provided for @playerThemeLight.
   ///
   /// In en, this message translates to:
@@ -5189,6 +5195,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Up Next'**
   String get upNextTitle;
+
+  /// No description provided for @playerPlaybackQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'Playback queue'**
+  String get playerPlaybackQueue;
 
   /// No description provided for @upNextItemsInQueue.
   ///

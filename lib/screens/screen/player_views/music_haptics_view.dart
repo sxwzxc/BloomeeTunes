@@ -5,6 +5,7 @@ import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/setting_shared_widgets.dart';
+import 'package:Bloomee/screens/screen/player_views/haptic_monitor_view.dart';
 import 'package:Bloomee/services/player/music_haptics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -132,9 +133,9 @@ class _MusicHapticsViewState extends State<MusicHapticsView> {
     final l10n = AppLocalizations.of(context)!;
 
     return Scaffold(
-      backgroundColor: Default_Theme.themeColor,
+      backgroundColor: AppTheme.colorsOf(context).surface,
       appBar: AppBar(
-        backgroundColor: Default_Theme.themeColor,
+        backgroundColor: AppTheme.colorsOf(context).surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         leadingWidth: 64,
@@ -142,9 +143,9 @@ class _MusicHapticsViewState extends State<MusicHapticsView> {
           padding: const EdgeInsets.only(left: 12.0),
           child: Center(
             child: IconButton(
-              icon: const Icon(
+              icon: Icon(
                 Icons.arrow_back_rounded,
-                color: Default_Theme.primaryColor1,
+                color: AppTheme.colorsOf(context).onSurface,
                 size: 24,
               ),
               onPressed: () => Navigator.pop(context),
@@ -153,8 +154,8 @@ class _MusicHapticsViewState extends State<MusicHapticsView> {
         ),
         title: Text(
           l10n.hapticsTitle,
-          style: const TextStyle(
-            color: Default_Theme.primaryColor1,
+          style: TextStyle(
+            color: AppTheme.colorsOf(context).onSurface,
             fontSize: 22,
             fontWeight: FontWeight.w700,
             letterSpacing: -0.5,
@@ -169,7 +170,9 @@ class _MusicHapticsViewState extends State<MusicHapticsView> {
                 tooltip: l10n.hapticsResetDefaults,
                 icon: Icon(
                   Icons.restart_alt_rounded,
-                  color: Default_Theme.primaryColor1.withValues(alpha: 0.8),
+                  color: AppTheme.colorsOf(context)
+                      .onSurface
+                      .withValues(alpha: 0.8),
                   size: 22,
                 ),
                 onPressed: _status.capabilities.available
@@ -227,12 +230,12 @@ class _MusicHapticsViewState extends State<MusicHapticsView> {
                         if (controlsEnabled &&
                             _status.state ==
                                 MusicHapticsAnalysisState.analyzing) ...[
-                          const SizedBox(
+                          SizedBox(
                             width: 14,
                             height: 14,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: Default_Theme.accentColor2,
+                              color: AppTheme.colorsOf(context).primary,
                             ),
                           ),
                           const SizedBox(width: 10),
@@ -248,13 +251,14 @@ class _MusicHapticsViewState extends State<MusicHapticsView> {
                                     : Icons.info_outline_rounded,
                             size: 16,
                             color: !supported
-                                ? Colors.redAccent
+                                ? AppTheme.colorsOf(context).error
                                 : config.enabled &&
                                         _status.state ==
                                             MusicHapticsAnalysisState.ready &&
                                         _status.pulseCount > 0
-                                    ? Default_Theme.accentColor1
-                                    : Default_Theme.primaryColor2
+                                    ? AppTheme.colorsOf(context).secondary
+                                    : AppTheme.colorsOf(context)
+                                        .onSurfaceVariant
                                         .withValues(alpha: 0.5),
                           ),
                           const SizedBox(width: 10),
@@ -263,8 +267,8 @@ class _MusicHapticsViewState extends State<MusicHapticsView> {
                           child: Text(
                             _statusMessage(l10n, config),
                             style: Default_Theme.secondoryTextStyle.copyWith(
-                              color: Default_Theme.primaryColor2
-                                  .withValues(alpha: 0.72),
+                              color:
+                                  AppTheme.colorsOf(context).onSurfaceVariant,
                               fontSize: 13,
                               height: 1.4,
                             ),
@@ -272,6 +276,23 @@ class _MusicHapticsViewState extends State<MusicHapticsView> {
                         ),
                       ],
                     ),
+                  ),
+                  const SettingDivider(),
+                  SettingNavTile(
+                    icon: MingCute.heartbeat_2_line,
+                    title: l10n.hapticsMonitorTitle,
+                    roundBottom: true,
+                    onTap: () {
+                      final player = context.read<BloomeePlayerCubit>();
+                      Navigator.of(context).push(MaterialPageRoute<void>(
+                        builder: (_) => HapticMonitorView(
+                          readFrame: (known) => MusicHaptics.readMonitor(
+                            player.position,
+                            knownTimeline: known,
+                          ),
+                        ),
+                      ));
+                    },
                   ),
                 ],
               ),
@@ -529,9 +550,10 @@ class _MusicHapticsViewState extends State<MusicHapticsView> {
                       ),
                       label: Text(l10n.hapticsTestVibration),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: Default_Theme.accentColor2,
+                        foregroundColor: AppTheme.colorsOf(context).primary,
                         side: BorderSide(
-                          color: Default_Theme.accentColor2
+                          color: AppTheme.colorsOf(context)
+                              .primary
                               .withValues(alpha: supported ? 0.55 : 0.2),
                         ),
                         padding: const EdgeInsets.symmetric(vertical: 14),
@@ -547,11 +569,13 @@ class _MusicHapticsViewState extends State<MusicHapticsView> {
                   OutlinedButton(
                     onPressed: supported ? () => _resetDefaults(config) : null,
                     style: OutlinedButton.styleFrom(
-                      foregroundColor:
-                          Default_Theme.primaryColor2.withValues(alpha: 0.75),
+                      foregroundColor: AppTheme.colorsOf(context)
+                          .onSurfaceVariant
+                          .withValues(alpha: 0.75),
                       side: BorderSide(
-                        color:
-                            Default_Theme.primaryColor2.withValues(alpha: 0.14),
+                        color: AppTheme.colorsOf(context)
+                            .onSurfaceVariant
+                            .withValues(alpha: 0.14),
                       ),
                       padding: const EdgeInsets.symmetric(
                           horizontal: 18, vertical: 14),
@@ -636,7 +660,7 @@ class _HapticsRadioGroup<T> extends StatelessWidget {
                   child: Text(
                     title,
                     style: Default_Theme.secondoryTextStyleMedium.copyWith(
-                      color: Default_Theme.primaryColor2,
+                      color: AppTheme.colorsOf(context).onSurfaceVariant,
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
                       letterSpacing: -0.2,
@@ -690,13 +714,17 @@ class _SelectableOptionTile extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
             color: isSelected
-                ? Default_Theme.accentColor2.withValues(alpha: 0.11)
-                : Default_Theme.primaryColor2.withValues(alpha: 0.03),
+                ? AppTheme.colorsOf(context).primary.withValues(alpha: 0.11)
+                : AppTheme.colorsOf(context)
+                    .onSurfaceVariant
+                    .withValues(alpha: 0.03),
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: isSelected
-                  ? Default_Theme.accentColor2.withValues(alpha: 0.45)
-                  : Default_Theme.primaryColor2.withValues(alpha: 0.07),
+                  ? AppTheme.colorsOf(context).primary.withValues(alpha: 0.45)
+                  : AppTheme.colorsOf(context)
+                      .onSurfaceVariant
+                      .withValues(alpha: 0.07),
             ),
           ),
           child: Row(
@@ -708,7 +736,7 @@ class _SelectableOptionTile extends StatelessWidget {
                     Text(
                       title,
                       style: Default_Theme.secondoryTextStyleMedium.copyWith(
-                        color: Default_Theme.primaryColor2,
+                        color: AppTheme.colorsOf(context).onSurfaceVariant,
                         fontSize: 14,
                         fontWeight:
                             isSelected ? FontWeight.w700 : FontWeight.w600,
@@ -718,8 +746,7 @@ class _SelectableOptionTile extends StatelessWidget {
                     Text(
                       subtitle,
                       style: Default_Theme.secondoryTextStyle.copyWith(
-                        color:
-                            Default_Theme.primaryColor2.withValues(alpha: 0.55),
+                        color: AppTheme.colorsOf(context).onSurfaceVariant,
                         fontSize: 12,
                         height: 1.35,
                       ),
@@ -735,21 +762,23 @@ class _SelectableOptionTile extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: isSelected
-                      ? Default_Theme.accentColor2
+                      ? AppTheme.colorsOf(context).primary
                       : Colors.transparent,
                   border: Border.all(
                     color: isSelected
-                        ? Default_Theme.accentColor2
-                        : Default_Theme.primaryColor2.withValues(alpha: 0.25),
+                        ? AppTheme.colorsOf(context).primary
+                        : AppTheme.colorsOf(context)
+                            .onSurfaceVariant
+                            .withValues(alpha: 0.25),
                     width: 2,
                   ),
                 ),
                 child: isSelected
-                    ? const Center(
+                    ? Center(
                         child: Icon(
                           Icons.check_rounded,
                           size: 13,
-                          color: Colors.white,
+                          color: AppTheme.colorsOf(context).onSurface,
                         ),
                       )
                     : null,
@@ -798,7 +827,7 @@ class _ResponseCurveRow extends StatelessWidget {
                       Text(
                         l10n.hapticsCurveMode,
                         style: Default_Theme.secondoryTextStyleMedium.copyWith(
-                          color: Default_Theme.primaryColor2,
+                          color: AppTheme.colorsOf(context).onSurfaceVariant,
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
                           letterSpacing: -0.2,
@@ -808,8 +837,7 @@ class _ResponseCurveRow extends StatelessWidget {
                       Text(
                         desc,
                         style: Default_Theme.secondoryTextStyle.copyWith(
-                          color: Default_Theme.primaryColor2
-                              .withValues(alpha: 0.52),
+                          color: AppTheme.colorsOf(context).onSurfaceVariant,
                           fontSize: 12.5,
                           height: 1.35,
                         ),
@@ -897,27 +925,27 @@ class _CustomBandEditorState extends State<_CustomBandEditor> {
                       LengthLimitingTextInputFormatter(4),
                     ],
                     onChanged: (_) => setState(() {}),
-                    style: const TextStyle(
-                      color: Default_Theme.primaryColor2,
+                    style: TextStyle(
+                      color: AppTheme.colorsOf(context).onSurfaceVariant,
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
                     ),
                     decoration: InputDecoration(
                       labelText: l10n.hapticsBandLow,
                       labelStyle: TextStyle(
-                        color:
-                            Default_Theme.primaryColor2.withValues(alpha: 0.55),
+                        color: AppTheme.colorsOf(context).onSurfaceVariant,
                         fontSize: 13,
                       ),
                       enabledBorder: UnderlineInputBorder(
                         borderSide: BorderSide(
-                          color: Default_Theme.primaryColor2
+                          color: AppTheme.colorsOf(context)
+                              .onSurfaceVariant
                               .withValues(alpha: 0.2),
                         ),
                       ),
-                      focusedBorder: const UnderlineInputBorder(
-                        borderSide:
-                            BorderSide(color: Default_Theme.accentColor2),
+                      focusedBorder: UnderlineInputBorder(
+                        borderSide: BorderSide(
+                            color: AppTheme.colorsOf(context).primary),
                       ),
                     ),
                   ),
@@ -933,27 +961,27 @@ class _CustomBandEditorState extends State<_CustomBandEditor> {
                       LengthLimitingTextInputFormatter(4),
                     ],
                     onChanged: (_) => setState(() {}),
-                    style: const TextStyle(
-                      color: Default_Theme.primaryColor2,
+                    style: TextStyle(
+                      color: AppTheme.colorsOf(context).onSurfaceVariant,
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
                     ),
                     decoration: InputDecoration(
                       labelText: l10n.hapticsBandHigh,
                       labelStyle: TextStyle(
-                        color:
-                            Default_Theme.primaryColor2.withValues(alpha: 0.55),
+                        color: AppTheme.colorsOf(context).onSurfaceVariant,
                         fontSize: 13,
                       ),
                       enabledBorder: UnderlineInputBorder(
                         borderSide: BorderSide(
-                          color: Default_Theme.primaryColor2
+                          color: AppTheme.colorsOf(context)
+                              .onSurfaceVariant
                               .withValues(alpha: 0.2),
                         ),
                       ),
-                      focusedBorder: const UnderlineInputBorder(
-                        borderSide:
-                            BorderSide(color: Default_Theme.accentColor2),
+                      focusedBorder: UnderlineInputBorder(
+                        borderSide: BorderSide(
+                            color: AppTheme.colorsOf(context).primary),
                       ),
                     ),
                   ),
@@ -965,7 +993,7 @@ class _CustomBandEditorState extends State<_CustomBandEditor> {
               Text(
                 l10n.hapticsBandError,
                 style: Default_Theme.secondoryTextStyle.copyWith(
-                  color: Colors.redAccent,
+                  color: AppTheme.colorsOf(context).error,
                   fontSize: 12,
                 ),
               ),
@@ -978,9 +1006,10 @@ class _CustomBandEditorState extends State<_CustomBandEditor> {
                     ? () => widget.onApply(low, high)
                     : null,
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: Default_Theme.accentColor2,
+                  foregroundColor: AppTheme.colorsOf(context).primary,
                   side: BorderSide(
-                    color: Default_Theme.accentColor2
+                    color: AppTheme.colorsOf(context)
+                        .primary
                         .withValues(alpha: valid && changed ? 0.55 : 0.2),
                   ),
                   shape: RoundedRectangleBorder(
@@ -1073,7 +1102,7 @@ class _HapticsSliderTileState extends State<_HapticsSliderTile> {
                     child: Text(
                       widget.label,
                       style: Default_Theme.secondoryTextStyleMedium.copyWith(
-                        color: Default_Theme.primaryColor2,
+                        color: AppTheme.colorsOf(context).onSurfaceVariant,
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
                       ),
@@ -1083,8 +1112,8 @@ class _HapticsSliderTileState extends State<_HapticsSliderTile> {
                     widget.formatValue(currentInt),
                     style: Default_Theme.secondoryTextStyleMedium.copyWith(
                       color: isCustomized
-                          ? Default_Theme.accentColor2
-                          : Default_Theme.primaryColor2.withValues(alpha: 0.7),
+                          ? AppTheme.colorsOf(context).primary
+                          : AppTheme.colorsOf(context).onSurfaceVariant,
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
                     ),
@@ -1098,18 +1127,22 @@ class _HapticsSliderTileState extends State<_HapticsSliderTile> {
                 trackHeight: 4,
                 thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 8),
                 overlayShape: const RoundSliderOverlayShape(overlayRadius: 18),
-                activeTrackColor: Default_Theme.accentColor2,
-                inactiveTrackColor:
-                    Default_Theme.primaryColor2.withValues(alpha: 0.1),
-                thumbColor: Default_Theme.accentColor2,
+                activeTrackColor: AppTheme.colorsOf(context).primary,
+                inactiveTrackColor: AppTheme.colorsOf(context)
+                    .onSurfaceVariant
+                    .withValues(alpha: 0.1),
+                thumbColor: AppTheme.colorsOf(context).primary,
                 overlayColor:
-                    Default_Theme.accentColor2.withValues(alpha: 0.15),
-                disabledActiveTrackColor:
-                    Default_Theme.primaryColor2.withValues(alpha: 0.2),
-                disabledInactiveTrackColor:
-                    Default_Theme.primaryColor2.withValues(alpha: 0.08),
-                disabledThumbColor:
-                    Default_Theme.primaryColor2.withValues(alpha: 0.3),
+                    AppTheme.colorsOf(context).primary.withValues(alpha: 0.15),
+                disabledActiveTrackColor: AppTheme.colorsOf(context)
+                    .onSurfaceVariant
+                    .withValues(alpha: 0.2),
+                disabledInactiveTrackColor: AppTheme.colorsOf(context)
+                    .onSurfaceVariant
+                    .withValues(alpha: 0.08),
+                disabledThumbColor: AppTheme.colorsOf(context)
+                    .onSurfaceVariant
+                    .withValues(alpha: 0.3),
               ),
               child: Slider(
                 min: widget.min.toDouble(),

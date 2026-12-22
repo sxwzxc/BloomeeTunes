@@ -231,7 +231,7 @@ class _MusicToolsState extends State<MusicTools> {
     final selectedInResults = _results.where((song) => _selected.contains(song.track.id)).length;
     final hasTracks = _results.isNotEmpty && (_selected.isEmpty || selectedInResults > 0);
     return Scaffold(
-      backgroundColor: Default_Theme.themeColor,
+      backgroundColor: AppTheme.colorsOf(context).surface,
       appBar: AppBar(title: Text(l10n.desktopMusicTools), surfaceTintColor: Colors.transparent,
         actions: [
           IconButton(tooltip: l10n.desktopSmartLists, icon: const Icon(Icons.playlist_play_rounded),

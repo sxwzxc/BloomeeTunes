@@ -38,6 +38,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playerThemeSystem => 'System';
 
   @override
+  String get playerThemeFollowApp => 'Match app';
+
+  @override
   String get playerThemeLight => 'Light';
 
   @override
@@ -2779,6 +2782,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get upNextTitle => 'Up Next';
+
+  @override
+  String get playerPlaybackQueue => 'Playback queue';
 
   @override
   String upNextItemsInQueue(int count) {

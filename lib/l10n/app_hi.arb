@@ -9,6 +9,7 @@
   "playerThemeArtworkHint": "कवर नहीं होने या काले-सफ़ेद होने पर डिफ़ॉल्ट रंग दिखते हैं।",
   "playerThemeTone": "रूप",
   "playerThemeSystem": "सिस्टम",
+  "playerThemeFollowApp": "ऐप जैसा",
   "playerThemeLight": "हल्का",
   "playerThemeDark": "गहरा",
   "playerThemeMotion": "रंगों में हलचल",
@@ -1144,6 +1145,7 @@
   "lyricsSettingsDeleteSubtitle": "ऑफ़लाइन लिरिक्स का डेटा हटा दें",
   "lyricsSyncTapToReset": "रीसेट करने के लिए टैप करें",
   "upNextTitle": "आगे क्या बजेगा",
+  "playerPlaybackQueue": "प्लेबैक कतार",
   "upNextItemsInQueue": "{count, plural, =1{कतार में 1 गाना है} other{कतार में {count} गाने हैं}}",
   "@upNextItemsInQueue": {
     "placeholders": {

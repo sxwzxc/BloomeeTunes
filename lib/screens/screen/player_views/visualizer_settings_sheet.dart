@@ -92,11 +92,11 @@ class _VisualizerSheetState extends State<_VisualizerSheet> {
       child: FractionallySizedBox(
         heightFactor: .92,
         child: Material(
-          color: AppTheme.themeColor,
+          color: AppTheme.colorsOf(context).surface,
           clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(24),
-            side: const BorderSide(color: Colors.white10),
+            side: BorderSide(color: AppTheme.colorsOf(context).outlineVariant),
           ),
           child: LayoutBuilder(builder: (context, box) {
             final compact = box.maxHeight < 460;
@@ -120,15 +120,17 @@ class _VisualizerSheetState extends State<_VisualizerSheet> {
                               overflow: TextOverflow.ellipsis,
                               style: AppTheme.secondoryTextStyleMedium.copyWith(
                                   fontSize: 20,
-                                  color: AppTheme.primaryColor2))),
+                                  color: AppTheme.colorsOf(context)
+                                      .onSurfaceVariant))),
                       if (widget.allowStage)
                         IconButton(
                           tooltip: l.visualizerOpenStage,
-                          icon: const Icon(Icons.open_in_full_rounded,
-                              color: AppTheme.accentColor2),
+                          icon: Icon(Icons.open_in_full_rounded,
+                              color: AppTheme.colorsOf(context).primary),
                           onPressed: () => Navigator.pop(context, true),
                         ),
-                      const CloseButton(color: AppTheme.primaryColor2),
+                      CloseButton(
+                          color: AppTheme.colorsOf(context).onSurfaceVariant),
                     ]),
                   ),
                   if (pinTabs)
@@ -167,12 +169,16 @@ class _VisualizerSheetState extends State<_VisualizerSheet> {
                           if (MediaQuery.disableAnimationsOf(context))
                             Text(l.visualizerReducedMotion,
                                 style: AppTheme.secondoryTextStyle.copyWith(
-                                    fontSize: 13, color: Colors.white70)),
+                                    fontSize: 13,
+                                    color: AppTheme.colorsOf(context)
+                                        .onSurfaceVariant)),
                           if (stage && widget.allowStage)
                             FilledButton.icon(
                               style: FilledButton.styleFrom(
-                                  backgroundColor: AppTheme.accentColor2,
-                                  foregroundColor: AppTheme.themeColor,
+                                  backgroundColor:
+                                      AppTheme.colorsOf(context).primary,
+                                  foregroundColor:
+                                      AppTheme.colorsOf(context).onPrimary,
                                   minimumSize: const Size(48, 48)),
                               onPressed: () => Navigator.pop(context, true),
                               icon: const Icon(Icons.open_in_full_rounded),
@@ -207,7 +213,8 @@ class _VisualizerSheetState extends State<_VisualizerSheet> {
                                   update(profile.copyWith(params: p))),
                           TextButton.icon(
                             style: TextButton.styleFrom(
-                                foregroundColor: AppTheme.primaryColor2,
+                                foregroundColor:
+                                    AppTheme.colorsOf(context).onSurfaceVariant,
                                 minimumSize: const Size(48, 48)),
                             icon: const Icon(Icons.restart_alt_rounded),
                             label: Text(l.visualizerResetStyle,
@@ -239,7 +246,7 @@ class _Segments<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white.withValues(alpha: .045),
+      color: AppTheme.colorsOf(context).onSurface.withValues(alpha: .045),
       borderRadius: BorderRadius.circular(14),
       child: Row(children: [
         for (final value in choices)
@@ -249,10 +256,11 @@ class _Segments<T> extends StatelessWidget {
             child: TextButton(
               style: TextButton.styleFrom(
                 backgroundColor: selected == value
-                    ? AppTheme.accentColor2.withValues(alpha: .18)
+                    ? AppTheme.colorsOf(context).primary.withValues(alpha: .18)
                     : null,
-                foregroundColor:
-                    selected == value ? AppTheme.primaryColor2 : Colors.white70,
+                foregroundColor: selected == value
+                    ? AppTheme.colorsOf(context).onSurface
+                    : AppTheme.colorsOf(context).onSurfaceVariant,
                 textStyle: selected == value
                     ? AppTheme.secondoryTextStyleMedium
                     : AppTheme.secondoryTextStyle,
@@ -261,7 +269,7 @@ class _Segments<T> extends StatelessWidget {
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14)),
                 side: selected == value
-                    ? const BorderSide(color: AppTheme.accentColor2)
+                    ? BorderSide(color: AppTheme.colorsOf(context).primary)
                     : null,
               ),
               onPressed: () => onSelect(value),
@@ -299,9 +307,14 @@ class _StylePicker extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 4, vertical: 10),
                       backgroundColor: style == selected
-                          ? AppTheme.accentColor2.withValues(alpha: .14)
-                          : Colors.white.withValues(alpha: .04),
-                      foregroundColor: AppTheme.primaryColor2,
+                          ? AppTheme.colorsOf(context)
+                              .primary
+                              .withValues(alpha: .14)
+                          : AppTheme.colorsOf(context)
+                              .onSurface
+                              .withValues(alpha: .04),
+                      foregroundColor:
+                          AppTheme.colorsOf(context).onSurfaceVariant,
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12)),
                     ),
@@ -310,8 +323,8 @@ class _StylePicker extends StatelessWidget {
                       Icon(style.icon,
                           size: 24,
                           color: style == selected
-                              ? AppTheme.accentColor2
-                              : Colors.white70),
+                              ? AppTheme.colorsOf(context).primary
+                              : AppTheme.colorsOf(context).onSurfaceVariant),
                       const SizedBox(height: 5),
                       Text(style.label(l),
                           style: AppTheme.secondoryTextStyleMedium
@@ -379,7 +392,7 @@ class _Parameters extends StatelessWidget {
                         : palette == VisualPalette.artwork
                             ? Icons.album_outlined
                             : null,
-                    color: AppTheme.themeColor,
+                    color: AppTheme.colorsOf(context).surface,
                     size: 21),
               ),
             ),
@@ -387,8 +400,9 @@ class _Parameters extends StatelessWidget {
       ]),
       Text(p.palette.label(l),
           textAlign: TextAlign.center,
-          style: AppTheme.secondoryTextStyleMedium
-              .copyWith(fontSize: 13, color: AppTheme.primaryColor2)),
+          style: AppTheme.secondoryTextStyleMedium.copyWith(
+              fontSize: 13,
+              color: AppTheme.colorsOf(context).onSurfaceVariant)),
       const SizedBox(height: 18),
       SettingCard(children: [
         if (retro)

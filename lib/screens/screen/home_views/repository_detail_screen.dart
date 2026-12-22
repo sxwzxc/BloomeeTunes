@@ -137,21 +137,21 @@ class _RepositoryDetailScreenState extends State<RepositoryDetailScreen> {
     final repo = widget.repository;
 
     return Scaffold(
-      backgroundColor: Default_Theme.themeColor,
+      backgroundColor: AppTheme.colorsOf(context).surface,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         surfaceTintColor: Colors.transparent,
         centerTitle: true,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded,
-              color: Default_Theme.primaryColor1),
+          icon: Icon(Icons.arrow_back_rounded,
+              color: AppTheme.colorsOf(context).onSurface),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
           repo.name,
-          style: const TextStyle(
-            color: Colors.white,
+          style: TextStyle(
+            color: AppTheme.colorsOf(context).onSurface,
             fontSize: 18,
             fontWeight: FontWeight.w700,
             letterSpacing: -0.2,
@@ -169,16 +169,16 @@ class _RepositoryDetailScreenState extends State<RepositoryDetailScreen> {
                   children: [
                     Icon(MingCute.plugin_2_line,
                         size: 18,
-                        color:
-                            Default_Theme.primaryColor2.withValues(alpha: 0.6)),
+                        color: AppTheme.colorsOf(context)
+                            .onSurfaceVariant
+                            .withValues(alpha: 0.6)),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         l10n.pluginRepositoryAvailableCount(
                             repo.plugins.length),
                         style: TextStyle(
-                            color: Default_Theme.primaryColor2
-                                .withValues(alpha: 0.7),
+                            color: AppTheme.colorsOf(context).onSurfaceVariant,
                             fontSize: 13,
                             fontWeight: FontWeight.w500),
                       ),
@@ -188,7 +188,8 @@ class _RepositoryDetailScreenState extends State<RepositoryDetailScreen> {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 10, vertical: 6),
                         decoration: BoxDecoration(
-                          color: Default_Theme.primaryColor1
+                          color: AppTheme.colorsOf(context)
+                              .onSurface
                               .withValues(alpha: 0.05),
                           borderRadius: BorderRadius.circular(8),
                         ),
@@ -200,8 +201,8 @@ class _RepositoryDetailScreenState extends State<RepositoryDetailScreen> {
                                 .first,
                           ),
                           style: TextStyle(
-                              color: Default_Theme.primaryColor2
-                                  .withValues(alpha: 0.8),
+                              color:
+                                  AppTheme.colorsOf(context).onSurfaceVariant,
                               fontSize: 11,
                               fontWeight: FontWeight.w600),
                         ),
@@ -285,10 +286,11 @@ class _RepositoryDetailScreenState extends State<RepositoryDetailScreen> {
 
     return Container(
       decoration: BoxDecoration(
-        color: Default_Theme.primaryColor1.withValues(alpha: 0.025),
+        color: AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.025),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-            color: Default_Theme.primaryColor1.withValues(alpha: 0.05)),
+            color:
+                AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.05)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -308,7 +310,7 @@ class _RepositoryDetailScreenState extends State<RepositoryDetailScreen> {
                         child: Text(
                           remotePlugin.name,
                           style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.95),
+                              color: AppTheme.colorsOf(context).onSurface,
                               fontSize: 15,
                               fontWeight: FontWeight.w600,
                               letterSpacing: -0.2),
@@ -331,8 +333,7 @@ class _RepositoryDetailScreenState extends State<RepositoryDetailScreen> {
                         ? l10n.pluginRepositoryNoDescription
                         : remotePlugin.description,
                     style: TextStyle(
-                        color:
-                            Default_Theme.primaryColor2.withValues(alpha: 0.65),
+                        color: AppTheme.colorsOf(context).onSurfaceVariant,
                         fontSize: 12,
                         fontWeight: FontWeight.w400),
                     maxLines: 2,
@@ -378,7 +379,10 @@ class _RepositoryDetailScreenState extends State<RepositoryDetailScreen> {
         imageBuilder: (context, imageProvider) => Container(
           decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.04)),
+              border: Border.all(
+                  color: AppTheme.colorsOf(context)
+                      .onSurface
+                      .withValues(alpha: 0.04)),
               image: DecorationImage(image: imageProvider, fit: BoxFit.cover)),
         ),
         placeholder: (_, __) => _defaultIcon(),
@@ -393,12 +397,13 @@ class _RepositoryDetailScreenState extends State<RepositoryDetailScreen> {
       width: 56,
       height: 56,
       decoration: BoxDecoration(
-          color: Default_Theme.accentColor2.withValues(alpha: 0.12),
+          color: AppTheme.colorsOf(context).primary.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-              color: Default_Theme.accentColor2.withValues(alpha: 0.3))),
-      child: const Icon(MingCute.plugin_2_line,
-          color: Default_Theme.accentColor2, size: 24),
+              color:
+                  AppTheme.colorsOf(context).primary.withValues(alpha: 0.3))),
+      child: Icon(MingCute.plugin_2_line,
+          color: AppTheme.colorsOf(context).primary, size: 24),
     );
   }
 
@@ -414,8 +419,8 @@ class _RepositoryDetailScreenState extends State<RepositoryDetailScreen> {
     final l10n = AppLocalizations.of(context)!;
     if (phase == _RemoteInstallPhase.downloading ||
         phase == _RemoteInstallPhase.installing) {
-      return const _AestheticButton(
-          text: '', isLoading: true, color: Default_Theme.accentColor2);
+      return _AestheticButton(
+          text: '', isLoading: true, color: AppTheme.colorsOf(context).primary);
     }
 
     if (phase == _RemoteInstallPhase.failed) {
@@ -440,7 +445,7 @@ class _RepositoryDetailScreenState extends State<RepositoryDetailScreen> {
     if (canUpdate) {
       return _AestheticButton(
         text: l10n.buttonUpdate,
-        color: Default_Theme.accentColor2,
+        color: AppTheme.colorsOf(context).primary,
         onTap: () => _downloadAndInstallPlugin(context, plugin),
       );
     }
@@ -448,21 +453,21 @@ class _RepositoryDetailScreenState extends State<RepositoryDetailScreen> {
     if (hasInstalled || phase == _RemoteInstallPhase.installed) {
       return _AestheticButton(
           text: l10n.pluginRepositoryActionInstalled,
-          color: Default_Theme.primaryColor2,
+          color: AppTheme.colorsOf(context).onSurfaceVariant,
           isSubdued: true);
     }
 
     if (canInstall) {
       return _AestheticButton(
         text: l10n.pluginRepositoryActionInstall,
-        color: Default_Theme.accentColor2,
+        color: AppTheme.colorsOf(context).primary,
         onTap: () => _downloadAndInstallPlugin(context, plugin),
       );
     }
 
     return _AestheticButton(
         text: l10n.pluginRepositoryActionUnavailable,
-        color: Default_Theme.primaryColor2,
+        color: AppTheme.colorsOf(context).onSurfaceVariant,
         isSubdued: true);
   }
 }
@@ -479,15 +484,16 @@ class _MetaChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: Default_Theme.primaryColor1.withValues(alpha: 0.06),
+        color: AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.06),
         borderRadius: BorderRadius.circular(6),
         border: Border.all(
-            color: Default_Theme.primaryColor1.withValues(alpha: 0.05)),
+            color:
+                AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.05)),
       ),
       child: Text(
         label,
         style: TextStyle(
-            color: Default_Theme.primaryColor1.withValues(alpha: 0.7),
+            color: AppTheme.colorsOf(context).onSurface,
             fontSize: 11,
             fontWeight: FontWeight.w600),
       ),
@@ -515,13 +521,14 @@ class _AestheticButton extends StatelessWidget {
   Widget build(BuildContext context) {
     // If subdued (like "Installed"), we make it look recessed and greyed out
     final bgColor = isSubdued
-        ? Default_Theme.primaryColor1.withValues(alpha: 0.04)
+        ? AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.04)
         : color.withValues(alpha: 0.15);
     final borderColor = isSubdued
-        ? Default_Theme.primaryColor1.withValues(alpha: 0.08)
+        ? AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.08)
         : color.withValues(alpha: 0.3);
-    final textColor =
-        isSubdued ? Default_Theme.primaryColor1.withValues(alpha: 0.5) : color;
+    final textColor = isSubdued
+        ? AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.5)
+        : color;
 
     return Material(
       color: Colors.transparent,

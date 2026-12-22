@@ -8,14 +8,20 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:icons_plus/icons_plus.dart';
 
 class PlayerVolumeEdge extends StatefulWidget {
-  const PlayerVolumeEdge({super.key});
+  const PlayerVolumeEdge({
+    super.key,
+    required this.edgeWidth,
+    this.interactiveSlider = true,
+  });
+
+  final double edgeWidth;
+  final bool interactiveSlider;
 
   @override
   State<PlayerVolumeEdge> createState() => _PlayerVolumeEdgeState();
 }
 
 class _PlayerVolumeEdgeState extends State<PlayerVolumeEdge> {
-  static const _edgeWidth = 20.0;
   late final BloomeePlayerCubit _player;
   late final StreamSubscription<double> _volumeSubscription;
   late double _volume;
@@ -60,13 +66,17 @@ class _PlayerVolumeEdgeState extends State<PlayerVolumeEdge> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppTheme.colorsOf(context);
+    // The portrait gutter may be narrower than the full slider. Keep the
+    // meter visible, but don't let it take gestures from the cover.
+    final interactive = _visible && widget.interactiveSlider;
     return Stack(
       children: [
         Positioned(
           top: 0,
           bottom: 0,
           right: 0,
-          width: _edgeWidth,
+          width: widget.edgeWidth,
           child: RawGestureDetector(
             behavior: HitTestBehavior.opaque,
             excludeFromSemantics: true,
@@ -94,20 +104,22 @@ class _PlayerVolumeEdgeState extends State<PlayerVolumeEdge> {
         Positioned(
           top: 8,
           bottom: 8,
-          right: _edgeWidth + MediaQuery.viewPaddingOf(context).right,
+          right: widget.interactiveSlider
+              ? widget.edgeWidth + MediaQuery.viewPaddingOf(context).right
+              : 8,
           child: IgnorePointer(
-            ignoring: !_visible,
+            ignoring: !interactive,
             child: ExcludeSemantics(
-              excluding: !_visible,
+              excluding: !interactive,
               child: ExcludeFocus(
-                excluding: !_visible,
+                excluding: !interactive,
                 child: AnimatedOpacity(
                   opacity: _visible ? 1.0 : 0.0,
                   duration: const Duration(milliseconds: 300),
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Material(
-                      color: Colors.black.withValues(alpha: 0.5),
+                      color: colors.surfaceContainerHigh,
                       borderRadius: BorderRadius.circular(20),
                       child: Padding(
                         padding: const EdgeInsets.all(10),
@@ -118,15 +130,13 @@ class _PlayerVolumeEdgeState extends State<PlayerVolumeEdge> {
                               _volume == 0
                                   ? MingCute.volume_off_fill
                                   : MingCute.volume_fill,
-                              color: Default_Theme.primaryColor2,
+                              color: colors.onSurface,
                             ),
                             RotatedBox(
                               quarterTurns: -1,
                               child: SliderTheme(
                                 data: SliderTheme.of(context).copyWith(
-                                  inactiveTrackColor: Default_Theme
-                                      .primaryColor2
-                                      .withValues(alpha: 0.3),
+                                  inactiveTrackColor: colors.outline,
                                   thumbShape: const RoundSliderThumbShape(
                                     enabledThumbRadius: 6,
                                   ),

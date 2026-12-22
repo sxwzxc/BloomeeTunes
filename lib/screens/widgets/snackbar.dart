@@ -28,7 +28,8 @@ class SnackbarService {
   }) {
     // If there's no ScaffoldMessenger available (e.g., in background service)
     // avoid throwing. Log and return early so background code doesn't crash.
-    if (messengerKey.currentState == null) {
+    final messenger = messengerKey.currentState;
+    if (messenger == null) {
       // Can't show snackbar right now; log and return.
       // UI layer can observe error streams and surface messages when ready.
       // ignore: avoid_print
@@ -37,42 +38,37 @@ class SnackbarService {
       return;
     }
 
-    messengerKey.currentState!.removeCurrentSnackBar();
-    messengerKey.currentState!.showSnackBar(
+    final colors = AppTheme.colorsOf(messenger.context);
+    messenger.removeCurrentSnackBar();
+    messenger.showSnackBar(
       SnackBar(
         content: loading
             ? Row(
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(message,
-                      style: const TextStyle(
-                          color: Default_Theme.primaryColor1, fontSize: 16)),
-                  const Padding(
-                    padding: EdgeInsets.only(left: 10),
+                  Flexible(child: Text(message)),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 10),
                     child: SizedBox(
                       height: 20,
                       width: 20,
                       child: CircularProgressIndicator(
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                            Default_Theme.primaryColor1),
+                        valueColor:
+                            AlwaysStoppedAnimation<Color>(colors.primary),
                       ),
                     ),
                   ),
                 ],
               )
-            : Text(message,
-                style: const TextStyle(
-                    color: Default_Theme.primaryColor1, fontSize: 16)),
+            : Text(message),
         duration: loading ? const Duration(minutes: 1) : duration,
         showCloseIcon: false,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(5),
         ),
-        closeIconColor: Default_Theme.primaryColor1,
         elevation: 0,
         action: action,
-        backgroundColor: const Color.fromARGB(255, 16, 15, 15),
       ),
     );
   }

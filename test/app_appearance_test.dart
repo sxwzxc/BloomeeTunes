@@ -2,6 +2,7 @@ import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_view.dart';
+import 'package:Bloomee/screens/screen/home_views/setting_views/country_setting.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -79,6 +80,28 @@ void main() {
       platform.platformBrightnessTestValue = Brightness.light;
       await tester.pumpAndSettle();
       expect(brightness(), Brightness.light);
+
+      // Navigate with the app explicitly light while the platform is dark.
+      platform.platformBrightnessTestValue = Brightness.dark;
+      await settings.setThemeMode(ThemeMode.light);
+      await tester.pumpAndSettle();
+      final language = find.text(labels.countrySettingLanguageLabel);
+      await tester.scrollUntilVisible(language, 150,
+          scrollable:
+              find.descendant(of: view, matching: find.byType(Scrollable)));
+      await tester.ensureVisible(language);
+      await tester.pumpAndSettle();
+      await tester.tap(language);
+      await tester.pumpAndSettle();
+      final country = find.byType(CountrySettings);
+      final scaffold =
+          find.descendant(of: country, matching: find.byType(Scaffold));
+      expect(tester.widget<Scaffold>(scaffold).backgroundColor, initialSurface);
+      await settings.setThemeMode(ThemeMode.dark);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Scaffold>(scaffold).backgroundColor,
+          theme.defaultThemeData.colorScheme.surface);
+      expect(tester.takeException(), isNull);
     });
   }
 
@@ -86,16 +109,36 @@ void main() {
     final theme = AppTheme();
     for (final data in [theme.lightThemeData, theme.defaultThemeData]) {
       final colors = data.colorScheme;
-      final surface = colors.surface.computeLuminance() + .05;
-      for (final foreground in [
-        colors.onSurface,
-        colors.onSurfaceVariant,
-        colors.primary
-      ]) {
+      double contrast(Color foreground, Color background) {
+        final surface = background.computeLuminance() + .05;
         final ink = foreground.computeLuminance() + .05;
-        expect(ink > surface ? ink / surface : surface / ink,
-            greaterThanOrEqualTo(4.5));
+        return ink > surface ? ink / surface : surface / ink;
       }
+
+      final surfaces = [
+        colors.surface,
+        colors.surfaceContainerLow,
+        colors.surfaceContainerHigh,
+        colors.surfaceContainerHighest
+      ];
+      for (final surface in surfaces) {
+        for (final foreground in [
+          colors.onSurface,
+          colors.onSurfaceVariant,
+          colors.primary,
+          colors.error
+        ]) {
+          expect(contrast(foreground, surface), greaterThanOrEqualTo(4.5),
+              reason: '${colors.brightness}: $foreground over $surface');
+        }
+      }
+      expect(contrast(colors.onPrimary, colors.primary),
+          greaterThanOrEqualTo(4.5));
+      expect(contrast(colors.onError, colors.error), greaterThanOrEqualTo(4.5));
+      expect(data.popupMenuTheme.color, colors.surfaceContainerHigh);
+      expect(data.dialogTheme.backgroundColor, colors.surfaceContainerHigh);
+      expect(data.bottomSheetTheme.modalBackgroundColor,
+          colors.surfaceContainerLow);
     }
   });
 }

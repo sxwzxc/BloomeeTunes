@@ -43,7 +43,9 @@ class _PlayerFlowState extends State<PlayerFlow>
   late final ValueNotifier<PlayerLightFrame> _frame;
   late PlayerColors _colors;
   Duration _last = Duration.zero;
-  FlowColors? _art, _target, _fadeFrom;
+  FlowColors? _art;
+  ({FlowColors palette, double artworkMix})? _target;
+  PlayerLightFrame? _fadeFrom;
   double _fadeElapsed = 0;
   double _speed = 0;
   int _request = 0;
@@ -135,22 +137,29 @@ class _PlayerFlowState extends State<PlayerFlow>
       PlayerBackgroundSource.artwork => _art ?? colors.artworkFallback,
       _ => colors.defaults,
     };
-    final fit =
-        widget.theme.source == PlayerBackgroundSource.artwork && _art != null
-            ? colors.fitArtwork
-            : colors.fit;
-    final next = (fit(a), fit(b), fit(c), fit(d));
+    final hasArtwork =
+        widget.theme.source == PlayerBackgroundSource.artwork && _art != null;
+    final fit = hasArtwork ? colors.fitArtwork : colors.fit;
+    final next = (
+      palette: (fit(a), fit(b), fit(c), fit(d)),
+      artworkMix: hasArtwork ? 1.0 : 0.0,
+    );
     if (_target == null) {
-      _frame = ValueNotifier((time: 0.0, palette: next));
+      _frame = ValueNotifier(
+          (time: 0.0, palette: next.palette, artworkMix: next.artworkMix));
     } else if (toneChanged || next != _target) {
       // Never blend light and dark palettes across a switch in text polarity.
       if (toneChanged ||
           !_canAnimate ||
           widget.theme.source == PlayerBackgroundSource.custom) {
         _fadeFrom = null;
-        _frame.value = (time: _frame.value.time, palette: next);
+        _frame.value = (
+          time: _frame.value.time,
+          palette: next.palette,
+          artworkMix: next.artworkMix
+        );
       } else {
-        _fadeFrom = _frame.value.palette;
+        _fadeFrom = _frame.value;
         _fadeElapsed = 0;
       }
     }
@@ -160,7 +169,9 @@ class _PlayerFlowState extends State<PlayerFlow>
   void _syncMotion() {
     if (!_motionEnabled) {
       _fadeFrom = null;
-      _frame.value = (time: 0, palette: _target!);
+      final target = _target!;
+      _frame.value =
+          (time: 0, palette: target.palette, artworkMix: target.artworkMix);
     }
     final canAnimate = _canAnimate;
     if (!canAnimate) _speed = 0;
@@ -187,7 +198,7 @@ class _PlayerFlowState extends State<PlayerFlow>
         (_speed + speed) / 2 * dt * widget.theme.speed / 100;
     _speed = speed;
 
-    var palette = _target!;
+    var (:palette, :artworkMix) = _target!;
     if (_fadeFrom case final from?) {
       _fadeElapsed += seconds;
       final t = _fadeElapsed / _fadeSeconds;
@@ -195,14 +206,15 @@ class _PlayerFlowState extends State<PlayerFlow>
         _fadeFrom = null;
       } else {
         palette = (
-          Color.lerp(from.$1, palette.$1, t)!,
-          Color.lerp(from.$2, palette.$2, t)!,
-          Color.lerp(from.$3, palette.$3, t)!,
-          Color.lerp(from.$4, palette.$4, t)!,
+          Color.lerp(from.palette.$1, palette.$1, t)!,
+          Color.lerp(from.palette.$2, palette.$2, t)!,
+          Color.lerp(from.palette.$3, palette.$3, t)!,
+          Color.lerp(from.palette.$4, palette.$4, t)!,
         );
+        artworkMix = ui.lerpDouble(from.artworkMix, artworkMix, t)!;
       }
     }
-    _frame.value = (time: time, palette: palette);
+    _frame.value = (time: time, palette: palette, artworkMix: artworkMix);
     if (!widget.playing && _speed == 0 && _fadeFrom == null) _ticker.stop();
   }
 

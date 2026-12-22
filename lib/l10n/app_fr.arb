@@ -9,6 +9,7 @@
   "playerThemeArtworkHint": "Les couleurs par défaut remplacent les pochettes absentes ou en noir et blanc.",
   "playerThemeTone": "Apparence",
   "playerThemeSystem": "Système",
+  "playerThemeFollowApp": "Comme l’application",
   "playerThemeLight": "Clair",
   "playerThemeDark": "Sombre",
   "playerThemeMotion": "Animer les couleurs",
@@ -1144,6 +1145,7 @@
   "lyricsSettingsDeleteSubtitle": "Retirer les paroles conservées hors connexion",
   "lyricsSyncTapToReset": "Appuyer pour réinitialiser",
   "upNextTitle": "À suivre",
+  "playerPlaybackQueue": "File d’attente de lecture",
   "upNextItemsInQueue": "{count, plural, one{{count} élément dans la file d'attente} other{{count} éléments dans la file d'attente}}",
   "@upNextItemsInQueue": {
     "placeholders": {

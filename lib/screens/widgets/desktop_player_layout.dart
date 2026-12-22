@@ -60,7 +60,11 @@ class DesktopPlayerLayout extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              SizedBox.square(dimension: artSize, child: artwork),
+              SizedBox(
+                width: constraints.maxWidth,
+                height: artSize,
+                child: artwork,
+              ),
               const SizedBox(height: 28),
               controlArea,
             ],

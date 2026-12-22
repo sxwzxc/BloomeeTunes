@@ -9,6 +9,7 @@
   "playerThemeArtworkHint": "封面缺失或接近黑白时，使用默认流光。",
   "playerThemeTone": "明暗模式",
   "playerThemeSystem": "跟随系统",
+  "playerThemeFollowApp": "跟随应用",
   "playerThemeLight": "亮色",
   "playerThemeDark": "深色",
   "playerThemeMotion": "动态流光",
@@ -1179,6 +1180,7 @@
   "lyricsSettingsDeleteSubtitle": "移除离线歌词数据",
   "lyricsSyncTapToReset": "点击以重置",
   "upNextTitle": "接下来播放",
+  "playerPlaybackQueue": "播放列表",
   "upNextItemsInQueue": "队列中有 {count} 个项目",
   "@upNextItemsInQueue": {
     "placeholders": {

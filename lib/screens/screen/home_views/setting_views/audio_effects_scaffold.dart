@@ -13,9 +13,9 @@ class AudioEffectsScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: AppTheme.themeColor,
+        backgroundColor: AppTheme.colorsOf(context).surface,
         appBar: AppBar(
-          backgroundColor: AppTheme.themeColor,
+          backgroundColor: AppTheme.colorsOf(context).surface,
           surfaceTintColor: Colors.transparent,
           elevation: 0,
           leadingWidth: 64,
@@ -25,7 +25,7 @@ class AudioEffectsScaffold extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: AppTheme.secondoryTextStyleMedium.copyWith(
-                color: AppTheme.primaryColor1,
+                color: AppTheme.colorsOf(context).onSurface,
                 fontSize: 22,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 0,

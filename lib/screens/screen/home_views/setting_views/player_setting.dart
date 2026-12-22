@@ -29,9 +29,9 @@ class PlayerSettings extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final stemService = ServiceLocator.stemService;
     return Scaffold(
-      backgroundColor: Default_Theme.themeColor,
+      backgroundColor: AppTheme.colorsOf(context).surface,
       appBar: AppBar(
-        backgroundColor: Default_Theme.themeColor,
+        backgroundColor: AppTheme.colorsOf(context).surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         leadingWidth: 64,
@@ -40,9 +40,9 @@ class PlayerSettings extends StatelessWidget {
           child: Center(
             child: IconButton(
               tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-              icon: const Icon(
+              icon: Icon(
                 Icons.arrow_back_rounded,
-                color: Default_Theme.primaryColor1,
+                color: AppTheme.colorsOf(context).onSurface,
                 size: 24,
               ),
               onPressed: () => Navigator.pop(context),
@@ -51,8 +51,8 @@ class PlayerSettings extends StatelessWidget {
         ),
         title: Text(
           l10n.playerSettingTitle,
-          style: const TextStyle(
-            color: Default_Theme.primaryColor1,
+          style: TextStyle(
+            color: AppTheme.colorsOf(context).onSurface,
             fontSize: 22,
             fontWeight: FontWeight.w700,
             letterSpacing: -0.5,
@@ -125,64 +125,69 @@ class PlayerSettings extends StatelessWidget {
                 FutureBuilder<List<StemInferenceMode>>(
                   future: Platform.isWindows ? service.inferenceModes() : null,
                   builder: (context, capabilities) {
-                    final ready = !Platform.isWindows || capabilities.data?.isNotEmpty == true;
+                    final ready = !Platform.isWindows ||
+                        capabilities.data?.isNotEmpty == true;
                     return SettingCard(children: [
-                  SettingNavTile(
-                    icon: Icons.playlist_play_rounded,
-                    title: l10n.stemQueueTitle,
-                    subtitle:
-                        '${l10n.stemQueueWaiting} \u00b7 ${l10n.stemQueueReady}',
-                    onTap: () => openStemQueue(context,
-                        context.read<BloomeePlayerCubit>().bloomeePlayer),
-                  ),
-                  if (ready && service.supportsBenchmark) ...[
-                    const SettingDivider(),
-                    SettingNavTile(
-                      icon: Icons.speed_rounded,
-                      title: l10n.stemBenchmarkTitle,
-                      subtitle: l10n.stemBenchmarkReport,
-                      onTap: () {
-                        final player =
-                            context.read<BloomeePlayerCubit>().bloomeePlayer;
-                        Navigator.push(
-                            context,
-                            MaterialPageRoute<void>(
-                                builder: (_) => StemBenchmarkView(
-                                    service: service,
-                                    isPlaying: () =>
-                                        player.playbackState.value.playing)));
-                      },
-                    ),
-                  ],
-                  if (ready) ...[
-                  const SettingDivider(),
-                  SettingNavTile(
-                    icon: Icons.tune_rounded,
-                    title: l10n.stemExpertSettings,
-                    subtitle: l10n.stemInferenceEngine,
-                    onTap: () => Navigator.push<void>(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) =>
-                                StemExpertSettings(service: service))),
-                  ),
-                  const SettingDivider(),
-                  StreamBuilder<bool>(
-                    stream: service.lookahead,
-                    initialData: service.lookahead.value,
-                    builder: (context, snapshot) => SettingToggleTile(
-                      icon: Icons.graphic_eq_rounded,
-                      title: l10n.stemAutoLookahead,
-                      value: snapshot.data ?? true,
-                      onChanged: service.setLookaheadEnabled,
-                    ),
-                  ),
-                  ] else if (capabilities.connectionState == ConnectionState.waiting)
-                    const LinearProgressIndicator()
-                  else
-                    Padding(padding: const EdgeInsets.all(16),
-                        child: SettingInfoText(text: l10n.stemUnavailableDevice)),
-                ]);
+                      SettingNavTile(
+                        icon: Icons.playlist_play_rounded,
+                        title: l10n.stemQueueTitle,
+                        subtitle:
+                            '${l10n.stemQueueWaiting} \u00b7 ${l10n.stemQueueReady}',
+                        onTap: () => openStemQueue(context,
+                            context.read<BloomeePlayerCubit>().bloomeePlayer),
+                      ),
+                      if (ready && service.supportsBenchmark) ...[
+                        const SettingDivider(),
+                        SettingNavTile(
+                          icon: Icons.speed_rounded,
+                          title: l10n.stemBenchmarkTitle,
+                          subtitle: l10n.stemBenchmarkReport,
+                          onTap: () {
+                            final player = context
+                                .read<BloomeePlayerCubit>()
+                                .bloomeePlayer;
+                            Navigator.push(
+                                context,
+                                MaterialPageRoute<void>(
+                                    builder: (_) => StemBenchmarkView(
+                                        service: service,
+                                        isPlaying: () => player
+                                            .playbackState.value.playing)));
+                          },
+                        ),
+                      ],
+                      if (ready) ...[
+                        const SettingDivider(),
+                        SettingNavTile(
+                          icon: Icons.tune_rounded,
+                          title: l10n.stemExpertSettings,
+                          subtitle: l10n.stemInferenceEngine,
+                          onTap: () => Navigator.push<void>(
+                              context,
+                              MaterialPageRoute(
+                                  builder: (_) =>
+                                      StemExpertSettings(service: service))),
+                        ),
+                        const SettingDivider(),
+                        StreamBuilder<bool>(
+                          stream: service.lookahead,
+                          initialData: service.lookahead.value,
+                          builder: (context, snapshot) => SettingToggleTile(
+                            icon: Icons.graphic_eq_rounded,
+                            title: l10n.stemAutoLookahead,
+                            value: snapshot.data ?? true,
+                            onChanged: service.setLookaheadEnabled,
+                          ),
+                        ),
+                      ] else if (capabilities.connectionState ==
+                          ConnectionState.waiting)
+                        const LinearProgressIndicator()
+                      else
+                        Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: SettingInfoText(
+                                text: l10n.stemUnavailableDevice)),
+                    ]);
                   },
                 ),
               ],
@@ -215,7 +220,8 @@ class _ResumeSettings extends StatelessWidget {
             title: l10n.playbackRememberPosition,
             value: options.position,
             onChanged: (value) => player.setResumeOptions((
-              position: value, volume: player.resumeOptions.value.volume,
+              position: value,
+              volume: player.resumeOptions.value.volume,
             )),
           ),
           const SettingDivider(),
@@ -224,7 +230,8 @@ class _ResumeSettings extends StatelessWidget {
             title: l10n.playbackRememberVolume,
             value: options.volume,
             onChanged: (value) => player.setResumeOptions((
-              position: player.resumeOptions.value.position, volume: value,
+              position: player.resumeOptions.value.position,
+              volume: value,
             )),
           ),
         ]);

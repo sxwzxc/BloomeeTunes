@@ -34,15 +34,15 @@ class _NotificationViewState extends State<NotificationView> {
     final l10n = AppLocalizations.of(context)!;
     final cubit = context.read<NotificationCubit>();
     return Scaffold(
-      backgroundColor: Default_Theme.themeColor,
+      backgroundColor: AppTheme.colorsOf(context).surface,
       appBar: AppBar(
-        backgroundColor: Default_Theme.themeColor,
+        backgroundColor: AppTheme.colorsOf(context).surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         title: Text(
           l10n.notificationsTitle,
           style: Default_Theme.secondoryTextStyleMedium.copyWith(
-            color: Default_Theme.primaryColor1,
+            color: AppTheme.colorsOf(context).onSurface,
             fontSize: 22,
             fontWeight: FontWeight.w700,
             letterSpacing: -0.5,
@@ -59,8 +59,10 @@ class _NotificationViewState extends State<NotificationView> {
                 icon: Icon(
                   MingCute.eye_2_fill,
                   color: preview
-                      ? Default_Theme.accentColor2
-                      : Default_Theme.primaryColor2.withValues(alpha: 0.5),
+                      ? AppTheme.colorsOf(context).primary
+                      : AppTheme.colorsOf(context)
+                          .onSurfaceVariant
+                          .withValues(alpha: 0.5),
                 ),
               ),
             ),
@@ -85,12 +87,11 @@ class _NotificationViewState extends State<NotificationView> {
                 isNew: _newOnOpen.contains(NotificationState.updateKey),
               ),
             for (final item in state.items)
-              FeedCard.item(context, item,
-                  isNew: _newOnOpen.contains(item.id)),
+              FeedCard.item(context, item, isNew: _newOnOpen.contains(item.id)),
           ];
           return RefreshIndicator(
-            color: Default_Theme.accentColor2,
-            backgroundColor: Default_Theme.themeColor,
+            color: AppTheme.colorsOf(context).primary,
+            backgroundColor: AppTheme.colorsOf(context).surface,
             onRefresh: () => cubit.refresh(force: true),
             child: Align(
               alignment: Alignment.topCenter,
@@ -133,18 +134,22 @@ class _EmptyInbox extends StatelessWidget {
                 width: 64,
                 height: 64,
                 decoration: BoxDecoration(
-                  color: Default_Theme.primaryColor1.withValues(alpha: 0.06),
+                  color: AppTheme.colorsOf(context)
+                      .onSurface
+                      .withValues(alpha: 0.06),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(MingCute.notification_line,
                     size: 28,
-                    color: Default_Theme.primaryColor2.withValues(alpha: 0.5)),
+                    color: AppTheme.colorsOf(context)
+                        .onSurfaceVariant
+                        .withValues(alpha: 0.5)),
               ),
               const SizedBox(height: 16),
               Text(
                 l10n.feedEmpty,
                 style: Default_Theme.secondoryTextStyleMedium.copyWith(
-                  color: Default_Theme.primaryColor1,
+                  color: AppTheme.colorsOf(context).onSurface,
                   fontSize: 17,
                   fontWeight: FontWeight.w700,
                 ),
@@ -156,7 +161,7 @@ class _EmptyInbox extends StatelessWidget {
                   l10n.feedEmptySubtitle,
                   textAlign: TextAlign.center,
                   style: Default_Theme.secondoryTextStyle.copyWith(
-                    color: Default_Theme.primaryColor2.withValues(alpha: 0.55),
+                    color: AppTheme.colorsOf(context).onSurfaceVariant,
                     fontSize: 14,
                   ),
                 ),

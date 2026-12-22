@@ -52,6 +52,7 @@ abstract final class DesktopWindow {
       ValueNotifier<DesktopCloseAction>(DesktopCloseAction.platformDefault);
   static final alwaysOnTop = ValueNotifier(false);
   static final minimizeToTray = ValueNotifier(false);
+  static final appearance = ValueNotifier(Brightness.dark);
   static const _alwaysOnTopKey = 'windowsAlwaysOnTop';
   static const _minimizeToTrayKey = 'windowsMinimizeToTray';
 
@@ -79,7 +80,7 @@ abstract final class DesktopWindow {
       }
       await windowManager.setMinimumSize(minimumSize);
       if (Platform.isWindows) {
-        // Dark system menu and frame edges to match the app.
+        // Startup uses the bootstrap palette until the app theme resolves.
         await windowManager.setBrightness(Brightness.dark);
       }
       _frameReady = true;
@@ -89,6 +90,16 @@ abstract final class DesktopWindow {
       try {
         await windowManager.setTitleBarStyle(TitleBarStyle.normal);
       } catch (_) {}
+    }
+  }
+
+  static void applyAppearance(Brightness brightness) {
+    if (!_frameReady || appearance.value == brightness) return;
+    appearance.value = brightness;
+    if (Platform.isWindows) {
+      unawaited(windowManager.setBrightness(brightness).catchError((Object e) {
+        debugPrint('Could not update native window appearance: $e');
+      }));
     }
   }
 

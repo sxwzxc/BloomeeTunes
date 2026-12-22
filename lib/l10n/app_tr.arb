@@ -9,6 +9,7 @@
   "playerThemeArtworkHint": "Kapak yoksa veya siyah beyazsa varsayılan renkler kullanılır.",
   "playerThemeTone": "Görünüm",
   "playerThemeSystem": "Sistem",
+  "playerThemeFollowApp": "Uygulamayı izle",
   "playerThemeLight": "Açık",
   "playerThemeDark": "Koyu",
   "playerThemeMotion": "Renkleri canlandır",
@@ -1144,6 +1145,7 @@
   "lyricsSettingsDeleteSubtitle": "Çevrimdışı şarkı sözü verilerini kaldırın",
   "lyricsSyncTapToReset": "Sıfırlamak için dokunun",
   "upNextTitle": "Sıradakiler",
+  "playerPlaybackQueue": "Çalma sırası",
   "upNextItemsInQueue": "Sırada {count} öğe",
   "@upNextItemsInQueue": {
     "placeholders": {

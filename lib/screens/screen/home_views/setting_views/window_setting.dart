@@ -23,9 +23,9 @@ class WindowSettings extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return Scaffold(
-      backgroundColor: Default_Theme.themeColor,
+      backgroundColor: AppTheme.colorsOf(context).surface,
       appBar: AppBar(
-        backgroundColor: Default_Theme.themeColor,
+        backgroundColor: AppTheme.colorsOf(context).surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         leadingWidth: 64,
@@ -33,16 +33,16 @@ class WindowSettings extends StatelessWidget {
           padding: const EdgeInsets.only(left: 12.0),
           child: Center(
             child: IconButton(
-              icon: const Icon(Icons.arrow_back_rounded,
-                  color: Default_Theme.primaryColor1, size: 24),
+              icon: Icon(Icons.arrow_back_rounded,
+                  color: AppTheme.colorsOf(context).onSurface, size: 24),
               onPressed: () => Navigator.pop(context),
             ),
           ),
         ),
         title: Text(
           l10n.settingsWindow,
-          style: const TextStyle(
-            color: Default_Theme.primaryColor1,
+          style: TextStyle(
+            color: AppTheme.colorsOf(context).onSurface,
             fontSize: 22,
             fontWeight: FontWeight.w700,
             letterSpacing: -0.5,
@@ -98,7 +98,8 @@ class _WindowsWindowControls extends StatelessWidget {
     } catch (_) {
       if (!context.mounted) return;
       final labels = AppLocalizations.of(context)!;
-      SnackbarService.showMessage(shortcut ? labels.desktopHotkeyConflict : labels.desktopWindowFailed);
+      SnackbarService.showMessage(
+          shortcut ? labels.desktopHotkeyConflict : labels.desktopWindowFailed);
     }
   }
 
@@ -111,69 +112,104 @@ class _WindowsWindowControls extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         SettingSectionHeader(label: labels.settingsWindow),
         SettingCard(children: [
-          ValueListenableBuilder<bool>(valueListenable: DesktopWindow.alwaysOnTop,
+          ValueListenableBuilder<bool>(
+              valueListenable: DesktopWindow.alwaysOnTop,
               builder: (context, value, _) => SettingToggleTile(
-                icon: Icons.push_pin_outlined, title: labels.desktopAlwaysOnTop, value: value,
-                optimistic: false,
-                onChanged: (enabled) => _change(context, () => DesktopWindow.setAlwaysOnTop(enabled)),
-              )),
+                    icon: Icons.push_pin_outlined,
+                    title: labels.desktopAlwaysOnTop,
+                    value: value,
+                    optimistic: false,
+                    onChanged: (enabled) => _change(
+                        context, () => DesktopWindow.setAlwaysOnTop(enabled)),
+                  )),
           const SettingDivider(),
-          ValueListenableBuilder<bool>(valueListenable: DesktopWindow.minimizeToTray,
+          ValueListenableBuilder<bool>(
+              valueListenable: DesktopWindow.minimizeToTray,
               builder: (context, value, _) => SettingToggleTile(
-                icon: Icons.minimize_rounded, title: labels.desktopMinimizeToTray, value: value,
-                optimistic: false,
-                onChanged: tray ? (enabled) => _change(context, () => DesktopWindow.setMinimizeToTray(enabled)) : null,
-              )),
+                    icon: Icons.minimize_rounded,
+                    title: labels.desktopMinimizeToTray,
+                    value: value,
+                    optimistic: false,
+                    onChanged: tray
+                        ? (enabled) => _change(context,
+                            () => DesktopWindow.setMinimizeToTray(enabled))
+                        : null,
+                  )),
           const SettingDivider(),
           ValueListenableBuilder<bool>(
             valueListenable: DesktopControls.available,
             builder: (context, _, __) => ValueListenableBuilder<DesktopStartup>(
               valueListenable: DesktopControls.startup,
-              builder: (context, mode, _) => SettingDropdownTile<DesktopStartup>(
+              builder: (context, mode, _) =>
+                  SettingDropdownTile<DesktopStartup>(
                 icon: Icons.power_settings_new_rounded,
                 title: labels.desktopStartup,
                 value: mode,
                 items: [
-                  SettingDropdownItem(value: DesktopStartup.off, label: labels.desktopOff),
-                  SettingDropdownItem(value: DesktopStartup.window, label: labels.trayShowWindow),
+                  SettingDropdownItem(
+                      value: DesktopStartup.off, label: labels.desktopOff),
+                  SettingDropdownItem(
+                      value: DesktopStartup.window,
+                      label: labels.trayShowWindow),
                   if (tray || mode == DesktopStartup.tray)
-                    SettingDropdownItem(value: DesktopStartup.tray, label: labels.desktopStartupTray),
+                    SettingDropdownItem(
+                        value: DesktopStartup.tray,
+                        label: labels.desktopStartupTray),
                 ],
-                onChanged: DesktopControls.canSetStartup ? (selected) {
-                  if (selected != null && (selected != DesktopStartup.tray || tray))
-                    _change(context, () => DesktopControls.setStartup(selected));
-                } : null,
+                onChanged: DesktopControls.canSetStartup
+                    ? (selected) {
+                        if (selected != null &&
+                            (selected != DesktopStartup.tray || tray))
+                          _change(context,
+                              () => DesktopControls.setStartup(selected));
+                      }
+                    : null,
               ),
             ),
           ),
         ]),
         const SizedBox(height: 24),
         SettingSectionHeader(label: labels.desktopHotkeys),
-        ValueListenableBuilder<bool>(valueListenable: DesktopControls.available,
+        ValueListenableBuilder<bool>(
+            valueListenable: DesktopControls.available,
             builder: (context, ready, _) => ready
                 ? ValueListenableBuilder<Map<String, int>>(
                     valueListenable: DesktopControls.keys,
                     builder: (context, keys, _) => SettingCard(children: [
-                      for (final (index, action) in DesktopControls.actions.indexed) ...[
+                      for (final (index, action)
+                          in DesktopControls.actions.indexed) ...[
                         if (index > 0) const SettingDivider(),
                         SettingDropdownTile<int>(
                           icon: Icons.keyboard_rounded,
                           title: labels.desktopAction(action),
                           value: keys[action] ?? 0,
-                          items: [SettingDropdownItem(value: 0, label: labels.desktopOff),
-                            for (final key in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'.codeUnits)
-                              SettingDropdownItem(value: key, label: 'Ctrl + Alt + ${String.fromCharCode(key)}')],
+                          items: [
+                            SettingDropdownItem(
+                                value: 0, label: labels.desktopOff),
+                            for (final key
+                                in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
+                                    .codeUnits)
+                              SettingDropdownItem(
+                                  value: key,
+                                  label:
+                                      'Ctrl + Alt + ${String.fromCharCode(key)}')
+                          ],
                           onChanged: (key) {
-                            if (key != null) _change(context, () => DesktopControls.bind(action, key), shortcut: true);
+                            if (key != null)
+                              _change(context,
+                                  () => DesktopControls.bind(action, key),
+                                  shortcut: true);
                           },
                         ),
                       ],
                     ]),
                   )
                 : SettingInfoText(text: labels.desktopWindowFailed)),
-        ValueListenableBuilder<bool>(valueListenable: DesktopControls.hotkeyConflict,
+        ValueListenableBuilder<bool>(
+            valueListenable: DesktopControls.hotkeyConflict,
             builder: (context, conflict, _) => conflict
-                ? SettingInfoText(text: labels.desktopHotkeyConflict) : const SizedBox.shrink()),
+                ? SettingInfoText(text: labels.desktopHotkeyConflict)
+                : const SizedBox.shrink()),
       ]),
     );
   }
@@ -261,7 +297,9 @@ class _CloseOptionTile extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           borderRadius: radius,
-          highlightColor: Default_Theme.primaryColor2.withValues(alpha: 0.04),
+          highlightColor: AppTheme.colorsOf(context)
+              .onSurfaceVariant
+              .withValues(alpha: 0.04),
           splashColor: Colors.transparent,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
@@ -270,7 +308,7 @@ class _CloseOptionTile extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: radius,
               color: selected
-                  ? Default_Theme.accentColor2.withValues(alpha: 0.06)
+                  ? AppTheme.colorsOf(context).primary.withValues(alpha: 0.06)
                   : Colors.transparent,
             ),
             child: Row(
@@ -278,8 +316,10 @@ class _CloseOptionTile extends StatelessWidget {
                 SettingIconBox(
                   icon: icon,
                   color: selected
-                      ? Default_Theme.accentColor2
-                      : Default_Theme.primaryColor2.withValues(alpha: 0.6),
+                      ? AppTheme.colorsOf(context).primary
+                      : AppTheme.colorsOf(context)
+                          .onSurfaceVariant
+                          .withValues(alpha: 0.6),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -290,8 +330,7 @@ class _CloseOptionTile extends StatelessWidget {
                       Text(
                         title,
                         style: Default_Theme.secondoryTextStyleMedium.copyWith(
-                          color: Default_Theme.primaryColor2
-                              .withValues(alpha: selected ? 1 : 0.75),
+                          color: AppTheme.colorsOf(context).onSurfaceVariant,
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
                           letterSpacing: -0.2,
@@ -301,8 +340,7 @@ class _CloseOptionTile extends StatelessWidget {
                       Text(
                         subtitle,
                         style: Default_Theme.secondoryTextStyle.copyWith(
-                          color: Default_Theme.primaryColor2
-                              .withValues(alpha: 0.45),
+                          color: AppTheme.colorsOf(context).onSurfaceVariant,
                           fontSize: 12,
                           height: 1.35,
                         ),
@@ -334,18 +372,22 @@ class _RadioMark extends StatelessWidget {
       height: 22,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: selected ? Default_Theme.accentColor2 : Colors.transparent,
+        color:
+            selected ? AppTheme.colorsOf(context).primary : Colors.transparent,
         border: Border.all(
           color: selected
-              ? Default_Theme.accentColor2
-              : Default_Theme.primaryColor2.withValues(alpha: 0.28),
+              ? AppTheme.colorsOf(context).primary
+              : AppTheme.colorsOf(context)
+                  .onSurfaceVariant
+                  .withValues(alpha: 0.28),
           width: 2,
         ),
       ),
       child: AnimatedOpacity(
         duration: const Duration(milliseconds: 150),
         opacity: selected ? 1 : 0,
-        child: const Icon(Icons.check_rounded, size: 14, color: Colors.white),
+        child: Icon(Icons.check_rounded,
+            size: 14, color: AppTheme.colorsOf(context).onPrimary),
       ),
     );
   }
@@ -373,9 +415,12 @@ class _TrayMenuPreview extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 300),
             padding: const EdgeInsets.symmetric(vertical: 6),
             decoration: BoxDecoration(
-              color: const Color(0xFF1C141E),
+              color: AppTheme.colorsOf(context).surfaceContainerHigh,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+              border: Border.all(
+                  color: AppTheme.colorsOf(context)
+                      .onSurface
+                      .withValues(alpha: 0.08)),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: 0.35),
@@ -421,8 +466,9 @@ class _MenuRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color =
-        Default_Theme.primaryColor2.withValues(alpha: dim ? 0.45 : 0.85);
+    final color = AppTheme.colorsOf(context)
+        .onSurfaceVariant
+        .withValues(alpha: dim ? 0.45 : 0.85);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
       child: Row(
@@ -455,7 +501,7 @@ class _MenuDivider extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Divider(
           height: 1,
-          color: Colors.white.withValues(alpha: 0.07),
+          color: AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.07),
         ),
       );
 }
@@ -474,8 +520,7 @@ class _Note extends StatelessWidget {
         text,
         textAlign: muted ? TextAlign.center : TextAlign.start,
         style: Default_Theme.secondoryTextStyle.copyWith(
-          color:
-              Default_Theme.primaryColor2.withValues(alpha: muted ? 0.38 : 0.6),
+          color: AppTheme.colorsOf(context).onSurfaceVariant,
           fontSize: 12,
           height: 1.5,
         ),

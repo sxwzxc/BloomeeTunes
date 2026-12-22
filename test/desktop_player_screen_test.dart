@@ -7,6 +7,7 @@ import 'package:Bloomee/blocs/player_overlay/player_overlay_cubit.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/screens/screen/player_screen.dart';
+import 'package:Bloomee/screens/screen/home_views/setting_views/audio_effects_setting.dart';
 import 'package:Bloomee/screens/widgets/up_next_panel.dart';
 import 'package:Bloomee/screens/widgets/player_flow.dart';
 import 'package:audio_service/audio_service.dart';
@@ -70,11 +71,14 @@ void main() {
     expect(controls.center.dy, closeTo(art.center.dy, 1));
     expect(find.text('Up Next'), findsOneWidget);
     expect(tester.getSize(find.byType(PlayerFlow)), const Size(1580, 880));
-    await tester.tap(find.byTooltip('Haptic Monitor'));
-    await tester.pumpAndSettle();
-    expect(find.text('Haptic Monitor'), findsOneWidget);
     final labels = await AppLocalizations.delegate.load(const Locale('en'));
-    expect(find.text(labels.hapticsStatusUnavailable), findsOneWidget);
+    await tester.tap(find.byTooltip(labels.audioSettingsTitle));
+    await tester.pumpAndSettle();
+    expect(find.byType(AudioEffectsSettings), findsOneWidget);
+    final settingsScaffold = find.descendant(
+        of: find.byType(AudioEffectsSettings), matching: find.byType(Scaffold));
+    expect(tester.widget<Scaffold>(settingsScaffold).backgroundColor,
+        AppTheme().defaultThemeData.colorScheme.surface);
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.byType(AudioPlayerView), findsOneWidget);
@@ -105,7 +109,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(tester.getSize(find.byType(PlayerArtwork)).width,
         greaterThan(art.width));
-    await tester.tap(find.byTooltip('Up Next'));
+    await tester.tap(find.byTooltip(labels.playerPlaybackQueue));
     await tester.pumpAndSettle();
     expect(tester.state(find.byType(UpNextPanel)), same(panelState));
     expect(queueController.offset, queueOffset);
@@ -114,7 +118,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Up Next'), findsNothing);
     expect(find.byType(AudioPlayerView), findsOneWidget);
-    await tester.tap(find.byTooltip('Up Next'));
+    await tester.tap(find.byTooltip(labels.playerPlaybackQueue));
     await tester.pumpAndSettle();
     expect(queueController.offset, queueOffset);
 

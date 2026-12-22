@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:Bloomee/core/constants/setting_keys.dart';
+import 'package:Bloomee/core/theme/app_theme.dart';
 
 // The final changelog string for testing all features
 const String changelogText = """
@@ -262,16 +263,16 @@ class _ChangelogScreenState extends State<ChangelogScreen> {
   @override
   Widget build(BuildContext context) {
     final changelog = _changelog;
+    final colors = AppTheme.colorsOf(context);
     final showOlderVersions = widget.showOlderVersions;
 
     // We need to possibly consult the installed package info when showOlderVersions is false.
     return Scaffold(
-      backgroundColor: kBackgroundColor,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-            icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white70),
+            icon: const Icon(Icons.arrow_back_ios_new),
             onPressed: () async {
               Navigator.of(context).pushReplacement(PageRouteBuilder(
                 pageBuilder: (_, __, ___) => const About(),
@@ -385,20 +386,13 @@ class _ChangelogScreenState extends State<ChangelogScreen> {
                             child: Padding(
                           padding: const EdgeInsets.only(
                               left: 6, right: 6, bottom: 16),
-                          child: ShaderMask(
-                            shaderCallback: (bounds) => const LinearGradient(
-                              colors: [Color(0xFFFFA751), Color(0xFFFF4B4B)],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ).createShader(bounds),
-                            child: Text(
-                                AppLocalizations.of(context)!.changelogTitle,
-                                style: const TextStyle(
-                                    fontSize: 36,
-                                    fontWeight: FontWeight.bold,
-                                    fontFamily: 'Gilroy',
-                                    color: Colors.white)),
-                          ),
+                          child: Text(
+                              AppLocalizations.of(context)!.changelogTitle,
+                              style: TextStyle(
+                                  fontSize: 36,
+                                  fontWeight: FontWeight.bold,
+                                  fontFamily: 'Gilroy',
+                                  color: colors.onSurface)),
                         )),
                       ),
                       for (var versionIndex = 0;
@@ -504,7 +498,7 @@ class _ReleaseSliverState extends State<_ReleaseSliver> {
                 child: ChangeItemWidget(
                     item: entry.item!,
                     color: CategorySection._getEmojiForCategory(
-                            entry.category.title)
+                            entry.category.title, AppTheme.colorsOf(context))
                         .color),
               );
             }),
@@ -585,8 +579,9 @@ class _VersionCardState extends State<VersionCard> {
     final bool showCurrentBadge =
         installedNorm != null && installedNorm == thisNorm && !showLatestBadge;
 
-    const normalColor = Color(0xFF17121C);
-    const highlightedColor = Color(0xFF251B27);
+    final colors = AppTheme.colorsOf(context);
+    final normalColor = colors.surfaceContainerLow;
+    final highlightedColor = colors.surfaceContainerHigh;
 
     // Keep the existing 'LATEST' styling but only render when showLatestBadge is true
     final Widget latestMarker = showLatestBadge
@@ -594,15 +589,11 @@ class _VersionCardState extends State<VersionCard> {
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(12),
-              gradient: LinearGradient(
-                colors: [Colors.greenAccent.shade400, Colors.green.shade600],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
+              color: colors.primary,
             ),
             child: Text(AppLocalizations.of(context)!.changelogLatest,
-                style: const TextStyle(
-                    color: Colors.white,
+                style: TextStyle(
+                    color: colors.onPrimary,
                     fontSize: 10,
                     fontWeight: FontWeight.bold,
                     fontFamily: 'Gilroy',
@@ -628,11 +619,11 @@ class _VersionCardState extends State<VersionCard> {
 
     final currentBadge = showCurrentBadge
         ? badge(AppLocalizations.of(context)!.changelogCurrent,
-            Colors.blueAccent.shade700, Colors.white)
+            colors.secondary, colors.onSecondary)
         : const SizedBox.shrink();
     final updateBadge = showUpdateBadge
-        ? badge(AppLocalizations.of(context)!.buttonUpdate,
-            Colors.deepOrangeAccent.shade200, Colors.white)
+        ? badge(AppLocalizations.of(context)!.buttonUpdate, colors.primary,
+            colors.onPrimary)
         : const SizedBox.shrink();
 
     return Container(
@@ -640,7 +631,7 @@ class _VersionCardState extends State<VersionCard> {
       decoration: BoxDecoration(
         color: _isExpanded ? highlightedColor : normalColor,
         borderRadius: BorderRadius.circular(16.0),
-        border: Border.all(color: Colors.grey[850]!),
+        border: Border.all(color: colors.outlineVariant),
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(16.0),
@@ -653,9 +644,8 @@ class _VersionCardState extends State<VersionCard> {
           backgroundColor: normalColor,
           shape: const Border(),
           collapsedShape: const Border(),
-          iconColor:
-              isUnreleased ? Colors.amberAccent : Colors.purpleAccent.shade100,
-          collapsedIconColor: Colors.white70,
+          iconColor: isUnreleased ? colors.primary : colors.onSurface,
+          collapsedIconColor: colors.onSurfaceVariant,
           title: Row(
             children: [
               Expanded(
@@ -672,15 +662,15 @@ class _VersionCardState extends State<VersionCard> {
                           fontWeight: FontWeight.bold,
                           fontFamily: 'Gilroy',
                           color:
-                              isUnreleased ? Colors.amberAccent : Colors.white),
+                              isUnreleased ? colors.primary : colors.onSurface),
                     ),
                     if (widget.version.releaseDate != null)
                       Padding(
                         padding: const EdgeInsets.only(top: 2.0),
                         child: Text(
                           _formatDate(widget.version.releaseDate!),
-                          style: const TextStyle(
-                              color: Colors.white70,
+                          style: TextStyle(
+                              color: colors.onSurfaceVariant,
                               fontSize: 13,
                               fontFamily: 'Gilroy'),
                         ),
@@ -715,24 +705,26 @@ class CategorySection extends StatelessWidget {
 
   const CategorySection({Key? key, required this.category}) : super(key: key);
 
-  static ({String emoji, Color color}) _getEmojiForCategory(String title) {
+  static ({String emoji, Color color}) _getEmojiForCategory(
+      String title, ColorScheme colors) {
     switch (title.toLowerCase()) {
       case 'added':
-        return (emoji: '✨', color: Colors.lightGreenAccent.shade400);
+        return (emoji: '✨', color: colors.primary);
       case 'changed':
-        return (emoji: '🔄', color: Colors.lightBlueAccent.shade400);
+        return (emoji: '🔄', color: colors.secondary);
       case 'fixed':
-        return (emoji: '🐛', color: Colors.orangeAccent.shade400);
+        return (emoji: '🐛', color: colors.secondary);
       case 'removed':
-        return (emoji: '❌', color: Colors.redAccent.shade400);
+        return (emoji: '❌', color: colors.error);
       default:
-        return (emoji: '🔹', color: Colors.grey);
+        return (emoji: '🔹', color: colors.onSurfaceVariant);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final categoryStyle = _getEmojiForCategory(category.title);
+    final categoryStyle =
+        _getEmojiForCategory(category.title, AppTheme.colorsOf(context));
     return Padding(
       padding: const EdgeInsets.fromLTRB(16.0, 8.0, 16.0, 16.0),
       child: Column(
@@ -764,7 +756,7 @@ class ChangeItemWidget extends StatelessWidget {
       {Key? key, required this.item, required this.color, this.level = 0})
       : super(key: key);
 
-  List<InlineSpan> _buildStyledText(String text) {
+  List<InlineSpan> _buildStyledText(String text, ColorScheme colors) {
     final List<InlineSpan> spans = [];
     final RegExp pattern = RegExp(r'(\*\*.*?\*\*|`.*?`)');
 
@@ -775,10 +767,10 @@ class ChangeItemWidget extends StatelessWidget {
         if (matchText.startsWith('**')) {
           spans.add(TextSpan(
               text: matchText.replaceAll('**', ''),
-              style: const TextStyle(
+              style: TextStyle(
                   fontWeight: FontWeight.bold,
                   fontFamily: 'Gilroy',
-                  color: Colors.white)));
+                  color: colors.onSurface)));
         } else if (matchText.startsWith('`')) {
           spans.add(WidgetSpan(
               alignment: PlaceholderAlignment.middle,
@@ -786,11 +778,11 @@ class ChangeItemWidget extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(
                       horizontal: 6.0, vertical: 2.0),
                   decoration: BoxDecoration(
-                      color: Colors.grey.shade800,
+                      color: colors.surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(5.0)),
                   child: Text(matchText.replaceAll('`', ''),
-                      style: const TextStyle(
-                          color: Colors.white,
+                      style: TextStyle(
+                          color: colors.onSurface,
                           fontFamily: 'monospace',
                           fontSize: 13)))));
         }
@@ -800,8 +792,7 @@ class ChangeItemWidget extends StatelessWidget {
         spans.add(TextSpan(
             text: nonMatch,
             style: TextStyle(
-                fontFamily: 'Gilroy',
-                color: Colors.white.withValues(alpha: 0.85))));
+                fontFamily: 'Gilroy', color: colors.onSurfaceVariant)));
         return '';
       },
     );
@@ -830,7 +821,8 @@ class ChangeItemWidget extends StatelessWidget {
                     style: DefaultTextStyle.of(context)
                         .style
                         .copyWith(height: 1.5, fontFamily: 'Gilroy'),
-                    children: _buildStyledText(item.text),
+                    children:
+                        _buildStyledText(item.text, AppTheme.colorsOf(context)),
                   ),
                 ),
               ),

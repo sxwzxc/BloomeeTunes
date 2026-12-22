@@ -123,7 +123,7 @@ class _OnlPlaylistViewState extends State<OnlPlaylistView> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Default_Theme.themeColor,
+      backgroundColor: AppTheme.colorsOf(context).surface,
       extendBodyBehindAppBar: true,
       appBar: _buildAppBar(),
       body: Stack(
@@ -149,13 +149,16 @@ class _OnlPlaylistViewState extends State<OnlPlaylistView> {
             icon: Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: Default_Theme.themeColor.withValues(alpha: 0.5),
+                color:
+                    AppTheme.colorsOf(context).surface.withValues(alpha: 0.5),
                 shape: BoxShape.circle,
                 border: Border.all(
-                    color: Default_Theme.primaryColor1.withValues(alpha: 0.15)),
+                    color: AppTheme.colorsOf(context)
+                        .onSurface
+                        .withValues(alpha: 0.15)),
               ),
-              child: const Icon(Icons.arrow_back_rounded,
-                  color: Default_Theme.primaryColor1, size: 20),
+              child: Icon(Icons.arrow_back_rounded,
+                  color: AppTheme.colorsOf(context).onSurface, size: 20),
             ),
             onPressed: () => Navigator.pop(context),
           ),
@@ -194,9 +197,13 @@ class _OnlPlaylistViewState extends State<OnlPlaylistView> {
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: [
-                        Default_Theme.themeColor.withValues(alpha: 0.4),
-                        Default_Theme.themeColor.withValues(alpha: 0.9),
-                        Default_Theme.themeColor,
+                        AppTheme.colorsOf(context)
+                            .surface
+                            .withValues(alpha: 0.78),
+                        AppTheme.colorsOf(context)
+                            .surface
+                            .withValues(alpha: 0.9),
+                        AppTheme.colorsOf(context).surface,
                       ],
                       stops: const [0.0, 0.45, 1.0],
                     ),
@@ -320,29 +327,29 @@ class _OnlPlaylistViewState extends State<OnlPlaylistView> {
                         state.error ??
                             AppLocalizations.of(context)!.playlistFailedToLoad,
                         style: TextStyle(
-                                color: Default_Theme.primaryColor1
-                                    .withValues(alpha: 0.5))
+                                color:
+                                    AppTheme.colorsOf(context).onSurfaceVariant)
                             .merge(Default_Theme.secondoryTextStyle),
                       ),
                     ),
                   ),
                 )
               else
-                const SliverToBoxAdapter(
+                SliverToBoxAdapter(
                   child: Padding(
                     padding: EdgeInsets.only(top: 100, bottom: 120),
                     child: Center(
                         child: CircularProgressIndicator(
-                            color: Default_Theme.accentColor2)),
+                            color: AppTheme.colorsOf(context).primary)),
                   ),
                 ),
               if (status == DetailStatus.loadingMore)
-                const SliverToBoxAdapter(
+                SliverToBoxAdapter(
                   child: Padding(
                     padding: EdgeInsets.only(top: 20, bottom: 120),
                     child: Center(
                         child: CircularProgressIndicator(
-                            color: Default_Theme.accentColor2)),
+                            color: AppTheme.colorsOf(context).primary)),
                   ),
                 ),
             ],
@@ -396,7 +403,7 @@ class _PlaylistHeaderContent extends StatelessWidget {
           children: [
             _buildCover(),
             const SizedBox(height: 24),
-            _buildInfo(isCentered: true),
+            _buildInfo(context, isCentered: true),
             const SizedBox(height: 24),
             _buildActions(context, isCentered: true),
           ],
@@ -415,7 +422,7 @@ class _PlaylistHeaderContent extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.end,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildInfo(isCentered: false),
+                _buildInfo(context, isCentered: false),
                 const SizedBox(height: 24),
                 _buildActions(context, isCentered: false),
               ],
@@ -462,7 +469,8 @@ class _PlaylistHeaderContent extends StatelessWidget {
     return heroTag == null ? cover : Hero(tag: heroTag!, child: cover);
   }
 
-  Widget _buildInfo({required bool isCentered}) {
+  Widget _buildInfo(BuildContext context, {required bool isCentered}) {
+    final colors = AppTheme.colorsOf(context);
     return Column(
       crossAxisAlignment:
           isCentered ? CrossAxisAlignment.center : CrossAxisAlignment.start,
@@ -470,8 +478,8 @@ class _PlaylistHeaderContent extends StatelessWidget {
         Text(
           title,
           textAlign: isCentered ? TextAlign.center : TextAlign.left,
-          style: const TextStyle(
-            color: Default_Theme.primaryColor1,
+          style: TextStyle(
+            color: colors.onSurface,
             fontSize: 28,
             fontWeight: FontWeight.w800,
             letterSpacing: -0.5,
@@ -484,7 +492,7 @@ class _PlaylistHeaderContent extends StatelessWidget {
             meta.join(' • '),
             textAlign: isCentered ? TextAlign.center : TextAlign.left,
             style: TextStyle(
-                    color: Default_Theme.primaryColor1.withValues(alpha: 0.7),
+                    color: colors.onSurfaceVariant,
                     fontSize: 15,
                     fontWeight: FontWeight.w600)
                 .merge(Default_Theme.secondoryTextStyle),
@@ -497,9 +505,7 @@ class _PlaylistHeaderContent extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             textAlign: isCentered ? TextAlign.center : TextAlign.left,
             style: TextStyle(
-                    color: Default_Theme.primaryColor1.withValues(alpha: 0.5),
-                    fontSize: 14,
-                    height: 1.4)
+                    color: colors.onSurfaceVariant, fontSize: 14, height: 1.4)
                 .merge(Default_Theme.secondoryTextStyle),
           ),
         ],
@@ -560,27 +566,28 @@ class _PremiumPlayButton extends StatelessWidget {
       child: InkWell(
         onTap: isEmpty ? null : onTap,
         borderRadius: BorderRadius.circular(30),
-        splashColor: Default_Theme.accentColor2.withValues(alpha: 0.2),
+        splashColor: AppTheme.colorsOf(context).primary.withValues(alpha: 0.2),
         child: Container(
           height: 44,
           padding: const EdgeInsets.symmetric(horizontal: 28),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(30),
-            color: Default_Theme.accentColor2.withValues(alpha: 0.1),
-            border: Border.all(color: Default_Theme.accentColor2, width: 1.5),
+            color: AppTheme.colorsOf(context).primary.withValues(alpha: 0.1),
+            border: Border.all(
+                color: AppTheme.colorsOf(context).primary, width: 1.5),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(MingCute.play_fill,
-                  size: 20, color: Default_Theme.accentColor2),
+                  size: 20, color: AppTheme.colorsOf(context).primary),
               SizedBox(width: 8),
               Text(AppLocalizations.of(context)!.playlistPlay,
                   style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
-                      color: Default_Theme.accentColor2)),
+                      color: AppTheme.colorsOf(context).primary)),
             ],
           ),
         ),
@@ -617,20 +624,24 @@ class _PremiumCircularButton extends StatelessWidget {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: isActive
-                  ? Default_Theme.accentColor2.withValues(alpha: 0.15)
-                  : Default_Theme.primaryColor1.withValues(alpha: 0.05),
+                  ? AppTheme.colorsOf(context).primary.withValues(alpha: 0.15)
+                  : AppTheme.colorsOf(context)
+                      .onSurface
+                      .withValues(alpha: 0.05),
               border: Border.all(
                 color: isActive
-                    ? Default_Theme.accentColor2.withValues(alpha: 0.5)
-                    : Default_Theme.primaryColor1.withValues(alpha: 0.15),
+                    ? AppTheme.colorsOf(context).primary.withValues(alpha: 0.5)
+                    : AppTheme.colorsOf(context)
+                        .onSurface
+                        .withValues(alpha: 0.15),
                 width: 1.5,
               ),
             ),
             child: Center(
               child: Icon(icon,
                   color: isActive
-                      ? Default_Theme.accentColor2
-                      : Default_Theme.primaryColor1,
+                      ? AppTheme.colorsOf(context).primary
+                      : AppTheme.colorsOf(context).onSurface,
                   size: 20),
             ),
           ),

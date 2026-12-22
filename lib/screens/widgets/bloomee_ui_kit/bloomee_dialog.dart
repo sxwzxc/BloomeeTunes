@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 /// Bloomee-branded dialog surface.
 ///
-/// Uses the app's dark palette with a subtle frosted-glass look.
+/// Uses the active app palette on an opaque raised surface.
 /// All app dialogs, alerts, confirmation sheets, and popups should use this
 /// as their root surface so the UI feels cohesive.
 ///
@@ -62,12 +62,6 @@ Future<T?> showBloomeeDialog<T>({
   );
 }
 
-// ── Surface Colors ──────────────────────────────────────────────────────────
-
-const _kDialogBg = Color(0xFF12101A);
-const _kDialogSurface = Color(0xFF1A1626);
-const _kDialogBorder = Color(0xFF2A2438);
-
 /// The dialog surface widget. Can be used directly as a dialog builder return
 /// value for dialogs that manage their own state (e.g., Smart Replace).
 class BloomeeDialogSurface extends StatelessWidget {
@@ -88,6 +82,7 @@ class BloomeeDialogSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppTheme.colorsOf(context);
     final mq = MediaQuery.of(context).size;
     final maxW = mq.width > 560 ? 480.0 : mq.width * 0.9;
 
@@ -99,9 +94,9 @@ class BloomeeDialogSurface extends StatelessWidget {
         child: Container(
           constraints: BoxConstraints(maxWidth: maxW),
           decoration: BoxDecoration(
-            color: _kDialogBg,
+            color: colors.surfaceContainerHigh,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: _kDialogBorder, width: 1),
+            border: Border.all(color: colors.outlineVariant),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.4),
@@ -113,7 +108,7 @@ class BloomeeDialogSurface extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _header(),
+              _header(colors),
               if (body != null)
                 Flexible(
                   child: Padding(
@@ -129,7 +124,7 @@ class BloomeeDialogSurface extends StatelessWidget {
     );
   }
 
-  Widget _header() {
+  Widget _header(ColorScheme colors) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
       child: Row(
@@ -140,10 +135,10 @@ class BloomeeDialogSurface extends StatelessWidget {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: Default_Theme.accentColor2.withValues(alpha: 0.12),
+                color: colors.primary.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(icon, color: Default_Theme.accentColor2, size: 20),
+              child: Icon(icon, color: colors.primary, size: 20),
             ),
             const SizedBox(width: 14),
           ],
@@ -154,8 +149,8 @@ class BloomeeDialogSurface extends StatelessWidget {
                 Text(
                   title,
                   style: Default_Theme.secondoryTextStyleMedium.merge(
-                    const TextStyle(
-                      color: Default_Theme.primaryColor1,
+                    TextStyle(
+                      color: colors.onSurface,
                       fontSize: 17,
                       height: 1.3,
                     ),
@@ -166,8 +161,7 @@ class BloomeeDialogSurface extends StatelessWidget {
                   Text(
                     subtitle!,
                     style: TextStyle(
-                      color:
-                          Default_Theme.primaryColor2.withValues(alpha: 0.62),
+                      color: colors.onSurfaceVariant,
                       fontSize: 13,
                       height: 1.4,
                     ),
@@ -197,9 +191,8 @@ class BloomeeDialogSurface extends StatelessWidget {
   }
 
   Widget _buildAction(BuildContext context, BloomeeDialogAction action) {
-    final color = action.isDestructive
-        ? const Color(0xFFFF4D6A)
-        : Default_Theme.accentColor2;
+    final colors = AppTheme.colorsOf(context);
+    final color = action.isDestructive ? colors.error : colors.primary;
 
     if (action.isFilled) {
       return TextButton(
@@ -208,8 +201,9 @@ class BloomeeDialogSurface extends StatelessWidget {
           action.onPressed?.call();
         },
         style: TextButton.styleFrom(
-          backgroundColor: color.withValues(alpha: 0.14),
-          foregroundColor: color,
+          backgroundColor: color,
+          foregroundColor:
+              action.isDestructive ? colors.onError : colors.onPrimary,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -228,7 +222,8 @@ class BloomeeDialogSurface extends StatelessWidget {
         action.onPressed?.call();
       },
       style: TextButton.styleFrom(
-        foregroundColor: Default_Theme.primaryColor2.withValues(alpha: 0.72),
+        foregroundColor:
+            action.isDestructive ? colors.error : colors.onSurfaceVariant,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         textStyle: const TextStyle(
           fontWeight: FontWeight.w600,
@@ -266,30 +261,32 @@ class BloomeeDialogTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppTheme.colorsOf(context);
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(14),
-        splashColor: Default_Theme.accentColor2.withValues(alpha: 0.08),
-        highlightColor: Default_Theme.accentColor2.withValues(alpha: 0.04),
+        splashColor: AppTheme.colorsOf(context).primary.withValues(alpha: 0.08),
+        highlightColor:
+            AppTheme.colorsOf(context).primary.withValues(alpha: 0.04),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
             color: selected
-                ? Default_Theme.accentColor2.withValues(alpha: 0.08)
-                : _kDialogSurface.withValues(alpha: 0.6),
+                ? AppTheme.colorsOf(context).primary.withValues(alpha: 0.08)
+                : colors.surfaceContainerHighest,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: selected
-                  ? Default_Theme.accentColor2.withValues(alpha: 0.35)
-                  : _kDialogBorder.withValues(alpha: 0.5),
+                  ? AppTheme.colorsOf(context).primary.withValues(alpha: 0.35)
+                  : colors.outlineVariant,
             ),
           ),
           child: Row(
             children: [
-              _leading(),
+              _leading(colors),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -300,8 +297,8 @@ class BloomeeDialogTile extends StatelessWidget {
                       title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Default_Theme.primaryColor1,
+                      style: TextStyle(
+                        color: AppTheme.colorsOf(context).onSurface,
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
                       ),
@@ -313,8 +310,7 @@ class BloomeeDialogTile extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: Default_Theme.primaryColor2
-                              .withValues(alpha: 0.58),
+                          color: colors.onSurfaceVariant,
                           fontSize: 12,
                         ),
                       ),
@@ -333,7 +329,7 @@ class BloomeeDialogTile extends StatelessWidget {
     );
   }
 
-  Widget _leading() {
+  Widget _leading(ColorScheme colors) {
     if (imageUrl != null && imageUrl!.isNotEmpty) {
       return ClipRRect(
         borderRadius: BorderRadius.circular(10),
@@ -352,12 +348,12 @@ class BloomeeDialogTile extends StatelessWidget {
       width: 44,
       height: 44,
       decoration: BoxDecoration(
-        color: Default_Theme.accentColor2.withValues(alpha: 0.10),
+        color: colors.primary.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Icon(
         leadingIcon ?? Icons.music_note_rounded,
-        color: Default_Theme.accentColor2.withValues(alpha: 0.7),
+        color: colors.primary,
         size: 20,
       ),
     );
@@ -373,7 +369,7 @@ class BloomeeDialogBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = color ?? Default_Theme.accentColor2;
+    final c = color ?? AppTheme.colorsOf(context).primary;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(

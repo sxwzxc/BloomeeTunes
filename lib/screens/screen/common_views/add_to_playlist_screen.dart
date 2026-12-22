@@ -152,22 +152,22 @@ class _AddToPlaylistScreenState extends State<AddToPlaylistScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return Scaffold(
-      backgroundColor: Default_Theme.themeColor,
+      backgroundColor: AppTheme.colorsOf(context).surface,
       appBar: AppBar(
-        backgroundColor: Default_Theme.themeColor,
-        surfaceTintColor: Default_Theme.themeColor,
+        backgroundColor: AppTheme.colorsOf(context).surface,
+        surfaceTintColor: AppTheme.colorsOf(context).surface,
         leading: IconButton(
-          icon: const Icon(
+          icon: Icon(
             Icons.arrow_back_rounded,
-            color: Default_Theme.primaryColor1,
+            color: AppTheme.colorsOf(context).onSurface,
           ),
           onPressed: () => context.pop(),
         ),
         title: Text(
           l10n.menuAddToPlaylist,
           style: Default_Theme.secondoryTextStyleMedium.merge(
-            const TextStyle(
-              color: Default_Theme.primaryColor1,
+            TextStyle(
+              color: AppTheme.colorsOf(context).onSurface,
               fontSize: 18,
             ),
           ),
@@ -175,9 +175,9 @@ class _AddToPlaylistScreenState extends State<AddToPlaylistScreen> {
         centerTitle: true,
         actions: [
           IconButton(
-            icon: const Icon(
+            icon: Icon(
               MingCute.add_circle_line,
-              color: Default_Theme.accentColor2,
+              color: AppTheme.colorsOf(context).primary,
               size: 26,
             ),
             tooltip: l10n.playlistCreateNew,
@@ -239,9 +239,9 @@ class _AddToPlaylistScreenState extends State<AddToPlaylistScreen> {
                       child: BlocBuilder<LibraryItemsCubit, LibraryItemsState>(
                         builder: (context, libraryState) {
                           if (libraryState is LibraryItemsLoading) {
-                            return const Center(
+                            return Center(
                               child: CircularProgressIndicator(
-                                color: Default_Theme.accentColor2,
+                                color: AppTheme.colorsOf(context).primary,
                               ),
                             );
                           }
@@ -351,8 +351,10 @@ class _CreatePlaylistTile extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
-          splashColor: Default_Theme.accentColor2.withValues(alpha: 0.08),
-          highlightColor: Default_Theme.accentColor2.withValues(alpha: 0.04),
+          splashColor:
+              AppTheme.colorsOf(context).primary.withValues(alpha: 0.08),
+          highlightColor:
+              AppTheme.colorsOf(context).primary.withValues(alpha: 0.04),
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
@@ -363,15 +365,19 @@ class _CreatePlaylistTile extends StatelessWidget {
                   height: 50,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(8),
-                    color: Default_Theme.accentColor2.withValues(alpha: 0.1),
+                    color: AppTheme.colorsOf(context)
+                        .primary
+                        .withValues(alpha: 0.1),
                     border: Border.all(
-                      color: Default_Theme.accentColor2.withValues(alpha: 0.25),
+                      color: AppTheme.colorsOf(context)
+                          .primary
+                          .withValues(alpha: 0.25),
                       width: 1.5,
                     ),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.add_rounded,
-                    color: Default_Theme.accentColor2,
+                    color: AppTheme.colorsOf(context).primary,
                     size: 26,
                   ),
                 ),
@@ -379,8 +385,8 @@ class _CreatePlaylistTile extends StatelessWidget {
                 Text(
                   AppLocalizations.of(context)!.playlistCreateNew,
                   style: Default_Theme.secondoryTextStyleMedium.merge(
-                    const TextStyle(
-                      color: Default_Theme.accentColor2,
+                    TextStyle(
+                      color: AppTheme.colorsOf(context).primary,
                       fontSize: 15,
                     ),
                   ),
@@ -405,7 +411,7 @@ class _SongInfoCard extends StatelessWidget {
       margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Default_Theme.primaryColor1.withValues(alpha: 0.04),
+        color: AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.04),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
@@ -434,8 +440,8 @@ class _SongInfoCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Default_Theme.secondoryTextStyleMedium.merge(
-                    const TextStyle(
-                      color: Default_Theme.primaryColor1,
+                    TextStyle(
+                      color: AppTheme.colorsOf(context).onSurface,
                       fontSize: 14,
                     ),
                   ),
@@ -447,7 +453,7 @@ class _SongInfoCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: Default_Theme.secondoryTextStyle.merge(
                     TextStyle(
-                      color: Default_Theme.primaryColor1.withValues(alpha: 0.5),
+                      color: AppTheme.colorsOf(context).onSurface,
                       fontSize: 12,
                     ),
                   ),
@@ -478,7 +484,7 @@ class _SearchBar extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
       child: Container(
         decoration: BoxDecoration(
-          color: Default_Theme.primaryColor1.withValues(alpha: 0.06),
+          color: AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.06),
           borderRadius: BorderRadius.circular(10),
         ),
         child: TextField(
@@ -486,8 +492,8 @@ class _SearchBar extends StatelessWidget {
           focusNode: focusNode,
           textInputAction: TextInputAction.search,
           style: Default_Theme.secondoryTextStyle.merge(
-            const TextStyle(
-              color: Default_Theme.primaryColor1,
+            TextStyle(
+              color: AppTheme.colorsOf(context).onSurface,
               fontSize: 15,
             ),
           ),
@@ -495,13 +501,14 @@ class _SearchBar extends StatelessWidget {
             hintText: AppLocalizations.of(context)!.searchHintPlaylists,
             hintStyle: Default_Theme.secondoryTextStyle.merge(
               TextStyle(
-                color: Default_Theme.primaryColor1.withValues(alpha: 0.35),
+                color: AppTheme.colorsOf(context).onSurface,
                 fontSize: 15,
               ),
             ),
             prefixIcon: Icon(
               Icons.search_rounded,
-              color: Default_Theme.primaryColor1.withValues(alpha: 0.4),
+              color:
+                  AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.4),
               size: 22,
             ),
             suffixIcon: ValueListenableBuilder<String>(
@@ -515,7 +522,8 @@ class _SearchBar extends StatelessWidget {
                           key: const ValueKey('clear'),
                           icon: Icon(
                             Icons.close_rounded,
-                            color: Default_Theme.primaryColor1
+                            color: AppTheme.colorsOf(context)
+                                .onSurface
                                 .withValues(alpha: 0.4),
                             size: 20,
                           ),
@@ -555,8 +563,10 @@ class _PlaylistTile extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
-        splashColor: Default_Theme.primaryColor1.withValues(alpha: 0.08),
-        highlightColor: Default_Theme.primaryColor1.withValues(alpha: 0.04),
+        splashColor:
+            AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.08),
+        highlightColor:
+            AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.04),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
@@ -585,8 +595,8 @@ class _PlaylistTile extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Default_Theme.secondoryTextStyleMedium.merge(
-                        const TextStyle(
-                          color: Default_Theme.primaryColor1,
+                        TextStyle(
+                          color: AppTheme.colorsOf(context).onSurface,
                           fontSize: 15,
                         ),
                       ),
@@ -598,8 +608,7 @@ class _PlaylistTile extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: Default_Theme.secondoryTextStyle.merge(
                         TextStyle(
-                          color: Default_Theme.primaryColor1
-                              .withValues(alpha: 0.5),
+                          color: AppTheme.colorsOf(context).onSurface,
                           fontSize: 13,
                         ),
                       ),
@@ -621,8 +630,9 @@ class _PlaylistTile extends StatelessWidget {
                           padding: const EdgeInsets.all(6),
                           child: CircularProgressIndicator(
                             strokeWidth: 2.4,
-                            color: Default_Theme.accentColor1,
-                            backgroundColor: Default_Theme.primaryColor1
+                            color: AppTheme.colorsOf(context).secondary,
+                            backgroundColor: AppTheme.colorsOf(context)
+                                .onSurface
                                 .withValues(alpha: 0.12),
                           ),
                         ),
@@ -633,13 +643,14 @@ class _PlaylistTile extends StatelessWidget {
                             width: 32,
                             height: 32,
                             decoration: BoxDecoration(
-                              color: Default_Theme.accentColor1
+                              color: AppTheme.colorsOf(context)
+                                  .secondary
                                   .withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(16),
                             ),
-                            child: const Icon(
+                            child: Icon(
                               Icons.check_rounded,
-                              color: Default_Theme.accentColor1,
+                              color: AppTheme.colorsOf(context).secondary,
                               size: 20,
                             ),
                           )
@@ -649,7 +660,8 @@ class _PlaylistTile extends StatelessWidget {
                             height: 32,
                             child: Icon(
                               Icons.add_rounded,
-                              color: Default_Theme.primaryColor1
+                              color: AppTheme.colorsOf(context)
+                                  .onSurface
                                   .withValues(alpha: 0.4),
                               size: 24,
                             ),
@@ -870,9 +882,9 @@ class _OverflowAvatar extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: Default_Theme.accentColor1.withValues(alpha: 0.15),
+        color: AppTheme.colorsOf(context).secondary.withValues(alpha: 0.15),
         border: Border.all(
-          color: Default_Theme.themeColor,
+          color: AppTheme.colorsOf(context).surface,
           width: 2,
         ),
         boxShadow: [
@@ -887,8 +899,8 @@ class _OverflowAvatar extends StatelessWidget {
         child: Text(
           ' $count+',
           style: Default_Theme.secondoryTextStyleMedium.merge(
-            const TextStyle(
-              color: Default_Theme.accentColor1,
+            TextStyle(
+              color: AppTheme.colorsOf(context).secondary,
               fontSize: 12,
               fontWeight: FontWeight.bold,
             ),
@@ -916,7 +928,7 @@ class _PlaylistAvatar extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         border: Border.all(
-          color: Default_Theme.themeColor,
+          color: AppTheme.colorsOf(context).surface,
           width: 2,
         ),
         boxShadow: [

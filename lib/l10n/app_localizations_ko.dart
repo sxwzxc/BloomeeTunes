@@ -36,6 +36,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get playerThemeSystem => '시스템';
 
   @override
+  String get playerThemeFollowApp => '앱 설정 따르기';
+
+  @override
   String get playerThemeLight => '라이트';
 
   @override
@@ -2670,6 +2673,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get upNextTitle => '다음 재생 예정';
+
+  @override
+  String get playerPlaybackQueue => '재생 대기열';
 
   @override
   String upNextItemsInQueue(int count) {

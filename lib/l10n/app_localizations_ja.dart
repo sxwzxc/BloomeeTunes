@@ -36,6 +36,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get playerThemeSystem => 'システム';
 
   @override
+  String get playerThemeFollowApp => 'アプリに合わせる';
+
+  @override
   String get playerThemeLight => 'ライト';
 
   @override
@@ -2669,6 +2672,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get upNextTitle => '次に再生';
+
+  @override
+  String get playerPlaybackQueue => '再生キュー';
 
   @override
   String upNextItemsInQueue(int count) {

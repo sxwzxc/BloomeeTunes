@@ -21,9 +21,9 @@ class _CheckUpdateViewState extends State<CheckUpdateView> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return Scaffold(
-      backgroundColor: Default_Theme.themeColor,
+      backgroundColor: AppTheme.colorsOf(context).surface,
       appBar: AppBar(
-        backgroundColor: Default_Theme.themeColor,
+        backgroundColor: AppTheme.colorsOf(context).surface,
         surfaceTintColor: Colors.transparent,
         title: Text(l10n.updateCheckTitle),
       ),
@@ -35,16 +35,22 @@ class _CheckUpdateViewState extends State<CheckUpdateView> {
             final loading = snapshot.connectionState != ConnectionState.done;
             final available = !loading && data?['results'] == true;
             final source = data?['source'];
-            final failed = !loading && (snapshot.hasError || data == null ||
-                source == 'none' || data['error'] != null);
-            final title = loading ? l10n.updateChecking : switch (source) {
-              'store' => l10n.desktopUpdateStore,
-              'unconfigured' => l10n.desktopUpdateUnconfigured,
-              _ when failed => l10n.desktopUpdateFailed,
-              _ when available && data?['prerelease'] == true => l10n.desktopUpdatePreview,
-              _ when available => l10n.updateNewVersionAvailable,
-              _ => l10n.updateUpToDate,
-            };
+            final failed = !loading &&
+                (snapshot.hasError ||
+                    data == null ||
+                    source == 'none' ||
+                    data['error'] != null);
+            final title = loading
+                ? l10n.updateChecking
+                : switch (source) {
+                    'store' => l10n.desktopUpdateStore,
+                    'unconfigured' => l10n.desktopUpdateUnconfigured,
+                    _ when failed => l10n.desktopUpdateFailed,
+                    _ when available && data?['prerelease'] == true =>
+                      l10n.desktopUpdatePreview,
+                    _ when available => l10n.updateNewVersionAvailable,
+                    _ => l10n.updateUpToDate,
+                  };
             final action = data?[available ? 'download_url' : 'releases_url'];
             final url = action is String ? Uri.tryParse(action) : null;
             return ListView(
@@ -55,10 +61,13 @@ class _CheckUpdateViewState extends State<CheckUpdateView> {
                   Padding(
                     padding: const EdgeInsets.all(16),
                     child: SettingControlHeader(
-                      icon: available ? Icons.download_rounded : Icons.system_update_alt_rounded,
+                      icon: available
+                          ? Icons.download_rounded
+                          : Icons.system_update_alt_rounded,
                       title: title,
                       subtitle: available
-                          ? l10n.updateVersion('${data?['newVer'] ?? ''}', '${data?['newBuild'] ?? ''}')
+                          ? l10n.updateVersion('${data?['newVer'] ?? ''}',
+                              '${data?['newBuild'] ?? ''}')
                           : null,
                     ),
                   ),
@@ -69,19 +78,26 @@ class _CheckUpdateViewState extends State<CheckUpdateView> {
                       padding: const EdgeInsets.all(16),
                       child: FilledButton.icon(
                         onPressed: failed
-                            ? () => setState(() => _check = getAppUpdates(force: true))
+                            ? () => setState(
+                                () => _check = getAppUpdates(force: true))
                             : () => launch_Url(url!),
-                        icon: Icon(failed ? Icons.refresh_rounded : Icons.open_in_new_rounded),
-                        label: Text(failed ? l10n.updateCheckForUpdates
-                            : available ? l10n.updateDownloadNow : l10n.updateViewPreRelease),
+                        icon: Icon(failed
+                            ? Icons.refresh_rounded
+                            : Icons.open_in_new_rounded),
+                        label: Text(failed
+                            ? l10n.updateCheckForUpdates
+                            : available
+                                ? l10n.updateDownloadNow
+                                : l10n.updateViewPreRelease),
                       ),
                     ),
                   ],
                 ]),
                 if (data?['currVer'] != null) ...[
                   const SizedBox(height: 16),
-                  SettingInfoText(text: l10n.updateCurrentVersion(
-                      '${data?['currVer']}', '${data?['currBuild'] ?? ''}')),
+                  SettingInfoText(
+                      text: l10n.updateCurrentVersion('${data?['currVer']}',
+                          '${data?['currBuild'] ?? ''}')),
                 ],
               ],
             );

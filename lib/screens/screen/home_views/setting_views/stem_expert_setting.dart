@@ -48,19 +48,19 @@ class _StemExpertSettingsState extends State<StemExpertSettings> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return Scaffold(
-      backgroundColor: Default_Theme.themeColor,
+      backgroundColor: AppTheme.colorsOf(context).surface,
       appBar: AppBar(
-        backgroundColor: Default_Theme.themeColor,
+        backgroundColor: AppTheme.colorsOf(context).surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         leadingWidth: 64,
-        leading: const Padding(
+        leading: Padding(
           padding: EdgeInsets.only(left: 12),
-          child: BackButton(color: Default_Theme.primaryColor1),
+          child: BackButton(color: AppTheme.colorsOf(context).onSurface),
         ),
         title: Text(l10n.stemExpertSettings,
             style: Default_Theme.secondoryTextStyleMedium.copyWith(
-                color: Default_Theme.primaryColor1,
+                color: AppTheme.colorsOf(context).onSurface,
                 fontSize: 22,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 0),

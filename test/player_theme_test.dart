@@ -30,6 +30,34 @@ ByteData _artworkSample(List<int> pixels) {
   return bytes;
 }
 
+Future<List<String>> _sampleCovers(
+        WidgetTester tester, List<List<Color>> covers) async =>
+    (await tester.runAsync(() async {
+      final root = await Directory.systemTemp.createTemp('player_flow_');
+      addTearDown(() => root.delete(recursive: true));
+      final urls = <String>[];
+      for (final colors in covers) {
+        final recorder = ui.PictureRecorder();
+        final canvas = Canvas(recorder);
+        final width = 24 / colors.length;
+        for (final (i, color) in colors.indexed) {
+          canvas.drawRect(
+              Rect.fromLTWH(i * width, 0, width, 24), Paint()..color = color);
+        }
+        final picture = recorder.endRecording();
+        final image = await picture.toImage(24, 24);
+        final png = await image.toByteData(format: ui.ImageByteFormat.png);
+        image.dispose();
+        picture.dispose();
+        final cover = await File('${root.path}/${urls.length}.png')
+            .writeAsBytes(png!.buffer.asUint8List());
+        final url = cover.uri.toString();
+        expect((await ArtworkGlowColor.colors(url))?.flow, isNotNull);
+        urls.add(url);
+      }
+      return urls;
+    }))!;
+
 Future<Uint8List> _flowPixels(WidgetTester tester, GlobalKey key,
         {double pixelRatio = .25}) async =>
     (await tester.runAsync(() async {
@@ -133,8 +161,10 @@ void main() {
       final palette = ArtworkGlowColor.palette(
           _artworkSample([for (var i = 0; i < 24; i++) rgb << 8 | 0xff]))!;
       final primary = HSVColor.fromColor(palette.$1);
-      expect(primary.hue, closeTo(cover.hue, 1));
+      // Converting a dark swatch back to 8-bit RGB can shift hue by a degree.
+      expect(primary.hue, closeTo(cover.hue, 2));
       expect(primary.value, closeTo(cover.value, .05));
+      expect(primary.saturation, greaterThan(cover.saturation));
       expect(HSVColor.fromColor(palette.$2).value, lessThan(cover.value + .07));
       expect(HSVColor.fromColor(palette.$4).value, lessThan(cover.value));
 
@@ -148,6 +178,28 @@ void main() {
           greaterThan(HSVColor.fromColor(plainTint).saturation));
       expect(tint.computeLuminance(), greaterThanOrEqualTo(.52));
     }
+  });
+
+  test('related dark hues win over a smaller vivid patch', () {
+    int rgba(double hue, double value) =>
+        (HSVColor.fromAHSV(1, hue, .85, value).toColor().toARGB32() &
+                0xffffff) <<
+            8 |
+        0xff;
+    final swatches = _artworkSample([
+      ...List.filled(18, rgba(133, .28)),
+      ...List.filled(18, rgba(146, .32)),
+      ...List.filled(18, rgba(160, .35)),
+      ...List.filled(20, rgba(0, .94)),
+    ]);
+    final mix = ArtworkGlowColor.palette(swatches)!;
+    expect(HSVColor.fromColor(mix.$1).hue, inInclusiveRange(133, 160));
+    expect(HSVColor.fromColor(mix.$2).hue, closeTo(0, 1));
+
+    final reds =
+        ArtworkGlowColor.palette(_artworkSample([rgba(357, .5), rgba(3, .5)]))!;
+    final redHue = HSVColor.fromColor(reds.$1).hue;
+    expect(((redHue + 180) % 360 - 180).abs(), lessThan(3));
   });
 
   test('bounded artwork decode, wallpaper import and failures', () async {
@@ -340,26 +392,11 @@ void main() {
 
   testWidgets('artwork cross-fades while paused and retargets without a jump',
       (tester) async {
-    final urls = (await tester.runAsync(() async {
-      final root = await Directory.systemTemp.createTemp('player_flow_');
-      addTearDown(() => root.delete(recursive: true));
-      final urls = <String>[];
-      for (final color in [Colors.red, Colors.cyan, Colors.amber]) {
-        final recorder = ui.PictureRecorder();
-        Canvas(recorder).drawColor(color, BlendMode.src);
-        final picture = recorder.endRecording();
-        final image = await picture.toImage(24, 24);
-        final png = await image.toByteData(format: ui.ImageByteFormat.png);
-        image.dispose();
-        picture.dispose();
-        final cover = await File('${root.path}/${urls.length}.png')
-            .writeAsBytes(png!.buffer.asUint8List());
-        final url = cover.uri.toString();
-        expect((await ArtworkGlowColor.colors(url))?.flow, isNotNull);
-        urls.add(url);
-      }
-      return urls;
-    }))!;
+    final urls = await _sampleCovers(tester, const [
+      [Colors.red],
+      [Colors.cyan],
+      [Colors.amber]
+    ]);
 
     final key = GlobalKey();
     Future<Uint8List> mount(String url, {bool reduced = false}) async {
@@ -390,6 +427,62 @@ void main() {
     expect(await mount(urls[2], reduced: true), settled);
     expect(await mount(urls[0], reduced: true), initial);
     expect(tester.binding.transientCallbackCount, 0);
+
+    expect(await mount(urls[0]), initial);
+    expect(await mount(''), initial);
+    await _frames(tester, 72);
+    final fallback = await _flowPixels(tester, key);
+    expect(_meanRgbDelta(initial, fallback), greaterThan(5));
+    expect(await mount('', reduced: true), fallback);
+  });
+
+  testWidgets('forest cover stays recognizably green without obscuring text',
+      (tester) async {
+    final url = (await _sampleCovers(tester, const [
+      [
+        Color(0xff25452b),
+        Color(0xff24543b),
+        Color(0xff255644),
+        Color(0xffbd773c)
+      ],
+    ]))
+        .single;
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(375, 812);
+    addTearDown(tester.view.reset);
+    final key = GlobalKey();
+    for (final light in [false, true]) {
+      await tester.pumpWidget(MediaQuery(
+        data: MediaQueryData.fromView(tester.view),
+        child: RepaintBoundary(
+          key: key,
+          child: PlayerFlow(
+            theme: PlayerTheme.defaults.copyWith(
+              animated: false,
+              tone: light ? PlayerTone.light : PlayerTone.dark,
+            ),
+            imageUrl: url,
+            playing: false,
+          ),
+        ),
+      ));
+      final pixels = await _flowPixels(tester, key);
+      final ink = PlayerColors(light).secondary;
+      var green = 0;
+      var minContrast = double.infinity;
+      for (var i = 0; i < pixels.length; i += 4) {
+        final r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
+        if (g - r >= 9 && g - b >= 9) green++;
+        final bg = Color.fromARGB(255, r, g, b);
+        final bgL = bg.computeLuminance() + .05;
+        final inkL = Color.alphaBlend(ink, bg).computeLuminance() + .05;
+        final contrast = light ? bgL / inkL : inkL / bgL;
+        if (contrast < minContrast) minContrast = contrast;
+      }
+      expect(green / (pixels.length ~/ 4), greaterThan(.60),
+          reason: 'light=$light');
+      expect(minContrast, greaterThanOrEqualTo(4.5));
+    }
   });
 
   Future<TestSettingsCubit> mountSettings(WidgetTester tester, Size size,

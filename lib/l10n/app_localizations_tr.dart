@@ -38,6 +38,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get playerThemeSystem => 'Sistem';
 
   @override
+  String get playerThemeFollowApp => 'Uygulamayı izle';
+
+  @override
   String get playerThemeLight => 'Açık';
 
   @override
@@ -2749,6 +2752,9 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get upNextTitle => 'Sıradakiler';
+
+  @override
+  String get playerPlaybackQueue => 'Çalma sırası';
 
   @override
   String upNextItemsInQueue(int count) {

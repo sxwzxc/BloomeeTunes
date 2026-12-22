@@ -38,7 +38,8 @@ class VisualInks {
 }
 
 class VisualizerPainter extends CustomPainter {
-  VisualizerPainter(this.motion, this.profile, this.artwork, this.reduced)
+  VisualizerPainter(this.motion, this.profile, this.artwork, this.reduced,
+      {this.edgeToEdge = false})
       : ink = VisualInks.forPalette(profile.params.palette, artwork),
         super(repaint: motion);
 
@@ -46,6 +47,7 @@ class VisualizerPainter extends CustomPainter {
   final VisualizerProfile profile;
   final Color? artwork;
   final bool reduced;
+  final bool edgeToEdge;
   final VisualInks ink;
   VisualParams get p => profile.params;
   double get phase => reduced ? 0 : motion.phase;
@@ -60,7 +62,9 @@ class VisualizerPainter extends CustomPainter {
     canvas.clipRect(Offset.zero & size);
     final margin =
         size.shortestSide * (profile.style == VisualStyle.retro ? .06 : .035);
-    final rect = (Offset.zero & size).deflate(margin);
+    final horizontal = edgeToEdge ? 0.0 : margin;
+    final rect = Rect.fromLTRB(
+        horizontal, margin, size.width - horizontal, size.height - margin);
     switch (profile.style) {
       case VisualStyle.retro:
         _retro(canvas, rect);
@@ -452,5 +456,6 @@ class VisualizerPainter extends CustomPainter {
       old.motion != motion ||
       old.profile != profile ||
       old.artwork != artwork ||
-      old.reduced != reduced;
+      old.reduced != reduced ||
+      old.edgeToEdge != edgeToEdge;
 }

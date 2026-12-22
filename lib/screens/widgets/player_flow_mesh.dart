@@ -61,7 +61,11 @@ class _FlowPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
-    final (palette: (a, b, c, d), time: t) = frame.value;
+    final (palette: (a, b, c, d), time: t, :artworkMix) = frame.value;
+    final bed = Color.lerp(base, d, .78 * artworkMix)!;
+    final primaryGain = 1 + .32 * artworkMix;
+    final primaryWash = .16 * artworkMix;
+    final shadowGain = .74 - .22 * artworkMix;
     final aspect = math.sqrt((size.width / size.height).clamp(.4, 2.5));
     final sx = math.max(1.0, aspect);
     final sy = math.max(1.0, 1 / aspect);
@@ -100,19 +104,19 @@ class _FlowPainter extends CustomPainter {
                 .11 * math.cos(4.6 * x - 2.7 * y + t * .32) +
                 .05 * math.sin(6.2 * x + 5.1 * y - t * .27)) *
             sy;
-        final wa = primary.weight(u, v);
+        final wa = primary.weight(u, v) * primaryGain + primaryWash;
         final wb = accent.weight(u, v) * .93;
         final wc = wash.weight(u, v) * .88;
-        final wd = shadow.weight(u, v) * .74 + .12;
+        final wd = shadow.weight(u, v) * shadowGain + .12;
         final veil = .11 + .62 * x * x + .42 * y * y + .07 * y;
         final blend = (1 - veil) / (wa + wb + wc + wd);
         int channel(double a, double b, double c, double d, double bed) =>
             ((blend * (wa * a + wb * b + wc * c + wd * d) + veil * bed) * 255)
                 .round();
         _pixels[i] = 0xff000000 |
-            (channel(a.r, b.r, c.r, d.r, base.r) << 16) |
-            (channel(a.g, b.g, c.g, d.g, base.g) << 8) |
-            channel(a.b, b.b, c.b, d.b, base.b);
+            (channel(a.r, b.r, c.r, d.r, bed.r) << 16) |
+            (channel(a.g, b.g, c.g, d.g, bed.g) << 8) |
+            channel(a.b, b.b, c.b, d.b, bed.b);
       }
     }
     final mesh = ui.Vertices.raw(ui.VertexMode.triangles, _positions,

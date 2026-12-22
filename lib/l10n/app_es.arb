@@ -9,6 +9,7 @@
   "playerThemeArtworkHint": "Si falta la portada o es en blanco y negro, se usan los colores predeterminados.",
   "playerThemeTone": "Apariencia",
   "playerThemeSystem": "Sistema",
+  "playerThemeFollowApp": "Como la aplicación",
   "playerThemeLight": "Claro",
   "playerThemeDark": "Oscuro",
   "playerThemeMotion": "Animar colores",
@@ -1144,6 +1145,7 @@
   "lyricsSettingsDeleteSubtitle": "Elimina la letra guardada sin conexión",
   "lyricsSyncTapToReset": "Toca para restablecer",
   "upNextTitle": "A continuación",
+  "playerPlaybackQueue": "Cola de reproducción",
   "upNextItemsInQueue": "{count, plural, =1{1 elemento en cola} other{{count} elementos en cola}}",
   "@upNextItemsInQueue": {
     "placeholders": {

@@ -118,7 +118,7 @@ class _ArtistViewState extends State<ArtistView> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Default_Theme.themeColor,
+      backgroundColor: AppTheme.colorsOf(context).surface,
       extendBodyBehindAppBar: true,
       appBar: _buildAppBar(),
       body: Stack(
@@ -146,15 +146,18 @@ class _ArtistViewState extends State<ArtistView> {
             icon: Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: Default_Theme.themeColor.withValues(alpha: 0.5),
+                color:
+                    AppTheme.colorsOf(context).surface.withValues(alpha: 0.5),
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: Default_Theme.primaryColor1.withValues(alpha: 0.15),
+                  color: AppTheme.colorsOf(context)
+                      .onSurface
+                      .withValues(alpha: 0.15),
                 ),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.arrow_back_rounded,
-                color: Default_Theme.primaryColor1,
+                color: AppTheme.colorsOf(context).onSurface,
                 size: 20,
               ),
             ),
@@ -196,9 +199,13 @@ class _ArtistViewState extends State<ArtistView> {
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: [
-                        Default_Theme.themeColor.withValues(alpha: 0.4),
-                        Default_Theme.themeColor.withValues(alpha: 0.9),
-                        Default_Theme.themeColor,
+                        AppTheme.colorsOf(context)
+                            .surface
+                            .withValues(alpha: 0.78),
+                        AppTheme.colorsOf(context)
+                            .surface
+                            .withValues(alpha: 0.9),
+                        AppTheme.colorsOf(context).surface,
                       ],
                       stops: const [0.0, 0.45, 1.0],
                     ),
@@ -232,19 +239,22 @@ class _ArtistViewState extends State<ArtistView> {
                       dividerColor: Colors.transparent,
                       indicatorSize: TabBarIndicatorSize.tab,
                       indicator: BoxDecoration(
-                        color:
-                            Default_Theme.accentColor2.withValues(alpha: 0.15),
+                        color: AppTheme.colorsOf(context)
+                            .primary
+                            .withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(24),
                         border: Border.all(
-                          color:
-                              Default_Theme.accentColor2.withValues(alpha: 0.5),
+                          color: AppTheme.colorsOf(context)
+                              .primary
+                              .withValues(alpha: 0.5),
                           width: 1.5,
                         ),
                       ),
                       splashBorderRadius: BorderRadius.circular(24),
-                      labelColor: Default_Theme.accentColor2,
-                      unselectedLabelColor:
-                          Default_Theme.primaryColor1.withValues(alpha: 0.6),
+                      labelColor: AppTheme.colorsOf(context).primary,
+                      unselectedLabelColor: AppTheme.colorsOf(context)
+                          .onSurface
+                          .withValues(alpha: 0.6),
                       labelStyle: const TextStyle(
                               fontSize: 14, fontWeight: FontWeight.w700)
                           .merge(Default_Theme.secondoryTextStyleMedium),
@@ -324,7 +334,7 @@ class _ArtistViewState extends State<ArtistView> {
           return Center(
             child: Text(
               state.error ?? AppLocalizations.of(context)!.artistLoadFailed,
-              style: const TextStyle(color: Default_Theme.primaryColor1),
+              style: TextStyle(color: AppTheme.colorsOf(context).onSurface),
             ),
           );
         }
@@ -332,7 +342,8 @@ class _ArtistViewState extends State<ArtistView> {
         if (state.artistDetailStatus != DetailStatus.loaded &&
             state.artistDetailStatus != DetailStatus.loadingMore) {
           return Center(
-            child: CircularProgressIndicator(color: Default_Theme.accentColor2),
+            child: CircularProgressIndicator(
+                color: AppTheme.colorsOf(context).primary),
           );
         }
 
@@ -444,7 +455,7 @@ class _ArtistViewState extends State<ArtistView> {
                       if (index == albums.length) {
                         return Center(
                             child: CircularProgressIndicator(
-                                color: Default_Theme.accentColor2));
+                                color: AppTheme.colorsOf(context).primary));
                       }
                       return AnimatedListItem(
                         index: index,
@@ -509,7 +520,7 @@ class _ArtistHeaderContent extends StatelessWidget {
           children: [
             _buildAvatar(150),
             const SizedBox(height: 24),
-            _buildInfo(isCentered: true),
+            _buildInfo(context, isCentered: true),
             const SizedBox(height: 24),
             _buildActions(context, isCentered: true),
             const SizedBox(height: 16),
@@ -529,7 +540,7 @@ class _ArtistHeaderContent extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.end,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildInfo(isCentered: false),
+                _buildInfo(context, isCentered: false),
                 const SizedBox(height: 24),
                 _buildActions(context, isCentered: false),
               ],
@@ -571,7 +582,8 @@ class _ArtistHeaderContent extends StatelessWidget {
     );
   }
 
-  Widget _buildInfo({required bool isCentered}) {
+  Widget _buildInfo(BuildContext context, {required bool isCentered}) {
+    final colors = AppTheme.colorsOf(context);
     return Column(
       crossAxisAlignment:
           isCentered ? CrossAxisAlignment.center : CrossAxisAlignment.start,
@@ -580,7 +592,7 @@ class _ArtistHeaderContent extends StatelessWidget {
           Text(
             subtitle!.toUpperCase(),
             style: TextStyle(
-              color: Default_Theme.accentColor2.withValues(alpha: 0.9),
+              color: colors.primary,
               fontSize: 12,
               fontWeight: FontWeight.w700,
               letterSpacing: 1.5,
@@ -591,8 +603,8 @@ class _ArtistHeaderContent extends StatelessWidget {
         Text(
           title,
           textAlign: isCentered ? TextAlign.center : TextAlign.left,
-          style: const TextStyle(
-            color: Default_Theme.primaryColor1,
+          style: TextStyle(
+            color: colors.onSurface,
             fontSize: 34,
             fontWeight: FontWeight.w800,
             letterSpacing: -1,
@@ -604,7 +616,7 @@ class _ArtistHeaderContent extends StatelessWidget {
           Text(
             meta.join(' • '),
             style: TextStyle(
-              color: Default_Theme.primaryColor1.withValues(alpha: 0.6),
+              color: colors.onSurfaceVariant,
               fontSize: 15,
               fontWeight: FontWeight.w500,
             ).merge(Default_Theme.secondoryTextStyle),
@@ -617,7 +629,7 @@ class _ArtistHeaderContent extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             textAlign: isCentered ? TextAlign.center : TextAlign.left,
             style: TextStyle(
-              color: Default_Theme.primaryColor1.withValues(alpha: 0.5),
+              color: colors.onSurfaceVariant,
               fontSize: 14,
               height: 1.4,
             ).merge(Default_Theme.secondoryTextStyle),
@@ -649,26 +661,28 @@ class _ArtistHeaderContent extends StatelessWidget {
                         idx: 0,
                       ),
               borderRadius: BorderRadius.circular(30),
-              splashColor: Default_Theme.accentColor2.withValues(alpha: 0.2),
+              splashColor:
+                  AppTheme.colorsOf(context).primary.withValues(alpha: 0.2),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 28),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(30),
-                  color: Default_Theme.accentColor2.withValues(alpha: 0.1),
-                  border:
-                      Border.all(color: Default_Theme.accentColor2, width: 1.5),
+                  color:
+                      AppTheme.colorsOf(context).primary.withValues(alpha: 0.1),
+                  border: Border.all(
+                      color: AppTheme.colorsOf(context).primary, width: 1.5),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(MingCute.play_fill,
-                        size: 20, color: Default_Theme.accentColor2),
+                        size: 20, color: AppTheme.colorsOf(context).primary),
                     SizedBox(width: 8),
                     Text(AppLocalizations.of(context)!.playlistPlay,
                         style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
-                            color: Default_Theme.accentColor2)),
+                            color: AppTheme.colorsOf(context).primary)),
                   ],
                 ),
               ),
@@ -679,8 +693,8 @@ class _ArtistHeaderContent extends StatelessWidget {
           icon:
               isSaved ? Icons.favorite_rounded : Icons.favorite_border_rounded,
           color: isSaved
-              ? Default_Theme.accentColor2
-              : Default_Theme.primaryColor1,
+              ? AppTheme.colorsOf(context).primary
+              : AppTheme.colorsOf(context).onSurface,
           isActive: isSaved,
           tooltip: isSaved
               ? AppLocalizations.of(context)!.tooltipRemoveFromLibrary
@@ -690,7 +704,7 @@ class _ArtistHeaderContent extends StatelessWidget {
         if (url != null)
           _PremiumCircularButton(
             icon: MingCute.external_link_line,
-            color: Default_Theme.primaryColor1,
+            color: AppTheme.colorsOf(context).onSurface,
             isActive: false,
             tooltip: AppLocalizations.of(context)!.tooltipOpenOriginalLink,
             onTap: () {
@@ -734,12 +748,16 @@ class _PremiumCircularButton extends StatelessWidget {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: isActive
-                  ? Default_Theme.accentColor2.withValues(alpha: 0.15)
-                  : Default_Theme.primaryColor1.withValues(alpha: 0.05),
+                  ? AppTheme.colorsOf(context).primary.withValues(alpha: 0.15)
+                  : AppTheme.colorsOf(context)
+                      .onSurface
+                      .withValues(alpha: 0.05),
               border: Border.all(
                 color: isActive
-                    ? Default_Theme.accentColor2.withValues(alpha: 0.5)
-                    : Default_Theme.primaryColor1.withValues(alpha: 0.15),
+                    ? AppTheme.colorsOf(context).primary.withValues(alpha: 0.5)
+                    : AppTheme.colorsOf(context)
+                        .onSurface
+                        .withValues(alpha: 0.15),
                 width: 1.5,
               ),
             ),
@@ -768,17 +786,18 @@ class _SliverAppBarDelegate extends SliverPersistentHeaderDelegate {
     // header over scrolling content is recomputed on every scroll frame.
     return ClipRect(
       child: Container(
-        color: Default_Theme.themeColor.withValues(alpha: 0.94),
+        color: AppTheme.colorsOf(context).surface.withValues(alpha: 0.94),
         alignment: Alignment.center,
         child: Container(
           height: 44,
           constraints: const BoxConstraints(maxWidth: 400),
           margin: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
           decoration: BoxDecoration(
-            color: Default_Theme.primaryColor1.withValues(alpha: 0.05),
+            color: AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.05),
             borderRadius: BorderRadius.circular(24),
             border: Border.all(
-              color: Default_Theme.primaryColor1.withValues(alpha: 0.05),
+              color:
+                  AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.05),
               width: 1,
             ),
           ),

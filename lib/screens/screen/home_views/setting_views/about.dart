@@ -1,26 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:icons_plus/icons_plus.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'dart:math';
 
-// Color palette
-// Darken background slightly for higher contrast against foreground elements
-const Color kBackgroundColor = Color(0xFF0B0710);
-const Color kPrimaryTextColor = Colors.white;
-const Color kSecondaryTextColor = Color(0xFFC3B9CF);
-// Make the frosted card a bit less translucent so it reads clearer on darkbg
-const Color kCardBackgroundColor = Color.fromRGBO(40, 32, 50, 0.18);
-
 // Gradients
 const Gradient kTitleGradient = LinearGradient(
   colors: [Color(0xFFFEBD88), Color(0xFFF17C98)],
-  begin: Alignment.topLeft,
-  end: Alignment.bottomRight,
-);
-const Gradient kButtonGradient = LinearGradient(
-  colors: [Color(0xFFFFB88C), Color(0xFFDE6262)],
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
 );
@@ -49,25 +37,14 @@ class _AboutState extends State<About> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return Scaffold(
-      backgroundColor: kBackgroundColor,
       extendBodyBehindAppBar: true,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back_ios_new_rounded,
-              color: kPrimaryTextColor.withValues(alpha: 0.5)),
+          icon: const Icon(Icons.arrow_back_ios_new_rounded),
           onPressed: () => Navigator.of(context).pop(),
         ),
-        // title: const Text(
-        //   'Glass Blossom',
-        //   style: TextStyle(
-        //     color: kPrimaryTextColor,
-        //     fontWeight: FontWeight.bold,
-        //     letterSpacing: 1.1,
-        //   ),
-        // ),
-        // centerTitle: true,
       ),
       body: Stack(
         alignment: Alignment.center,
@@ -115,18 +92,18 @@ class _AboutState extends State<About> {
   }
 
   Widget _buildInfoCard(BuildContext context, AppLocalizations l10n) {
+    final colors = AppTheme.colorsOf(context);
+    final titleGradient = colors.brightness == Brightness.dark
+        ? kTitleGradient
+        : LinearGradient(colors: [colors.primary, colors.secondary]);
     return ClipRRect(
       borderRadius: BorderRadius.circular(28.0),
       child: Container(
         padding: const EdgeInsets.fromLTRB(24, 32, 24, 28),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xF22B1D2A), Color(0xF216121E)],
-          ),
+          color: colors.surfaceContainerLow,
           borderRadius: BorderRadius.circular(28.0),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+          border: Border.all(color: colors.outlineVariant),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -135,7 +112,7 @@ class _AboutState extends State<About> {
               fit: BoxFit.scaleDown,
               child: ShaderMask(
                 blendMode: BlendMode.srcIn,
-                shaderCallback: (bounds) => kTitleGradient.createShader(
+                shaderCallback: (bounds) => titleGradient.createShader(
                   Rect.fromLTWH(0, 0, bounds.width, bounds.height),
                 ),
                 // Use Wrap so title + flower can wrap on narrow widths.
@@ -161,16 +138,16 @@ class _AboutState extends State<About> {
             const SizedBox(height: 10),
             Text(
               l10n.aboutCraftingSubtitle,
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 16,
-                  color: kSecondaryTextColor,
+                  color: colors.onSurfaceVariant,
                   fontFamily: 'Gilroy'),
             ),
             const SizedBox(height: 35),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.3),
+                color: colors.surfaceContainerHighest,
                 borderRadius: BorderRadius.circular(30),
               ),
               child: Row(
@@ -196,18 +173,10 @@ class _AboutState extends State<About> {
                       '@iamhemant.in',
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: kPrimaryTextColor,
+                        color: colors.onSurface,
                         fontWeight: FontWeight.w500,
                         fontSize: 16,
                         fontFamily: 'Gilroy',
-                        shadows: [
-                          Shadow(
-                            color: const Color.fromARGB(255, 255, 246, 238)
-                                .withValues(alpha: 0.4),
-                            blurRadius: 12,
-                            offset: const Offset(0, 0),
-                          ),
-                        ],
                       ),
                     ),
                   ),
@@ -271,6 +240,7 @@ class _AboutState extends State<About> {
   }
 
   Widget _buildSupportSection(AppLocalizations l10n) {
+    final colors = AppTheme.colorsOf(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -279,19 +249,21 @@ class _AboutState extends State<About> {
           child: Text(
             l10n.aboutTipQuote,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-                color: kSecondaryTextColor, fontSize: 14, fontFamily: 'Gilroy'),
+            style: TextStyle(
+                color: colors.onSurfaceVariant,
+                fontSize: 14,
+                fontFamily: 'Gilroy'),
           ),
         ),
         const SizedBox(height: 12),
         Container(
           decoration: BoxDecoration(
-            gradient: kButtonGradient,
+            color: colors.primary,
             // slightly larger radius for a more prominent pill
             borderRadius: BorderRadius.circular(34.0),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFFDE6262).withValues(alpha: 0.5),
+                color: colors.primary.withValues(alpha: 0.25),
                 blurRadius: 25,
                 offset: const Offset(0, 8),
               ),
@@ -314,21 +286,18 @@ class _AboutState extends State<About> {
                     const EdgeInsets.symmetric(horizontal: 44, vertical: 16),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(32.0),
-                  border:
-                      Border.all(color: Colors.white.withValues(alpha: 0.15)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    const Icon(Icons.favorite,
-                        color: kPrimaryTextColor, size: 20),
+                    Icon(Icons.favorite, color: colors.onPrimary, size: 20),
                     const SizedBox(width: 10),
                     Flexible(
                         child: Text(
                       l10n.aboutTipButton,
-                      style: const TextStyle(
-                        color: kPrimaryTextColor,
+                      style: TextStyle(
+                        color: colors.onPrimary,
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
                         fontFamily: 'Gilroy',
@@ -344,14 +313,17 @@ class _AboutState extends State<About> {
         Text(
           l10n.aboutTipDesc,
           textAlign: TextAlign.center,
-          style: const TextStyle(
-              color: kSecondaryTextColor, fontSize: 14, fontFamily: 'Gilroy'),
+          style: TextStyle(
+              color: colors.onSurfaceVariant,
+              fontSize: 14,
+              fontFamily: 'Gilroy'),
         ),
       ],
     );
   }
 
   Widget _buildFooter(AppLocalizations l10n) {
+    final secondary = AppTheme.colorsOf(context).onSurfaceVariant;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12.0),
       child: Center(
@@ -371,12 +343,11 @@ class _AboutState extends State<About> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(MingCute.github_fill,
-                      color: kSecondaryTextColor, size: 16),
+                  Icon(MingCute.github_fill, color: secondary, size: 16),
                   const SizedBox(width: 8),
                   Text(l10n.aboutGitHub,
-                      style: const TextStyle(
-                          color: kSecondaryTextColor,
+                      style: TextStyle(
+                          color: secondary,
                           fontSize: 12,
                           fontFamily: 'Gilroy')),
                 ],
@@ -389,10 +360,8 @@ class _AboutState extends State<About> {
                     ? 'v${snapshot.data!.version}+${snapshot.data!.buildNumber}'
                     : AppLocalizations.of(context)!.aboutVersionUnavailable;
                 return Text(ver,
-                    style: const TextStyle(
-                        color: kSecondaryTextColor,
-                        fontSize: 12,
-                        fontFamily: 'Gilroy'));
+                    style: TextStyle(
+                        color: secondary, fontSize: 12, fontFamily: 'Gilroy'));
               },
             ),
           ],
@@ -411,16 +380,15 @@ class _InfoPill extends StatelessWidget {
       {required this.icon, required this.text, this.onTap, this.tooltip});
   @override
   Widget build(BuildContext context) {
+    final secondary = AppTheme.colorsOf(context).onSurfaceVariant;
     final child = Row(
       mainAxisSize: MainAxisSize.min, // Important for Wrap widget
       children: [
-        Icon(icon, color: kSecondaryTextColor, size: 18),
+        Icon(icon, color: secondary, size: 18),
         const SizedBox(width: 8),
         Text(text,
-            style: const TextStyle(
-                color: kSecondaryTextColor,
-                fontSize: 13,
-                fontFamily: 'Gilroy')),
+            style: TextStyle(
+                color: secondary, fontSize: 13, fontFamily: 'Gilroy')),
       ],
     );
 
@@ -616,11 +584,12 @@ class _ParticleBackgroundState extends State<ParticleBackground>
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppTheme.colorsOf(context);
     return DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: RadialGradient(
           radius: 1.2,
-          colors: [Color(0x992A1726), Color(0x000B0710)],
+          colors: [colors.primary.withValues(alpha: .10), colors.surface],
         ),
       ),
       child: RepaintBoundary(

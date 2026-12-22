@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'package:Bloomee/core/theme/player_colors.dart';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/utils/artwork_glow_color.dart';
 import 'package:Bloomee/core/adapters/track_adapter.dart';
@@ -18,30 +17,33 @@ import 'package:Bloomee/utils/load_image.dart';
 import 'more_bottom_sheet.dart';
 
 class _UpNextStyles {
-  static final headerTextStyle = Default_Theme.secondoryTextStyleMedium.merge(
-    TextStyle(
-        color: Default_Theme.primaryColor2.withValues(alpha: 0.9),
-        fontSize: 14,
-        fontWeight: FontWeight.w600),
-  );
-  static final queueCountStyle = Default_Theme.secondoryTextStyleMedium.merge(
-    TextStyle(
-        color: Colors.white.withValues(alpha: 0.7),
-        fontSize: 13,
-        fontWeight: FontWeight.w500),
-  );
+  static TextStyle headerTextStyle(ColorScheme colors) =>
+      AppTheme.secondoryTextStyleMedium.merge(
+        TextStyle(
+            color: colors.onSurface, fontSize: 14, fontWeight: FontWeight.w600),
+      );
+  static TextStyle queueCountStyle(ColorScheme colors) =>
+      AppTheme.secondoryTextStyleMedium.merge(
+        TextStyle(
+            color: colors.onSurfaceVariant,
+            fontSize: 13,
+            fontWeight: FontWeight.w500),
+      );
   static const panelBorderRadius =
       BorderRadius.vertical(top: Radius.circular(25));
 }
 
 class UpNextPanelController {
   VoidCallback? _toggleListener;
+  VoidCallback? _expandListener;
   VoidCallback? _collapseListener;
   bool Function()? _isExpandedGetter;
 
   bool get isExpanded => _isExpandedGetter?.call() ?? false;
 
   void toggle() => _toggleListener?.call();
+
+  void expand() => _expandListener?.call();
 
   bool collapse() {
     if (isExpanded) {
@@ -53,15 +55,18 @@ class UpNextPanelController {
 
   void _attach(
       {required VoidCallback toggle,
+      required VoidCallback expand,
       required VoidCallback collapse,
       required bool Function() isExpanded}) {
     _toggleListener = toggle;
+    _expandListener = expand;
     _collapseListener = collapse;
     _isExpandedGetter = isExpanded;
   }
 
   void _detach() {
     _toggleListener = null;
+    _expandListener = null;
     _collapseListener = null;
     _isExpandedGetter = null;
   }
@@ -107,6 +112,7 @@ class _UpNextPanelState extends State<UpNextPanel> {
 
     widget.controller?._attach(
       toggle: _toggleSheet,
+      expand: _expandSheet,
       collapse: _collapseSheet,
       isExpanded: () => _isExpanded,
     );
@@ -184,7 +190,8 @@ class _UpNextPanelState extends State<UpNextPanel> {
       _sheetController.jumpTo(size);
     } else {
       _sheetController.animateTo(size,
-          duration: const Duration(milliseconds: 300), curve: Curves.easeOutExpo);
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOutExpo);
     }
   }
 
@@ -244,24 +251,25 @@ class _PanelContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppTheme.colorsOf(context);
     return RepaintBoundary(
       child: Material(
         color: Colors.transparent,
         child: ClipRRect(
           borderRadius: _UpNextStyles.panelBorderRadius,
           child: Container(
+            key: const ValueKey('up-next-surface'),
             decoration: BoxDecoration(
               // A tinted gradient keeps depth without filtering the moving
               // player behind the sheet on every drag and scroll frame.
-              gradient: const LinearGradient(
+              gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [Color(0xFF20202A), Color(0xFF0E1018)],
+                colors: [colors.surfaceContainerHigh, colors.surface],
               ),
               borderRadius: _UpNextStyles.panelBorderRadius,
               border: Border(
-                  top: BorderSide(
-                      color: Colors.white.withValues(alpha: 0.1), width: 0.5)),
+                  top: BorderSide(color: colors.outlineVariant, width: 0.5)),
             ),
             child: LayoutBuilder(builder: (context, constraints) {
               final headerHeight =
@@ -374,10 +382,13 @@ class _CompactHeader extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(Icons.queue_music_rounded,
-              color: Default_Theme.primaryColor2.withValues(alpha: 0.8),
+              color: AppTheme.colorsOf(context)
+                  .onSurfaceVariant
+                  .withValues(alpha: 0.8),
               size: 18),
           const SizedBox(width: 8),
-          Text(l10n.upNextTitle, style: _UpNextStyles.headerTextStyle),
+          Text(l10n.upNextTitle,
+              style: _UpNextStyles.headerTextStyle(AppTheme.colorsOf(context))),
           const SizedBox(width: 6),
           AnimatedRotation(
             turns: isExpanded ? 0.5 : 0,
@@ -385,7 +396,9 @@ class _CompactHeader extends StatelessWidget {
                 ? Duration.zero
                 : const Duration(milliseconds: 200),
             child: Icon(Icons.keyboard_arrow_up_rounded,
-                color: Default_Theme.primaryColor2.withValues(alpha: 0.5),
+                color: AppTheme.colorsOf(context)
+                    .onSurfaceVariant
+                    .withValues(alpha: 0.5),
                 size: 20),
           ),
         ],
@@ -414,7 +427,8 @@ class _QueueInfoRow extends StatelessWidget {
                 return Text(l10n.upNextItemsInQueue(snapshot.data?.length ?? 0),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: _UpNextStyles.queueCountStyle);
+                    style: _UpNextStyles.queueCountStyle(
+                        AppTheme.colorsOf(context)));
               },
             ),
           ),
@@ -434,15 +448,16 @@ class _ClearQueueButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppTheme.colorsOf(context);
     return GestureDetector(
       onTap: () => playerCubit.bloomeePlayer.clearQueue(),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.06),
+          color: colors.surfaceContainerHighest,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: Colors.white.withValues(alpha: 0.18),
+            color: colors.outlineVariant,
             width: 1,
           ),
         ),
@@ -452,7 +467,7 @@ class _ClearQueueButton extends StatelessWidget {
             Icon(
               Icons.playlist_remove_rounded,
               size: 15,
-              color: Default_Theme.primaryColor2.withValues(alpha: 0.75),
+              color: colors.onSurfaceVariant,
             ),
             const SizedBox(width: 6),
             Text(
@@ -460,7 +475,7 @@ class _ClearQueueButton extends StatelessWidget {
               style: Default_Theme.secondoryTextStyleMedium.copyWith(
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
-                color: Default_Theme.primaryColor2.withValues(alpha: 0.75),
+                color: AppTheme.colorsOf(context).onSurfaceVariant,
               ),
             ),
           ],
@@ -556,13 +571,16 @@ class _GlassQueueSurfaceState extends State<_GlassQueueSurface> {
   @override
   Widget build(BuildContext context) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final colors = AppTheme.colorsOf(context);
     return ClipRRect(
       borderRadius: BorderRadius.circular(_GlassQueueSurface.radius),
       child: Stack(
         fit: StackFit.expand,
         children: [
-          ColoredBox(color: PlayerColors.of(context).light
-              ? const Color(0xD307090E) : const Color(0x6107090E)),
+          ColoredBox(
+            key: const ValueKey('up-next-surface'),
+            color: colors.surfaceContainerLow,
+          ),
           RepaintBoundary(
             child: TweenAnimationBuilder<Color?>(
               tween: ColorTween(end: _light),
@@ -571,7 +589,7 @@ class _GlassQueueSurfaceState extends State<_GlassQueueSurface> {
                   : const Duration(milliseconds: 700),
               curve: Curves.easeOutCubic,
               builder: (context, color, _) => CustomPaint(
-                painter: _GlassLightPainter(color ?? _neutralLight),
+                painter: _GlassLightPainter(color ?? _neutralLight, colors),
               ),
             ),
           ),
@@ -584,13 +602,15 @@ class _GlassQueueSurfaceState extends State<_GlassQueueSurface> {
 
 class _GlassLightPainter extends CustomPainter {
   final Color light;
-  const _GlassLightPainter(this.light);
+  final ColorScheme colors;
+  const _GlassLightPainter(this.light, this.colors);
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
     final rect = Offset.zero & size;
     final shortest = size.shortestSide;
+    final isLight = colors.brightness == Brightness.light;
 
     // Light spilling in from the top-left corner.
     canvas.drawRect(
@@ -598,7 +618,7 @@ class _GlassLightPainter extends CustomPainter {
       Paint()
         ..shader = RadialGradient(
           colors: [
-            light.withValues(alpha: 0.20),
+            light.withValues(alpha: isLight ? 0.10 : 0.16),
             light.withValues(alpha: 0.06),
             light.withValues(alpha: 0),
           ],
@@ -649,8 +669,8 @@ class _GlassLightPainter extends CustomPainter {
           colors: [
             light.withValues(alpha: 0.75),
             light.withValues(alpha: 0.22),
-            Colors.white.withValues(alpha: 0.07),
-            Colors.white.withValues(alpha: 0.05),
+            colors.outlineVariant,
+            colors.outlineVariant,
             light.withValues(alpha: 0.25),
           ],
           stops: const [0, 0.16, 0.38, 0.82, 1],
@@ -679,7 +699,7 @@ class _GlassLightPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_GlassLightPainter oldDelegate) =>
-      oldDelegate.light != light;
+      oldDelegate.light != light || oldDelegate.colors != colors;
 }
 
 class _DesktopHeader extends StatelessWidget {
@@ -703,7 +723,7 @@ class _DesktopHeader extends StatelessWidget {
                   l10n.upNextTitle,
                   maxLines: 1,
                   style: Default_Theme.secondoryTextStyleMedium.copyWith(
-                    color: Colors.white.withValues(alpha: 0.95),
+                    color: AppTheme.colorsOf(context).onSurface,
                     fontSize: 17,
                     fontWeight: FontWeight.w700,
                     letterSpacing: -0.2,
@@ -721,7 +741,7 @@ class _DesktopHeader extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Default_Theme.secondoryTextStyleMedium.copyWith(
-                      color: Colors.white.withValues(alpha: 0.5),
+                      color: AppTheme.colorsOf(context).onSurfaceVariant,
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
                     ),
@@ -741,7 +761,7 @@ class _DesktopHeader extends StatelessWidget {
             onPressed: onCollapse,
             iconSize: 20,
             splashRadius: 18,
-            color: Colors.white.withValues(alpha: 0.6),
+            color: AppTheme.colorsOf(context).onSurfaceVariant,
             icon: const Icon(Icons.close_rounded),
           ),
         ],
@@ -760,15 +780,15 @@ class _GlassPillButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = Colors.white.withValues(alpha: 0.78);
+    final colors = AppTheme.colorsOf(context);
+    final fg = colors.onSurfaceVariant;
     return Material(
-      color: Colors.white.withValues(alpha: 0.06),
-      shape: StadiumBorder(
-          side: BorderSide(color: Colors.white.withValues(alpha: 0.10))),
+      color: colors.surfaceContainerHighest,
+      shape: StadiumBorder(side: BorderSide(color: colors.outlineVariant)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        hoverColor: Colors.white.withValues(alpha: 0.06),
+        hoverColor: colors.onSurface.withValues(alpha: 0.08),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
           child: Row(
@@ -794,14 +814,15 @@ class _HairlineDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final border = AppTheme.colorsOf(context).outlineVariant;
     return Container(
       height: 1,
       margin: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
         gradient: LinearGradient(colors: [
-          Colors.white.withValues(alpha: 0),
-          Colors.white.withValues(alpha: 0.09),
-          Colors.white.withValues(alpha: 0),
+          border.withValues(alpha: 0),
+          border,
+          border.withValues(alpha: 0),
         ]),
       ),
     );
@@ -867,9 +888,9 @@ class _DesktopSongListState extends State<_DesktopSongList> {
       initialData: widget.playerCubit.bloomeePlayer.queue.valueOrNull,
       builder: (context, queueSnapshot) {
         if (!queueSnapshot.hasData) {
-          return const Center(
+          return Center(
               child: CircularProgressIndicator(
-                  color: Default_Theme.primaryColor2));
+                  color: AppTheme.colorsOf(context).onSurfaceVariant));
         }
         final queue = queueSnapshot.data!;
 
@@ -1018,9 +1039,6 @@ List<Key> _queueKeys(List<MediaItem> queue) {
   ];
 }
 
-// Same raised surface as the theme's surfaceContainerHighest.
-const _liftedSurface = Color(0xFF1A111B);
-
 /// The row being dragged: lifted onto a slightly lighter surface with a
 /// soft neutral shadow, no accent outline.
 Widget _queueProxyDecorator(
@@ -1033,7 +1051,9 @@ Widget _queueProxyDecorator(
         scale: 1 + 0.02 * t,
         child: Material(
           elevation: 10 * t,
-          color: Color.lerp(Colors.transparent, _liftedSurface, t),
+          color: AppTheme.colorsOf(context)
+              .surfaceContainerHighest
+              .withValues(alpha: t),
           shadowColor: Colors.black,
           borderRadius: BorderRadius.circular(12),
           clipBehavior: Clip.antiAlias,
@@ -1097,9 +1117,11 @@ class _QueueItemState extends State<_QueueItem> {
     final showActions = !desktop || _hovered;
 
     final fill = playing
-        ? Default_Theme.accentColor2.withValues(alpha: _hovered ? 0.11 : 0.08)
+        ? AppTheme.colorsOf(context)
+            .primary
+            .withValues(alpha: _hovered ? 0.11 : 0.08)
         : _hovered
-            ? Colors.white.withValues(alpha: 0.05)
+            ? AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.06)
             : Colors.transparent;
 
     final row = Padding(
@@ -1154,7 +1176,8 @@ class _QueueItemState extends State<_QueueItem> {
                               child: Icon(
                                 Icons.drag_handle_rounded,
                                 size: 20,
-                                color: Default_Theme.primaryColor2
+                                color: AppTheme.colorsOf(context)
+                                    .onSurfaceVariant
                                     .withValues(alpha: 0.45),
                               ),
                             ),
@@ -1192,13 +1215,13 @@ class _QueueItemState extends State<_QueueItem> {
             alignment: Alignment.centerLeft,
             padding: const EdgeInsets.only(left: 20),
             decoration: BoxDecoration(
-              color: Default_Theme.accentColor2.withValues(alpha: 0.14),
+              color: AppTheme.colorsOf(context).primary.withValues(alpha: 0.14),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(
               Icons.remove_circle_outline_rounded,
               size: 20,
-              color: Default_Theme.accentColor2.withValues(alpha: 0.9),
+              color: AppTheme.colorsOf(context).primary.withValues(alpha: 0.9),
             ),
           ),
         ),
@@ -1263,8 +1286,8 @@ class _QueueText extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: Default_Theme.secondoryTextStyle.merge(TextStyle(
             color: playing
-                ? Default_Theme.accentColor2
-                : Default_Theme.primaryColor1.withValues(alpha: 0.9),
+                ? AppTheme.colorsOf(context).primary
+                : AppTheme.colorsOf(context).onSurface,
             fontSize: 14.5,
             fontWeight: FontWeight.w600,
             letterSpacing: -0.1,
@@ -1274,7 +1297,7 @@ class _QueueText extends StatelessWidget {
         TrackMetadataLinks(
           track: track,
           style: Default_Theme.secondoryTextStyle.merge(TextStyle(
-            color: Default_Theme.primaryColor2.withValues(alpha: 0.55),
+            color: AppTheme.colorsOf(context).onSurfaceVariant,
             fontSize: 12.5,
             fontWeight: FontWeight.w500,
           )),
@@ -1317,7 +1340,8 @@ class _QueueActionState extends State<_QueueAction> {
             child: Icon(
               widget.icon,
               size: 19,
-              color: Default_Theme.primaryColor2
+              color: AppTheme.colorsOf(context)
+                  .onSurfaceVariant
                   .withValues(alpha: _hovered ? 0.95 : 0.55),
             ),
           ),

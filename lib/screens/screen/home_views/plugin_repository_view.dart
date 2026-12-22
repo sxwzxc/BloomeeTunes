@@ -37,19 +37,20 @@ class _PluginRepositoryViewState extends State<PluginRepositoryView> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Default_Theme.themeColor,
+        backgroundColor: AppTheme.colorsOf(context).surface,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(24),
           side: BorderSide(
-              color: Default_Theme.primaryColor1.withValues(alpha: 0.08)),
+              color:
+                  AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.08)),
         ),
         titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
         contentPadding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
         title: Text(
           l10n.pluginRepositoryAddTitle,
           style: TextStyle(
-            color: Colors.white,
+            color: AppTheme.colorsOf(context).onSurface,
             fontSize: 18,
             fontWeight: FontWeight.w600,
             letterSpacing: -0.3,
@@ -62,7 +63,7 @@ class _PluginRepositoryViewState extends State<PluginRepositoryView> {
             Text(
               l10n.pluginRepositoryAddSubtitle,
               style: TextStyle(
-                color: Default_Theme.primaryColor2.withValues(alpha: 0.65),
+                color: AppTheme.colorsOf(context).onSurfaceVariant,
                 fontSize: 13,
                 height: 1.4,
               ),
@@ -74,36 +75,40 @@ class _PluginRepositoryViewState extends State<PluginRepositoryView> {
                 controller: _urlController,
                 autofocus: true,
                 keyboardType: TextInputType.url,
-                style: const TextStyle(
-                    color: Colors.white,
+                style: TextStyle(
+                    color: AppTheme.colorsOf(context).onSurface,
                     fontSize: 14,
                     fontWeight: FontWeight.w500),
                 decoration: InputDecoration(
                   hintText: 'https://...',
                   hintStyle: TextStyle(
-                      color: Default_Theme.primaryColor1.withValues(alpha: 0.3),
+                      color: AppTheme.colorsOf(context).onSurface,
                       fontSize: 14),
                   filled: true,
-                  fillColor:
-                      Default_Theme.primaryColor1.withValues(alpha: 0.04),
+                  fillColor: AppTheme.colorsOf(context)
+                      .onSurface
+                      .withValues(alpha: 0.04),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 14),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide: BorderSide(
-                        color: Default_Theme.primaryColor1
+                        color: AppTheme.colorsOf(context)
+                            .onSurface
                             .withValues(alpha: 0.08)),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide: BorderSide(
-                        color: Default_Theme.primaryColor1
+                        color: AppTheme.colorsOf(context)
+                            .onSurface
                             .withValues(alpha: 0.08)),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide: BorderSide(
-                        color:
-                            Default_Theme.primaryColor1.withValues(alpha: 0.2),
+                        color: AppTheme.colorsOf(context)
+                            .onSurface
+                            .withValues(alpha: 0.2),
                         width: 1),
                   ),
                 ),
@@ -113,7 +118,7 @@ class _PluginRepositoryViewState extends State<PluginRepositoryView> {
             _AestheticButton(
               text: l10n.pluginRepositoryAddAction,
               icon: MingCute.add_line,
-              color: Default_Theme.accentColor2,
+              color: AppTheme.colorsOf(context).primary,
               fullWidth: true,
               onTap: () {
                 final url = _urlController.text.trim();
@@ -150,7 +155,7 @@ class _PluginRepositoryViewState extends State<PluginRepositoryView> {
                         Text(
                           l10n.pluginRepositoryTitle,
                           style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.9),
+                            color: AppTheme.colorsOf(context).onSurface,
                             fontSize: 16,
                             fontWeight: FontWeight.w600,
                             letterSpacing: -0.2,
@@ -160,8 +165,7 @@ class _PluginRepositoryViewState extends State<PluginRepositoryView> {
                         Text(
                           l10n.pluginRepositorySubtitle,
                           style: TextStyle(
-                            color: Default_Theme.primaryColor2
-                                .withValues(alpha: 0.6),
+                            color: AppTheme.colorsOf(context).onSurfaceVariant,
                             fontSize: 12,
                           ),
                         ),
@@ -172,7 +176,7 @@ class _PluginRepositoryViewState extends State<PluginRepositoryView> {
                   _AestheticButton(
                     text: l10n.pluginRepositoryAddAction,
                     icon: MingCute.add_line,
-                    color: Default_Theme.accentColor2,
+                    color: AppTheme.colorsOf(context).primary,
                     onTap: () => _showAddRepositoryDialog(context),
                   ),
                 ],
@@ -189,9 +193,10 @@ class _PluginRepositoryViewState extends State<PluginRepositoryView> {
                 },
                 builder: (context, state) {
                   if (state is PluginRepositoryLoading) {
-                    return const Center(
+                    return Center(
                       child: CircularProgressIndicator(
-                          color: Default_Theme.accentColor2, strokeWidth: 3),
+                          color: AppTheme.colorsOf(context).primary,
+                          strokeWidth: 3),
                     );
                   } else if (state is PluginRepositoryLoaded) {
                     if (state.repositories.isEmpty) {
@@ -201,9 +206,10 @@ class _PluginRepositoryViewState extends State<PluginRepositoryView> {
                       );
                     }
                     return RefreshIndicator(
-                      color: Default_Theme.accentColor2,
-                      backgroundColor:
-                          Default_Theme.primaryColor1.withValues(alpha: 0.1),
+                      color: AppTheme.colorsOf(context).primary,
+                      backgroundColor: AppTheme.colorsOf(context)
+                          .onSurface
+                          .withValues(alpha: 0.1),
                       onRefresh: () async => await context
                           .read<PluginRepositoryCubit>()
                           .loadRepositories(),
@@ -268,10 +274,11 @@ class _RepoCard extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: Default_Theme.primaryColor1.withValues(alpha: 0.025),
+        color: AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.025),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-            color: Default_Theme.primaryColor1.withValues(alpha: 0.06)),
+            color:
+                AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.06)),
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(16),
@@ -283,8 +290,10 @@ class _RepoCard extends StatelessWidget {
                 MaterialPageRoute(
                     builder: (context) =>
                         RepositoryDetailScreen(repository: repo))),
-            splashColor: Default_Theme.primaryColor1.withValues(alpha: 0.06),
-            highlightColor: Default_Theme.primaryColor1.withValues(alpha: 0.04),
+            splashColor:
+                AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.06),
+            highlightColor:
+                AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.04),
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -298,15 +307,18 @@ class _RepoCard extends StatelessWidget {
                         width: 44,
                         height: 44,
                         decoration: BoxDecoration(
-                          color: Default_Theme.accentColor2
+                          color: AppTheme.colorsOf(context)
+                              .primary
                               .withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                              color: Default_Theme.accentColor2
+                              color: AppTheme.colorsOf(context)
+                                  .primary
                                   .withValues(alpha: 0.2)),
                         ),
-                        child: const Icon(MingCute.cloud_line,
-                            size: 20, color: Default_Theme.accentColor2),
+                        child: Icon(MingCute.cloud_line,
+                            size: 20,
+                            color: AppTheme.colorsOf(context).primary),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -316,7 +328,7 @@ class _RepoCard extends StatelessWidget {
                             Text(
                               repo.name,
                               style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.95),
+                                  color: AppTheme.colorsOf(context).onSurface,
                                   fontSize: 15,
                                   fontWeight: FontWeight.w700,
                                   letterSpacing: -0.2),
@@ -329,8 +341,8 @@ class _RepoCard extends StatelessWidget {
                                   ? l10n.pluginRepositoryNoDescription
                                   : repo.description,
                               style: TextStyle(
-                                  color: Default_Theme.primaryColor2
-                                      .withValues(alpha: 0.65),
+                                  color: AppTheme.colorsOf(context)
+                                      .onSurfaceVariant,
                                   fontSize: 12),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
@@ -341,7 +353,8 @@ class _RepoCard extends StatelessWidget {
                       const SizedBox(width: 8),
                       // Explicit Navigation Chevron
                       Icon(MingCute.right_line,
-                          color: Default_Theme.primaryColor2
+                          color: AppTheme.colorsOf(context)
+                              .onSurfaceVariant
                               .withValues(alpha: 0.4),
                           size: 20),
                     ],
@@ -351,7 +364,9 @@ class _RepoCard extends StatelessWidget {
 
                   // Row 2: Copiable URL Box
                   Material(
-                    color: Default_Theme.primaryColor1.withValues(alpha: 0.04),
+                    color: AppTheme.colorsOf(context)
+                        .onSurface
+                        .withValues(alpha: 0.04),
                     borderRadius: BorderRadius.circular(10),
                     child: InkWell(
                       onTap: () async {
@@ -361,14 +376,16 @@ class _RepoCard extends StatelessWidget {
                         );
                       },
                       borderRadius: BorderRadius.circular(10),
-                      splashColor:
-                          Default_Theme.primaryColor1.withValues(alpha: 0.08),
+                      splashColor: AppTheme.colorsOf(context)
+                          .onSurface
+                          .withValues(alpha: 0.08),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 10, vertical: 8),
                         decoration: BoxDecoration(
                           border: Border.all(
-                              color: Default_Theme.primaryColor1
+                              color: AppTheme.colorsOf(context)
+                                  .onSurface
                                   .withValues(alpha: 0.05)),
                           borderRadius: BorderRadius.circular(10),
                         ),
@@ -376,15 +393,16 @@ class _RepoCard extends StatelessWidget {
                           children: [
                             Icon(MingCute.copy_2_line,
                                 size: 14,
-                                color: Default_Theme.primaryColor2
+                                color: AppTheme.colorsOf(context)
+                                    .onSurfaceVariant
                                     .withValues(alpha: 0.7)),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 repo.url,
                                 style: TextStyle(
-                                  color: Default_Theme.primaryColor2
-                                      .withValues(alpha: 0.8),
+                                  color: AppTheme.colorsOf(context)
+                                      .onSurfaceVariant,
                                   fontSize: 12,
                                   fontWeight: FontWeight.w500,
                                 ),
@@ -422,18 +440,24 @@ class _RepoCard extends StatelessWidget {
                       const SizedBox(width: 8),
                       // Muted Premium Delete Button
                       Material(
-                        color: Colors.redAccent.withValues(alpha: 0.08),
+                        color: AppTheme.colorsOf(context)
+                            .error
+                            .withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(10),
                         child: InkWell(
                           onTap: () => context
                               .read<PluginRepositoryCubit>()
                               .removeRepository(repo.url),
                           borderRadius: BorderRadius.circular(10),
-                          splashColor: Colors.redAccent.withValues(alpha: 0.12),
+                          splashColor: AppTheme.colorsOf(context)
+                              .error
+                              .withValues(alpha: 0.12),
                           child: Padding(
                             padding: const EdgeInsets.all(8.0),
                             child: Icon(MingCute.delete_2_line,
-                                color: Colors.redAccent.withValues(alpha: 0.8),
+                                color: AppTheme.colorsOf(context)
+                                    .error
+                                    .withValues(alpha: 0.8),
                                 size: 16),
                           ),
                         ),
@@ -476,21 +500,24 @@ class _Badge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: Default_Theme.primaryColor1.withValues(alpha: 0.05),
+        color: AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.05),
         borderRadius: BorderRadius.circular(6),
         border: Border.all(
-            color: Default_Theme.primaryColor1.withValues(alpha: 0.03)),
+            color:
+                AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.03)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(icon,
-              color: Default_Theme.primaryColor2.withValues(alpha: 0.6),
+              color: AppTheme.colorsOf(context)
+                  .onSurfaceVariant
+                  .withValues(alpha: 0.6),
               size: 11),
           const SizedBox(width: 4),
           Text(label,
               style: TextStyle(
-                  color: Default_Theme.primaryColor1.withValues(alpha: 0.7),
+                  color: AppTheme.colorsOf(context).onSurface,
                   fontSize: 11,
                   fontWeight: FontWeight.w600)),
         ],

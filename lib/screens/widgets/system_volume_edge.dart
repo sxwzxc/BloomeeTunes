@@ -5,13 +5,13 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-class ArtworkVolumeGesture extends StatefulWidget {
-  const ArtworkVolumeGesture({super.key, required this.child});
+class SystemVolumeEdge extends StatefulWidget {
+  const SystemVolumeEdge({super.key, required this.edgeWidth});
 
-  final Widget child;
+  final double edgeWidth;
 
   @override
-  State<ArtworkVolumeGesture> createState() => _ArtworkVolumeGestureState();
+  State<SystemVolumeEdge> createState() => _SystemVolumeEdgeState();
 }
 
 class _VolumeSwipe {
@@ -35,7 +35,7 @@ class _VolumeSwipe {
   }
 }
 
-class _ArtworkVolumeGestureState extends State<ArtworkVolumeGesture> {
+class _SystemVolumeEdgeState extends State<SystemVolumeEdge> {
   _VolumeSwipe? _swipe;
   bool _sending = false;
   double? _volume;
@@ -118,33 +118,32 @@ class _ArtworkVolumeGestureState extends State<ArtworkVolumeGesture> {
         builder: (context, constraints) => Stack(
           fit: StackFit.expand,
           children: [
-            widget.child,
-            Positioned.fill(
-              child: FractionallySizedBox(
-                alignment: Alignment.centerRight,
-                widthFactor: 0.5,
-                child: RawGestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  excludeFromSemantics: true,
-                  gestures: {
-                    _VolumeDragRecognizer: GestureRecognizerFactoryWithHandlers<
-                        _VolumeDragRecognizer>(
-                      () => _VolumeDragRecognizer(debugOwner: this),
-                      (recognizer) {
-                        recognizer
-                          ..onlyAcceptDragOnThreshold = true
-                          ..dragStartBehavior = DragStartBehavior.down
-                          ..gestureSettings =
-                              MediaQuery.gestureSettingsOf(context)
-                          ..onStart = ((_) => _start())
-                          ..onUpdate = ((details) => _move(-details.delta.dy /
-                              constraints.maxHeight.clamp(180.0, 360.0)))
-                          ..onEnd = ((_) => _end())
-                          ..onCancel = _cancel;
-                      },
-                    ),
-                  },
-                ),
+            Positioned(
+              top: 0,
+              bottom: 0,
+              right: 0,
+              width: widget.edgeWidth,
+              child: RawGestureDetector(
+                behavior: HitTestBehavior.opaque,
+                excludeFromSemantics: true,
+                gestures: {
+                  _VolumeDragRecognizer: GestureRecognizerFactoryWithHandlers<
+                      _VolumeDragRecognizer>(
+                    () => _VolumeDragRecognizer(debugOwner: this),
+                    (recognizer) {
+                      recognizer
+                        ..onlyAcceptDragOnThreshold = true
+                        ..dragStartBehavior = DragStartBehavior.down
+                        ..gestureSettings =
+                            MediaQuery.gestureSettingsOf(context)
+                        ..onStart = ((_) => _start())
+                        ..onUpdate = ((details) => _move(-details.delta.dy /
+                            constraints.maxHeight.clamp(180.0, 360.0)))
+                        ..onEnd = ((_) => _end())
+                        ..onCancel = _cancel;
+                    },
+                  ),
+                },
               ),
             ),
             if (_volume case final volume?)
@@ -196,7 +195,7 @@ class _VolumeDragRecognizer extends VerticalDragGestureRecognizer {
   @override
   bool hasSufficientGlobalDistanceToAccept(
           PointerDeviceKind pointerDeviceKind, double? deviceTouchSlop) =>
-      // Diagonal swipes that are mostly horizontal belong to lyrics.
+      // Do not treat a mostly horizontal or system-edge swipe as volume.
       _travel.dy.abs() > _travel.dx.abs() &&
       super.hasSufficientGlobalDistanceToAccept(
           pointerDeviceKind, deviceTouchSlop);
@@ -221,7 +220,7 @@ class _VolumeMeter extends StatelessWidget {
             locale: Localizations.localeOf(context).toLanguageTag())
         .format(level);
     return Material(
-      key: const Key('artwork-system-volume-meter'),
+      key: const Key('system-volume-meter'),
       color: colors.surfaceContainerHigh,
       borderRadius: BorderRadius.circular(8),
       child: SizedBox(

@@ -159,10 +159,11 @@ class _PlaylistViewState extends State<PlaylistView> {
   List<Color> _getOptimizedPalette(BuildContext context) {
     final pallete =
         context.read<CurrentPlaylistCubit>().getCurrentPlaylistPallete();
-    Color fgColor = pallete?.lightVibrantColor?.color ?? Colors.white;
+    Color fgColor = pallete?.lightVibrantColor?.color ??
+        AppTheme.colorsOf(context).onSurface;
     Color bgColor = pallete?.dominantColor?.color ??
         pallete?.darkMutedColor?.color ??
-        Default_Theme.themeColor;
+        AppTheme.colorsOf(context).surface;
 
     if (bgColor.computeLuminance() / fgColor.computeLuminance() > 0.05) {
       fgColor = HSLColor.fromColor(fgColor)
@@ -188,7 +189,7 @@ class _PlaylistViewState extends State<PlaylistView> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Default_Theme.themeColor,
+      backgroundColor: AppTheme.colorsOf(context).surface,
       extendBodyBehindAppBar: true,
       appBar: _buildAppBar(),
       body: Stack(
@@ -272,9 +273,13 @@ class _PlaylistViewState extends State<PlaylistView> {
             padding: const EdgeInsets.fromLTRB(20, 90, 40, 24),
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: Default_Theme.themeColor.withValues(alpha: 0.35),
+                color:
+                    AppTheme.colorsOf(context).surface.withValues(alpha: 0.35),
                 borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
+                border: Border.all(
+                    color: AppTheme.colorsOf(context)
+                        .onSurface
+                        .withValues(alpha: 0.05)),
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(24),
@@ -472,7 +477,7 @@ class _Backdrop extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (imageUrl.isEmpty) {
-      return const ColoredBox(color: Default_Theme.themeColor);
+      return ColoredBox(color: AppTheme.colorsOf(context).surface);
     }
     return Stack(
       fit: StackFit.expand,
@@ -485,9 +490,9 @@ class _Backdrop extends StatelessWidget {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  Default_Theme.themeColor.withValues(alpha: 0),
-                  Default_Theme.themeColor.withValues(alpha: 0.7),
-                  Default_Theme.themeColor,
+                  AppTheme.colorsOf(context).surface.withValues(alpha: .78),
+                  AppTheme.colorsOf(context).surface.withValues(alpha: .90),
+                  AppTheme.colorsOf(context).surface,
                 ],
                 stops: const [0, 0.55, 1],
               ),
@@ -539,7 +544,7 @@ class _Header extends StatelessWidget {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.96),
+                color: AppTheme.colorsOf(context).onSurfaceVariant,
                 fontSize: 32,
                 fontWeight: FontWeight.w800,
                 letterSpacing: -0.8,
@@ -554,7 +559,7 @@ class _Header extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.6),
+                color: AppTheme.colorsOf(context).onSurfaceVariant,
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
               ),
@@ -578,7 +583,7 @@ class _Cover extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(18),
-          color: Colors.white.withValues(alpha: 0.04),
+          color: AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.04),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.45),
@@ -592,7 +597,10 @@ class _Cover extends StatelessWidget {
           child: imageUrl.isEmpty
               ? Center(
                   child: Icon(MingCute.music_2_line,
-                      size: 56, color: Colors.white.withValues(alpha: 0.25)),
+                      size: 56,
+                      color: AppTheme.colorsOf(context)
+                          .onSurface
+                          .withValues(alpha: 0.25)),
                 )
               : LoadImageCached(imageUrl: imageUrl, fit: BoxFit.cover),
         ),
@@ -645,7 +653,8 @@ class _PlaylistPlayButtonState extends State<_PlaylistPlayButton> {
             shape: BoxShape.circle,
             boxShadow: [
               BoxShadow(
-                color: Default_Theme.accentColor2.withValues(alpha: 0.3),
+                color:
+                    AppTheme.colorsOf(context).primary.withValues(alpha: 0.3),
                 blurRadius: 20,
                 offset: const Offset(0, 8),
               ),
@@ -681,19 +690,26 @@ class _CircleIconButton extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: Colors.white.withValues(alpha: 0.06),
+        color: AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.06),
         shape: CircleBorder(
-            side: BorderSide(color: Colors.white.withValues(alpha: 0.1))),
+            side: BorderSide(
+                color: AppTheme.colorsOf(context)
+                    .onSurface
+                    .withValues(alpha: 0.1))),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          splashColor: Colors.white.withValues(alpha: 0.1),
-          highlightColor: Colors.white.withValues(alpha: 0.05),
+          splashColor:
+              AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.1),
+          highlightColor:
+              AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.05),
           child: SizedBox.square(
             dimension: 44,
             child: Icon(icon,
                 size: 20,
-                color: Colors.white.withValues(alpha: enabled ? 0.85 : 0.3)),
+                color: AppTheme.colorsOf(context)
+                    .onSurface
+                    .withValues(alpha: enabled ? 0.85 : 0.3)),
           ),
         ),
       ),
@@ -706,13 +722,13 @@ class _ListLoader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Padding(
+    return Padding(
       padding: EdgeInsets.symmetric(vertical: 24),
       child: Center(
         child: SizedBox.square(
           dimension: 28,
           child: CircularProgressIndicator(
-              strokeWidth: 2.5, color: Default_Theme.accentColor2),
+              strokeWidth: 2.5, color: AppTheme.colorsOf(context).primary),
         ),
       ),
     );

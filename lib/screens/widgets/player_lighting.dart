@@ -3,7 +3,11 @@ import 'package:Bloomee/utils/artwork_glow_color.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
-typedef PlayerLightFrame = ({double time, FlowColors palette});
+typedef PlayerLightFrame = ({
+  double time,
+  FlowColors palette,
+  double artworkMix
+});
 
 /// Shares the backdrop's phase and cross-fading palette with transport paints,
 /// without rebuilding the foreground on every animation frame.

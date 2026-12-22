@@ -36,6 +36,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get playerThemeSystem => '跟随系统';
 
   @override
+  String get playerThemeFollowApp => '跟随应用';
+
+  @override
   String get playerThemeLight => '亮色';
 
   @override
@@ -2651,6 +2654,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get upNextTitle => '接下来播放';
+
+  @override
+  String get playerPlaybackQueue => '播放列表';
 
   @override
   String upNextItemsInQueue(int count) {

@@ -102,10 +102,12 @@ Future<void> showMoreBottomSheet(
 
   if (!context.mounted || action == null) return;
   if (action == _TrackMenuAction.files) {
-    await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => FileTools(track: song)));
+    await Navigator.of(context)
+        .push<void>(MaterialPageRoute(builder: (_) => FileTools(track: song)));
     return;
   }
-  if (action == _TrackMenuAction.reveal || action == _TrackMenuAction.relink ||
+  if (action == _TrackMenuAction.reveal ||
+      action == _TrackMenuAction.relink ||
       action == _TrackMenuAction.hide) {
     final labels = AppLocalizations.of(context)!;
     try {
@@ -113,14 +115,19 @@ Future<void> showMoreBottomSheet(
       switch (action) {
         case _TrackMenuAction.reveal:
           final path = await local.desktopPath(song.id);
-          if (path == null || await LocalMusicService.windowsShell.invokeMethod<bool>('reveal', path) != true) {
+          if (path == null ||
+              await LocalMusicService.windowsShell
+                      .invokeMethod<bool>('reveal', path) !=
+                  true) {
             throw StateError('The local file is unavailable');
           }
         case _TrackMenuAction.relink:
-          final pick = await FilePicker.platform.pickFiles(type: FileType.custom,
+          final pick = await FilePicker.platform.pickFiles(
+              type: FileType.custom,
               allowedExtensions: LocalMusicService.desktopAudioExtensions);
           final path = pick?.files.single.path;
-          if (path != null && context.mounted) await local.relinkDesktopTrack(song, path);
+          if (path != null && context.mounted)
+            await local.relinkDesktopTrack(song, path);
         case _TrackMenuAction.hide:
           await local.hideDesktopTrack(song);
         default:
@@ -128,7 +135,8 @@ Future<void> showMoreBottomSheet(
       }
     } catch (error) {
       debugPrint('Local track operation failed: $error');
-      if (context.mounted) SnackbarService.showMessage(labels.desktopFileFailed);
+      if (context.mounted)
+        SnackbarService.showMessage(labels.desktopFileFailed);
     }
     return;
   }
@@ -207,11 +215,12 @@ class _TrackOptionsBottomSheet extends StatelessWidget {
         // An opaque surface instead of a BackdropFilter: the blur was hidden
         // behind a 96% fill yet re-ran every frame of the open/drag animation.
         child: Material(
-          color: Default_Theme.themeColor,
+          key: const ValueKey('track-menu-surface'),
+          color: AppTheme.colorsOf(context).surfaceContainerLow,
           clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(24),
-            side: BorderSide(color: Colors.white.withValues(alpha: 0.05)),
+            side: BorderSide(color: AppTheme.colorsOf(context).outlineVariant),
           ),
           child: Column(
             // FIX: Ensure it only takes needed height so top taps can dismiss
@@ -370,27 +379,33 @@ class _TrackOptionsBottomSheet extends StatelessWidget {
                             );
                           },
                         ),
-                      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows && isLocalMediaId(song.id)) ...[
+                      if (!kIsWeb &&
+                          defaultTargetPlatform == TargetPlatform.windows &&
+                          isLocalMediaId(song.id)) ...[
                         _CompactTile(
                           icon: Icons.folder_open_rounded,
                           title: l10n.desktopRevealTrack,
-                          onTap: (ctx) => Navigator.pop(ctx, _TrackMenuAction.reveal),
+                          onTap: (ctx) =>
+                              Navigator.pop(ctx, _TrackMenuAction.reveal),
                         ),
                         _CompactTile(
                           icon: Icons.edit_outlined,
                           title: l10n.desktopFileTools,
-                          onTap: (ctx) => Navigator.pop(ctx, _TrackMenuAction.files),
+                          onTap: (ctx) =>
+                              Navigator.pop(ctx, _TrackMenuAction.files),
                         ),
                         _CompactTile(
                           icon: Icons.link_rounded,
                           title: l10n.desktopRelinkTrack,
-                          onTap: (ctx) => Navigator.pop(ctx, _TrackMenuAction.relink),
+                          onTap: (ctx) =>
+                              Navigator.pop(ctx, _TrackMenuAction.relink),
                         ),
                         if (showDelete)
                           _CompactTile(
                             icon: Icons.visibility_off_outlined,
                             title: l10n.desktopHideTrack,
-                            onTap: (ctx) => Navigator.pop(ctx, _TrackMenuAction.hide),
+                            onTap: (ctx) =>
+                                Navigator.pop(ctx, _TrackMenuAction.hide),
                           ),
                       ],
                       if (showDelete) ...[

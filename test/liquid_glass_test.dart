@@ -11,6 +11,7 @@ import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/routes/shell_branch_container.dart';
 import 'package:Bloomee/screens/screen/player_views/fullscreen_lyrics_view.dart';
+import 'package:Bloomee/screens/screen/player_screen.dart';
 import 'package:Bloomee/screens/widgets/global_footer.dart';
 import 'package:Bloomee/screens/widgets/liquid_glass.dart';
 import 'package:Bloomee/screens/widgets/mini_player_widget.dart';
@@ -148,7 +149,7 @@ void main() {
   });
 
   testWidgets(
-      'iOS GlobalFooter uses native liquid glass for mini player and bottom tabs',
+      'iOS footer glass composites only when the full player is not covering it',
       (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(375, 812);
@@ -165,7 +166,9 @@ void main() {
     final cubit = BloomeePlayerCubit(player);
     final mini = _Mini()..show(player);
     final overlay = PlayerOverlayCubit();
+    final lyrics = _Lyrics(LyricsNoPlugin(player.currentTrackInfo));
     addTearDown(() async {
+      await lyrics.close();
       await mini.close();
       await overlay.close();
       await cubit.close();
@@ -195,6 +198,7 @@ void main() {
         BlocProvider<MiniPlayerCubit>.value(value: mini),
         BlocProvider.value(value: overlay),
         BlocProvider.value(value: cubit),
+        BlocProvider<LyricsCubit>.value(value: lyrics),
         BlocProvider<LibraryItemsCubit>(create: (_) => TestLibraryCubit()),
         BlocProvider<SettingsCubit>(create: (_) => TestSettingsCubit()),
         BlocProvider(create: (_) => VisualizerCubit(null)),
@@ -236,11 +240,35 @@ void main() {
         tester.widget<UiKitView>(miniView).creationParams as Map<String, Object?>;
     expect(miniParams['capsule'], isFalse);
     expect(miniParams['cornerRadius'], 26.0);
+    Set<int> glassLayers() => tester.layers
+        .whereType<PlatformViewLayer>()
+        .map((layer) => layer.viewId)
+        .toSet();
+    final footerLayers = glassLayers();
+    expect(footerLayers, hasLength(2));
 
     // Tapping mini player still opens the full player overlay through the glass.
     await tester.tap(find.byType(MiniPlayerCard));
     await tester.pumpAndSettle();
     expect(overlay.state, isTrue);
+    expect(glassLayers(), isEmpty,
+        reason: 'covered footer views must not split the player render surface');
+
+    await tester.tap(find.byType(PlayerArtwork));
+    await tester.pumpAndSettle();
+    final lyricsPage = find.byType(FullscreenLyricsView);
+    expect(lyricsPage, findsOneWidget);
+    expect(glassLayers(), hasLength(1));
+    expect(glassLayers().intersection(footerLayers), isEmpty);
+
+    Navigator.of(tester.element(lyricsPage)).pop();
+    await tester.pumpAndSettle();
+    expect(glassLayers(), isEmpty);
+
+    overlay.hidePlayer();
+    await tester.pumpAndSettle();
+    expect(glassLayers(), footerLayers,
+        reason: 'closing the player restores the same native glass views');
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));

@@ -9,6 +9,7 @@
   "playerThemeArtworkHint": "커버가 없거나 흑백이면 기본 색상을 사용합니다.",
   "playerThemeTone": "화면 모드",
   "playerThemeSystem": "시스템",
+  "playerThemeFollowApp": "앱 설정 따르기",
   "playerThemeLight": "라이트",
   "playerThemeDark": "다크",
   "playerThemeMotion": "색상 애니메이션",
@@ -1144,6 +1145,7 @@
   "lyricsSettingsDeleteSubtitle": "저장된 오프라인 가사 데이터 삭제",
   "lyricsSyncTapToReset": "초기화하려면 탭하세요",
   "upNextTitle": "다음 재생 예정",
+  "playerPlaybackQueue": "재생 대기열",
   "upNextItemsInQueue": "대기열에 {count}곡 있음",
   "@upNextItemsInQueue": {
     "placeholders": {

@@ -19,11 +19,13 @@ void main() {
   Future<Uint8List> render(VisualizerMotion motion, VisualizerProfile profile,
       {Size size = const Size(360, 220),
       bool reduced = false,
+      bool edgeToEdge = false,
       String? name}) async {
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder)
       ..drawColor(const Color(0xff100e17), BlendMode.src);
-    VisualizerPainter(motion, profile, const Color(0xff26c5da), reduced)
+    VisualizerPainter(motion, profile, const Color(0xff26c5da), reduced,
+            edgeToEdge: edgeToEdge)
         .paint(canvas, size);
     final picture = recorder.endRecording();
     final image =
@@ -57,6 +59,29 @@ void main() {
         expect(a.colors, orderedEquals(b.colors));
       }
       expect(a.colors, isNot(contains(a.peak)));
+    }
+  });
+
+  test('only the edge-to-edge waves reach both sides of the canvas', () async {
+    const size = Size(375, 280);
+    final motion = VisualizerMotion();
+    addTearDown(motion.dispose);
+
+    List<int> pixel(Uint8List pixels, int x) {
+      final index = (size.height ~/ 2 * size.width.toInt() + x) * 4;
+      return pixels.sublist(index, index + 4);
+    }
+
+    for (final style in [VisualStyle.aurora, VisualStyle.scope]) {
+      final profile = VisualizerProfile(style);
+      final inset = await render(motion, profile, size: size, reduced: true);
+      final bleed = await render(motion, profile,
+          size: size, reduced: true, edgeToEdge: true);
+      for (final x in [0, size.width.toInt() - 1]) {
+        expect(pixel(inset, x), const [0x10, 0x0e, 0x17, 0xff]);
+        expect(pixel(bleed, x), isNot(equals(pixel(inset, x))),
+            reason: '${style.name} at x=$x');
+      }
     }
   });
 

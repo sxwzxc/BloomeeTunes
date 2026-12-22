@@ -29,6 +29,7 @@ class ChartListTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (title, subtitle, imgUrl) = extractItemInfo(chartItem);
+    final colors = AppTheme.colorsOf(context);
 
     return LayoutBuilder(builder: (context, constraints) {
       final isMobile = constraints.maxWidth < 600;
@@ -37,7 +38,7 @@ class ChartListTile extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          hoverColor: Colors.white.withValues(alpha: 0.02),
+          hoverColor: colors.onSurface.withValues(alpha: 0.06),
           child: Padding(
             padding: EdgeInsets.symmetric(
               horizontal: isMobile ? 16 : 24.0,
@@ -58,7 +59,9 @@ class ChartListTile extends StatelessWidget {
                         fontSize: isMobile ? 24 : 28,
                         fontWeight: FontWeight.w700,
                         fontFeatures: const [FontFeature.tabularFigures()],
-                        color: _rankColor(chartItem.rank),
+                        color: chartItem.rank <= 3
+                            ? colors.primary
+                            : colors.onSurfaceVariant,
                       ),
                     ),
                   ),
@@ -69,7 +72,8 @@ class ChartListTile extends StatelessWidget {
                 SizedBox(
                   width: 26,
                   height: isMobile ? 54 : 64,
-                  child: _buildTrendTag(chartItem.trend, chartItem.change),
+                  child:
+                      _buildTrendTag(chartItem.trend, chartItem.change, colors),
                 ),
                 const SizedBox(width: 14),
 
@@ -78,10 +82,10 @@ class ChartListTile extends StatelessWidget {
                   height: isMobile ? 54 : 64,
                   width: isMobile ? 54 : 64,
                   decoration: BoxDecoration(
-                    color: const Color(0xFF111111),
+                    color: colors.surfaceContainerHigh,
                     borderRadius: BorderRadius.circular(2),
                     border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.08),
+                      color: colors.outlineVariant,
                       width: 1,
                     ),
                   ),
@@ -91,9 +95,9 @@ class ChartListTile extends StatelessWidget {
                           imageUrl: imgUrl,
                           fit: BoxFit.cover,
                         )
-                      : const Center(
+                      : Center(
                           child: Icon(MingCute.music_2_line,
-                              color: Colors.white24, size: 24)),
+                              color: colors.onSurfaceVariant, size: 24)),
                 ),
                 const SizedBox(width: 16),
 
@@ -112,7 +116,7 @@ class ChartListTile extends StatelessWidget {
                             fontSize: isMobile ? 15 : 17,
                             fontWeight: FontWeight.w700,
                             letterSpacing: -0.2,
-                            color: Colors.white.withValues(alpha: 0.95),
+                            color: colors.onSurface,
                           ),
                         ),
                       ),
@@ -125,7 +129,7 @@ class ChartListTile extends StatelessWidget {
                           TextStyle(
                             fontSize: isMobile ? 12 : 14,
                             fontWeight: FontWeight.w400,
-                            color: Colors.white.withValues(alpha: 0.5),
+                            color: colors.onSurfaceVariant,
                           ),
                         ),
                       ),
@@ -136,7 +140,7 @@ class ChartListTile extends StatelessWidget {
                 // ── Stats (desktop only) ──
                 if (!isMobile) ...[
                   const SizedBox(width: 16),
-                  _buildDataMatrix(),
+                  _buildDataMatrix(colors),
                 ],
 
                 const SizedBox(width: 16),
@@ -146,8 +150,8 @@ class ChartListTile extends StatelessWidget {
                   icon: MingCute.play_fill,
                   status: playStatus,
                   tooltip: AppLocalizations.of(context)!.chartPlay,
-                  backgroundColor: Colors.white.withValues(alpha: 0.04),
-                  foregroundColor: Colors.white.withValues(alpha: 0.7),
+                  backgroundColor: colors.surfaceContainerHigh,
+                  foregroundColor: colors.onSurfaceVariant,
                 ),
                 const SizedBox(width: 10),
                 _ChartActionButton(
@@ -155,8 +159,8 @@ class ChartListTile extends StatelessWidget {
                   icon: MingCute.add_line,
                   status: addStatus,
                   tooltip: AppLocalizations.of(context)!.chartAddToPlaylist,
-                  backgroundColor: Colors.white.withValues(alpha: 0.04),
-                  foregroundColor: Colors.white.withValues(alpha: 0.7),
+                  backgroundColor: colors.surfaceContainerHigh,
+                  foregroundColor: colors.onSurfaceVariant,
                 ),
               ],
             ),
@@ -166,30 +170,24 @@ class ChartListTile extends StatelessWidget {
     });
   }
 
-  Color _rankColor(int rank) {
-    if (rank <= 3) return const Color(0xFFCD9A7B); // Bronze/gold
-    if (rank <= 10) return const Color(0xFFB3B9C5); // Silver
-    return const Color(0xFF555555);
-  }
-
-  Widget _buildTrendTag(Trend trend, int? change) {
+  Widget _buildTrendTag(Trend trend, int? change, ColorScheme colors) {
     switch (trend) {
       case Trend.newEntry:
-        return _buildRotatedBadge('NEW', Default_Theme.accentColor1light);
+        return _buildRotatedBadge('NEW', colors.secondary);
       case Trend.reEntry:
-        return _buildRotatedBadge('RE', Default_Theme.accentColor1light);
+        return _buildRotatedBadge('RE', colors.secondary);
       case Trend.same:
-        return const Center(
+        return Center(
           child: Text('—',
               style: TextStyle(
-                  color: Colors.grey,
+                  color: colors.onSurfaceVariant,
                   fontSize: 16,
                   fontWeight: FontWeight.w300)),
         );
       case Trend.up:
-        return _buildArrow('↑', change, Default_Theme.successColor);
+        return _buildArrow('↑', change, colors.secondary);
       case Trend.down:
-        return _buildArrow('↓', change, Default_Theme.accentColor2);
+        return _buildArrow('↓', change, colors.error);
       case Trend.unknown:
         return const SizedBox();
     }
@@ -237,22 +235,22 @@ class ChartListTile extends StatelessWidget {
     );
   }
 
-  Widget _buildDataMatrix() {
+  Widget _buildDataMatrix(ColorScheme colors) {
     return SizedBox(
       width: 75,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          _statRow('PEAK', chartItem.peakRank?.toString() ?? '-'),
+          _statRow('PEAK', chartItem.peakRank?.toString() ?? '-', colors),
           const SizedBox(height: 4),
-          _statRow('WKS', chartItem.weeksOnChart?.toString() ?? '-'),
+          _statRow('WKS', chartItem.weeksOnChart?.toString() ?? '-', colors),
         ],
       ),
     );
   }
 
-  Widget _statRow(String label, String value) {
+  Widget _statRow(String label, String value, ColorScheme colors) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -260,14 +258,14 @@ class ChartListTile extends StatelessWidget {
             style: TextStyle(
               fontSize: 9,
               fontWeight: FontWeight.w700,
-              color: Colors.white.withValues(alpha: 0.3),
+              color: colors.onSurfaceVariant,
             )),
         Text(value,
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w700,
               fontFeatures: const [FontFeature.tabularFigures()],
-              color: Colors.white.withValues(alpha: 0.85),
+              color: colors.onSurface,
             )),
       ],
     );
@@ -304,7 +302,8 @@ class _ChartActionButton extends StatelessWidget {
           decoration: BoxDecoration(
             color: backgroundColor,
             shape: BoxShape.circle,
-            border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+            border:
+                Border.all(color: AppTheme.colorsOf(context).outlineVariant),
           ),
           child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 240),

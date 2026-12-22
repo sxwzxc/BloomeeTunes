@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:Bloomee/core/adapters/track_adapter.dart';
-import 'package:Bloomee/core/models/exported.dart' show Artwork, ImageLayout, Track;
+import 'package:Bloomee/core/models/exported.dart'
+    show Artwork, ImageLayout, Track;
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/l10n/desktop_labels.dart';
@@ -92,8 +93,7 @@ class _StemQueueViewState extends State<StemQueueView> {
     if (bundles.isEmpty) return [];
     final Map<String, Track> tracks;
     try {
-      final find =
-          widget.findTracks ?? StemLibrary.findTracks;
+      final find = widget.findTracks ?? StemLibrary.findTracks;
       tracks = await find(bundles.map((bundle) => bundle.trackId));
     } catch (_) {
       // Older results may have lost their library record. They remain usable.
@@ -135,8 +135,9 @@ class _StemQueueViewState extends State<StemQueueView> {
         );
     setState(() => _startingPlayback = true);
     try {
-      final played = await widget.player.playStemResult(track, result.bundle,
-          mode, queueTitle: l10n.stemQueueReady);
+      final played = await widget.player.playStemResult(
+          track, result.bundle, mode,
+          queueTitle: l10n.stemQueueReady);
       if (mounted && played is EngineFailure) {
         SnackbarService.showMessage(mode == StemMode.original
             ? l10n.stemSourceError
@@ -152,8 +153,7 @@ class _StemQueueViewState extends State<StemQueueView> {
     final l10n = AppLocalizations.of(context)!;
     setState(() => _adding = true);
     try {
-      final load =
-          widget.loadTracks ?? StemLibrary.localTracks;
+      final load = widget.loadTracks ?? StemLibrary.localTracks;
       if ((await _service.inferenceModes()).isEmpty) {
         if (mounted) SnackbarService.showMessage(l10n.stemUnavailableDevice);
         return;
@@ -205,10 +205,22 @@ class _StemQueueViewState extends State<StemQueueView> {
     final labels = AppLocalizations.of(context)!;
     setState(() => _saving = true);
     try {
-      final result = await const StemExporter().saveWindowsBatch(_service, [
-        for (final row in results) (bundle: row.bundle, title: row.title ?? labels.stemQueueUnknownTrack),
-      ], mode, modeLabel: mode == StemMode.vocals ? labels.stemModeVocals : labels.stemModeInstrumental);
-      if (mounted && result != null) SnackbarService.showMessage(labels.desktopStemExported(result.saved, result.failed));
+      final result = await const StemExporter().saveWindowsBatch(
+          _service,
+          [
+            for (final row in results)
+              (
+                bundle: row.bundle,
+                title: row.title ?? labels.stemQueueUnknownTrack
+              ),
+          ],
+          mode,
+          modeLabel: mode == StemMode.vocals
+              ? labels.stemModeVocals
+              : labels.stemModeInstrumental);
+      if (mounted && result != null)
+        SnackbarService.showMessage(
+            labels.desktopStemExported(result.saved, result.failed));
     } catch (_) {
       if (mounted) SnackbarService.showMessage(labels.desktopFileFailed);
     } finally {
@@ -249,7 +261,7 @@ class _StemQueueViewState extends State<StemQueueView> {
       animationDuration:
           MediaQuery.disableAnimationsOf(context) ? Duration.zero : null,
       child: Scaffold(
-        backgroundColor: AppTheme.themeColor,
+        backgroundColor: AppTheme.colorsOf(context).surface,
         appBar: _queueAppBar(
           context,
           l10n.stemQueueTitle,
@@ -325,10 +337,15 @@ class _StemQueueViewState extends State<StemQueueView> {
                   leading: const Icon(Icons.download_rounded),
                   title: Text(l10n.desktopStemExportBatch),
                   trailing: PopupMenuButton<StemMode>(
-                    enabled: !_saving, onSelected: (mode) => _exportBatch(results, mode),
+                    enabled: !_saving,
+                    onSelected: (mode) => _exportBatch(results, mode),
                     itemBuilder: (_) => [
-                      PopupMenuItem(value: StemMode.vocals, child: Text(l10n.stemExportVocals)),
-                      PopupMenuItem(value: StemMode.instrumental, child: Text(l10n.stemExportInstrumental)),
+                      PopupMenuItem(
+                          value: StemMode.vocals,
+                          child: Text(l10n.stemExportVocals)),
+                      PopupMenuItem(
+                          value: StemMode.instrumental,
+                          child: Text(l10n.stemExportInstrumental)),
                     ],
                   ),
                 );
@@ -347,7 +364,8 @@ class _StemQueueViewState extends State<StemQueueView> {
                   IconButton(
                     icon: const Icon(Icons.mic_none_rounded, size: 22),
                     tooltip: l10n.stemModeVocals,
-                    constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+                    constraints:
+                        const BoxConstraints.tightFor(width: 48, height: 48),
                     visualDensity: VisualDensity.standard,
                     onPressed: _startingPlayback
                         ? null
@@ -356,7 +374,8 @@ class _StemQueueViewState extends State<StemQueueView> {
                   IconButton(
                     icon: const Icon(Icons.piano_rounded, size: 22),
                     tooltip: l10n.stemModeInstrumental,
-                    constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+                    constraints:
+                        const BoxConstraints.tightFor(width: 48, height: 48),
                     visualDensity: VisualDensity.standard,
                     onPressed: _startingPlayback
                         ? null
@@ -364,7 +383,8 @@ class _StemQueueViewState extends State<StemQueueView> {
                   ),
                   PopupMenuButton<_ResultAction>(
                     icon: const Icon(Icons.more_horiz_rounded),
-                    tooltip: MaterialLocalizations.of(context).moreButtonTooltip,
+                    tooltip:
+                        MaterialLocalizations.of(context).moreButtonTooltip,
                     enabled: !_saving,
                     onSelected: (action) => _manageResult(result, action),
                     itemBuilder: (_) => [
@@ -557,8 +577,9 @@ class _WaitingList extends StatelessWidget {
                     child: SizedBox.square(
                       dimension: 48,
                       child: Icon(Icons.drag_handle_rounded,
-                          color:
-                              AppTheme.primaryColor2.withValues(alpha: 0.48)),
+                          color: AppTheme.colorsOf(context)
+                              .onSurfaceVariant
+                              .withValues(alpha: 0.48)),
                     ),
                   )),
             ]));
@@ -591,11 +612,13 @@ class _TrackPickerState extends State<_TrackPicker> {
             .toList();
     final searchBorder = OutlineInputBorder(
       borderRadius: BorderRadius.circular(12),
-      borderSide:
-          BorderSide(color: AppTheme.primaryColor2.withValues(alpha: 0.12)),
+      borderSide: BorderSide(
+          color: AppTheme.colorsOf(context)
+              .onSurfaceVariant
+              .withValues(alpha: 0.12)),
     );
     return Scaffold(
-      backgroundColor: AppTheme.themeColor,
+      backgroundColor: AppTheme.colorsOf(context).surface,
       appBar: _queueAppBar(context, l10n.stemQueueAdd),
       body: _queueBody(Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -603,19 +626,25 @@ class _TrackPickerState extends State<_TrackPicker> {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: TextField(
-              style: const TextStyle(color: AppTheme.primaryColor2),
+              style:
+                  TextStyle(color: AppTheme.colorsOf(context).onSurfaceVariant),
               decoration: InputDecoration(
                 prefixIcon: const Icon(Icons.search_rounded),
-                prefixIconColor: AppTheme.primaryColor2.withValues(alpha: 0.68),
+                prefixIconColor: AppTheme.colorsOf(context)
+                    .onSurfaceVariant
+                    .withValues(alpha: 0.68),
                 labelText: l10n.searchHintLibrary,
                 labelStyle: TextStyle(
-                  color: AppTheme.primaryColor2.withValues(alpha: 0.72),
+                  color: AppTheme.colorsOf(context).onSurfaceVariant,
                 ),
                 filled: true,
-                fillColor: AppTheme.primaryColor2.withValues(alpha: 0.04),
+                fillColor: AppTheme.colorsOf(context)
+                    .onSurfaceVariant
+                    .withValues(alpha: 0.04),
                 enabledBorder: searchBorder,
                 focusedBorder: searchBorder.copyWith(
-                  borderSide: const BorderSide(color: AppTheme.accentColor2),
+                  borderSide:
+                      BorderSide(color: AppTheme.colorsOf(context).primary),
                 ),
               ),
               textInputAction: TextInputAction.search,
@@ -639,16 +668,17 @@ class _TrackPickerState extends State<_TrackPicker> {
                         contentPadding:
                             const EdgeInsets.symmetric(horizontal: 8),
                         secondary: StemTrackArtwork(artwork: track.thumbnail),
-                        activeColor: AppTheme.accentColor2,
+                        activeColor: AppTheme.colorsOf(context).primary,
                         title: Text(track.title,
-                            style: AppTheme.secondoryTextStyleMedium
-                                .copyWith(color: AppTheme.primaryColor2)),
+                            style: AppTheme.secondoryTextStyleMedium.copyWith(
+                                color: AppTheme.colorsOf(context)
+                                    .onSurfaceVariant)),
                         subtitle: artists.isEmpty
                             ? null
                             : Text(artists,
                                 style: TextStyle(
-                                  color: AppTheme.primaryColor2
-                                      .withValues(alpha: 0.72),
+                                  color: AppTheme.colorsOf(context)
+                                      .onSurfaceVariant,
                                 )),
                         value: _selected.containsKey(track.id),
                         onChanged: (value) => setState(() {
@@ -697,7 +727,7 @@ class _Empty extends StatelessWidget {
               textAlign: TextAlign.center,
               style: AppTheme.secondoryTextStyle.copyWith(
                 fontSize: 15,
-                color: AppTheme.primaryColor2.withValues(alpha: 0.72),
+                color: AppTheme.colorsOf(context).onSurfaceVariant,
               )),
           if (action case final child?) ...[const SizedBox(height: 16), child],
         ]),
@@ -723,21 +753,26 @@ class _QueueTabs extends StatelessWidget {
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(14),
-        color: AppTheme.primaryColor2.withValues(alpha: 0.03),
-        border:
-            Border.all(color: AppTheme.primaryColor2.withValues(alpha: 0.08)),
+        color:
+            AppTheme.colorsOf(context).onSurfaceVariant.withValues(alpha: 0.03),
+        border: Border.all(
+            color: AppTheme.colorsOf(context)
+                .onSurfaceVariant
+                .withValues(alpha: 0.08)),
       ),
       child: TabBar(
         dividerHeight: 0,
         indicatorSize: TabBarIndicatorSize.tab,
         indicator: BoxDecoration(
-          color: AppTheme.accentColor2.withValues(alpha: 0.14),
+          color: AppTheme.colorsOf(context).primary.withValues(alpha: 0.14),
           borderRadius: BorderRadius.circular(10),
-          border:
-              Border.all(color: AppTheme.accentColor2.withValues(alpha: 0.35)),
+          border: Border.all(
+              color:
+                  AppTheme.colorsOf(context).primary.withValues(alpha: 0.35)),
         ),
-        labelColor: AppTheme.primaryColor2,
-        unselectedLabelColor: AppTheme.primaryColor2.withValues(alpha: 0.68),
+        labelColor: AppTheme.colorsOf(context).onSurfaceVariant,
+        unselectedLabelColor:
+            AppTheme.colorsOf(context).onSurfaceVariant.withValues(alpha: 0.68),
         labelStyle: style,
         unselectedLabelStyle: style.copyWith(fontWeight: FontWeight.w500),
         labelPadding: const EdgeInsets.symmetric(horizontal: 8),
@@ -760,8 +795,8 @@ class _QueueTabs extends StatelessWidget {
 AppBar _queueAppBar(BuildContext context, String title,
         {List<Widget>? actions}) =>
     AppBar(
-      backgroundColor: AppTheme.themeColor,
-      foregroundColor: AppTheme.primaryColor1,
+      backgroundColor: AppTheme.colorsOf(context).surface,
+      foregroundColor: AppTheme.colorsOf(context).onSurface,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       scrolledUnderElevation: 0,
@@ -771,7 +806,7 @@ AppBar _queueAppBar(BuildContext context, String title,
       toolbarHeight: math.max(
           kToolbarHeight, MediaQuery.textScalerOf(context).scale(22) + 20),
       titleTextStyle: AppTheme.secondoryTextStyleMedium.copyWith(
-        color: AppTheme.primaryColor1,
+        color: AppTheme.colorsOf(context).onSurface,
         fontSize: 22,
         letterSpacing: 0,
       ),
@@ -792,8 +827,6 @@ Widget _queueBody(Widget child) => SafeArea(
 
 final _queueActionStyle = FilledButton.styleFrom(
   minimumSize: const Size.square(48),
-  foregroundColor: AppTheme.themeColor,
-  backgroundColor: AppTheme.accentColor2,
   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
 );
 

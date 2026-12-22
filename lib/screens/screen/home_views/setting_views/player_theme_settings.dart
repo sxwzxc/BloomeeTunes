@@ -83,15 +83,15 @@ class _PlayerThemeSettingsState extends State<PlayerThemeSettings> {
     final ready = context.select((SettingsCubit c) => c.state.settingsReady);
     final padding = settingsPagePadding(context);
     return Scaffold(
-      backgroundColor: AppTheme.themeColor,
+      backgroundColor: AppTheme.colorsOf(context).surface,
       appBar: AppBar(
-        backgroundColor: AppTheme.themeColor,
+        backgroundColor: AppTheme.colorsOf(context).surface,
         surfaceTintColor: Colors.transparent,
         leadingWidth: 64,
         leading: const BackButton(),
         title: Text(l.playerThemeTitle,
             style: AppTheme.secondoryTextStyleMedium.copyWith(
-                color: AppTheme.primaryColor1,
+                color: AppTheme.colorsOf(context).onSurface,
                 fontSize: 22,
                 letterSpacing: -.5)),
         actions: [
@@ -139,7 +139,7 @@ class _PlayerThemeSettingsState extends State<PlayerThemeSettings> {
       _Choices<PlayerTone>(
         selected: _theme.tone,
         choices: {
-          PlayerTone.system: l.playerThemeSystem,
+          PlayerTone.system: l.playerThemeFollowApp,
           PlayerTone.light: l.playerThemeLight,
           PlayerTone.dark: l.playerThemeDark,
         },
@@ -158,7 +158,9 @@ class _PlayerThemeSettingsState extends State<PlayerThemeSettings> {
         onChanged: _chooseSource,
       ),
       if (_theme.source == PlayerBackgroundSource.artwork)
-        SettingInfoText(text: l.playerThemeArtworkHint, color: Colors.white70),
+        SettingInfoText(
+            text: l.playerThemeArtworkHint,
+            color: AppTheme.colorsOf(context).onSurfaceVariant),
       if (_theme.source == PlayerBackgroundSource.custom) ...[
         const SizedBox(height: 12),
         _ColorEditor(
@@ -316,11 +318,16 @@ class _Choices<T> extends StatelessWidget {
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
                     minimumSize: const Size(48, 48),
                     backgroundColor: choice.key == selected
-                        ? AppTheme.accentColor2.withValues(alpha: .16)
-                        : Colors.white.withValues(alpha: .05),
-                    foregroundColor: AppTheme.primaryColor2,
+                        ? AppTheme.colorsOf(context)
+                            .primary
+                            .withValues(alpha: .16)
+                        : AppTheme.colorsOf(context)
+                            .onSurface
+                            .withValues(alpha: .05),
+                    foregroundColor:
+                        AppTheme.colorsOf(context).onSurfaceVariant,
                     side: choice.key == selected
-                        ? const BorderSide(color: AppTheme.accentColor2)
+                        ? BorderSide(color: AppTheme.colorsOf(context).primary)
                         : null,
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14)),
@@ -328,8 +335,8 @@ class _Choices<T> extends StatelessWidget {
                   onPressed: () => onChanged(choice.key),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     if (choice.key == selected) ...[
-                      const Icon(Icons.check_rounded,
-                          color: AppTheme.accentColor2, size: 17),
+                      Icon(Icons.check_rounded,
+                          color: AppTheme.colorsOf(context).primary, size: 17),
                       const SizedBox(width: 4),
                     ],
                     Flexible(
@@ -382,8 +389,9 @@ class _ColorEditorState extends State<_ColorEditor> {
         Expanded(
             flex: 2,
             child: Text(label,
-                style: AppTheme.secondoryTextStyle
-                    .copyWith(color: AppTheme.primaryColor2, fontSize: 13))),
+                style: AppTheme.secondoryTextStyle.copyWith(
+                    color: AppTheme.colorsOf(context).onSurfaceVariant,
+                    fontSize: 13))),
         Expanded(
             flex: 5,
             child: SliderTheme(
@@ -392,7 +400,7 @@ class _ColorEditorState extends State<_ColorEditor> {
                   for (var i = 0; i <= 12; i++) update(max * i / 12).toColor()
                 ]),
                 trackHeight: 6,
-                thumbColor: Colors.white,
+                thumbColor: AppTheme.colorsOf(context).onSurface,
                 thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 8),
                 tickMarkShape: SliderTickMarkShape.noTickMark,
               ),
@@ -439,7 +447,9 @@ class _ColorEditorState extends State<_ColorEditor> {
                             decoration: BoxDecoration(
                                 shape: BoxShape.circle,
                                 color: rgb(i),
-                                border: Border.all(color: Colors.white54)),
+                                border: Border.all(
+                                    color: AppTheme.colorsOf(context)
+                                        .onSurfaceVariant)),
                             child: _index == i
                                 ? Icon(Icons.check_rounded,
                                     color: rgb(i).computeLuminance() > .18
@@ -450,8 +460,8 @@ class _ColorEditorState extends State<_ColorEditor> {
                       )),
                 Text(
                     '#${widget.colors[_index].toRadixString(16).padLeft(6, '0').toUpperCase()}',
-                    style: AppTheme.secondoryTextStyleMedium
-                        .copyWith(color: AppTheme.primaryColor2)),
+                    style: AppTheme.secondoryTextStyleMedium.copyWith(
+                        color: AppTheme.colorsOf(context).onSurfaceVariant)),
               ]),
           channel(l.playerThemeHue, hsl.hue, 360, hsl.withHue),
           channel(l.playerThemeSaturation, hsl.saturation * 100, 100,

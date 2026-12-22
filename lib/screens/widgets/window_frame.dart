@@ -134,6 +134,8 @@ class _ImmersiveCaptionState extends State<ImmersiveCaption> {
 }
 
 class _WindowFrameState extends State<WindowFrame> with WindowListener {
+  static final _light = AppTheme().lightThemeData;
+  static final _dark = AppTheme().defaultThemeData;
   late final OverlayEntry _entry = OverlayEntry(builder: _buildFrame);
 
   bool _focused = true;
@@ -152,6 +154,7 @@ class _WindowFrameState extends State<WindowFrame> with WindowListener {
     windowManager.addListener(this);
     WindowFrame._fullscreenRevision.addListener(_syncState);
     WindowFrame._immersiveRevision.addListener(_onImmersiveChanged);
+    DesktopWindow.appearance.addListener(_onImmersiveChanged);
     _syncState();
   }
 
@@ -169,6 +172,7 @@ class _WindowFrameState extends State<WindowFrame> with WindowListener {
       windowManager.removeListener(this);
       WindowFrame._fullscreenRevision.removeListener(_syncState);
       WindowFrame._immersiveRevision.removeListener(_onImmersiveChanged);
+      DesktopWindow.appearance.removeListener(_onImmersiveChanged);
     }
     super.dispose();
   }
@@ -246,8 +250,10 @@ class _WindowFrameState extends State<WindowFrame> with WindowListener {
     // out again.
     final offset = immersive == null ? captionHeight : 0.0;
     final inset = immersive == null ? 0.0 : captionHeight;
+    final theme =
+        DesktopWindow.appearance.value == Brightness.light ? _light : _dark;
     final framed = ColoredBox(
-      color: Default_Theme.themeColor,
+      color: theme.colorScheme.surface,
       child: Stack(
         children: [
           Positioned.fill(
@@ -271,7 +277,11 @@ class _WindowFrameState extends State<WindowFrame> with WindowListener {
               left: 0,
               right: 0,
               height: captionHeight,
-              child: _caption(scrim: immersive?.scrim ?? 0),
+              child: Theme(
+                // The overlay over artwork retains its paired dark scrim.
+                data: immersive == null ? theme : _dark,
+                child: _caption(scrim: immersive?.scrim ?? 0),
+              ),
             ),
         ],
       ),
@@ -380,6 +390,7 @@ class _CaptionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dpr = MediaQuery.devicePixelRatioOf(context);
+    final colors = AppTheme.colorsOf(context);
     return Padding(
       // Centres the logo over the navigation rail's icons.
       padding: const EdgeInsets.only(left: 31),
@@ -410,8 +421,7 @@ class _CaptionTitle extends StatelessWidget {
                 fontWeight: FontWeight.w600,
                 letterSpacing: 0.2,
                 decoration: TextDecoration.none,
-                color: Default_Theme.primaryColor2
-                    .withValues(alpha: focused ? 0.75 : 0.38),
+                color: focused ? colors.onSurface : colors.onSurfaceVariant,
               ),
             ),
           ),
@@ -440,18 +450,19 @@ class _CaptionButtons extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = DesktopWindow.labels();
+    final colors = AppTheme.colorsOf(context);
     return TooltipTheme(
       data: TooltipThemeData(
         waitDuration: const Duration(milliseconds: 600),
-        textStyle: const TextStyle(
+        textStyle: TextStyle(
           fontSize: 12,
-          color: Default_Theme.primaryColor1,
+          color: colors.onSurface,
           decoration: TextDecoration.none,
         ),
         decoration: BoxDecoration(
-          color: const Color(0xFF2A202C),
+          color: colors.surfaceContainerHigh,
           borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+          border: Border.all(color: colors.outlineVariant),
         ),
       ),
       child: Padding(
@@ -520,22 +531,25 @@ class _CaptionButtonState extends State<_CaptionButton> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppTheme.colorsOf(context);
     final active = widget.focused || _hovered;
     final danger = widget.destructive && (_hovered || _pressed);
 
     final Color fill;
     if (danger) {
       fill = _pressed
-          ? Color.lerp(Default_Theme.accentColor2, Colors.black, 0.18)!
-          : Default_Theme.accentColor2;
+          ? Color.lerp(colors.error, colors.onError, 0.14)!
+          : colors.error;
     } else {
       final alpha = _pressed ? 0.2 : (_hovered ? 0.13 : (active ? 0.07 : 0.04));
-      fill = Colors.white.withValues(alpha: alpha);
+      fill = colors.onSurface.withValues(alpha: alpha);
     }
 
     final glyphColor = danger
-        ? Colors.white
-        : Default_Theme.primaryColor2.withValues(alpha: active ? 0.88 : 0.4);
+        ? colors.onError
+        : active
+            ? colors.onSurface
+            : colors.onSurfaceVariant;
 
     return Semantics(
       button: true,

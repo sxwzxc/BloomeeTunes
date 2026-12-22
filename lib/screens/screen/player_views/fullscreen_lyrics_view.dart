@@ -129,7 +129,6 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
     final loaded = state is LyricsLoaded && state.track.id == track.id;
     final action = await showModalBottomSheet<_LyricsAction>(
       context: context,
-      backgroundColor: const Color(0xFF14151A),
       showDragHandle: true,
       useSafeArea: true,
       isScrollControlled: true,
@@ -453,7 +452,7 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
     final l10n = AppLocalizations.of(context)!;
     final seconds = _offset.inMilliseconds / 1000;
     return Material(
-      color: AppTheme.themeColor.withValues(alpha: .92),
+      color: AppTheme.colorsOf(context).surfaceContainerHigh,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         child: Center(

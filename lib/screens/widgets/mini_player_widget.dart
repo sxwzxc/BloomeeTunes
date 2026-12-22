@@ -18,6 +18,11 @@ import 'package:go_router/go_router.dart';
 import 'package:icons_plus/icons_plus.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 
+void _openPlayer(BuildContext context) {
+  HapticFeedback.selectionClick();
+  context.read<PlayerOverlayCubit>().showPlayer();
+}
+
 class MiniPlayerWidget extends StatelessWidget {
   const MiniPlayerWidget({Key? key}) : super(key: key);
 
@@ -25,27 +30,40 @@ class MiniPlayerWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocBuilder<MiniPlayerCubit, MiniPlayerState>(
       builder: (context, state) {
-        return AnimatedSwitcher(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 350),
-          switchInCurve: Curves.easeOutCubic,
-          switchOutCurve: Curves.easeInCubic,
-          transitionBuilder: (child, animation) {
-            return SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(0, 1.5),
-                end: Offset.zero,
-              ).animate(CurvedAnimation(
-                parent: animation,
-                curve: Curves.easeOutCubic,
-              )),
-              child: child,
-            );
-          },
-          child: state.isVisible
-              ? MiniPlayerCard(key: const ValueKey('mini_player'), state: state)
-              : const SizedBox.shrink(key: ValueKey('empty')),
+        // The shell extends the song list behind this slot. Keep its tap
+        // target stationary even while the card itself slides into place.
+        return IgnorePointer(
+          ignoring: !state.isVisible,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            excludeFromSemantics: true,
+            onTap: () => _openPlayer(context),
+            child: ClipRect(
+              child: AnimatedSwitcher(
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 350),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (child, animation) {
+                  return SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(0, 1.5),
+                      end: Offset.zero,
+                    ).animate(CurvedAnimation(
+                      parent: animation,
+                      curve: Curves.easeOutCubic,
+                    )),
+                    child: child,
+                  );
+                },
+                child: state.isVisible
+                    ? MiniPlayerCard(
+                        key: const ValueKey('mini_player'), state: state)
+                    : const SizedBox.shrink(key: ValueKey('empty')),
+              ),
+            ),
+          ),
         );
       },
     );
@@ -160,10 +178,8 @@ class _MiniPlayerCardState extends State<MiniPlayerCard>
 
     return RepaintBoundary(
       child: GestureDetector(
-        onTap: () {
-          HapticFeedback.selectionClick();
-          context.read<PlayerOverlayCubit>().showPlayer();
-        },
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _openPlayer(context),
         onHorizontalDragUpdate: _onHorizontalDragUpdate,
         onHorizontalDragEnd: _onHorizontalDragEnd,
         onVerticalDragEnd: _onVerticalDragEnd,

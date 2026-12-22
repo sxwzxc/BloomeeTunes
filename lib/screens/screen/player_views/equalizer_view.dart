@@ -54,7 +54,8 @@ class _EqualizerViewState extends State<EqualizerView>
   String _selectedPreset = 'Flat';
 
   String get _eqSource => _settingsCubit.state.eqSource;
-  bool get _enabled => _eqSource == EqSourceValues.builtin && _settingsCubit.state.eqEnabled;
+  bool get _enabled =>
+      _eqSource == EqSourceValues.builtin && _settingsCubit.state.eqEnabled;
 
   late AnimationController _fadeCtrl;
   late Animation<double> _fadeAnim;
@@ -238,32 +239,46 @@ class _EqualizerViewState extends State<EqualizerView>
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    const frequencies = <double>[32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+    const frequencies = <double>[
+      32,
+      64,
+      125,
+      250,
+      500,
+      1000,
+      2000,
+      4000,
+      8000,
+      16000
+    ];
     final isEnabled = _enabled;
     final isBuiltinMode = _eqSource == EqSourceValues.builtin;
-    const accent = Default_Theme.accentColor2;
+    final accent = AppTheme.colorsOf(context).primary;
 
     return Scaffold(
-      backgroundColor: Default_Theme.themeColor,
+      backgroundColor: AppTheme.colorsOf(context).surface,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         centerTitle: true,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded,
-              color: Colors.white, size: 22),
+          icon: Icon(Icons.arrow_back_rounded,
+              color: AppTheme.colorsOf(context).onSurface, size: 22),
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: Text(l10n.eqTitle,
-            style: const TextStyle(
-                color: Colors.white,
+            style: TextStyle(
+                color: AppTheme.colorsOf(context).onSurface,
                 fontSize: 20,
                 fontWeight: FontWeight.w700)),
         actions: [
           if (isBuiltinMode)
             IconButton(
               icon: Icon(Icons.refresh_rounded,
-                  color: Colors.white.withValues(alpha: 0.8), size: 22),
+                  color: AppTheme.colorsOf(context)
+                      .onSurface
+                      .withValues(alpha: 0.8),
+                  size: 22),
               onPressed: _resetEQ,
             ),
           const SizedBox(width: 8),
@@ -289,11 +304,13 @@ class _EqualizerViewState extends State<EqualizerView>
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: Container(
                       decoration: BoxDecoration(
-                        color:
-                            Default_Theme.primaryColor1.withValues(alpha: 0.04),
+                        color: AppTheme.colorsOf(context)
+                            .onSurface
+                            .withValues(alpha: 0.04),
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
-                            color: Default_Theme.primaryColor1
+                            color: AppTheme.colorsOf(context)
+                                .onSurface
                                 .withValues(alpha: 0.05)),
                       ),
                       padding: const EdgeInsets.symmetric(
@@ -350,7 +367,8 @@ class _EqualizerViewState extends State<EqualizerView>
                                       AppLocalizations.of(context)!
                                           .eqDeviceHint,
                                       style: TextStyle(
-                                          color: Colors.white
+                                          color: AppTheme.colorsOf(context)
+                                              .onSurface
                                               .withValues(alpha: 0.7),
                                           fontSize: 12,
                                           height: 1.5),
@@ -378,11 +396,13 @@ class _EqualizerViewState extends State<EqualizerView>
                       padding: const EdgeInsets.symmetric(horizontal: 20),
                       child: Container(
                         decoration: BoxDecoration(
-                          color: Default_Theme.primaryColor1
+                          color: AppTheme.colorsOf(context)
+                              .onSurface
                               .withValues(alpha: 0.04),
                           borderRadius: BorderRadius.circular(24),
                           border: Border.all(
-                              color: Default_Theme.primaryColor1
+                              color: AppTheme.colorsOf(context)
+                                  .onSurface
                                   .withValues(alpha: 0.05)),
                         ),
                         padding: const EdgeInsets.fromLTRB(20, 20, 20, 10),
@@ -393,7 +413,8 @@ class _EqualizerViewState extends State<EqualizerView>
                               children: [
                                 Text(l10n.eqTitle,
                                     style: TextStyle(
-                                        color: Colors.white
+                                        color: AppTheme.colorsOf(context)
+                                            .onSurface
                                             .withValues(alpha: 0.95),
                                         fontSize: 16,
                                         fontWeight: FontWeight.w600)),
@@ -444,8 +465,12 @@ class _EqualizerViewState extends State<EqualizerView>
                                               minGain: _minGain,
                                               maxGain: _maxGain,
                                               accentColor: accent,
+                                              colors:
+                                                  AppTheme.colorsOf(context),
                                               animValue: _curveAnim.value,
-                                              frequencies: frequencies.map(_freqLabel).toList(),
+                                              frequencies: frequencies
+                                                  .map(_freqLabel)
+                                                  .toList(),
                                               draggingIndex: _draggingBandIndex,
                                             ),
                                           ),
@@ -475,7 +500,9 @@ class _EqualizerViewState extends State<EqualizerView>
       padding: const EdgeInsets.only(left: 20, bottom: 12),
       child: Text(title,
           style: TextStyle(
-              color: Default_Theme.primaryColor2.withValues(alpha: 0.55),
+              color: AppTheme.colorsOf(context)
+                  .onSurfaceVariant
+                  .withValues(alpha: 0.55),
               fontSize: 12,
               fontWeight: FontWeight.w600,
               letterSpacing: 1.2)),
@@ -506,12 +533,15 @@ class _EqualizerViewState extends State<EqualizerView>
                 decoration: BoxDecoration(
                   color: isActive
                       ? accent.withValues(alpha: 0.15)
-                      : Default_Theme.primaryColor1.withValues(alpha: 0.04),
+                      : AppTheme.colorsOf(context)
+                          .onSurface
+                          .withValues(alpha: 0.04),
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(
                       color: isActive
                           ? accent.withValues(alpha: 0.5)
-                          : Default_Theme.primaryColor1
+                          : AppTheme.colorsOf(context)
+                              .onSurface
                               .withValues(alpha: 0.05)),
                 ),
                 child: Text(
@@ -519,7 +549,8 @@ class _EqualizerViewState extends State<EqualizerView>
                     style: TextStyle(
                         color: isActive
                             ? accent
-                            : Default_Theme.primaryColor1
+                            : AppTheme.colorsOf(context)
+                                .onSurface
                                 .withValues(alpha: 0.75),
                         fontSize: 13,
                         fontWeight:
@@ -559,12 +590,12 @@ class _EqSourceOption extends StatelessWidget {
         decoration: BoxDecoration(
           color: isSelected
               ? accent.withValues(alpha: 0.15)
-              : Colors.white.withValues(alpha: 0.04),
+              : AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.04),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: isSelected
                 ? accent.withValues(alpha: 0.5)
-                : Colors.white.withValues(alpha: 0.08),
+                : AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.08),
           ),
         ),
         child: Column(
@@ -581,7 +612,9 @@ class _EqSourceOption extends StatelessWidget {
                     border: Border.all(
                       color: isSelected
                           ? accent
-                          : Colors.white.withValues(alpha: 0.3),
+                          : AppTheme.colorsOf(context)
+                              .onSurface
+                              .withValues(alpha: 0.3),
                       width: isSelected ? 4 : 1.5,
                     ),
                   ),
@@ -593,7 +626,9 @@ class _EqSourceOption extends StatelessWidget {
                     style: TextStyle(
                       color: isSelected
                           ? accent
-                          : Colors.white.withValues(alpha: 0.8),
+                          : AppTheme.colorsOf(context)
+                              .onSurface
+                              .withValues(alpha: 0.8),
                       fontSize: 13,
                       fontWeight:
                           isSelected ? FontWeight.w700 : FontWeight.w500,
@@ -606,7 +641,9 @@ class _EqSourceOption extends StatelessWidget {
             Text(
               subtitle,
               style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.45),
+                color: AppTheme.colorsOf(context)
+                    .onSurface
+                    .withValues(alpha: 0.45),
                 fontSize: 11,
               ),
             ),
@@ -623,6 +660,7 @@ class _InteractiveEQPainter extends CustomPainter {
   final double minGain;
   final double maxGain;
   final Color accentColor;
+  final ColorScheme colors;
   final double animValue;
   final List<String> frequencies;
   final int? draggingIndex;
@@ -633,6 +671,7 @@ class _InteractiveEQPainter extends CustomPainter {
     required this.minGain,
     required this.maxGain,
     required this.accentColor,
+    required this.colors,
     required this.animValue,
     required this.frequencies,
     this.draggingIndex,
@@ -651,7 +690,7 @@ class _InteractiveEQPainter extends CustomPainter {
     final zeroY = topPad + availableHeight / 2;
 
     canvas.drawLine(Offset(0, zeroY), Offset(w, zeroY),
-        Paint()..color = Colors.white.withValues(alpha: 0.08));
+        Paint()..color = colors.outlineVariant);
 
     final points = <Offset>[];
     for (var i = 0; i < N; i++) {
@@ -700,8 +739,8 @@ class _InteractiveEQPainter extends CustomPainter {
 
     for (var i = 0; i < N; i++) {
       final isDragging = i == draggingIndex;
-      canvas.drawCircle(points[i], isDragging ? 10.0 : 8.5,
-          Paint()..color = Default_Theme.themeColor);
+      canvas.drawCircle(
+          points[i], isDragging ? 10.0 : 8.5, Paint()..color = colors.surface);
       canvas.drawCircle(
           points[i],
           isDragging ? 8.0 : 6.5,
@@ -717,7 +756,7 @@ class _InteractiveEQPainter extends CustomPainter {
           text: TextSpan(
               text: frequencies[i],
               style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.5),
+                  color: colors.onSurfaceVariant,
                   fontSize: 10.5,
                   fontWeight: FontWeight.w600)),
           textDirection: TextDirection.ltr)
@@ -731,5 +770,7 @@ class _InteractiveEQPainter extends CustomPainter {
   bool shouldRepaint(covariant _InteractiveEQPainter old) =>
       old.animValue != animValue ||
       old.targetGains != targetGains ||
-      old.draggingIndex != draggingIndex;
+      old.draggingIndex != draggingIndex ||
+      old.colors != colors ||
+      old.accentColor != accentColor;
 }

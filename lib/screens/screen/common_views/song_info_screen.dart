@@ -64,7 +64,7 @@ class _SongInfoScreenState extends State<SongInfoScreen> {
     final imageUrl = song.thumbnail.urlHigh ?? song.thumbnail.url;
 
     return Scaffold(
-      backgroundColor: Default_Theme.themeColor,
+      backgroundColor: AppTheme.colorsOf(context).surface,
       extendBodyBehindAppBar: true,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
@@ -105,9 +105,11 @@ class _SongInfoScreenState extends State<SongInfoScreen> {
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [
-                      Default_Theme.themeColor.withValues(alpha: 0.75),
-                      Default_Theme.themeColor.withValues(alpha: 0.9),
-                      Default_Theme.themeColor,
+                      AppTheme.colorsOf(context)
+                          .surface
+                          .withValues(alpha: 0.75),
+                      AppTheme.colorsOf(context).surface.withValues(alpha: 0.9),
+                      AppTheme.colorsOf(context).surface,
                     ],
                   ),
                 ),
@@ -220,7 +222,9 @@ class _SongInfoScreenState extends State<SongInfoScreen> {
             ),
             // Subtle top highlight for 3D feel
             BoxShadow(
-              color: Default_Theme.primaryColor2.withValues(alpha: 0.02),
+              color: AppTheme.colorsOf(context)
+                  .onSurfaceVariant
+                  .withValues(alpha: 0.02),
               blurRadius: 1,
               offset: const Offset(0, -1),
             ),
@@ -249,7 +253,7 @@ class _SongInfoScreenState extends State<SongInfoScreen> {
           song.title,
           textAlign: isCentered ? TextAlign.center : TextAlign.left,
           style: TextStyle(
-            color: Default_Theme.primaryColor2,
+            color: AppTheme.colorsOf(context).onSurfaceVariant,
             fontSize: isCentered ? 28 : 42,
             fontWeight: FontWeight.w800,
             letterSpacing: -0.5,
@@ -265,7 +269,7 @@ class _SongInfoScreenState extends State<SongInfoScreen> {
           overflow: TextOverflow.ellipsis,
           style: Default_Theme.secondoryTextStyleMedium.merge(
             TextStyle(
-              color: Default_Theme.primaryColor2.withValues(alpha: 0.7),
+              color: AppTheme.colorsOf(context).onSurfaceVariant,
               fontSize: isCentered ? 18 : 22,
               fontWeight: FontWeight.w500,
             ),
@@ -307,8 +311,8 @@ class _SongInfoScreenState extends State<SongInfoScreen> {
                 overflow: TextOverflow.ellipsis,
                 emptyText: l10n.playerUnknownQueue,
                 style: Default_Theme.secondoryTextStyle.merge(
-                  const TextStyle(
-                    color: Default_Theme.primaryColor2,
+                  TextStyle(
+                    color: AppTheme.colorsOf(context).onSurfaceVariant,
                     fontSize: 16,
                     fontWeight: FontWeight.w500,
                     height: 1.4,
@@ -327,8 +331,8 @@ class _SongInfoScreenState extends State<SongInfoScreen> {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: Default_Theme.secondoryTextStyle.merge(
-                    const TextStyle(
-                      color: Default_Theme.primaryColor2,
+                    TextStyle(
+                      color: AppTheme.colorsOf(context).onSurfaceVariant,
                       fontSize: 16,
                       fontWeight: FontWeight.w500,
                       height: 1.4,
@@ -584,7 +588,7 @@ class _SectionHeader extends StatelessWidget {
         title.toUpperCase(),
         style: Default_Theme.secondoryTextStyleMedium.merge(
           TextStyle(
-            color: Default_Theme.primaryColor2.withValues(alpha: 0.5),
+            color: AppTheme.colorsOf(context).onSurfaceVariant,
             fontSize: 12,
             letterSpacing: 1.5,
             fontWeight: FontWeight.w700,
@@ -605,10 +609,12 @@ class _GlassCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(24),
       child: Container(
         decoration: BoxDecoration(
-          color: Default_Theme.accentColor2.withValues(alpha: 0.05),
+          color: AppTheme.colorsOf(context).primary.withValues(alpha: 0.05),
           borderRadius: BorderRadius.circular(24),
           border: Border.all(
-            color: Default_Theme.primaryColor2.withValues(alpha: 0.05),
+            color: AppTheme.colorsOf(context)
+                .onSurfaceVariant
+                .withValues(alpha: 0.05),
           ),
         ),
         child: Column(
@@ -628,7 +634,8 @@ class _DetailDivider extends StatelessWidget {
     return Divider(
       height: 1,
       thickness: 1,
-      color: Default_Theme.primaryColor2.withValues(alpha: 0.05),
+      color:
+          AppTheme.colorsOf(context).onSurfaceVariant.withValues(alpha: 0.05),
       indent: 64,
     );
   }
@@ -662,13 +669,13 @@ class _DetailRow extends StatelessWidget {
             width: 42,
             height: 42,
             decoration: BoxDecoration(
-              color: Default_Theme.accentColor2.withValues(alpha: 0.1),
+              color: AppTheme.colorsOf(context).primary.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(
               icon,
               size: 20,
-              color: Default_Theme.accentColor2,
+              color: AppTheme.colorsOf(context).primary,
             ),
           ),
           const SizedBox(width: 16),
@@ -680,7 +687,7 @@ class _DetailRow extends StatelessWidget {
                   label,
                   style: Default_Theme.secondoryTextStyle.merge(
                     TextStyle(
-                      color: Default_Theme.primaryColor2.withValues(alpha: 0.5),
+                      color: AppTheme.colorsOf(context).onSurfaceVariant,
                       fontSize: 13,
                     ),
                   ),
@@ -696,8 +703,8 @@ class _DetailRow extends StatelessWidget {
                               : const TextStyle())
                           .merge(
                         Default_Theme.secondoryTextStyle.merge(
-                          const TextStyle(
-                            color: Default_Theme.primaryColor2,
+                          TextStyle(
+                            color: AppTheme.colorsOf(context).onSurfaceVariant,
                             fontSize: 16,
                             fontWeight: FontWeight.w500,
                             height: 1.4,

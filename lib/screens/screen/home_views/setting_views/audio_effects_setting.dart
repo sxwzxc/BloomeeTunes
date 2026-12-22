@@ -184,8 +184,9 @@ class _AudioEffectsSettingsState extends State<AudioEffectsSettings> {
                                 borderRadius: BorderRadius.circular(8)),
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 16, vertical: 12),
-                            backgroundColor: AppTheme.accentColor2,
-                            foregroundColor: AppTheme.themeColor,
+                            backgroundColor: AppTheme.colorsOf(context).primary,
+                            foregroundColor:
+                                AppTheme.colorsOf(context).onPrimary,
                           ),
                           icon: const Icon(Icons.file_download_outlined),
                           label: Text(l10n.audioEffectsExportTitle,
@@ -194,9 +195,10 @@ class _AudioEffectsSettingsState extends State<AudioEffectsSettings> {
                               AudioEffectsExportView(player: widget.player)),
                         ),
                         const SizedBox(height: 8),
-                        SettingNavTile(icon: Icons.bookmarks_outlined,
-                          title: l10n.desktopAudioPresets,
-                          onTap: () => _open(const AudioPresetsSetting())),
+                        SettingNavTile(
+                            icon: Icons.bookmarks_outlined,
+                            title: l10n.desktopAudioPresets,
+                            onTap: () => _open(const AudioPresetsSetting())),
                         const SizedBox(height: 16),
                       ],
                       _searchField(l10n),
@@ -333,7 +335,7 @@ class _AudioEffectsSettingsState extends State<AudioEffectsSettings> {
                             : effect.categoryLabel(chinese)),
                         trailing: rack[effect.id].enabled
                             ? Icon(Icons.check_circle_outline_rounded,
-                                color: AppTheme.accentColor2,
+                                color: AppTheme.colorsOf(context).primary,
                                 semanticLabel: l10n.audioEffectEnabled)
                             : const Icon(Icons.chevron_right_rounded),
                         onTap: _saving ? null : () => _edit(effect),
@@ -369,7 +371,9 @@ class _AudioEffectsSettingsState extends State<AudioEffectsSettings> {
                   },
                 ),
           filled: true,
-          fillColor: AppTheme.primaryColor2.withValues(alpha: .06),
+          fillColor: AppTheme.colorsOf(context)
+              .onSurfaceVariant
+              .withValues(alpha: .06),
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
         ),
       );

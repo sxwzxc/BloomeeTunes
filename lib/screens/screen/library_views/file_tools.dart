@@ -102,7 +102,7 @@ class _FileToolsState extends State<FileTools> {
   @override
   Widget build(BuildContext context) {
     final labels = AppLocalizations.of(context)!;
-    return Scaffold(backgroundColor: Default_Theme.themeColor,
+    return Scaffold(backgroundColor: AppTheme.colorsOf(context).surface,
       appBar: AppBar(title: Text(labels.desktopFileTools), surfaceTintColor: Colors.transparent),
       body: SafeArea(child: FutureBuilder<List<LibrarySong>>(
         future: _recordings,

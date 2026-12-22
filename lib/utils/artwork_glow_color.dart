@@ -80,6 +80,7 @@ class ArtworkGlowColor {
   /// dark, transparent and neutral pixels carry little usable chroma.
   static FlowColors? palette(ByteData data) {
     const bins = 24;
+    const degreesPerBin = 360 / bins;
     final masses = List.filled(bins, 0.0);
     final scores = List.filled(bins, 0.0);
     final hues = List.filled(bins, 0.0);
@@ -97,22 +98,31 @@ class ArtworkGlowColor {
       // stricter chroma threshold for highlights that are almost neutral.
       if (hsv.value < .12 || chroma < .055 + .035 * hsv.value) continue;
       chromatic++;
-      final bucket = (hsv.hue / 360 * bins).floor() % bins;
-      final weight = .35 + .65 * chroma;
-      masses[bucket] += weight;
-      scores[bucket] += weight * hsv.saturation;
-      hues[bucket] += hsv.hue * weight;
-      saturations[bucket] += hsv.saturation * weight;
-      values[bucket] += hsv.value * weight;
+      final nearest = (hsv.hue / degreesPerBin).round();
+      // Let neighboring bins pool votes for a single broad color family.
+      // Average offsets around each center so reds can straddle 0 degrees.
+      for (var j = nearest - 1; j <= nearest + 1; j++) {
+        final bucket = j % bins;
+        final delta = hsv.hue - j * degreesPerBin;
+        final weight = (.68 + .32 * chroma) * (1 - delta.abs() / 27);
+        masses[bucket] += weight;
+        scores[bucket] += weight * hsv.saturation;
+        hues[bucket] += delta * weight;
+        saturations[bucket] += hsv.saturation * weight;
+        values[bucket] += hsv.value * weight;
+      }
     }
     if (chromatic == 0 || chromatic / opaque < .025) return null;
 
     final order = List.generate(bins, (i) => i)
       ..sort((a, b) => masses[b].compareTo(masses[a]));
-    HSVColor sampled(int i) => HSVColor.fromAHSV(1, hues[i] / masses[i],
-        saturations[i] / masses[i], values[i] / masses[i]);
+    HSVColor sampled(int i) => HSVColor.fromAHSV(
+        1,
+        (i * degreesPerBin + hues[i] / masses[i]) % 360,
+        saturations[i] / masses[i],
+        values[i] / masses[i]);
     final primary = sampled(order.first);
-    final threshold = masses[order.first] * .04;
+    final threshold = masses[order.first] * .12;
     final candidates = order
         .skip(1)
         .where((i) => masses[i] >= threshold)
@@ -130,7 +140,7 @@ class ArtworkGlowColor {
 
     Color tone(HSVColor color, double level, [double hueOffset = 0]) => color
         .withHue((color.hue + hueOffset) % 360)
-        .withSaturation((color.saturation * 1.12).clamp(.23, .88))
+        .withSaturation((color.saturation * 1.23 + .025).clamp(.23, .91))
         .withValue((.13 + color.value * level).clamp(.15, .78))
         .toColor();
     final shadow = selected.reduce((a, b) => a.value < b.value ? a : b);
@@ -138,7 +148,7 @@ class ArtworkGlowColor {
       tone(primary, .59),
       selected.length > 1 ? tone(selected[1], .68) : tone(primary, .68, 10),
       selected.length > 2 ? tone(selected[2], .54) : tone(primary, .34, -12),
-      tone(shadow, .19),
+      Color.lerp(tone(primary, .19), tone(shadow, .19), .30)!,
     );
   }
 

@@ -1,15 +1,22 @@
 import 'dart:async';
 
+import 'package:Bloomee/blocs/library/cubit/library_items_cubit.dart';
 import 'package:Bloomee/blocs/local_music/cubit/local_music_cubit.dart';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/blocs/mini_player/mini_player_cubit.dart';
 import 'package:Bloomee/blocs/player_overlay/player_overlay_cubit.dart';
 import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
+import 'package:Bloomee/blocs/visualizer/visualizer_cubit.dart';
+import 'package:Bloomee/core/constants/sentinel_values.dart';
+import 'package:Bloomee/core/models/media_playlist_model.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/routes/app_router.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_view.dart';
 import 'package:Bloomee/screens/screen/local_music_screen.dart';
+import 'package:Bloomee/screens/screen/player_screen.dart';
 import 'package:Bloomee/screens/widgets/global_footer.dart';
+import 'package:Bloomee/screens/widgets/mini_player_widget.dart';
+import 'package:Bloomee/screens/widgets/song_tile.dart';
 import 'package:Bloomee/services/ios_music_library.dart';
 import 'package:Bloomee/services/local_music_scan_scope.dart';
 import 'package:Bloomee/services/local_music_service.dart';
@@ -19,7 +26,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icons_plus/icons_plus.dart';
 import 'package:path/path.dart' as p;
+import 'package:responsive_framework/responsive_framework.dart';
 
 import 'support/player_test_fixture.dart';
 
@@ -29,6 +38,29 @@ class _HiddenMiniPlayer extends Cubit<MiniPlayerState>
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _SelectableLocalPlayer extends TestMusicPlayer {
+  _SelectableLocalPlayer() {
+    setCurrentTrack(trackNull);
+  }
+
+  final selectedIds = <String>[];
+  int pauseCalls = 0;
+
+  @override
+  Future<void> pause() async {
+    pauseCalls++;
+  }
+
+  @override
+  Future<void> loadPlaylist(Playlist playlist,
+      {int idx = 0, bool doPlay = false, bool shuffling = false}) async {
+    final track = playlist.tracks[idx];
+    selectedIds.add(track.id);
+    isResolving.add(true);
+    setCurrentTrack(track);
+  }
 }
 
 void main() {
@@ -333,6 +365,107 @@ void main() {
         TargetPlatform.android,
         TargetPlatform.windows,
       }));
+
+  final reduceMotion = ValueVariant<bool>({false, true});
+  testWidgets('a quick mini player tap opens playback without changing songs',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(375, 812);
+    addTearDown(tester.view.reset);
+    final tracks = List.generate(
+      20,
+      (index) => Track(
+        id: 'song-$index',
+        title: 'Song ${index.toString().padLeft(2, '0')}',
+        artists: [],
+        thumbnail: const Artwork(url: '', layout: ImageLayout.square),
+        isExplicit: false,
+      ),
+    );
+    final local = LocalMusicCubit(
+        service: _LocalMusicIndex(autoScan: false, tracks: tracks));
+    final player = _SelectableLocalPlayer();
+    final cubit = BloomeePlayerCubit(player);
+    final mini = MiniPlayerCubit(playerCubit: cubit);
+    final overlay = PlayerOverlayCubit();
+    addTearDown(() async {
+      await local.close();
+      await mini.close();
+      await overlay.close();
+      await cubit.close();
+      await player.closeStreams();
+    });
+    await local.load();
+    final router = AppRouter.globalRouter..go('/LocalMusic');
+    await tester.pumpWidget(MultiBlocProvider(
+      providers: [
+        BlocProvider.value(value: local),
+        BlocProvider.value(value: cubit),
+        BlocProvider.value(value: mini),
+        BlocProvider.value(value: overlay),
+        BlocProvider<LibraryItemsCubit>(create: (_) => TestLibraryCubit()),
+        BlocProvider<SettingsCubit>(create: (_) => TestSettingsCubit()),
+        BlocProvider(create: (_) => VisualizerCubit(null)),
+      ],
+      child: MaterialApp.router(
+        routerConfig: router,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) => ResponsiveBreakpoints.builder(
+          child: MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              disableAnimations: reduceMotion.currentValue!,
+            ),
+            child: child!,
+          ),
+          breakpoints: const [
+            Breakpoint(start: 0, end: 800, name: MOBILE),
+            Breakpoint(start: 801, end: double.infinity, name: DESKTOP),
+          ],
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    final rows = find.byType(SongCardWidget);
+    final first = rows.hitTestable().first;
+    final selected = tester.widget<SongCardWidget>(first).song.id;
+    await tester.tap(first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(player.selectedIds, [selected]);
+    expect(find.byType(MiniPlayerCard), findsOneWidget);
+    expect(mini.state.isResolving, isTrue);
+
+    final footer = tester.getRect(find.byType(MiniPlayerWidget));
+    final behind = Iterable<int>.generate(rows.evaluate().length)
+        .map(rows.at)
+        .firstWhere((row) => footer.contains(tester.getCenter(row)));
+    expect(tester.widget<SongCardWidget>(behind).song.id, isNot(selected));
+    await tester.tapAt(tester.getCenter(behind));
+    expect(player.selectedIds, [selected],
+        reason: 'a tap in the incoming mini player must never hit a song row');
+    expect(overlay.state, isTrue);
+    player.isResolving.add(false);
+    await tester.pumpAndSettle();
+    expect(find.byType(AudioPlayerView).hitTestable(), findsOneWidget);
+    expect(player.currentTrackInfo.id, selected);
+
+    overlay.hidePlayer();
+    // Once visible again, the mini player's playing wave ticks indefinitely.
+    for (var frame = 0; frame < 26; frame++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(find.byType(AudioPlayerView), findsNothing);
+    await tester.tap(find.descendant(
+      of: find.byType(MiniPlayerCard),
+      matching: find.byIcon(FontAwesome.pause_solid),
+    ));
+    expect(player.pauseCalls, 1);
+    expect(overlay.state, isFalse,
+        reason: 'nested playback controls still win');
+    await tester.pumpWidget(const SizedBox());
+  }, variant: reduceMotion);
 
   testWidgets('the Songs tab comes first and Settings remains a tab',
       (tester) async {

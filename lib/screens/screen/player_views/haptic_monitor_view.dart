@@ -4,12 +4,10 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:Bloomee/l10n/app_localizations.dart';
-import 'package:Bloomee/screens/screen/player_views/music_haptics_view.dart';
 import 'package:Bloomee/services/player/music_haptics.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:icons_plus/icons_plus.dart';
 
 enum _SpectrumMode { spectrogram, bars }
 
@@ -229,16 +227,6 @@ class _HapticMonitorViewState extends State<HapticMonitorView>
               icon: const Icon(Icons.pause_rounded),
               selectedIcon: const Icon(Icons.play_arrow_rounded),
               onPressed: _toggleFreeze,
-            ),
-          if (MusicHaptics.isMobile &&
-              frame?.state != HapticMonitorState.unavailable)
-            IconButton(
-              tooltip: l10n.hapticsTitle,
-              icon: const Icon(MingCute.settings_6_line),
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                    builder: (_) => const MusicHapticsView()),
-              ),
             ),
         ],
       ),

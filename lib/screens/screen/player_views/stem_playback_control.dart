@@ -42,12 +42,14 @@ class StemPlaybackButton extends StatelessWidget {
         top: false,
         minimum: const EdgeInsets.fromLTRB(12, 0, 12, 12),
         child: Material(
-          color: AppTheme.themeColor,
+          color: AppTheme.colorsOf(context).surface,
           clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(24),
             side: BorderSide(
-                color: AppTheme.primaryColor2.withValues(alpha: 0.10)),
+                color: AppTheme.colorsOf(context)
+                    .onSurfaceVariant
+                    .withValues(alpha: 0.10)),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -57,7 +59,9 @@ class StemPlaybackButton extends StatelessWidget {
                 width: 36,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: AppTheme.primaryColor2.withValues(alpha: 0.20),
+                  color: AppTheme.colorsOf(context)
+                      .onSurfaceVariant
+                      .withValues(alpha: 0.20),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -71,7 +75,7 @@ class StemPlaybackButton extends StatelessWidget {
                           l10n.stemSeparate,
                           style: AppTheme.secondoryTextStyleMedium.copyWith(
                             fontSize: 20,
-                            color: AppTheme.primaryColor1,
+                            color: AppTheme.colorsOf(context).onSurface,
                           ),
                         )),
                   ),
@@ -80,7 +84,8 @@ class StemPlaybackButton extends StatelessWidget {
                         MaterialLocalizations.of(context).closeButtonTooltip,
                     style: IconButton.styleFrom(
                       minimumSize: const Size.square(48),
-                      foregroundColor: AppTheme.primaryColor2,
+                      foregroundColor:
+                          AppTheme.colorsOf(context).onSurfaceVariant,
                     ),
                     onPressed: () => Navigator.pop(context),
                     icon: const Icon(Icons.close_rounded),
@@ -96,16 +101,20 @@ class StemPlaybackButton extends StatelessWidget {
                           ? FutureBuilder<List<StemInferenceMode>>(
                               future: service.inferenceModes(),
                               builder: (context, snapshot) {
-                                if (snapshot.connectionState == ConnectionState.waiting) {
+                                if (snapshot.connectionState ==
+                                    ConnectionState.waiting) {
                                   return _StemStatus(l10n.stemPreparing);
                                 }
                                 if (snapshot.data?.isNotEmpty != true) {
-                                  return _StemStatus(l10n.stemUnavailableDevice);
+                                  return _StemStatus(
+                                      l10n.stemUnavailableDevice);
                                 }
-                                return StemPlaybackControl(player: player, service: service);
+                                return StemPlaybackControl(
+                                    player: player, service: service);
                               },
                             )
-                          : StemPlaybackControl(player: player, service: service)
+                          : StemPlaybackControl(
+                              player: player, service: service)
                       : _StemStatus(l10n.stemUnavailableDevice),
                 ),
               ),
@@ -162,7 +171,9 @@ class StemPlaybackButton extends StatelessWidget {
                         : PlayerColors.of(context).ink,
                     icon: working
                         ? Badge(
-                            backgroundColor: AppTheme.accentColor1, child: icon)
+                            backgroundColor:
+                                AppTheme.colorsOf(context).secondary,
+                            child: icon)
                         : icon,
                     onPressed: () => _showOptions(context, service),
                   ),
@@ -357,8 +368,8 @@ class _StemPlaybackControlState extends State<StemPlaybackControl> {
         FilledButton.icon(
           style: FilledButton.styleFrom(
             minimumSize: const Size.square(48),
-            backgroundColor: AppTheme.accentColor2,
-            foregroundColor: AppTheme.themeColor,
+            backgroundColor: AppTheme.colorsOf(context).primary,
+            foregroundColor: AppTheme.colorsOf(context).onPrimary,
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
@@ -390,7 +401,7 @@ class StemJobProgress extends StatelessWidget {
     final remaining = job.remaining;
     final detailStyle = AppTheme.secondoryTextStyle.copyWith(
       fontSize: 13,
-      color: AppTheme.primaryColor2.withValues(alpha: 0.72),
+      color: AppTheme.colorsOf(context).onSurfaceVariant,
     );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -404,7 +415,7 @@ class StemJobProgress extends StatelessWidget {
               child: Text(label,
                   style: AppTheme.secondoryTextStyleMedium.copyWith(
                     fontSize: 14,
-                    color: AppTheme.primaryColor2,
+                    color: AppTheme.colorsOf(context).onSurfaceVariant,
                   )),
             ),
             if (value != null || !MediaQuery.disableAnimationsOf(context)) ...[
@@ -427,7 +438,7 @@ class StemJobProgress extends StatelessWidget {
           tooltip: l10n.buttonCancel,
           style: IconButton.styleFrom(
             minimumSize: const Size.square(48),
-            foregroundColor: AppTheme.primaryColor2,
+            foregroundColor: AppTheme.colorsOf(context).onSurfaceVariant,
           ),
           onPressed: job.phase == StemPhase.cancelling ? null : cancel,
           icon: const Icon(Icons.close_rounded),
@@ -454,7 +465,7 @@ class _StemStatus extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = isError
         ? Theme.of(context).colorScheme.error
-        : AppTheme.primaryColor2.withValues(alpha: 0.72);
+        : AppTheme.colorsOf(context).onSurfaceVariant.withValues(alpha: 0.72);
     return Semantics(
       liveRegion: liveRegion,
       child: Row(children: [
@@ -485,8 +496,9 @@ class _StemProgressBar extends StatelessWidget {
         semanticsValue: percent,
         minHeight: 4,
         borderRadius: BorderRadius.circular(4),
-        color: AppTheme.accentColor2,
-        backgroundColor: AppTheme.primaryColor2.withValues(alpha: 0.12),
+        color: AppTheme.colorsOf(context).primary,
+        backgroundColor:
+            AppTheme.colorsOf(context).onSurfaceVariant.withValues(alpha: 0.12),
       );
 }
 
@@ -559,14 +571,20 @@ class StemModeSelector extends StatelessWidget {
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12)),
                   side: BorderSide(
-                      color: AppTheme.primaryColor2.withValues(alpha: 0.18)),
-                  backgroundColor:
-                      AppTheme.primaryColor2.withValues(alpha: 0.03),
-                  foregroundColor:
-                      AppTheme.primaryColor2.withValues(alpha: 0.75),
-                  selectedBackgroundColor:
-                      AppTheme.accentColor2.withValues(alpha: 0.16),
-                  selectedForegroundColor: AppTheme.primaryColor2,
+                      color: AppTheme.colorsOf(context)
+                          .onSurfaceVariant
+                          .withValues(alpha: 0.18)),
+                  backgroundColor: AppTheme.colorsOf(context)
+                      .onSurfaceVariant
+                      .withValues(alpha: 0.03),
+                  foregroundColor: AppTheme.colorsOf(context)
+                      .onSurfaceVariant
+                      .withValues(alpha: 0.75),
+                  selectedBackgroundColor: AppTheme.colorsOf(context)
+                      .primary
+                      .withValues(alpha: 0.16),
+                  selectedForegroundColor:
+                      AppTheme.colorsOf(context).onSurfaceVariant,
                   textStyle: style,
                   animationDuration: MediaQuery.disableAnimationsOf(context)
                       ? Duration.zero

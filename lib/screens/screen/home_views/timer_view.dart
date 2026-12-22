@@ -51,16 +51,16 @@ class _TimerViewState extends State<TimerView> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return Scaffold(
-      backgroundColor: Default_Theme.themeColor,
+      backgroundColor: AppTheme.colorsOf(context).surface,
       appBar: AppBar(
-        backgroundColor: Default_Theme.themeColor,
-        surfaceTintColor: Default_Theme.themeColor,
-        foregroundColor: Default_Theme.primaryColor1,
+        backgroundColor: AppTheme.colorsOf(context).surface,
+        surfaceTintColor: AppTheme.colorsOf(context).surface,
+        foregroundColor: AppTheme.colorsOf(context).onSurface,
         centerTitle: true,
         title: Text(
           l10n.timerTitle,
-          style: const TextStyle(
-                  color: Default_Theme.primaryColor1,
+          style: TextStyle(
+                  color: AppTheme.colorsOf(context).onSurface,
                   fontSize: 20,
                   fontWeight: FontWeight.bold)
               .merge(Default_Theme.secondoryTextStyle),
@@ -98,8 +98,9 @@ class _TimerViewState extends State<TimerView> {
                         child: Text(
                           l10n.timerInterludeMessage,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
-                                  color: Default_Theme.primaryColor2,
+                          style: TextStyle(
+                                  color: AppTheme.colorsOf(context)
+                                      .onSurfaceVariant,
                                   fontSize: 25,
                                   fontWeight: FontWeight.bold)
                               .merge(Default_Theme.secondoryTextStyle),
@@ -129,7 +130,7 @@ class _TimerViewState extends State<TimerView> {
                             context.read<TimerBloc>().add(const TimerStopped());
                           },
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: Default_Theme.accentColor2,
+                            backgroundColor: AppTheme.colorsOf(context).primary,
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 20, vertical: 8),
                             shape: RoundedRectangleBorder(
@@ -140,11 +141,12 @@ class _TimerViewState extends State<TimerView> {
                             mainAxisSize: MainAxisSize.min,
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              const Padding(
+                              Padding(
                                 padding: EdgeInsets.only(right: 10),
                                 child: Icon(
                                   MingCute.stop_circle_fill,
-                                  color: Default_Theme.primaryColor2,
+                                  color: AppTheme.colorsOf(context)
+                                      .onSurfaceVariant,
                                   size: 40,
                                 ),
                               ),
@@ -152,8 +154,9 @@ class _TimerViewState extends State<TimerView> {
                                 child: Text(
                                   l10n.timerStop,
                                   textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                          color: Default_Theme.primaryColor2,
+                                  style: TextStyle(
+                                          color: AppTheme.colorsOf(context)
+                                              .onSurfaceVariant,
                                           fontSize: 20,
                                           fontWeight: FontWeight.bold)
                                       .merge(Default_Theme.secondoryTextStyle),
@@ -178,8 +181,8 @@ class _TimerViewState extends State<TimerView> {
                       child: Text(
                         l10n.timerFinishedMessage,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
-                            color: Default_Theme.accentColor2,
+                        style: TextStyle(
+                            color: AppTheme.colorsOf(context).primary,
                             fontSize: 40,
                             fontFamily: "Unageo",
                             fontWeight: FontWeight.bold),
@@ -190,7 +193,7 @@ class _TimerViewState extends State<TimerView> {
                         context.read<TimerBloc>().add(const TimerReset());
                       },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Default_Theme.accentColor2,
+                        backgroundColor: AppTheme.colorsOf(context).primary,
                         padding: const EdgeInsets.symmetric(
                             horizontal: 20, vertical: 8),
                         shape: RoundedRectangleBorder(
@@ -199,8 +202,9 @@ class _TimerViewState extends State<TimerView> {
                       ),
                       child: Text(
                         l10n.timerGotIt,
-                        style: const TextStyle(
-                                color: Default_Theme.primaryColor2,
+                        style: TextStyle(
+                                color:
+                                    AppTheme.colorsOf(context).onSurfaceVariant,
                                 fontSize: 15,
                                 fontWeight: FontWeight.bold)
                             .merge(Default_Theme.secondoryTextStyle),
@@ -236,7 +240,7 @@ class _TimerViewState extends State<TimerView> {
           padding: const EdgeInsets.all(8.0),
           child: ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: Default_Theme.accentColor2,
+              backgroundColor: AppTheme.colorsOf(context).primary,
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
@@ -258,8 +262,8 @@ class _TimerViewState extends State<TimerView> {
             child: Text(
               l10n.timerStart,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                      color: Colors.white,
+              style: TextStyle(
+                      color: AppTheme.colorsOf(context).onSurface,
                       fontSize: 20,
                       fontWeight: FontWeight.bold)
                   .merge(Default_Theme.secondoryTextStyle),
@@ -288,14 +292,17 @@ class _TimerViewState extends State<TimerView> {
               infiniteLoop: true,
               value: value,
               textStyle: TextStyle(
-                      color: Default_Theme.primaryColor2.withValues(alpha: 0.7),
+                      color: AppTheme.colorsOf(context).onSurfaceVariant,
                       fontSize: 20)
                   .merge(Default_Theme.secondoryTextStyle),
-              selectedTextStyle: const TextStyle(
-                      color: Default_Theme.primaryColor2, fontSize: 32)
+              selectedTextStyle: TextStyle(
+                      color: AppTheme.colorsOf(context).onSurfaceVariant,
+                      fontSize: 32)
                   .merge(Default_Theme.secondoryTextStyleMedium),
               decoration: BoxDecoration(
-                color: Default_Theme.primaryColor2.withValues(alpha: 0.07),
+                color: AppTheme.colorsOf(context)
+                    .onSurfaceVariant
+                    .withValues(alpha: 0.07),
                 borderRadius: BorderRadius.circular(16),
               ),
               onChanged: onChanged,
@@ -309,8 +316,9 @@ class _TimerViewState extends State<TimerView> {
   Widget _unitLabel(String label) => FittedBox(
         fit: BoxFit.scaleDown,
         child: Text(label,
-            style: const TextStyle(
-                    color: Default_Theme.primaryColor2, fontSize: 25)
+            style: TextStyle(
+                    color: AppTheme.colorsOf(context).onSurfaceVariant,
+                    fontSize: 25)
                 .merge(Default_Theme.secondoryTextStyleMedium)),
       );
 
@@ -327,7 +335,9 @@ class _TimerViewState extends State<TimerView> {
             height: 80,
             decoration: BoxDecoration(
               shape: BoxShape.rectangle,
-              color: Default_Theme.primaryColor2.withValues(alpha: 0.07),
+              color: AppTheme.colorsOf(context)
+                  .onSurfaceVariant
+                  .withValues(alpha: 0.07),
               borderRadius: BorderRadius.circular(16),
               // border: Border.all(color: Default_Theme.primaryColor2),
             ),
@@ -335,8 +345,9 @@ class _TimerViewState extends State<TimerView> {
             child: FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(time.toString().padLeft(2, '0'),
-                  style: const TextStyle(
-                          color: Default_Theme.primaryColor2, fontSize: 35)
+                  style: TextStyle(
+                          color: AppTheme.colorsOf(context).onSurfaceVariant,
+                          fontSize: 35)
                       .merge(Default_Theme.secondoryTextStyleMedium)),
             ),
           ),

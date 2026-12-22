@@ -224,14 +224,19 @@ class _LiquidGlassSurfaceState extends State<LiquidGlassSurface> {
       fit: StackFit.passthrough,
       children: [
         Positioned.fill(
-          child: ExcludeSemantics(
-            child: IgnorePointer(
-              child: UiKitView(
-                viewType: LiquidGlassSurface.iosViewType,
-                hitTestBehavior: PlatformViewHitTestBehavior.transparent,
-                creationParams: config.toParams(),
-                creationParamsCodec: const StandardMessageCodec(),
-                onPlatformViewCreated: _onIosViewCreated,
+          // A covered UiKitView must leave the composition, not just stop
+          // receiving touches. Keep it mounted for the return to the shell.
+          child: Offstage(
+            offstage: !widget.enabled,
+            child: ExcludeSemantics(
+              child: IgnorePointer(
+                child: UiKitView(
+                  viewType: LiquidGlassSurface.iosViewType,
+                  hitTestBehavior: PlatformViewHitTestBehavior.transparent,
+                  creationParams: config.toParams(),
+                  creationParamsCodec: const StandardMessageCodec(),
+                  onPlatformViewCreated: _onIosViewCreated,
+                ),
               ),
             ),
           ),

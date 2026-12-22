@@ -56,7 +56,7 @@ class _SettingSliderTileState extends State<SettingSliderTile> {
               trailing: Text(
                 widget.format(value),
                 style: Default_Theme.secondoryTextStyleMedium.copyWith(
-                  color: Default_Theme.accentColor2,
+                  color: AppTheme.colorsOf(context).primary,
                   fontSize: compact ? 14 : 16,
                   fontWeight: FontWeight.w700,
                   fontFeatures: const [FontFeature.tabularFigures()],
@@ -72,18 +72,21 @@ class _SettingSliderTileState extends State<SettingSliderTile> {
               overlayShape:
                   RoundSliderOverlayShape(overlayRadius: widget.live ? 24 : 18),
               showValueIndicator: widget.live ? ShowValueIndicator.never : null,
-              activeTrackColor: Default_Theme.accentColor2,
-              inactiveTrackColor:
-                  Default_Theme.primaryColor2.withValues(alpha: 0.10),
-              thumbColor: Default_Theme.accentColor2,
-              overlayColor: Default_Theme.accentColor2.withValues(alpha: 0.15),
+              activeTrackColor: AppTheme.colorsOf(context).primary,
+              inactiveTrackColor: AppTheme.colorsOf(context)
+                  .onSurfaceVariant
+                  .withValues(alpha: 0.10),
+              thumbColor: AppTheme.colorsOf(context).primary,
+              overlayColor:
+                  AppTheme.colorsOf(context).primary.withValues(alpha: 0.15),
               tickMarkShape: widget.divisions > 12
                   ? SliderTickMarkShape.noTickMark
                   : const RoundSliderTickMarkShape(tickMarkRadius: 2.5),
               activeTickMarkColor:
-                  Default_Theme.themeColor.withValues(alpha: 0.5),
-              inactiveTickMarkColor:
-                  Default_Theme.primaryColor2.withValues(alpha: 0.2),
+                  AppTheme.colorsOf(context).surface.withValues(alpha: 0.5),
+              inactiveTickMarkColor: AppTheme.colorsOf(context)
+                  .onSurfaceVariant
+                  .withValues(alpha: 0.2),
             ),
             child: Semantics(
               label: widget.live ? null : widget.title,
@@ -128,9 +131,8 @@ class _SettingSliderTileState extends State<SettingSliderTile> {
                             widget.format(tick),
                             style: Default_Theme.secondoryTextStyle.copyWith(
                               color: tick == value
-                                  ? Default_Theme.accentColor2
-                                  : Default_Theme.primaryColor2
-                                      .withValues(alpha: 0.58),
+                                  ? AppTheme.colorsOf(context).primary
+                                  : AppTheme.colorsOf(context).onSurfaceVariant,
                               fontSize: 11,
                               fontWeight: tick == value
                                   ? FontWeight.w700

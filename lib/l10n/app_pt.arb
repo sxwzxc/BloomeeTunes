@@ -9,6 +9,7 @@
   "playerThemeArtworkHint": "As cores padrão são usadas se a capa não existir ou for em preto e branco.",
   "playerThemeTone": "Aparência",
   "playerThemeSystem": "Sistema",
+  "playerThemeFollowApp": "Seguir o app",
   "playerThemeLight": "Claro",
   "playerThemeDark": "Escuro",
   "playerThemeMotion": "Animar cores",
@@ -1144,6 +1145,7 @@
   "lyricsSettingsDeleteSubtitle": "Remova a letra armazenada offline",
   "lyricsSyncTapToReset": "Toque para redefinir",
   "upNextTitle": "A seguir",
+  "playerPlaybackQueue": "Fila de reprodução",
   "upNextItemsInQueue": "{count, plural, one{{count} item na fila} other{{count} itens na fila}}",
   "@upNextItemsInQueue": {
     "placeholders": {

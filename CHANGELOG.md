@@ -1,3 +1,11 @@
+## [5.5.1] - 2026-12-22
+
+### Changed
+- **Light appearance**: Albums, playlists, settings, queues and dialogs follow the light or dark app appearance. Player theme Appearance can match the app, or stay light or dark on the playback surface.
+- **System volume**: On phones, drag up or down along the right edge of the player to change the device media volume. Dragging the artwork no longer changes volume.
+- **Visualizer**: On the player, the visualizer fills the artwork row instead of sitting inside a square crop.
+- **Languages**: The updated labels are translated.
+
 ## [5.5.0] - 2026-12-22
 
 ### Added

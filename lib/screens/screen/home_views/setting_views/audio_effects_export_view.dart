@@ -299,7 +299,9 @@ class _AudioEffectsExportViewState extends State<AudioEffectsExportView>
                   onPressed: () => setState(_query.clear),
                 ),
           filled: true,
-          fillColor: AppTheme.primaryColor2.withValues(alpha: .06),
+          fillColor: AppTheme.colorsOf(context)
+              .onSurfaceVariant
+              .withValues(alpha: .06),
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
         ),
       );
@@ -345,7 +347,7 @@ class _AudioEffectsExportViewState extends State<AudioEffectsExportView>
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             child: LinearProgressIndicator(
                 value: _saving ? null : progress,
-                color: AppTheme.accentColor2,
+                color: AppTheme.colorsOf(context).primary,
                 semanticsLabel: status,
                 semanticsValue: _saving ? null : percent),
           ),

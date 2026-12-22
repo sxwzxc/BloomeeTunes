@@ -649,8 +649,22 @@ class _GradientProgressBarPainter extends CustomPainter {
       }
     }
 
-    // 4. Draw thumb glow when dragging (behind thumb)
-    if (isDragging && frame == null) {
+    // 4. Feather the track light around the thumb without painting over labels.
+    if (frame != null && progressRatio > 0) {
+      final center = Offset(thumbX, centerY);
+      final radius = math.min(centerY, thumbRadius * (isDragging ? 1.95 : 1.82));
+      final intensity = (tone.light ? .36 : .48) * (isDragging ? 1.2 : 1.0);
+      canvas.drawRect(
+        Rect.fromCircle(center: center, radius: radius)
+            .intersect(Offset.zero & size),
+        Paint()
+          ..shader = ui.Gradient.radial(center, radius, [
+            thumb.withValues(alpha: intensity),
+            thumb.withValues(alpha: intensity * .64),
+            thumb.withValues(alpha: 0),
+          ], const [0, .56, 1]),
+      );
+    } else if (isDragging && frame == null) {
       final glowPaint = Paint()
         ..color = thumbInnerColor.withValues(alpha: 0.15)
         ..style = PaintingStyle.fill
@@ -696,8 +710,8 @@ class _GradientProgressBarPainter extends CustomPainter {
     canvas.drawRRect(
       played,
       paint
-        ..color = base.withValues(alpha: (tone.light ? .20 : .30) * boost)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 3.8 * boost),
+        ..color = base.withValues(alpha: (tone.light ? .46 : .58) * boost)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, isDragging ? 5 : 4.6),
     );
     paint.maskFilter = null;
     canvas.drawRRect(played, paint..color = base);
@@ -730,18 +744,18 @@ class _GradientProgressBarPainter extends CustomPainter {
 
     const sheen = Color(0xFFF3F7FF);
     wave(accent, math.max(112, width * .57), 24, .61, .65, BlendMode.srcOver);
-    wave(sheen, math.max(72, width * .34), 39, .18, tone.light ? .16 : .28,
+    wave(sheen, math.max(72, width * .34), 39, .18, tone.light ? .32 : .47,
         BlendMode.screen);
 
     // Keep the core just inside the existing thumb so a soft tail remains
     // visible on the track; its highlight never spills onto the unplayed side.
     final core = tip - Offset(thumbRadius * .55, 0);
-    final radius = trackHeight * 2.4 * boost;
+    final radius = trackHeight * 3 * boost;
     paint
       ..blendMode = BlendMode.screen
       ..shader = ui.Gradient.radial(core, radius, [
-        sheen.withValues(alpha: (tone.light ? .22 : .50) * boost),
-        accent.withValues(alpha: .20 * boost),
+        sheen.withValues(alpha: (tone.light ? .42 : .64) * boost),
+        accent.withValues(alpha: .30 * boost),
         accent.withValues(alpha: 0),
       ], const [
         0,

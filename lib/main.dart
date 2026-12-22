@@ -305,7 +305,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                     supportedLocales: AppLocalizations.supportedLocales,
                     locale: locale,
                     builder: (context, child) {
+                      final brightness = Theme.of(context).brightness;
                       WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (mounted) DesktopWindow.applyAppearance(brightness);
                         if (mounted &&
                             !_importReady.isCompleted &&
                             GlobalRoutes.globalRouterKey.currentContext !=

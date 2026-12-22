@@ -165,10 +165,7 @@ class SettingsView extends StatelessWidget {
           top: false,
           left: false,
           right: false,
-          // Older tools pair custom dark chrome with Material controls.
-          child: screen is LocalMusicSettings
-              ? screen
-              : Theme(data: AppTheme().defaultThemeData, child: screen),
+          child: screen,
         ),
       ),
     );
@@ -241,10 +238,7 @@ class _SettingsSection extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 24),
       decoration: BoxDecoration(
-        // Solid, subtle surface color with NO border. Looks much cleaner.
-        color: Theme.of(context).brightness == Brightness.light
-            ? AppTheme.colorsOf(context).surfaceContainerLow
-            : AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.02),
+        color: AppTheme.colorsOf(context).surfaceContainerLow,
         borderRadius: BorderRadius.circular(20),
       ),
       child: ClipRRect(

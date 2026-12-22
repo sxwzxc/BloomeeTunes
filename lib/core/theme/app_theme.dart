@@ -30,125 +30,111 @@ class AppTheme {
   static ColorScheme colorsOf(BuildContext context) =>
       Theme.of(context).colorScheme;
 
-  ThemeData get lightThemeData {
-    const scheme = ColorScheme.light(
-      primary: Color(0xFFA41646),
-      onPrimary: Colors.white,
-      secondary: Color(0xFF00647C),
-      onSecondary: Colors.white,
-      surface: Color(0xFFFCFAFD),
-      surfaceContainerLow: Color(0xFFF4EFF5),
-      surfaceContainerHighest: Color(0xFFEAE3EC),
-      onSurface: Color(0xFF211A25),
-      onSurfaceVariant: Color(0xFF4D4251),
-      outlineVariant: Color(0xFFD5CBD9),
-      error: Color(0xFFB42332),
-    );
+  ThemeData get lightThemeData => _materialTheme(const ColorScheme.light(
+        primary: Color(0xFFA41646),
+        onPrimary: Colors.white,
+        secondary: Color(0xFF00647C),
+        onSecondary: Colors.white,
+        surface: Color(0xFFFCFAFD),
+        surfaceContainerLowest: Colors.white,
+        surfaceContainerLow: Color(0xFFF4EFF5),
+        surfaceContainer: Color(0xFFF1EBF2),
+        surfaceContainerHigh: Color(0xFFEEE7F0),
+        surfaceContainerHighest: Color(0xFFEAE3EC),
+        onSurface: Color(0xFF211A25),
+        onSurfaceVariant: Color(0xFF4D4251),
+        outline: Color(0xFF77697C),
+        outlineVariant: Color(0xFFD5CBD9),
+        error: Color(0xFFB42332),
+        inverseSurface: Color(0xFF342A37),
+        onInverseSurface: Color(0xFFF8F0F8),
+      ));
+
+  // ── Theme Data ───────────────────────────────────────────────────────────────
+  ThemeData get defaultThemeData => _materialTheme(const ColorScheme.dark(
+        primary: Color(0xFFFF7999),
+        secondary: Color(0xFF7CC9E3),
+        surface: themeColor,
+        surfaceContainerLowest: Color(0xFF08040A),
+        surfaceContainerLow: Color(0xFF171219),
+        surfaceContainer: Color(0xFF1D1720),
+        surfaceContainerHigh: Color(0xFF251D28),
+        surfaceContainerHighest: Color(0xFF2D2430),
+        onPrimary: Color(0xFF300C19),
+        onSecondary: Color(0xFF061923),
+        onSurface: primaryColor1,
+        onSurfaceVariant: Color(0xFFC9C1CF),
+        outline: Color(0xFF95899B),
+        outlineVariant: Color(0xFF514657),
+        error: Color(0xFFFFA2AE),
+        onError: Color(0xFF390B18),
+        inverseSurface: Color(0xFFF1E8F2),
+        onInverseSurface: Color(0xFF342A37),
+      ));
+
+  ThemeData _materialTheme(ColorScheme scheme) {
+    final dark = scheme.brightness == Brightness.dark;
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
-      fontFamily: 'Gilroy',
       scaffoldBackgroundColor: scheme.surface,
-      appBarTheme: AppBarTheme(
-        backgroundColor: scheme.surface,
-        foregroundColor: scheme.onSurface,
-        surfaceTintColor: Colors.transparent,
-        systemOverlayStyle: SystemUiOverlayStyle.dark,
-      ),
-      popupMenuTheme: PopupMenuThemeData(color: scheme.surfaceContainerLow),
-    );
-  }
-
-  // ── Theme Data ───────────────────────────────────────────────────────────────
-  ThemeData get defaultThemeData {
-    const darkScheme = ColorScheme.dark(
-      primary: accentColor2,
-      secondary: accentColor1,
-      surface: themeColor,
-      surfaceContainerHighest: Color(0xFF1A111B),
-      onPrimary: primaryColor1,
-      onSecondary: primaryColor1,
-      onSurface: primaryColor1,
-      onSurfaceVariant: primaryColor2,
-    );
-
-    return ThemeData(
-      useMaterial3: true,
-      scaffoldBackgroundColor: themeColor,
-      dialogBackgroundColor: themeColor,
-      primaryColorDark: accentColor2,
       fontFamily: 'Gilroy',
-      primarySwatch: MaterialColor(
-        accentColor2.value,
-        {
-          50: accentColor2.withValues(alpha: 0.1),
-          100: accentColor2.withValues(alpha: 0.2),
-          200: accentColor2.withValues(alpha: 0.3),
-          300: accentColor2.withValues(alpha: 0.4),
-          400: accentColor2.withValues(alpha: 0.5),
-          500: accentColor2.withValues(alpha: 0.6),
-          600: accentColor2.withValues(alpha: 0.7),
-          700: accentColor2.withValues(alpha: 0.8),
-          800: accentColor2.withValues(alpha: 0.9),
-          900: accentColor2,
-        },
-      ),
-      colorScheme: darkScheme.copyWith(
-        primary: accentColor2,
-        secondary: accentColor2,
-      ),
-      iconTheme: const IconThemeData(color: primaryColor1),
       scrollbarTheme: ScrollbarThemeData(
-        thumbColor: WidgetStateProperty.all(accentColor2),
+        thumbColor: WidgetStateProperty.all(scheme.outline),
         interactive: true,
         radius: const Radius.circular(10),
         thickness: WidgetStateProperty.all(5),
       ),
-      appBarTheme: const AppBarTheme(
-        backgroundColor: themeColor,
-        foregroundColor: primaryColor1,
-        surfaceTintColor: themeColor,
-        iconTheme: IconThemeData(color: primaryColor1),
+      appBarTheme: AppBarTheme(
+        backgroundColor: scheme.surface,
+        foregroundColor: scheme.onSurface,
+        surfaceTintColor: Colors.transparent,
+        systemOverlayStyle:
+            (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+                .copyWith(
+          systemNavigationBarColor: scheme.surface,
+          systemNavigationBarIconBrightness:
+              dark ? Brightness.light : Brightness.dark,
+        ),
       ),
-      progressIndicatorTheme:
-          const ProgressIndicatorThemeData(color: accentColor2),
-      textSelectionTheme: const TextSelectionThemeData(
-        cursorColor: accentColor2,
-        selectionColor: accentColor2,
-        selectionHandleColor: accentColor2,
+      dialogTheme: DialogThemeData(
+        backgroundColor: scheme.surfaceContainerHigh,
+        surfaceTintColor: Colors.transparent,
       ),
-      brightness: Brightness.dark,
-      switchTheme: SwitchThemeData(
-        thumbColor: const WidgetStatePropertyAll(primaryColor1),
-        trackOutlineColor: WidgetStateProperty.resolveWith((states) =>
-            states.contains(WidgetState.selected)
-                ? accentColor1
-                : accentColor2),
-        trackColor: WidgetStateProperty.resolveWith((states) =>
-            states.contains(WidgetState.selected)
-                ? accentColor1
-                : primaryColor2.withValues(alpha: 0.0)),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: scheme.surfaceContainerLow,
+        modalBackgroundColor: scheme.surfaceContainerLow,
+        surfaceTintColor: Colors.transparent,
       ),
-      searchBarTheme: const SearchBarThemeData(
-        backgroundColor: WidgetStatePropertyAll(themeColor),
+      dividerTheme: DividerThemeData(color: scheme.outlineVariant),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: scheme.surfaceContainerHigh,
+        contentTextStyle:
+            secondoryTextStyle.copyWith(color: scheme.onSurface, fontSize: 16),
+        actionTextColor: scheme.primary,
       ),
-      popupMenuTheme: const PopupMenuThemeData(
-        color: Color.fromARGB(255, 23, 18, 25),
-        textStyle: TextStyle(color: primaryColor1),
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: scheme.primary,
+        selectionColor: scheme.primary.withValues(alpha: .27),
+        selectionHandleColor: scheme.primary,
       ),
-      dropdownMenuTheme: const DropdownMenuThemeData(
+      popupMenuTheme: PopupMenuThemeData(
+        color: scheme.surfaceContainerHigh,
+        surfaceTintColor: Colors.transparent,
+      ),
+      dropdownMenuTheme: DropdownMenuThemeData(
         menuStyle: MenuStyle(
-          backgroundColor: WidgetStatePropertyAll(themeColor),
+          backgroundColor: WidgetStatePropertyAll(scheme.surfaceContainerHigh),
         ),
-        textStyle: TextStyle(color: primaryColor1),
+        textStyle: TextStyle(color: scheme.onSurface),
       ),
-      menuTheme: const MenuThemeData(
+      menuTheme: MenuThemeData(
         style: MenuStyle(
-          backgroundColor: WidgetStatePropertyAll(themeColor),
+          backgroundColor: WidgetStatePropertyAll(scheme.surfaceContainerHigh),
         ),
       ),
-      cardTheme: const CardThemeData(
-        color: themeColor,
+      cardTheme: CardThemeData(
+        color: scheme.surfaceContainerLow,
         surfaceTintColor: Colors.transparent,
       ),
     );

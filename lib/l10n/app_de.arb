@@ -9,6 +9,7 @@
   "playerThemeArtworkHint": "Bei fehlenden oder grauen Covern gelten die Standardfarben.",
   "playerThemeTone": "Darstellung",
   "playerThemeSystem": "System",
+  "playerThemeFollowApp": "Wie die App",
   "playerThemeLight": "Hell",
   "playerThemeDark": "Dunkel",
   "playerThemeMotion": "Farben animieren",
@@ -1144,6 +1145,7 @@
   "lyricsSettingsDeleteSubtitle": "Offline-Songtextdaten entfernen",
   "lyricsSyncTapToReset": "Tippe zum Zurücksetzen",
   "upNextTitle": "Nächste Titel",
+  "playerPlaybackQueue": "Wiedergabewarteschlange",
   "upNextItemsInQueue": "{count, plural, =1{1 Element in Warteschlange} other{{count} Elemente in Warteschlange}}",
   "@upNextItemsInQueue": {
     "placeholders": {

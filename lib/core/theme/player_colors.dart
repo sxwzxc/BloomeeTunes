@@ -14,7 +14,7 @@ class PlayerColors {
   factory PlayerColors.resolve(BuildContext context, PlayerTone tone) =>
       PlayerColors(tone == PlayerTone.light ||
           (tone == PlayerTone.system &&
-              MediaQuery.platformBrightnessOf(context) == Brightness.light));
+              Theme.of(context).brightness == Brightness.light));
 
   static PlayerColors of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<PlayerColorScope>()?.colors ??
@@ -86,7 +86,7 @@ class PlayerColors {
     // retain more chroma under the light mode's contrast constraint.
     final value = math.max(color.r, math.max(color.g, color.b));
     if (value == 0) return fit(color);
-    final gain = .90 + .10 / value;
+    final gain = .76 + .24 / value;
     return fit(color.withValues(
       red: color.r * gain,
       green: color.g * gain,

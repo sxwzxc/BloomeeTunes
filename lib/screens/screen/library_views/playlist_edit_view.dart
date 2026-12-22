@@ -42,14 +42,14 @@ class _PlaylistEditViewState extends State<PlaylistEditView> {
                 state is CurrentPlaylistLoading);
 
         if (isLoading) {
-          return const Scaffold(
-            backgroundColor: Default_Theme.themeColor,
+          return Scaffold(
+            backgroundColor: AppTheme.colorsOf(context).surface,
             body: Center(child: CircularProgressIndicator()),
           );
         }
 
         return Scaffold(
-          backgroundColor: Default_Theme.themeColor,
+          backgroundColor: AppTheme.colorsOf(context).surface,
           body: Align(
               alignment: Alignment.topCenter,
               child: ConstrainedBox(
@@ -59,15 +59,15 @@ class _PlaylistEditViewState extends State<PlaylistEditView> {
                       SliverAppBar(
                         floating: true,
                         centerTitle: true,
-                        surfaceTintColor: Default_Theme.themeColor,
-                        foregroundColor: Default_Theme.primaryColor1,
-                        backgroundColor: Default_Theme.themeColor,
+                        surfaceTintColor: AppTheme.colorsOf(context).surface,
+                        foregroundColor: AppTheme.colorsOf(context).onSurface,
+                        backgroundColor: AppTheme.colorsOf(context).surface,
                         title: Text(
                           AppLocalizations.of(context)!.playlistEdit,
                           style: Default_Theme.secondoryTextStyleMedium.merge(
-                            const TextStyle(
+                            TextStyle(
                                 fontSize: 16,
-                                color: Default_Theme.primaryColor1),
+                                color: AppTheme.colorsOf(context).onSurface),
                           ),
                         ),
                         actions: [
@@ -100,9 +100,9 @@ class _PlaylistEditViewState extends State<PlaylistEditView> {
                               },
                               padding:
                                   const EdgeInsets.symmetric(horizontal: 8),
-                              icon: const Icon(
+                              icon: Icon(
                                 MingCute.check_fill,
-                                color: Default_Theme.accentColor2,
+                                color: AppTheme.colorsOf(context).primary,
                               ),
                             ),
                           ),
@@ -116,10 +116,13 @@ class _PlaylistEditViewState extends State<PlaylistEditView> {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 12, vertical: 10),
                             decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.035),
+                              color: AppTheme.colorsOf(context)
+                                  .onSurface
+                                  .withValues(alpha: 0.035),
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
-                                color: Default_Theme.accentColor2
+                                color: AppTheme.colorsOf(context)
+                                    .primary
                                     .withValues(alpha: 0.22),
                               ),
                             ),
@@ -129,14 +132,16 @@ class _PlaylistEditViewState extends State<PlaylistEditView> {
                                   width: 28,
                                   height: 28,
                                   decoration: BoxDecoration(
-                                    color: Default_Theme.accentColor2
+                                    color: AppTheme.colorsOf(context)
+                                        .primary
                                         .withValues(alpha: 0.12),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Icon(
                                     Icons.drag_indicator_rounded,
                                     size: 16,
-                                    color: Default_Theme.accentColor2
+                                    color: AppTheme.colorsOf(context)
+                                        .primary
                                         .withValues(alpha: 0.95),
                                   ),
                                 ),
@@ -151,8 +156,8 @@ class _PlaylistEditViewState extends State<PlaylistEditView> {
                                       TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w500,
-                                        color: Default_Theme.primaryColor1
-                                            .withValues(alpha: 0.6),
+                                        color: AppTheme.colorsOf(context)
+                                            .onSurface,
                                       ),
                                     ),
                                   ),
@@ -254,17 +259,20 @@ class _SliverPlaylistItemsState extends State<SliverPlaylistItems> {
                         width: 32,
                         height: 32,
                         decoration: BoxDecoration(
-                          color: Default_Theme.accentColor2
+                          color: AppTheme.colorsOf(context)
+                              .primary
                               .withValues(alpha: 0.10),
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
-                            color: Default_Theme.accentColor2
+                            color: AppTheme.colorsOf(context)
+                                .primary
                                 .withValues(alpha: 0.20),
                           ),
                         ),
                         child: Icon(
                           Icons.drag_handle_rounded,
-                          color: Default_Theme.accentColor2
+                          color: AppTheme.colorsOf(context)
+                              .primary
                               .withValues(alpha: 0.88),
                           size: 18,
                         ),
@@ -289,14 +297,14 @@ Widget _proxyDecorator(Widget child, int index, Animation<double> animation) {
       final double elevation = lerpDouble(0, 6, animValue)!;
       return Material(
         elevation: elevation,
-        color: Default_Theme.themeColor,
+        color: AppTheme.colorsOf(context).surface,
         borderRadius: BorderRadius.circular(12),
-        shadowColor: Default_Theme.accentColor2.withValues(alpha: 0.25),
+        shadowColor: AppTheme.colorsOf(context).primary.withValues(alpha: 0.25),
         child: DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: Default_Theme.accentColor2.withValues(alpha: 0.20),
+              color: AppTheme.colorsOf(context).primary.withValues(alpha: 0.20),
             ),
           ),
           child: child,

@@ -6,6 +6,7 @@ import 'package:Bloomee/blocs/visualizer/visualizer_cubit.dart';
 import 'package:Bloomee/core/models/visualizer_frame.dart';
 import 'package:Bloomee/core/models/visualizer_settings.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
+import 'package:Bloomee/core/theme/player_colors.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/screens/widgets/player_view_activity.dart';
 import 'package:Bloomee/utils/artwork_glow_color.dart';
@@ -18,11 +19,16 @@ import 'visualizer_motion.dart';
 import 'visualizer_painter.dart';
 
 class MusicVisualizer extends StatelessWidget {
-  const MusicVisualizer(
-      {super.key, required this.surface, this.preview = false});
+  const MusicVisualizer({
+    super.key,
+    required this.surface,
+    this.preview = false,
+    this.edgeToEdge = false,
+  });
 
   final VisualSurface surface;
   final bool preview;
+  final bool edgeToEdge;
 
   @override
   Widget build(BuildContext context) {
@@ -38,6 +44,7 @@ class MusicVisualizer extends StatelessWidget {
         return _LiveCanvas(
           profile: profile,
           preview: preview,
+          edgeToEdge: edgeToEdge,
           frames: cubit.visualizerFrames,
           artwork: profile.params.palette == VisualPalette.artwork ? art : '',
         );
@@ -50,10 +57,12 @@ class _LiveCanvas extends StatefulWidget {
   const _LiveCanvas(
       {required this.profile,
       required this.preview,
+      required this.edgeToEdge,
       required this.frames,
       required this.artwork});
   final VisualizerProfile profile;
   final bool preview;
+  final bool edgeToEdge;
   final Stream<VisualizerFrame> frames;
   final String artwork;
 
@@ -185,34 +194,46 @@ class _LiveCanvasState extends State<_LiveCanvas>
       _ => null,
     };
     final style = widget.profile.style;
+    final playerColors = widget.edgeToEdge ? PlayerColors.of(context) : null;
     return RepaintBoundary(
       child: Semantics(
         image: true,
         label: style.label(l),
         value: status,
         child: Stack(fit: StackFit.expand, children: [
-          if (style == VisualStyle.retro || style == VisualStyle.scope)
+          if (!widget.edgeToEdge &&
+              (style == VisualStyle.retro || style == VisualStyle.scope))
             const ColoredBox(color: Color(0xCC08090F)),
           CustomPaint(
-            painter: VisualizerPainter(_motion, widget.profile, _art, _reduced),
+            painter: VisualizerPainter(_motion, widget.profile, _art, _reduced,
+                edgeToEdge: widget.edgeToEdge),
             willChange: _signal == SignalState.live && !_reduced,
           ),
           if (status != null &&
               (_signal == SignalState.unavailable ||
                   _signal == SignalState.idle ||
                   widget.preview))
-            Center(
+            SafeArea(
+              left: widget.edgeToEdge,
+              right: widget.edgeToEdge,
+              top: false,
+              bottom: false,
+              child: Center(
                 child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Text(status,
-                  textAlign: TextAlign.center,
-                  style: AppTheme.secondoryTextStyleMedium.copyWith(
-                      color: AppTheme.primaryColor2,
-                      fontSize: 13,
-                      shadows: const [
-                        Shadow(color: Colors.black, blurRadius: 5)
-                      ])),
-            )),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Text(status,
+                      textAlign: TextAlign.center,
+                      style: AppTheme.secondoryTextStyleMedium.copyWith(
+                          color: playerColors?.ink ?? AppTheme.primaryColor2,
+                          fontSize: 13,
+                          shadows: [
+                            Shadow(
+                                color: playerColors?.base ?? Colors.black,
+                                blurRadius: 5),
+                          ])),
+                ),
+              ),
+            ),
         ]),
       ),
     );

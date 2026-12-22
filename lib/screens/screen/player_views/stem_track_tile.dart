@@ -35,9 +35,11 @@ class StemTrackTile extends StatelessWidget {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       selected: selected,
       onTap: onTap,
-      selectedTileColor: AppTheme.accentColor2.withValues(alpha: 0.09),
-      iconColor: AppTheme.primaryColor2.withValues(alpha: 0.72),
-      selectedColor: AppTheme.primaryColor2,
+      selectedTileColor:
+          AppTheme.colorsOf(context).primary.withValues(alpha: 0.09),
+      iconColor:
+          AppTheme.colorsOf(context).onSurfaceVariant.withValues(alpha: 0.72),
+      selectedColor: AppTheme.colorsOf(context).onSurfaceVariant,
       leading: StemTrackArtwork(artwork: artwork, fallbackIcon: fallbackIcon),
       title: Text(
         title,
@@ -46,7 +48,7 @@ class StemTrackTile extends StatelessWidget {
         style: AppTheme.secondoryTextStyleMedium.copyWith(
           fontSize: 16,
           fontWeight: FontWeight.w600,
-          color: AppTheme.primaryColor2,
+          color: AppTheme.colorsOf(context).onSurfaceVariant,
         ),
       ),
       subtitle: details == null || details.isEmpty
@@ -57,7 +59,7 @@ class StemTrackTile extends StatelessWidget {
                 details,
                 style: AppTheme.secondoryTextStyle.copyWith(
                   fontSize: 13,
-                  color: AppTheme.primaryColor2.withValues(alpha: 0.72),
+                  color: AppTheme.colorsOf(context).onSurfaceVariant,
                 ),
               ),
             ),

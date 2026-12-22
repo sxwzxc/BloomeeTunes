@@ -9,6 +9,7 @@
   "playerThemeArtworkHint": "ジャケットがない場合や白黒の場合は標準の配色を使います。",
   "playerThemeTone": "外観",
   "playerThemeSystem": "システム",
+  "playerThemeFollowApp": "アプリに合わせる",
   "playerThemeLight": "ライト",
   "playerThemeDark": "ダーク",
   "playerThemeMotion": "色を動かす",
@@ -1144,6 +1145,7 @@
   "lyricsSettingsDeleteSubtitle": "オフラインの歌詞データを消去します",
   "lyricsSyncTapToReset": "タップしてリセット",
   "upNextTitle": "次に再生",
+  "playerPlaybackQueue": "再生キュー",
   "upNextItemsInQueue": "{count} 曲が待機中",
   "@upNextItemsInQueue": {
     "placeholders": {

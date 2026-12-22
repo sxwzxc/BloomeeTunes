@@ -150,7 +150,7 @@ class _PlayPauseButtonState extends State<PlayPauseButton>
     if (lighting == null) return button;
 
     // The light can spill beyond the button without growing its hit target.
-    final bleed = size * .45;
+    final bleed = size * .48;
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -181,7 +181,8 @@ class _PlayHalo extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final (time: t, palette: (primary, accent, wash, _)) = frame.value;
+    final (time: t, palette: (primary, accent, wash, _), artworkMix: _) =
+        frame.value;
     final center = size.center(Offset.zero);
     final paint = Paint()
       ..blendMode = tone.light ? BlendMode.srcOver : BlendMode.screen;
@@ -191,8 +192,8 @@ class _PlayHalo extends CustomPainter {
       final tint = transportTint(color, tone);
       paint.shader = ui.Gradient.radial(origin, extent, [
         tint.withValues(alpha: alpha),
-        tint.withValues(alpha: alpha * .86),
-        tint.withValues(alpha: alpha * .34),
+        tint.withValues(alpha: alpha * .92),
+        tint.withValues(alpha: alpha * .39),
         tint.withValues(alpha: 0),
       ], const [
         0,
@@ -203,7 +204,7 @@ class _PlayHalo extends CustomPainter {
       canvas.drawCircle(origin, extent, paint);
     }
 
-    light(center, radius * 1.63, primary, tone.light ? .13 : .26);
+    light(center, radius * 1.78, primary, tone.light ? .27 : .45);
     for (final (color, phase, x, y, pulse) in [
       (primary, 0.0, .52, .71, .39),
       (accent, 2.1, .68, .43, .57),
@@ -212,8 +213,8 @@ class _PlayHalo extends CustomPainter {
       final breath = math.sin(t * pulse + phase);
       final orbit = Offset(
           math.sin(t * x + phase) * .11, math.cos(t * y + phase * 1.3) * .095);
-      light(center + orbit * radius, radius * 1.55 * (1 + .055 * breath), color,
-          (tone.light ? .07 : .15) * (1 + .11 * breath));
+      light(center + orbit * radius, radius * 1.64 * (1 + .055 * breath), color,
+          (tone.light ? .12 : .21) * (1 + .15 * breath));
     }
   }
 
