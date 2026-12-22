@@ -336,9 +336,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get audioEffectsExportSuffix => 'Effects';
 
   @override
-  String get audioBuiltInEffects => 'Built-in effects';
-
-  @override
   String get audioEffectLibraries => 'Effect libraries';
 
   @override
@@ -500,6 +497,58 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get audioSteamPositionPath => 'Posición y trayectoria del sonido';
+
+  @override
+  String get audioGeneralSettings => 'Ajustes generales';
+
+  @override
+  String get audioSteamOutputBypass =>
+      'La salida de audio actual omite el procesamiento de reproducción.';
+
+  @override
+  String get audioSteamAdvancedUnavailable =>
+      'El sonido envolvente básico está disponible. Los ajustes avanzados requieren un componente de Steam Audio más reciente.';
+
+  @override
+  String get audioSteamPropagation => 'Distancia y propagación';
+
+  @override
+  String get audioSteamRendering => 'Renderizado espacial';
+
+  @override
+  String get audioSteamDistance => 'Distancia de la fuente';
+
+  @override
+  String get audioSteamDistanceAttenuation => 'Atenuación por distancia';
+
+  @override
+  String get audioSteamReferenceDistance => 'Distancia sin atenuación';
+
+  @override
+  String get audioSteamAirAbsorption => 'Absorción del aire';
+
+  @override
+  String get audioSteamDistanceInactive =>
+      'La distancia solo influye con atenuación por distancia o absorción del aire.';
+
+  @override
+  String get audioSteamSpread => 'Apertura de la fuente (semiángulo)';
+
+  @override
+  String get audioSteamSpatialMix => 'Mezcla espacial';
+
+  @override
+  String get audioSteamWetGain => 'Ganancia espacial';
+
+  @override
+  String get audioSteamAmbisonicOrder => 'Orden de Ambisonics';
+
+  @override
+  String get audioSteamOrderInactive =>
+      'No se usa con un punto fijo sin apertura.';
+
+  @override
+  String get audioSteamPointDistanceOverride => 'Usar una distancia propia';
 
   @override
   String get audioSteamPath => 'Trayectoria';

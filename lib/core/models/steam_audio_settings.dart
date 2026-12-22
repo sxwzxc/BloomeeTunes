@@ -18,25 +18,127 @@ class SteamAudioPoint extends Equatable {
 
   final int azimuth;
   final int elevation;
+  final int? distanceCm;
 
-  const SteamAudioPoint._(this.azimuth, this.elevation);
+  const SteamAudioPoint._(this.azimuth, this.elevation, [this.distanceCm]);
 
-  factory SteamAudioPoint(int azimuth, int elevation) => SteamAudioPoint._(
+  factory SteamAudioPoint(int azimuth, int elevation, {int? distanceCm}) =>
+      SteamAudioPoint._(
         azimuth.clamp(-180, 180),
         elevation.clamp(-90, 90),
+        distanceCm?.clamp(SteamAudioRendering.minDistanceCm,
+            SteamAudioRendering.maxDistanceCm),
       );
 
   static SteamAudioPoint? fromJson(Object? value) {
-    if (value case [final int azimuth, final int elevation]) {
-      return SteamAudioPoint(azimuth, elevation);
-    }
-    return null;
+    return switch (value) {
+      [final int az, final int el] => SteamAudioPoint(az, el),
+      [final int az, final int el, final int cm] =>
+        SteamAudioPoint(az, el, distanceCm: cm),
+      _ => null,
+    };
   }
 
-  List<int> toJson() => [azimuth, elevation];
+  List<int> toJson() => [azimuth, elevation, if (distanceCm case final cm?) cm];
 
   @override
-  List<Object> get props => [azimuth, elevation];
+  List<Object?> get props => [azimuth, elevation, distanceCm];
+}
+
+class SteamAudioRendering extends Equatable {
+  static const minDistanceCm = 25;
+  static const maxDistanceCm = 4000;
+  static const maxSpreadDegrees = 180;
+  static const minGainDb = -24;
+  static const maxGainDb = 12;
+  static const maxAmbisonicOrder = 3;
+  static const defaults = SteamAudioRendering._();
+
+  final int distanceCm;
+  final bool distanceAttenuation;
+  final int referenceDistanceCm;
+  final int airAbsorption;
+  final int spreadDegrees;
+  final int spatialMix;
+  final int wetGainDb;
+  final int ambisonicOrder;
+
+  const SteamAudioRendering._({
+    this.distanceCm = 100,
+    this.distanceAttenuation = false,
+    this.referenceDistanceCm = 100,
+    this.airAbsorption = 0,
+    this.spreadDegrees = 0,
+    this.spatialMix = 100,
+    this.wetGainDb = 0,
+    this.ambisonicOrder = maxAmbisonicOrder,
+  });
+
+  bool get hasDistanceModel => distanceAttenuation || airAbsorption > 0;
+
+  SteamAudioRendering copyWith({
+    int? distanceCm,
+    bool? distanceAttenuation,
+    int? referenceDistanceCm,
+    int? airAbsorption,
+    int? spreadDegrees,
+    int? spatialMix,
+    int? wetGainDb,
+    int? ambisonicOrder,
+  }) =>
+      SteamAudioRendering._(
+        distanceCm:
+            distanceCm?.clamp(minDistanceCm, maxDistanceCm) ?? this.distanceCm,
+        distanceAttenuation: distanceAttenuation ?? this.distanceAttenuation,
+        referenceDistanceCm:
+            referenceDistanceCm?.clamp(minDistanceCm, maxDistanceCm) ??
+                this.referenceDistanceCm,
+        airAbsorption: airAbsorption?.clamp(0, 100) ?? this.airAbsorption,
+        spreadDegrees:
+            spreadDegrees?.clamp(0, maxSpreadDegrees) ?? this.spreadDegrees,
+        spatialMix: spatialMix?.clamp(0, 100) ?? this.spatialMix,
+        wetGainDb: wetGainDb?.clamp(minGainDb, maxGainDb) ?? this.wetGainDb,
+        ambisonicOrder:
+            ambisonicOrder?.clamp(1, maxAmbisonicOrder) ?? this.ambisonicOrder,
+      );
+
+  static SteamAudioRendering fromJson(Object? value) {
+    if (value is! Map<String, dynamic>) return defaults;
+    int? read(String key) => value[key] is int ? value[key] as int : null;
+    return defaults.copyWith(
+      distanceCm: read('distanceCm'),
+      distanceAttenuation: value['distanceAttenuation'] == true,
+      referenceDistanceCm: read('referenceDistanceCm'),
+      airAbsorption: read('airAbsorption'),
+      spreadDegrees: read('spreadDegrees'),
+      spatialMix: read('spatialMix'),
+      wetGainDb: read('wetGainDb'),
+      ambisonicOrder: read('ambisonicOrder'),
+    );
+  }
+
+  Map<String, Object> toJson() => {
+        'distanceCm': distanceCm,
+        'distanceAttenuation': distanceAttenuation,
+        'referenceDistanceCm': referenceDistanceCm,
+        'airAbsorption': airAbsorption,
+        'spreadDegrees': spreadDegrees,
+        'spatialMix': spatialMix,
+        'wetGainDb': wetGainDb,
+        'ambisonicOrder': ambisonicOrder,
+      };
+
+  @override
+  List<Object> get props => [
+        distanceCm,
+        distanceAttenuation,
+        referenceDistanceCm,
+        airAbsorption,
+        spreadDegrees,
+        spatialMix,
+        wetGainDb,
+        ambisonicOrder,
+      ];
 }
 
 class SteamAudioSettings extends Equatable {
@@ -56,6 +158,7 @@ class SteamAudioSettings extends Equatable {
   final int periodSeconds;
   final SteamAudioPoint fixedPoint;
   final List<SteamAudioPoint> customPoints;
+  final SteamAudioRendering rendering;
 
   const SteamAudioSettings._({
     this.enabled = false,
@@ -63,7 +166,11 @@ class SteamAudioSettings extends Equatable {
     this.periodSeconds = 8,
     this.fixedPoint = SteamAudioPoint.front,
     this.customPoints = _clockwise,
+    this.rendering = SteamAudioRendering.defaults,
   });
+
+  bool get usesAmbisonics =>
+      mode != SteamAudioMode.fixed || rendering.spreadDegrees > 0;
 
   List<SteamAudioPoint> get activePoints => switch (mode) {
         SteamAudioMode.fixed => [fixedPoint],
@@ -93,6 +200,7 @@ class SteamAudioSettings extends Equatable {
     int? periodSeconds,
     SteamAudioPoint? fixedPoint,
     List<SteamAudioPoint>? customPoints,
+    SteamAudioRendering? rendering,
   }) =>
       SteamAudioSettings._(
         enabled: enabled ?? this.enabled,
@@ -103,6 +211,7 @@ class SteamAudioSettings extends Equatable {
         customPoints: customPoints == null || customPoints.length < 2
             ? this.customPoints
             : List.unmodifiable(customPoints.take(maxPoints)),
+        rendering: rendering ?? this.rendering,
       );
 
   static SteamAudioSettings fromJson(Object? value) {
@@ -121,6 +230,7 @@ class SteamAudioSettings extends Equatable {
               .whereType<SteamAudioPoint>()
               .toList()
           : null,
+      rendering: SteamAudioRendering.fromJson(value['rendering']),
     );
   }
 
@@ -130,9 +240,10 @@ class SteamAudioSettings extends Equatable {
         'periodSeconds': periodSeconds,
         'fixedPoint': fixedPoint.toJson(),
         'customPoints': customPoints.map((point) => point.toJson()).toList(),
+        'rendering': rendering.toJson(),
       };
 
   @override
   List<Object> get props =>
-      [enabled, mode, periodSeconds, fixedPoint, customPoints];
+      [enabled, mode, periodSeconds, fixedPoint, customPoints, rendering];
 }

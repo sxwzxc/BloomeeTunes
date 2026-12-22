@@ -13,6 +13,8 @@ import 'package:Bloomee/screens/screen/home_views/setting_views/custom_switch.da
 import 'package:Bloomee/screens/screen/home_views/setting_views/player_setting.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/setting_shared_widgets.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/setting_slider_tile.dart';
+import 'package:Bloomee/screens/screen/home_views/setting_views/steam_audio_view.dart';
+import 'package:Bloomee/screens/screen/home_views/setting_views/viper_audio_view.dart';
 import 'package:Bloomee/screens/screen/player_views/playback_audio_view.dart';
 import 'package:Bloomee/screens/screen/player_views/steam_audio_editor.dart';
 import 'package:Bloomee/screens/widgets/bloomee_ui_kit/bloomee_dialog.dart';
@@ -41,6 +43,10 @@ class _Engine extends TestPlayerEngine {
   bool oversamplingAvailable = true;
   @override
   bool catalogEffectsAvailable = true;
+  bool hasAdvancedSteam = true;
+  @override
+  bool get steamAudioAdvancedAvailable =>
+      steamAudioAvailable && hasAdvancedSteam;
   @override
   SteamAudioAvailability get steamAudioAvailability => steamAvailability.value;
   @override
@@ -83,6 +89,11 @@ class _Player extends TestMusicPlayer {
 
   @override
   void setCrossfadeDuration(Duration duration) => crossfade = duration;
+}
+
+Future<void> _centerControl(WidgetTester tester, Finder control) async {
+  await Scrollable.ensureVisible(tester.element(control), alignment: .5);
+  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -128,9 +139,18 @@ void main() {
           lessThan(tester.getTopLeft(search).dy));
       await tester.enterText(search, l10n.playerSettingCrossfade);
       await tester.pumpAndSettle();
+      expect(find.widgetWithText(SettingNavTile, l10n.audioGeneralSettings),
+          findsOneWidget);
       expect(
           find.widgetWithText(SettingSliderTile, l10n.playerSettingCrossfade),
+          findsNothing);
+      expect(find.text(l10n.audioEffectNoResults), findsNothing);
+      await tester.enterText(search, l10n.audioSteamAirAbsorption);
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(SettingNavTile, l10n.audioSteamAudio),
           findsOneWidget);
+      expect(find.widgetWithText(SettingNavTile, l10n.audioGeneralSettings),
+          findsNothing);
       expect(find.text(l10n.audioEffectNoResults), findsNothing);
       await tester.enterText(search, 'DaisySP 自动哇音');
       await tester.pumpAndSettle();
@@ -295,11 +315,7 @@ void main() {
         ),
         child: child!,
       ),
-      home: Scaffold(
-        body: SingleChildScrollView(
-          child: PlaybackAudioSettingsSection(player: player),
-        ),
-      ),
+      home: SteamAudioView(player: player),
     ));
     await tester.pumpAndSettle();
 
@@ -307,11 +323,19 @@ void main() {
     final editor = find.byKey(const Key('steam-audio-editor'));
     final l10n = await AppLocalizations.delegate.load(const Locale('zh'));
     void expectDisabled(String reason) {
-      expect(find.text(l10n.audioSpatialGroup), findsOneWidget);
+      expect(find.text(l10n.audioSteamPropagation), findsOneWidget);
       expect(tester.widget<SettingToggleTile>(toggle).onChanged, isNull);
       expect(tester.widget<SettingToggleTile>(toggle).value, isFalse);
       expect(tester.widget<ListTile>(editor).enabled, isFalse);
       expect(tester.widget<ListTile>(editor).onTap, isNull);
+      expect(
+          tester
+              .widget<Slider>(find.descendant(
+                of: find.byKey(const Key('steam-audio-distance')),
+                matching: find.byType(Slider),
+              ))
+              .onChanged,
+          isNull);
       expect(find.text(reason), findsOneWidget);
       expect(engine.playbackAudioSettings.steamAudio, selected);
     }
@@ -326,12 +350,24 @@ void main() {
     await tester.pumpAndSettle();
     expectDisabled(l10n.audioSteamSystemMusic);
 
+    engine.steamAvailability.add(SteamAudioAvailability.bypassedOutput);
+    await tester.pumpAndSettle();
+    expectDisabled(l10n.audioSteamOutputBypass);
+
+    engine.hasAdvancedSteam = false;
     engine.steamAvailability.add(SteamAudioAvailability.available);
     await tester.pumpAndSettle();
     expect(find.text(l10n.audioSteamSystemMusic), findsNothing);
     expect(find.text(l10n.audioEffectsUnavailable), findsNothing);
     expect(tester.widget<ListTile>(editor).onTap, isNotNull);
     expect(tester.widget<SettingToggleTile>(toggle).value, isTrue);
+    expect(find.text(l10n.audioSteamAdvancedUnavailable), findsOneWidget);
+    expect(
+        tester
+            .widget<SettingToggleTile>(
+                find.byKey(const Key('steam-audio-attenuation')))
+            .onChanged,
+        isNull);
     expect(tester.takeException(), isNull);
   });
 
@@ -358,17 +394,12 @@ void main() {
           ),
           child: child!,
         ),
-        home: Scaffold(
-          body: SingleChildScrollView(
-            child: PlaybackAudioSettingsSection(player: player),
-          ),
-        ),
+        home: SteamAudioView(player: player),
       ));
       await tester.pumpAndSettle();
 
       Future<void> tap(Finder control) async {
-        await tester.ensureVisible(control);
-        await tester.pumpAndSettle();
+        await _centerControl(tester, control);
         await tester.tap(control);
         await tester.pumpAndSettle();
       }
@@ -452,10 +483,138 @@ void main() {
     });
   }
 
+  for (final (size, locale, brightness) in [
+    (const Size(375, 667), const Locale('zh'), Brightness.dark),
+    (const Size(740, 400), const Locale('de'), Brightness.light),
+  ]) {
+    testWidgets('advanced Steam Audio settings and a live radius at $size',
+        (tester) async {
+      final player = _Player();
+      final engine = player.audioEngine;
+      engine.steamAvailability.add(SteamAudioAvailability.available);
+      final initial = PlaybackAudioSettings.defaults.copyWith(preGainDb: -4);
+      engine.settings.add(initial);
+      addTearDown(player.closeStreams);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        theme: ThemeData.light(),
+        darkTheme: ThemeData.dark(),
+        themeMode:
+            brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
+        locale: locale,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: const TextScaler.linear(1.8),
+            disableAnimations: true,
+            platformBrightness: brightness == Brightness.dark
+                ? Brightness.light
+                : Brightness.dark,
+          ),
+          child: child!,
+        ),
+        home: SteamAudioView(player: player),
+      ));
+      await tester.pumpAndSettle();
+      final l10n = await AppLocalizations.delegate.load(locale);
+      Finder slider(String key) => find.descendant(
+          of: find.byKey(Key(key)), matching: find.byType(Slider));
+      Finder toggle(String key) => find.descendant(
+          of: find.byKey(Key(key)), matching: find.byType(BloomeeSwitch));
+
+      Future<void> reveal(Finder control) async {
+        if (control.evaluate().isEmpty) {
+          await tester.scrollUntilVisible(control, 80,
+              scrollable: find.byType(Scrollable).first);
+        }
+        await _centerControl(tester, control);
+      }
+
+      Future<void> tap(Finder control) async {
+        await reveal(control);
+        await tester.tap(control);
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> adjust(String key, double fraction) async {
+        final control = slider(key);
+        await reveal(control);
+        final track = tester.getRect(control);
+        expect(track.height, greaterThanOrEqualTo(48));
+        await tester.tapAt(
+            Offset(track.left + track.width * fraction, track.center.dy));
+        await tester.pumpAndSettle();
+      }
+
+      expect(find.text(l10n.audioSteamDistanceInactive), findsOneWidget);
+      await tap(toggle('steam-audio-attenuation'));
+      await adjust('steam-audio-distance', .55);
+      await adjust('steam-audio-reference', .36);
+      await adjust('steam-audio-air', .4);
+      await adjust('steam-audio-spread', .25);
+      await tap(find.byKey(const Key('steam-audio-order')));
+      final sheet = find.byType(BottomSheet);
+      await tap(find.descendant(of: sheet, matching: find.text('2')));
+      await adjust('steam-audio-mix', .8);
+      await adjust('steam-audio-gain', .85);
+      final edited = engine.playbackAudioSettings.steamAudio.rendering;
+      expect(edited.distanceAttenuation, isTrue);
+      expect(edited.distanceCm, greaterThan(200));
+      expect(edited.referenceDistanceCm, greaterThan(100));
+      expect(edited.airAbsorption, greaterThan(0));
+      expect(edited.spreadDegrees, greaterThan(0));
+      expect(edited.ambisonicOrder, 2);
+      expect(edited.spatialMix, inExclusiveRange(0, 100));
+      expect(edited.wetGainDb, greaterThan(0));
+
+      final route = find.byKey(const Key('steam-audio-editor'));
+      final top = find.byKey(const Key('steam-audio-toggle'));
+      tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position
+          .jumpTo(0);
+      await tester.pumpAndSettle();
+      await tap(route);
+      await tap(find.byKey(const Key('steam-mode-fixed')));
+      await tap(toggle('steam-point-distance-toggle'));
+      expect(engine.previewPoint?.distanceCm, edited.distanceCm);
+      await adjust('steam-point-distance', .72);
+      final radius = engine.previewPoint!.distanceCm!;
+      expect(radius, greaterThan(edited.distanceCm));
+      await tap(find.widgetWithText(ChoiceChip, l10n.audioSteamAbove));
+      expect(engine.previewPoint, SteamAudioPoint(0, 75, distanceCm: radius));
+      expect(engine.playbackAudioSettings.steamAudio.fixedPoint,
+          SteamAudioPoint.front);
+      await tap(find.byKey(const Key('steam-audio-apply')));
+      expect(engine.previewPoint, isNull);
+      final committed = engine.playbackAudioSettings.steamAudio;
+      expect(committed.fixedPoint, SteamAudioPoint(0, 75, distanceCm: radius));
+      expect(committed.rendering, edited);
+      expect(committed.enabled, isFalse);
+      await tap(find.byTooltip(l10n.audioEffectResetParameters));
+      expect(
+          engine.playbackAudioSettings,
+          initial.copyWith(
+              steamAudio:
+                  committed.copyWith(rendering: SteamAudioRendering.defaults)));
+      expect(top, findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   for (final size in [const Size(375, 667), const Size(667, 375)]) {
     testWidgets('audio settings work at $size with large Chinese text',
         (tester) async {
       final player = _Player();
+      final savedSteam = SteamAudioSettings.defaults.copyWith(
+        enabled: true,
+        mode: SteamAudioMode.counterclockwise,
+      );
+      player.audioEngine.settings
+          .add(PlaybackAudioSettings.defaults.copyWith(steamAudio: savedSteam));
       final playerCubit = BloomeePlayerCubit(player);
       final settingsCubit = TestSettingsCubit()..setCrossfadeDuration(4);
       tester.view.devicePixelRatio = 1;
@@ -501,28 +660,59 @@ void main() {
       await tester.tap(find.text(l10n.audioSettingsTitle));
       await tester.pumpAndSettle();
       expect(find.byType(AudioEffectsSettings), findsOneWidget);
+      final general =
+          find.widgetWithText(SettingNavTile, l10n.audioGeneralSettings);
+      final steam = find.widgetWithText(SettingNavTile, l10n.audioSteamAudio);
+      final viper = find.widgetWithText(SettingNavTile, l10n.viperGroup);
+      final daisy = find.widgetWithText(SettingNavTile, l10n.audioDaisyEffects);
+      expect(
+          tester.getTopLeft(general).dy, lessThan(tester.getTopLeft(steam).dy));
+      expect(
+          tester.getTopLeft(steam).dy, lessThan(tester.getTopLeft(viper).dy));
+      expect(
+          tester.getTopLeft(viper).dy, lessThan(tester.getTopLeft(daisy).dy));
+      expect(find.text(l10n.audioSteamUnavailable), findsOneWidget);
+      expect(find.byKey(const Key('steam-audio-toggle')), findsNothing);
+      expect(find.text(l10n.playerSettingCrossfade), findsNothing);
+
+      Future<void> openEntry(Finder entry) async {
+        await _centerControl(tester, entry);
+        await tester.tap(entry);
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> back() async {
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
+      }
+
+      await openEntry(steam);
+      expect(find.byType(SteamAudioView), findsOneWidget);
+      expect(find.text(l10n.audioSteamUnavailable), findsOneWidget);
+      expect(find.byType(PlaybackAudioSettingsSection), findsNothing);
+      await back();
+      await openEntry(general);
+      expect(find.byType(PlaybackAudioSettingsSection), findsOneWidget);
+      expect(find.byKey(const Key('steam-audio-toggle')), findsNothing);
+      expect(find.text(l10n.viperDifferential), findsNothing);
       final crossfade = find.descendant(
         of: find.widgetWithText(SettingSliderTile, l10n.playerSettingCrossfade),
         matching: find.byType(Slider),
       );
       expect(tester.widget<Slider>(crossfade).value, 4);
-      await tester.ensureVisible(crossfade);
-      await tester.pumpAndSettle();
+      await _centerControl(tester, crossfade);
       await tester.tap(crossfade);
       await tester.pumpAndSettle();
       expect(settingsCubit.state.crossfadeDuration, 6);
       expect(player.crossfade, const Duration(seconds: 6));
-      await tester.ensureVisible(find.text(l10n.audioBuiltInEffects));
-      await tester.tap(find.text(l10n.audioBuiltInEffects));
-      await tester.pumpAndSettle();
-      expect(find.byType(PlaybackAudioSettingsSection), findsOneWidget);
       final scrollable = find.byType(Scrollable).first;
       expect(find.byType(BottomSheet), findsNothing);
 
       Future<void> reveal(Finder finder) async {
-        await tester.scrollUntilVisible(finder, 80, scrollable: scrollable);
-        await tester.ensureVisible(finder);
-        await tester.pumpAndSettle();
+        if (finder.evaluate().isEmpty) {
+          await tester.scrollUntilVisible(finder, 80, scrollable: scrollable);
+        }
+        await _centerControl(tester, finder);
       }
 
       Future<void> tapToggle(String label) async {
@@ -610,6 +800,11 @@ void main() {
       expect(player.engine.playbackAudioSettings.dynamicBass, isTrue);
       expect(player.engine.playbackAudioSettings.compressor, isTrue);
 
+      await back();
+      await openEntry(viper);
+      expect(find.byType(ViperAudioView), findsOneWidget);
+      expect(find.text(l10n.playerSettingCrossfade), findsNothing);
+      expect(find.byKey(const Key('steam-audio-toggle')), findsNothing);
       await tapToggle('差分环绕');
       expect(
           player.engine.playbackAudioSettings.viper
@@ -631,6 +826,8 @@ void main() {
               .value(ViperEffect.differential, ViperControl.rightDelay),
           greaterThan(100));
 
+      await back();
+      await openEntry(general);
       player.audioEngine.oversamplingAvailable = false;
       player.audioEngine.availability.add(false);
       await tester.pumpAndSettle();
@@ -654,6 +851,7 @@ void main() {
       expect(player.engine.playbackAudioSettings.stereoWidth, newWidth);
       expect(player.engine.playbackAudioSettings.crossfeed,
           CrossfeedPreset.bs2bStrong);
+      expect(player.engine.playbackAudioSettings.steamAudio, savedSteam);
       expect(
           player.engine.playbackAudioSettings.viper
               .enabled(ViperEffect.differential),
@@ -664,6 +862,21 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(l10n.audioPreGain), findsNothing);
       expect(find.text(l10n.audioFloatProcessing), findsNothing);
+
+      final beforeViperReset = player.engine.playbackAudioSettings;
+      await back();
+      player.audioEngine.availability.add(true);
+      await openEntry(viper);
+      await tester.tap(find.byTooltip(l10n.audioEffectResetAll));
+      await tester.pumpAndSettle();
+      final confirm = find.descendant(
+          of: find.byType(BloomeeDialogSurface),
+          matching: find.text(l10n.storageResetButton));
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+      expect(player.engine.playbackAudioSettings,
+          beforeViperReset.copyWith(viper: ViperAudioSettings.defaults));
+      expect(settingsCubit.state.crossfadeDuration, 6);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     });

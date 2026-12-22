@@ -4,7 +4,9 @@ import 'dart:typed_data';
 
 import 'package:Bloomee/core/models/catalog_effect_settings.dart';
 import 'package:Bloomee/core/models/playback_audio_settings.dart';
+import 'package:Bloomee/core/models/steam_audio_settings.dart';
 import 'package:Bloomee/services/player/mpv_effect_audio_renderer.dart';
+import 'package:Bloomee/services/player/playback_audio_filters.dart';
 import 'package:Bloomee/services/player/player_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart';
@@ -17,6 +19,8 @@ void main() {
   final skip = library == null
       ? 'Set BLOOMEE_TEST_LIBMPV to the catalog playback runtime'
       : false;
+  final steamAdvanced =
+      Platform.environment['BLOOMEE_TEST_STEAM_AUDIO_ADVANCED'] == '1';
 
   test(
       'render writes the current DSP and tempo to WAV outside the playback decks',
@@ -76,6 +80,65 @@ void main() {
     expect(await native.getProperty('af'), profile.filterGraph);
     expect(await native.getProperty('ao'), 'null');
   }, skip: skip);
+
+  test('exports the committed Steam Audio distance and gain, not live preview',
+      () async {
+    MediaKit.ensureInitialized(libmpv: library);
+    final work = await Directory.systemTemp.createTemp('bloomee_steam_export_');
+    addTearDown(() => work.delete(recursive: true));
+    final source = await File.fromUri(work.uri.resolve('track.wav'))
+        .writeAsBytes(_wave(2));
+    final renderer = MpvEffectAudioRenderer(libraryPath: library);
+    final a = Player();
+    final b = Player();
+    final engine = PlayerEngine(playerA: a, playerB: b);
+    addTearDown(engine.dispose);
+    final native = a.platform as NativePlayer;
+    await native.setProperty('ao', 'null');
+    await (b.platform as NativePlayer).setProperty('ao', 'null');
+    final fixed = SteamAudioSettings.defaults
+        .copyWith(enabled: true, mode: SteamAudioMode.fixed);
+    await engine.setPlaybackAudioSettings(
+        PlaybackAudioSettings.defaults.copyWith(steamAudio: fixed));
+    expect(await engine.openDirect(source.uri), isA<EngineSuccess>());
+    expect(engine.steamAudioAdvancedAvailable, isTrue);
+    await engine.pause();
+
+    Future<double> renderPeak(
+        String name, AudioEffectsRenderProfile profile) async {
+      final target = File.fromUri(work.uri.resolve(name));
+      await renderer(
+          source.uri, target, profile, EffectAudioExportCancellation(), (_) {});
+      final wav = ByteData.sublistView(await target.readAsBytes());
+      var peak = 0;
+      for (var i = 68 + _rate; i < wav.lengthInBytes; i += 2) {
+        peak = math.max(peak, wav.getInt16(i, Endian.little).abs());
+      }
+      return peak.toDouble();
+    }
+
+    final reference =
+        await renderPeak('ref.wav', (await engine.captureAudioEffects())!);
+    final tuned = fixed.copyWith(
+      fixedPoint: SteamAudioPoint(0, 0, distanceCm: 400),
+      rendering: SteamAudioRendering.defaults
+          .copyWith(distanceAttenuation: true, wetGainDb: 6),
+    );
+    await engine.setPlaybackAudioSettings(
+        PlaybackAudioSettings.defaults.copyWith(steamAudio: tuned));
+    await engine
+        .setSteamAudioPreviewPoint(SteamAudioPoint(90, 0, distanceCm: 200));
+    expect(await native.getProperty('af'), contains('90/0/200:preview=yes'));
+    final profile = (await engine.captureAudioEffects())!;
+    expect(
+        profile.filterGraph,
+        contains(
+            '0/0/400:distance-attenuation=yes:reference-cm=100:gain-db=6'));
+    expect(profile.filterGraph, isNot(contains('preview')));
+    expect(
+        await renderPeak('tuned.wav', profile) / reference, closeTo(.5, .01));
+    expect(engine.playbackAudioSettings.steamAudio, tuned);
+  }, skip: library == null || !steamAdvanced);
 
   test('invalid audio and cancelled native renders cannot return success',
       () async {

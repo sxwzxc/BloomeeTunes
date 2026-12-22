@@ -15,9 +15,11 @@ CATALOG_VERSION = VIPER_VERSION + b'-catalog1'
 STEAM_VERSION = VIPER_VERSION + b'-steam-audio1\0'
 CATALOG_STEAM_VERSION = CATALOG_VERSION + b'-steam-audio1\0'
 STEAM_FILTER = b'bloomee-steam-audio\0'
+STEAM_ADVANCED_OPTION = b'source-distance-cm\0'
 PHONON = 'libphonon.so'
 PHONON_SYMBOLS = (b'iplHRTFCreate\0', b'iplBinauralEffectApply\0',
-                  b'iplAmbisonicsBinauralEffectApply\0')
+                  b'iplAmbisonicsBinauralEffectApply\0', b'iplDirectEffectApply\0',
+                  b'iplAirAbsorptionCalculate\0')
 
 
 def verify(payload, name, *, require_expanded=False, require_steam_audio=False,
@@ -36,6 +38,8 @@ def verify(payload, name, *, require_expanded=False, require_steam_audio=False,
         raise SystemExit(f'{name}: incomplete native effect catalog')
     if (require_steam_audio and not steam) or steam != (STEAM_FILTER in payload):
         raise SystemExit(f'{name}: missing Steam Audio runtime marker or native filter')
+    if require_steam_audio and STEAM_ADVANCED_OPTION not in payload:
+        raise SystemExit(f'{name}: missing Steam Audio advanced options')
     if require_expanded and b'bloomee-spectrum\0' not in payload:
         raise SystemExit(f'{name}: missing bloomee-spectrum output property')
     return steam

@@ -28,12 +28,17 @@ void main() {
       {Size size = const Size(360, 220),
       bool reduced = false,
       bool edgeToEdge = false,
+      bool transparentBackground = false,
       String? name}) async {
     final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder)
-      ..drawColor(const Color(0xff100e17), BlendMode.src);
+    final canvas = Canvas(recorder);
+    if (!transparentBackground) {
+      canvas.drawColor(const Color(0xff100e17), BlendMode.src);
+    }
     VisualizerPainter(motion, profile, const Color(0xff26c5da), reduced,
-            edgeToEdge: edgeToEdge, plasmaShader: plasma)
+            edgeToEdge: edgeToEdge,
+            transparentBackground: transparentBackground,
+            plasmaShader: plasma)
         .paint(canvas, size);
     final picture = recorder.endRecording();
     final image =
@@ -89,6 +94,38 @@ void main() {
         expect(pixel(inset, x), const [0x10, 0x0e, 0x17, 0xff]);
         expect(pixel(bleed, x), isNot(equals(pixel(inset, x))),
             reason: '${style.name} at x=$x');
+      }
+    }
+  });
+
+  test('all embedded styles preserve background pixels with a live signal',
+      () async {
+    final frame = VisualizerFrame.live(
+        Float32List.fromList(List.generate(48, (i) => .55 + .35 * math.sin(i))),
+        Float32List.fromList(List.generate(128, (i) => .4 * math.sin(i / 5))));
+    for (final style in VisualStyle.values) {
+      final profile = VisualizerProfile(style);
+      final motion = VisualizerMotion();
+      addTearDown(motion.dispose);
+      for (var i = 0; i < 12; i++) {
+        motion.accept(frame, profile);
+        motion.advance(.025, profile);
+      }
+      for (final size in [const Size(375, 280), const Size(480, 100)]) {
+        final pixels = await render(motion, profile,
+            size: size,
+            edgeToEdge: size.height == 280,
+            transparentBackground: true);
+        var lowAlpha = 0;
+        var maxAlpha = 0;
+        for (var i = 3; i < pixels.length; i += 4) {
+          if (pixels[i] < 64) lowAlpha++;
+          maxAlpha = math.max(maxAlpha, pixels[i]);
+        }
+        expect(lowAlpha, greaterThan(pixels.length ~/ 32),
+            reason: '${style.name} at $size covers the page background');
+        expect(maxAlpha, greaterThan(32),
+            reason: '${style.name} at $size remains visible');
       }
     }
   });

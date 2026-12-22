@@ -36,6 +36,8 @@ class _VolumeSwipe {
 }
 
 class _SystemVolumeEdgeState extends State<SystemVolumeEdge> {
+  static const _meterInset = 4.0;
+
   _VolumeSwipe? _swipe;
   bool _sending = false;
   double? _volume;
@@ -148,15 +150,19 @@ class _SystemVolumeEdgeState extends State<SystemVolumeEdge> {
             ),
             if (_volume case final volume?)
               Positioned(
-                top: 8,
-                right: 12,
-                bottom: 8,
+                top: _meterInset,
+                right: 12 + MediaQuery.paddingOf(context).right,
+                bottom: _meterInset,
                 child: IgnorePointer(
                   child: Align(
                     alignment: Alignment.centerRight,
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
-                      child: _VolumeMeter(level: volume),
+                      child: _VolumeMeter(
+                        level: volume,
+                        availableHeight:
+                            constraints.maxHeight - 2 * _meterInset,
+                      ),
                     ),
                   ),
                 ),
@@ -208,9 +214,10 @@ class _VolumeDragRecognizer extends VerticalDragGestureRecognizer {
 }
 
 class _VolumeMeter extends StatelessWidget {
-  const _VolumeMeter({required this.level});
+  const _VolumeMeter({required this.level, required this.availableHeight});
 
   final double level;
+  final double availableHeight;
 
   @override
   Widget build(BuildContext context) {
@@ -222,43 +229,60 @@ class _VolumeMeter extends StatelessWidget {
     return Material(
       key: const Key('system-volume-meter'),
       color: colors.surfaceContainerHigh,
-      borderRadius: BorderRadius.circular(8),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+        side: BorderSide(color: colors.outlineVariant),
+      ),
       child: SizedBox(
         width: 64,
-        height: 124,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
+        // Shorten the track first; the outer FittedBox is only a fallback
+        // when there is not enough room for even the compact meter.
+        height: availableHeight.clamp(120.0, 216.0),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(
+            children: [
+              Icon(
                 level == 0 ? Icons.volume_off_rounded : Icons.volume_up_rounded,
                 color: colors.onSurface,
-                size: 22),
-            const SizedBox(height: 6),
-            SizedBox(
-              width: 8,
-              height: 48,
-              child: ExcludeSemantics(
-                child: RotatedBox(
-                  quarterTurns: -1,
-                  child: LinearProgressIndicator(
-                    value: level,
-                    color: colors.primary,
-                    backgroundColor: colors.outlineVariant,
-                    borderRadius: BorderRadius.circular(4),
+                size: 24,
+              ),
+              const SizedBox(height: 4),
+              Expanded(
+                child: SizedBox(
+                  width: 8,
+                  child: ExcludeSemantics(
+                    child: RotatedBox(
+                      quarterTurns: -1,
+                      child: LinearProgressIndicator(
+                        value: level,
+                        color: colors.primary,
+                        backgroundColor: colors.outline,
+                        borderRadius: BorderRadius.circular(4),
+                        trackGap: 0,
+                        stopIndicatorRadius: 0,
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(height: 6),
-            SizedBox(
-              width: 56,
-              height: 22,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(percent, style: theme.textTheme.labelMedium),
+              const SizedBox(height: 4),
+              SizedBox(
+                width: 56,
+                height: 24,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    percent,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: colors.onSurface,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

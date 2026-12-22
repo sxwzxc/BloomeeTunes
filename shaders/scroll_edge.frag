@@ -5,7 +5,6 @@ uniform vec2 uSize;
 uniform sampler2D uTexture;
 uniform float uFadeStart;
 uniform float uFadeEnd;
-uniform float uRadius;
 
 out vec4 fragColor;
 
@@ -20,17 +19,8 @@ vec4 backdrop(vec2 uv) {
 
 void main() {
   vec2 pixel = FlutterFragCoord();
-  vec2 uv = pixel / uSize;
+  // The input is already blurred. Fade that registered image over the
+  // original; never make translated copies of the sharp backdrop.
   float coverage = 1.0 - smoothstep(uFadeStart, uFadeEnd, pixel.y);
-  vec2 r = uRadius * coverage / uSize;
-  vec2 axis = r * 0.45;
-  vec2 corner = r * 0.62;
-  fragColor = backdrop(uv) * 0.2
-      + 0.12 * (backdrop(uv + vec2(axis.x, 0.0))
-              + backdrop(uv - vec2(axis.x, 0.0))
-              + backdrop(uv + vec2(0.0, axis.y))
-              + backdrop(uv - vec2(0.0, axis.y)))
-      + 0.08 * (backdrop(uv + corner) + backdrop(uv - corner)
-              + backdrop(uv + vec2(corner.x, -corner.y))
-              + backdrop(uv + vec2(-corner.x, corner.y)));
+  fragColor = backdrop(pixel / uSize) * coverage;
 }

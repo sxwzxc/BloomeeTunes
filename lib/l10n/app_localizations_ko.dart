@@ -325,9 +325,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get audioEffectsExportSuffix => 'Effects';
 
   @override
-  String get audioBuiltInEffects => 'Built-in effects';
-
-  @override
   String get audioEffectLibraries => 'Effect libraries';
 
   @override
@@ -486,6 +483,55 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get audioSteamPositionPath => '음원의 위치 및 경로';
+
+  @override
+  String get audioGeneralSettings => '일반 설정';
+
+  @override
+  String get audioSteamOutputBypass => '현재 오디오 출력에서 재생 처리를 우회하고 있습니다.';
+
+  @override
+  String get audioSteamAdvancedUnavailable =>
+      '기본 서라운드를 사용할 수 있습니다. 고급 설정은 최신 Steam Audio 구성 요소가 필요합니다.';
+
+  @override
+  String get audioSteamPropagation => '거리 및 전파';
+
+  @override
+  String get audioSteamRendering => '공간 렌더링';
+
+  @override
+  String get audioSteamDistance => '음원 거리';
+
+  @override
+  String get audioSteamDistanceAttenuation => '거리 감쇠';
+
+  @override
+  String get audioSteamReferenceDistance => '감쇠 없는 거리';
+
+  @override
+  String get audioSteamAirAbsorption => '공기 흡수';
+
+  @override
+  String get audioSteamDistanceInactive => '거리 감쇠나 공기 흡수가 켜져 있을 때 거리가 적용됩니다.';
+
+  @override
+  String get audioSteamSpread => '음원 확산 반각';
+
+  @override
+  String get audioSteamSpatialMix => '공간음 혼합 비율';
+
+  @override
+  String get audioSteamWetGain => '공간음 게인';
+
+  @override
+  String get audioSteamAmbisonicOrder => 'Ambisonics 차수';
+
+  @override
+  String get audioSteamOrderInactive => '확산이 없는 고정점에는 사용되지 않습니다.';
+
+  @override
+  String get audioSteamPointDistanceOverride => '별도 거리 사용';
 
   @override
   String get audioSteamPath => '경로';

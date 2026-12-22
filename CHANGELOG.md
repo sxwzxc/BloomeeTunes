@@ -1,3 +1,16 @@
+## [5.6.1] - 2026-12-22
+
+### Added
+- **Steam Audio distance and rendering**: Steam Audio 360 has its own page. You can set source distance from 0.25 m to 40 m, optional distance attenuation, air absorption, source spread, spatial mix, spatial gain, and Ambisonics order. Fixed positions and custom waypoints can use a separate distance.
+
+### Changed
+- **Audio effects**: Settings now lists General Settings, Steam Audio, ViPER, the equalizer, and the effect libraries as separate pages. Crossfade lives under General Settings.
+- **Liquid glass**: The mini player, bottom navigation, and lyrics controls use a stronger blur. The glass no longer splits colors along the rim.
+- **Visualizer**: On the player and lyrics pages, the visualizer shows the page background. The full-window stage and settings preview stay dark.
+- **Play button**: The glow around play and pause follows the button color.
+- **System volume**: The volume meter is taller and stays clear of the screen edge.
+- **Languages**: The new labels are translated.
+
 ## [5.6.0] - 2026-12-22
 
 ### Added

@@ -9,6 +9,7 @@ import 'package:Bloomee/screens/screen/player_views/equalizer_view.dart';
 import 'package:Bloomee/screens/screen/player_views/playback_audio_view.dart';
 import 'package:Bloomee/screens/widgets/bloomee_ui_kit/bloomee_dialog.dart';
 import 'package:Bloomee/services/bloomee_player.dart';
+import 'package:Bloomee/services/player/player_engine.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
@@ -18,6 +19,8 @@ import 'audio_presets_setting.dart';
 import 'audio_effects_scaffold.dart';
 import 'setting_shared_widgets.dart';
 import 'setting_slider_tile.dart';
+import 'steam_audio_view.dart';
+import 'viper_audio_view.dart';
 
 class AudioEffectsSettings extends StatefulWidget {
   final BloomeeMusicPlayer player;
@@ -135,24 +138,41 @@ class _AudioEffectsSettingsState extends State<AudioEffectsSettings> {
             final names = categories.keys.toList()
               ..sort((a, b) => categories[a]!.compareTo(categories[b]!));
             final equalizer = l10n.playerSettingEqualizer;
-            final builtIn = l10n.audioBuiltInEffects;
-            final showBuiltIn = library == null &&
+            final general = l10n.audioGeneralSettings;
+            final showGeneral = library == null &&
                 _matchesEntry(query, [
-                  builtIn,
+                  general,
                   'JamesDSP',
-                  'ViPER',
-                  'Steam Audio',
+                  'Crossfade',
+                  l10n.playerSettingCrossfade,
                   l10n.audioReverb,
                   l10n.audioSpeed,
                   l10n.audioPreGain,
                   l10n.audioFloatProcessing,
                   l10n.audioOversampling,
-                  l10n.audioSteamAudio,
                   l10n.audioSpatialGroup,
                   l10n.audioStereoWidth,
                   l10n.audioCrossfeed,
                   l10n.audioDynamicBass,
                   l10n.audioCompressor,
+                ]);
+            final showSteam = library == null &&
+                _matchesEntry(query, [
+                  l10n.audioSteamAudio,
+                  'Steam 360',
+                  l10n.audioSteamPositionPath,
+                  l10n.audioSteamDistance,
+                  l10n.audioSteamDistanceAttenuation,
+                  l10n.audioSteamReferenceDistance,
+                  l10n.audioSteamAirAbsorption,
+                  l10n.audioSteamSpread,
+                  l10n.audioSteamSpatialMix,
+                  l10n.audioSteamWetGain,
+                  l10n.audioSteamAmbisonicOrder,
+                ]);
+            final showViper = library == null &&
+                _matchesEntry(query, [
+                  l10n.viperGroup,
                   l10n.viperLimiter,
                   l10n.viperEcho,
                   l10n.viperDistortion,
@@ -161,9 +181,52 @@ class _AudioEffectsSettingsState extends State<AudioEffectsSettings> {
                 ]);
             final showEq =
                 library == null && _matchesEntry(query, [equalizer, 'EQ']);
-            final showCrossfade = library == null &&
-                _matchesEntry(
-                    query, [l10n.playerSettingCrossfade, 'Crossfade']);
+            final entries = [
+              if (showGeneral)
+                SettingNavTile(
+                  icon: Icons.tune_rounded,
+                  title: general,
+                  onTap: () =>
+                      _open(_GeneralAudioSettings(player: widget.player)),
+                ),
+              if (showSteam)
+                StreamBuilder<SteamAudioAvailability>(
+                  stream: engine.steamAudioAvailabilityStream,
+                  initialData: engine.steamAudioAvailability,
+                  builder: (context, availability) => SettingNavTile(
+                    icon: Icons.headphones_rounded,
+                    title: l10n.audioSteamAudio,
+                    subtitle: steamAudioUnavailableReason(
+                        l10n, availability.requireData),
+                    onTap: () => _open(SteamAudioView(player: widget.player)),
+                  ),
+                ),
+              if (showViper)
+                SettingNavTile(
+                  icon: Icons.surround_sound_rounded,
+                  title: l10n.viperGroup,
+                  onTap: () => _open(ViperAudioView(player: widget.player)),
+                ),
+              if (!browsing)
+                for (final pack in EffectLibrary.values)
+                  SettingNavTile(
+                    icon: pack == EffectLibrary.daisysp
+                        ? Icons.multiline_chart_rounded
+                        : Icons.graphic_eq_rounded,
+                    title: _libraryTitle(l10n, pack),
+                    subtitle:
+                        '${effects.where((effect) => effect.library == pack).length}',
+                    onTap: () => _open(AudioEffectsSettings(
+                        player: widget.player, library: pack)),
+                  ),
+              if (showEq)
+                SettingNavTile(
+                  icon: Icons.equalizer_rounded,
+                  title: equalizer,
+                  subtitle: l10n.playerSettingEqualizerSubtitle,
+                  onTap: () => _open(const EqualizerView()),
+                ),
+            ];
             final padding = settingsPagePadding(context);
             return CustomScrollView(
               controller: _scroll,
@@ -203,14 +266,6 @@ class _AudioEffectsSettingsState extends State<AudioEffectsSettings> {
                       ],
                       _searchField(l10n),
                       const SizedBox(height: 16),
-                      if (showCrossfade) ...[
-                        SettingSectionHeader(
-                            label: l10n.playerSettingPlaybackHeader),
-                        SettingCard(children: [
-                          _CrossfadeSlider(player: widget.player),
-                        ]),
-                        const SizedBox(height: 16),
-                      ],
                       if (library != null) ...[
                         SettingCard(children: [
                           if (names.isNotEmpty) ...[
@@ -255,39 +310,13 @@ class _AudioEffectsSettingsState extends State<AudioEffectsSettings> {
                         ]),
                         const SizedBox(height: 12),
                       ],
-                      if (showBuiltIn || showEq || !browsing) ...[
+                      if (entries.isNotEmpty) ...[
                         SettingSectionHeader(label: l10n.audioEffectLibraries),
                         SettingCard(children: [
-                          if (showBuiltIn)
-                            SettingNavTile(
-                              icon: Icons.tune_rounded,
-                              title: builtIn,
-                              subtitle: 'JamesDSP / ViPER / Steam Audio',
-                              onTap: () =>
-                                  _open(_BuiltInEffects(player: widget.player)),
-                            ),
-                          if (showBuiltIn && showEq) const SettingDivider(),
-                          if (showEq)
-                            SettingNavTile(
-                              icon: Icons.equalizer_rounded,
-                              title: equalizer,
-                              subtitle: l10n.playerSettingEqualizerSubtitle,
-                              onTap: () => _open(const EqualizerView()),
-                            ),
-                          if (!browsing)
-                            for (final pack in EffectLibrary.values) ...[
-                              const SettingDivider(),
-                              SettingNavTile(
-                                icon: pack == EffectLibrary.daisysp
-                                    ? Icons.multiline_chart_rounded
-                                    : Icons.graphic_eq_rounded,
-                                title: _libraryTitle(l10n, pack),
-                                subtitle:
-                                    '${effects.where((effect) => effect.library == pack).length}',
-                                onTap: () => _open(AudioEffectsSettings(
-                                    player: widget.player, library: pack)),
-                              ),
-                            ],
+                          for (final (index, entry) in entries.indexed) ...[
+                            if (index > 0) const SettingDivider(),
+                            entry,
+                          ],
                         ]),
                         const SizedBox(height: 16),
                       ],
@@ -310,11 +339,7 @@ class _AudioEffectsSettingsState extends State<AudioEffectsSettings> {
                         )
                       else if (!snapshot.hasData && browsing)
                         const LinearProgressIndicator()
-                      else if (browsing &&
-                          matches.isEmpty &&
-                          !showBuiltIn &&
-                          !showEq &&
-                          !showCrossfade)
+                      else if (browsing && matches.isEmpty && entries.isEmpty)
                         SettingInfoText(text: l10n.audioEffectNoResults),
                     ],
                   )),
@@ -598,17 +623,23 @@ class _EffectSettingsState extends State<_EffectSettings> {
   }
 }
 
-class _BuiltInEffects extends StatelessWidget {
+class _GeneralAudioSettings extends StatelessWidget {
   final BloomeeMusicPlayer player;
-  const _BuiltInEffects({required this.player});
+  const _GeneralAudioSettings({required this.player});
 
   @override
-  Widget build(BuildContext context) => AudioEffectsScaffold(
-        title: AppLocalizations.of(context)!.audioBuiltInEffects,
-        body: Builder(
-            builder: (context) =>
-                ListView(padding: settingsPagePadding(context), children: [
-                  PlaybackAudioSettingsSection(player: player),
-                ])),
-      );
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return AudioEffectsScaffold(
+      title: l10n.audioGeneralSettings,
+      body: Builder(
+          builder: (context) =>
+              ListView(padding: settingsPagePadding(context), children: [
+                SettingSectionHeader(label: l10n.playerSettingPlaybackHeader),
+                SettingCard(children: [_CrossfadeSlider(player: player)]),
+                const SizedBox(height: 16),
+                PlaybackAudioSettingsSection(player: player),
+              ])),
+    );
+  }
 }

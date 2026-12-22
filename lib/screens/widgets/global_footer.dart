@@ -232,8 +232,6 @@ class HorizontalNavBar extends StatelessWidget {
       borderRadius: 28,
       bezelWidth: 18,
       refraction: 1.2,
-      dispersion: 0.8,
-      blurRadius: 2.2,
       fallbackBlurSigma: 12,
       brightness: colors.brightness,
       iosStyle: LiquidGlassIosStyle.regular,

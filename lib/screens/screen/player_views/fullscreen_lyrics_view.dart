@@ -584,14 +584,13 @@ class _LyricsTransport extends StatelessWidget {
               borderRadius: 28,
               bezelWidth: 22,
               refraction: 1.25,
-              dispersion: 0.85,
-              blurRadius: 2.6,
+              blurSigma: 9,
               fallbackBlurSigma: 14,
               brightness: brightness,
               tintColor: (colors.light
                       ? const Color(0xFFFFFFFF)
                       : const Color(0xFF0A0D18))
-                  .withValues(alpha: colors.light ? 0.22 : 0.16),
+                  .withValues(alpha: colors.light ? 0.42 : 0.36),
               iosStyle: LiquidGlassIosStyle.regular,
               enabled: PlayerViewActivity.isActive(context),
               child: Padding(

@@ -7,6 +7,7 @@ import 'package:Bloomee/blocs/visualizer/visualizer_cubit.dart';
 import 'package:Bloomee/core/models/visualizer_frame.dart';
 import 'package:Bloomee/core/models/visualizer_settings.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
+import 'package:Bloomee/core/theme/player_colors.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/screens/widgets/player_view_activity.dart';
 import 'package:Bloomee/utils/artwork_glow_color.dart';
@@ -74,6 +75,7 @@ class MusicVisualizer extends StatelessWidget {
           intensity: intensity,
           preview: preview,
           edgeToEdge: edgeToEdge,
+          transparentBackground: !preview && surface != VisualSurface.stage,
           frames: cubit.visualizerFrames,
           artwork: profile.params.palette == VisualPalette.artwork ? art : '',
           cover: blend ? const PlayerCover(fit: BoxFit.cover) : null,
@@ -162,6 +164,7 @@ class _LiveCanvas extends StatefulWidget {
       required this.cover,
       required this.preview,
       required this.edgeToEdge,
+      required this.transparentBackground,
       required this.frames,
       required this.artwork});
   final VisualizerProfile profile;
@@ -169,6 +172,7 @@ class _LiveCanvas extends StatefulWidget {
   final Widget? cover;
   final bool preview;
   final bool edgeToEdge;
+  final bool transparentBackground;
   final Stream<VisualizerFrame> frames;
   final String artwork;
 
@@ -316,6 +320,30 @@ class _LiveCanvasState extends State<_LiveCanvas>
     if (!_motion.moving) _ticker.stop();
   }
 
+  Widget _buildStatus(BuildContext context, String status) {
+    final colors =
+        widget.transparentBackground ? PlayerColors.of(context) : null;
+    final label = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      child: Text(status,
+          textAlign: TextAlign.center,
+          style: AppTheme.secondoryTextStyleMedium.copyWith(
+              color: colors?.ink ?? Colors.white,
+              fontSize: 13,
+              shadows: colors == null
+                  ? null
+                  : [Shadow(color: colors.base, blurRadius: 5)])),
+    );
+    if (colors != null) return label;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: .72),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: label,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
@@ -330,10 +358,13 @@ class _LiveCanvasState extends State<_LiveCanvas>
       key: ValueKey((style, widget.cover != null)),
       fit: StackFit.expand,
       children: [
-        const ColoredBox(color: Color(0xFF030612)),
+        if (!widget.transparentBackground)
+          const ColoredBox(color: Color(0xFF030612)),
         CustomPaint(
           painter: VisualizerPainter(_motion, widget.profile, _art, _reduced,
-              edgeToEdge: widget.edgeToEdge, plasmaShader: _plasmaShader),
+              edgeToEdge: widget.edgeToEdge,
+              transparentBackground: widget.transparentBackground,
+              plasmaShader: _plasmaShader),
           willChange: _signal == SignalState.live && !_reduced,
         ),
         if (widget.cover case final cover?)
@@ -387,20 +418,7 @@ class _LiveCanvasState extends State<_LiveCanvas>
                     : const Alignment(0, .78),
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: .72),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 5),
-                      child: Text(status,
-                          textAlign: TextAlign.center,
-                          style: AppTheme.secondoryTextStyleMedium
-                              .copyWith(color: Colors.white, fontSize: 13)),
-                    ),
-                  ),
+                  child: _buildStatus(context, status),
                 ),
               ),
             ),

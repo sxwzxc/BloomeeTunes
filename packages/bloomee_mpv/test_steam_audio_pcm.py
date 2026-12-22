@@ -145,7 +145,7 @@ def verify_loudness(mpv, work, source, dry):
         print(f'Steam Audio: {label} level {db:+.2f} dB relative to bypass.')
 
 
-def verify_live_preview(mpv, work):
+def verify_live_preview(mpv, work, distance=False):
     rate, block = 48000, 256
     rng = random.Random(918273)
     source = repeated_signal(work, [rng.randint(-1100, 1100) for _ in range(block)], rate, 4)
@@ -159,11 +159,14 @@ def verify_live_preview(mpv, work):
                 break
         else:
             raise AssertionError('preview never buffered the initial point')
-        assert mpv.invoke(handle, 'af-command', 'bloomee-steam-preview', 'point', '90/0') >= 0
+        target = '90/0/400' if distance else '90/0'
+        assert mpv.invoke(handle, 'af-command', 'bloomee-steam-preview', 'point', target) >= 0
         assert mpv.invoke(handle, 'af-command', 'bloomee-steam-preview', 'point', '-90/0;90/0') < 0
+        assert mpv.invoke(handle, 'af-command', 'bloomee-steam-preview', 'point', '90/0/0') < 0
 
+    options = ':distance-attenuation=yes' if distance else ''
     preview = mpv.render(source, work / 'preview.raw',
-                         af=f"@bloomee-steam-preview:{steam('-90/0')}:preview=yes",
+                         af=f"@bloomee-steam-preview:{steam('-90/0')}:preview=yes{options}",
                          on_loaded=move_source)
     assert len(preview) == 2 * rate * 4
     stride = 2 * block
@@ -174,7 +177,77 @@ def verify_live_preview(mpv, work):
     assert balance[0] < -6 and balance[-1] > 6, (balance[0], balance[-1])
     step = max(abs(a - b) for a, b in zip(balance, balance[1:]))
     assert step < 6, f'live preview jumped {step:.2f} dB in one block'
+    if distance:
+        settled = preview[-stride:]
+        reference = mpv.render(source, work / 'settled-preview.raw',
+                               af=steam('90/0') + ':preview=yes')[-stride:]
+        assert abs(relative_db(settled, reference) + 12.04) < 0.05
     print(f'Steam Audio: live preview crossed sides, largest balance step {step:.2f} dB.')
+
+
+def relative_db(result, reference):
+    return 10 * math.log10(sum(v*v for v in result) / sum(v*v for v in reference))
+
+
+def verify_rendering(mpv, work):
+    rate = 48000
+    source = work / 'advanced.wav'
+    fixture(source, rate, level=3000)
+
+    def render(af):
+        return mpv.render(source, work / 'advanced.raw', af=af)
+
+    def verify_db(result, reference, db):
+        difference = relative_db(result[rate:-512], reference[rate:-512])
+        assert abs(difference - db) < 0.05, (difference, db)
+
+    fixed = steam('90/0')
+    dry, wet = render(''), render(fixed)
+    assert render(fixed + ':mix=0:gain-db=12') == dry
+    half = render(fixed + ':mix=50')
+    assert len(half) == len(wet) == len(dry)
+    assert max(abs(x - (y + z) / 2) for x, y, z in zip(half, dry, wet)) < 2e-6
+    verify_db(render(fixed + ':gain-db=6'), wet, 6)
+    verify_db(render(fixed + ':gain-db=-12'), wet, -12)
+
+    distance = fixed + ':distance-attenuation=yes:source-distance-cm=400'
+    verify_db(render(distance), wet, -12.04)
+    verify_db(render(distance + ':reference-cm=200'), wet, -6.02)
+    verify_db(render(distance + ':reference-cm=800'), wet, 0)
+    verify_db(render(steam('90/0/200') + ':distance-attenuation=yes:source-distance-cm=400'), wet, -6.02)
+    radial = render(steam('0/0/100;0/0/400') + ':distance-attenuation=yes')
+    near, far = (sum(powers(radial, rate, t)) for t in (0.2, 2.0))
+    assert near > 8 * far, (near, far)
+
+    narrow = render(fixed + ':spread=15')
+    wide = render(fixed + ':spread=120')
+    nl, nr = powers(narrow, rate, 1)
+    wl, wr = powers(wide, rate, 1)
+    assert nr / nl > 1.5 * wr / wl, (nr / nl, wr / wl)
+    assert render(steam('-90/0') + ':spread=180') == render(fixed + ':spread=180')
+    first = render(fixed + ':spread=15:order=1')
+    second = render(fixed + ':spread=15:order=2')
+    assert first != second and second != narrow
+    assert all(len(signal) == len(dry) for signal in (radial, first, second, narrow, wide))
+    print('Steam Audio: distance, reference, radial path, spread, order, mix and trim passed.')
+
+    for hz in (375, 15000):
+        source = repeated_signal(work, [round(2000 * math.sin(math.tau * hz * i / rate))
+                                        for i in range(256)], rate, 1)
+        ref = render(fixed)
+        air = fixed + ':source-distance-cm=4000:air-absorption='
+        half = relative_db(render(air + '50')[4096:-512], ref[4096:-512])
+        full = relative_db(render(air + '100')[4096:-512], ref[4096:-512])
+        if hz == 375:
+            assert -1 < full < 0, full
+        else:
+            assert full < half < -1 and full < -3, (half, full)
+        print(f'Steam Audio: air absorption at 40 m, {hz} Hz: {half:.2f}/{full:.2f} dB.')
+
+    source = work / 'loud-advanced.wav'
+    fixture(source, rate, level=31000)
+    hot = render(fixed + ':gain-db=12:mix=70')
+    assert 0.95 < max(map(abs, hot)) <= 0.980001
 
 
 def verify(runtime):
@@ -216,6 +289,8 @@ def verify(runtime):
         verify_custom_route(mpv, work)
         verify_steady_tone(mpv, work)
         verify_live_preview(mpv, work)
+        verify_live_preview(mpv, work, distance=True)
+        verify_rendering(mpv, work)
 
         tempo_only = mpv.render(source, work / 'tempo.raw', af='scaletempo2')
         with_tempo = mpv.render(source, work / 'with-tempo.raw',

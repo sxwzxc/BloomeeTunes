@@ -333,9 +333,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get audioEffectsExportSuffix => 'Effects';
 
   @override
-  String get audioBuiltInEffects => 'Built-in effects';
-
-  @override
   String get audioEffectLibraries => 'Effect libraries';
 
   @override
@@ -495,6 +492,58 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get audioSteamPositionPath => 'Ses konumu ve hareket yolu';
+
+  @override
+  String get audioGeneralSettings => 'Genel ayarlar';
+
+  @override
+  String get audioSteamOutputBypass =>
+      'Geçerli ses çıkışında oynatma işlemesi atlanıyor.';
+
+  @override
+  String get audioSteamAdvancedUnavailable =>
+      'Temel çevresel ses kullanılabilir. Gelişmiş ayarlar daha yeni bir Steam Audio bileşeni gerektirir.';
+
+  @override
+  String get audioSteamPropagation => 'Mesafe ve yayılım';
+
+  @override
+  String get audioSteamRendering => 'Uzamsal işleme';
+
+  @override
+  String get audioSteamDistance => 'Kaynak mesafesi';
+
+  @override
+  String get audioSteamDistanceAttenuation => 'Mesafeye bağlı zayıflama';
+
+  @override
+  String get audioSteamReferenceDistance => 'Zayıflamasız mesafe';
+
+  @override
+  String get audioSteamAirAbsorption => 'Hava emilimi';
+
+  @override
+  String get audioSteamDistanceInactive =>
+      'Mesafe, zayıflama veya hava emilimi etkin olduğunda sesi etkiler.';
+
+  @override
+  String get audioSteamSpread => 'Kaynak yayılımı (yarım açı)';
+
+  @override
+  String get audioSteamSpatialMix => 'Uzamsal karışım';
+
+  @override
+  String get audioSteamWetGain => 'Uzamsal kazanç';
+
+  @override
+  String get audioSteamAmbisonicOrder => 'Ambisonics derecesi';
+
+  @override
+  String get audioSteamOrderInactive =>
+      'Yayılımı olmayan sabit noktada kullanılmaz.';
+
+  @override
+  String get audioSteamPointDistanceOverride => 'Ayrı mesafe kullan';
 
   @override
   String get audioSteamPath => 'Hareket yolu';

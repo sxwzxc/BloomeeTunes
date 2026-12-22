@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:Bloomee/core/models/steam_audio_settings.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
+import 'package:Bloomee/screens/screen/home_views/setting_views/setting_shared_widgets.dart';
+import 'package:Bloomee/screens/screen/home_views/setting_views/setting_slider_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -19,10 +21,12 @@ class SteamAudioEditor extends StatefulWidget {
   const SteamAudioEditor({
     super.key,
     required this.settings,
+    required this.advancedAvailable,
     required this.onPreviewPoint,
   });
 
   final SteamAudioSettings settings;
+  final bool advancedAvailable;
   final ValueChanged<SteamAudioPoint?> onPreviewPoint;
 
   @override
@@ -69,8 +73,18 @@ class _SteamAudioEditorState extends State<SteamAudioEditor> {
       final next = points[_selected % points.length];
       final az = previous.azimuth + _shortTurn(previous, next) / 2;
       final el = (previous.elevation + next.elevation) / 2;
-      points.insert(_selected,
-          SteamAudioPoint(((az + 180) % 360 - 180).round(), el.round()));
+      final inherited = _draft.rendering.distanceCm;
+      final distance = previous.distanceCm == null && next.distanceCm == null
+          ? null
+          : (((previous.distanceCm ?? inherited) +
+                      (next.distanceCm ?? inherited)) /
+                  2)
+              .round();
+      points.insert(
+        _selected,
+        SteamAudioPoint(((az + 180) % 360 - 180).round(), el.round(),
+            distanceCm: distance),
+      );
       _draft = _draft.copyWith(customPoints: points);
     });
   }
@@ -103,6 +117,10 @@ class _SteamAudioEditorState extends State<SteamAudioEditor> {
     final theme = Theme.of(context);
     final iconStyle = IconButton.styleFrom(minimumSize: const Size.square(48));
     String degrees(int value) => '${number.format(value)}\u00b0';
+    void move(int az, int el) =>
+        _setPoint(SteamAudioPoint(az, el, distanceCm: point.distanceCm));
+    void setDistance(int? value) => _setPoint(
+        SteamAudioPoint(point.azimuth, point.elevation, distanceCm: value));
 
     return Dialog(
       insetPadding: const EdgeInsets.all(16),
@@ -160,8 +178,7 @@ class _SteamAudioEditorState extends State<SteamAudioEditor> {
                       points: points,
                       selected: _selected,
                       onSelectAzimuth: fixed || custom
-                          ? (azimuth) => _setPoint(
-                              SteamAudioPoint(azimuth, point.elevation))
+                          ? (azimuth) => move(azimuth, point.elevation)
                           : null,
                     ),
                     if (fixed) ...[
@@ -180,8 +197,10 @@ class _SteamAudioEditorState extends State<SteamAudioEditor> {
                               label: Text(label),
                               materialTapTargetSize:
                                   MaterialTapTargetSize.padded,
-                              selected: point == preset,
-                              onSelected: (_) => _setPoint(preset),
+                              selected: point.azimuth == preset.azimuth &&
+                                  point.elevation == preset.elevation,
+                              onSelected: (_) =>
+                                  move(preset.azimuth, preset.elevation),
                             ),
                         ],
                       ),
@@ -250,8 +269,7 @@ class _SteamAudioEditorState extends State<SteamAudioEditor> {
                         min: -180,
                         max: 180,
                         format: degrees,
-                        onChanged: (value) =>
-                            _setPoint(SteamAudioPoint(value, point.elevation)),
+                        onChanged: (value) => move(value, point.elevation),
                       ),
                       _Slider(
                         label: l10n.audioSteamElevation,
@@ -259,9 +277,28 @@ class _SteamAudioEditorState extends State<SteamAudioEditor> {
                         min: -90,
                         max: 90,
                         format: degrees,
-                        onChanged: (value) =>
-                            _setPoint(SteamAudioPoint(point.azimuth, value)),
+                        onChanged: (value) => move(point.azimuth, value),
                       ),
+                      if (widget.advancedAvailable &&
+                          _draft.rendering.hasDistanceModel) ...[
+                        SettingToggleTile(
+                          key: const Key('steam-point-distance-toggle'),
+                          icon: Icons.straighten_rounded,
+                          title: l10n.audioSteamPointDistanceOverride,
+                          value: point.distanceCm != null,
+                          optimistic: false,
+                          onChanged: (enabled) => setDistance(
+                              enabled ? _draft.rendering.distanceCm : null),
+                        ),
+                        if (point.distanceCm case final distance?)
+                          SteamAudioDistanceSlider(
+                            key: const Key('steam-point-distance'),
+                            title: l10n.audioSteamDistance,
+                            value: distance,
+                            live: true,
+                            onChanged: setDistance,
+                          ),
+                      ],
                     ],
                     if (!fixed) ...[
                       const SizedBox(height: 8),
@@ -296,6 +333,44 @@ class _SteamAudioEditorState extends State<SteamAudioEditor> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class SteamAudioDistanceSlider extends StatelessWidget {
+  const SteamAudioDistanceSlider({
+    super.key,
+    required this.title,
+    required this.value,
+    required this.onChanged,
+    this.live = false,
+  });
+
+  final String title;
+  final int value;
+  final ValueChanged<int>? onChanged;
+  final bool live;
+
+  @override
+  Widget build(BuildContext context) {
+    final number =
+        NumberFormat('0.##', AppLocalizations.of(context)!.localeName);
+    int centimetres(double position) => math.exp(position).round().clamp(
+          SteamAudioRendering.minDistanceCm,
+          SteamAudioRendering.maxDistanceCm,
+        );
+    return SettingSliderTile(
+      title: title,
+      min: math.log(SteamAudioRendering.minDistanceCm),
+      max: math.log(SteamAudioRendering.maxDistanceCm),
+      divisions: 160,
+      value: math.log(value),
+      sliderHeight: 48,
+      format: (position) => '${number.format(centimetres(position) / 100)} m',
+      live: live,
+      onChanged: onChanged == null
+          ? null
+          : (position) => onChanged!(centimetres(position)),
     );
   }
 }

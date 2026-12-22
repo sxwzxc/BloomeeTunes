@@ -333,9 +333,6 @@ class AppLocalizationsHi extends AppLocalizations {
   String get audioEffectsExportSuffix => 'Effects';
 
   @override
-  String get audioBuiltInEffects => 'Built-in effects';
-
-  @override
   String get audioEffectLibraries => 'Effect libraries';
 
   @override
@@ -494,6 +491,58 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get audioSteamPositionPath => 'ध्वनि की स्थिति और पथ';
+
+  @override
+  String get audioGeneralSettings => 'सामान्य सेटिंग्स';
+
+  @override
+  String get audioSteamOutputBypass =>
+      'वर्तमान ऑडियो आउटपुट में प्लेबैक प्रोसेसिंग बायपास है।';
+
+  @override
+  String get audioSteamAdvancedUnavailable =>
+      'बुनियादी सराउंड उपलब्ध है। उन्नत सेटिंग्स के लिए नया Steam Audio घटक चाहिए।';
+
+  @override
+  String get audioSteamPropagation => 'दूरी और प्रसार';
+
+  @override
+  String get audioSteamRendering => 'स्थानिक रेंडरिंग';
+
+  @override
+  String get audioSteamDistance => 'स्रोत की दूरी';
+
+  @override
+  String get audioSteamDistanceAttenuation => 'दूरी से ध्वनि क्षीणन';
+
+  @override
+  String get audioSteamReferenceDistance => 'बिना क्षीणन की दूरी';
+
+  @override
+  String get audioSteamAirAbsorption => 'वायु अवशोषण';
+
+  @override
+  String get audioSteamDistanceInactive =>
+      'दूरी का असर क्षीणन या वायु अवशोषण सक्रिय होने पर होता है।';
+
+  @override
+  String get audioSteamSpread => 'स्रोत का फैलाव (अर्ध-कोण)';
+
+  @override
+  String get audioSteamSpatialMix => 'स्थानिक मिश्रण';
+
+  @override
+  String get audioSteamWetGain => 'स्थानिक गेन';
+
+  @override
+  String get audioSteamAmbisonicOrder => 'Ambisonics क्रम';
+
+  @override
+  String get audioSteamOrderInactive =>
+      'बिना फैलाव वाले स्थिर बिंदु के लिए उपयोग नहीं होता।';
+
+  @override
+  String get audioSteamPointDistanceOverride => 'अलग दूरी का उपयोग करें';
 
   @override
   String get audioSteamPath => 'पथ';

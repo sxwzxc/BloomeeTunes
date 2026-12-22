@@ -37,8 +37,8 @@ class LiquidGlassGroup extends StatelessWidget {
 ///   [UiKitView] so Apple's native Liquid Glass renders directly behind the
 ///   Flutter foreground controls.
 /// - On Android, Windows, and other platforms: uses `shaders/liquid_glass.frag`
-///   via `BackdropFilter` + `ImageFilter.shader` when Impeller supports shader
-///   filters, and gracefully degrades to low-radius blur + asymmetric specular
+///   to refract a Gaussian-blurred backdrop when Impeller supports shader
+///   filters, and degrades to Gaussian blur + asymmetric specular
 ///   rim highlights when running on Skia or while the shader loads.
 class LiquidGlassSurface extends StatefulWidget {
   const LiquidGlassSurface({
@@ -47,8 +47,7 @@ class LiquidGlassSurface extends StatefulWidget {
     this.borderRadius = 26.0,
     this.bezelWidth = 20.0,
     this.refraction = 1.25,
-    this.dispersion = 0.85,
-    this.blurRadius = 2.4,
+    this.blurSigma = 8,
     this.fallbackBlurSigma = 12.0,
     this.brightness,
     this.tintColor,
@@ -81,8 +80,7 @@ class LiquidGlassSurface extends StatefulWidget {
   final double borderRadius;
   final double bezelWidth;
   final double refraction;
-  final double dispersion;
-  final double blurRadius;
+  final double blurSigma;
   final double fallbackBlurSigma;
   final Brightness? brightness;
   final Color? tintColor;
@@ -254,13 +252,12 @@ class _LiquidGlassSurfaceState extends State<LiquidGlassSurface> {
     final isLight = brightness == Brightness.light;
     final dpr = MediaQuery.devicePixelRatioOf(context);
     final radius = BorderRadius.circular(widget.borderRadius);
-    final useShader =
-        _shader != null && ui.ImageFilter.isShaderFilterSupported;
+    final useShader = _shader != null && ui.ImageFilter.isShaderFilterSupported;
 
     final shaderTint = widget.tintColor ??
         (isLight
-            ? const Color(0xFFFCF9FF).withValues(alpha: 0.24)
-            : const Color(0xFF0E1118).withValues(alpha: 0.16));
+            ? const Color(0xFFFCF9FF).withValues(alpha: 0.48)
+            : const Color(0xFF0E1118).withValues(alpha: 0.56));
 
     final foreground = CustomPaint(
       foregroundPainter: _LiquidGlassRimPainter(
@@ -287,8 +284,7 @@ class _LiquidGlassSurfaceState extends State<LiquidGlassSurface> {
         borderRadius: widget.borderRadius,
         bezelWidth: widget.bezelWidth,
         refraction: widget.refraction,
-        dispersion: widget.dispersion,
-        blurRadius: widget.blurRadius,
+        blurSigma: widget.blurSigma,
         devicePixelRatio: dpr,
         isLight: isLight,
         tintColor: shaderTint,
@@ -410,8 +406,7 @@ class _LiquidGlassShaderBackdrop extends SingleChildRenderObjectWidget {
     required this.borderRadius,
     required this.bezelWidth,
     required this.refraction,
-    required this.dispersion,
-    required this.blurRadius,
+    required this.blurSigma,
     required this.devicePixelRatio,
     required this.isLight,
     required this.tintColor,
@@ -424,8 +419,7 @@ class _LiquidGlassShaderBackdrop extends SingleChildRenderObjectWidget {
   final double borderRadius;
   final double bezelWidth;
   final double refraction;
-  final double dispersion;
-  final double blurRadius;
+  final double blurSigma;
   final double devicePixelRatio;
   final bool isLight;
   final Color tintColor;
@@ -439,8 +433,7 @@ class _LiquidGlassShaderBackdrop extends SingleChildRenderObjectWidget {
       borderRadius: borderRadius,
       bezelWidth: bezelWidth,
       refraction: refraction,
-      dispersion: dispersion,
-      blurRadius: blurRadius,
+      blurSigma: blurSigma,
       devicePixelRatio: devicePixelRatio,
       isLight: isLight,
       tintColor: tintColor,
@@ -459,8 +452,7 @@ class _LiquidGlassShaderBackdrop extends SingleChildRenderObjectWidget {
       borderRadius: borderRadius,
       bezelWidth: bezelWidth,
       refraction: refraction,
-      dispersion: dispersion,
-      blurRadius: blurRadius,
+      blurSigma: blurSigma,
       devicePixelRatio: devicePixelRatio,
       isLight: isLight,
       tintColor: tintColor,
@@ -476,8 +468,7 @@ class _RenderLiquidGlassShaderBackdrop extends RenderProxyBox {
     required double borderRadius,
     required double bezelWidth,
     required double refraction,
-    required double dispersion,
-    required double blurRadius,
+    required double blurSigma,
     required double devicePixelRatio,
     required bool isLight,
     required Color tintColor,
@@ -487,8 +478,7 @@ class _RenderLiquidGlassShaderBackdrop extends RenderProxyBox {
         _borderRadius = borderRadius,
         _bezelWidth = bezelWidth,
         _refraction = refraction,
-        _dispersion = dispersion,
-        _blurRadius = blurRadius,
+        _blurSigma = blurSigma,
         _devicePixelRatio = devicePixelRatio,
         _isLight = isLight,
         _tintColor = tintColor,
@@ -499,8 +489,7 @@ class _RenderLiquidGlassShaderBackdrop extends RenderProxyBox {
   double _borderRadius;
   double _bezelWidth;
   double _refraction;
-  double _dispersion;
-  double _blurRadius;
+  double _blurSigma;
   double _devicePixelRatio;
   bool _isLight;
   Color _tintColor;
@@ -516,8 +505,7 @@ class _RenderLiquidGlassShaderBackdrop extends RenderProxyBox {
     required double borderRadius,
     required double bezelWidth,
     required double refraction,
-    required double dispersion,
-    required double blurRadius,
+    required double blurSigma,
     required double devicePixelRatio,
     required bool isLight,
     required Color tintColor,
@@ -528,8 +516,7 @@ class _RenderLiquidGlassShaderBackdrop extends RenderProxyBox {
         _borderRadius != borderRadius ||
         _bezelWidth != bezelWidth ||
         _refraction != refraction ||
-        _dispersion != dispersion ||
-        _blurRadius != blurRadius ||
+        _blurSigma != blurSigma ||
         _devicePixelRatio != devicePixelRatio ||
         _isLight != isLight ||
         _tintColor != tintColor;
@@ -541,8 +528,7 @@ class _RenderLiquidGlassShaderBackdrop extends RenderProxyBox {
     _borderRadius = borderRadius;
     _bezelWidth = bezelWidth;
     _refraction = refraction;
-    _dispersion = dispersion;
-    _blurRadius = blurRadius;
+    _blurSigma = blurSigma;
     _devicePixelRatio = devicePixelRatio;
     _isLight = isLight;
     _tintColor = tintColor;
@@ -573,7 +559,9 @@ class _RenderLiquidGlassShaderBackdrop extends RenderProxyBox {
     final bottomRight = localToGlobal(size.bottomRight(Offset.zero));
     final globalRect = Rect.fromPoints(topLeft, bottomRight);
 
-    if (_filterDirty || _cachedFilter == null || _lastGlobalRect != globalRect) {
+    if (_filterDirty ||
+        _cachedFilter == null ||
+        _lastGlobalRect != globalRect) {
       final dpr = _devicePixelRatio <= 0 ? 1.0 : _devicePixelRatio;
       _shader
         ..setFloat(2, globalRect.left * dpr)
@@ -583,15 +571,20 @@ class _RenderLiquidGlassShaderBackdrop extends RenderProxyBox {
         ..setFloat(6, _borderRadius * dpr)
         ..setFloat(7, _bezelWidth * dpr)
         ..setFloat(8, _refraction)
-        ..setFloat(9, _dispersion)
-        ..setFloat(10, dpr)
-        ..setFloat(11, _isLight ? 1.0 : 0.0)
-        ..setFloat(12, _tintColor.r)
-        ..setFloat(13, _tintColor.g)
-        ..setFloat(14, _tintColor.b)
-        ..setFloat(15, _tintColor.a)
-        ..setFloat(16, _blurRadius * dpr);
-      _cachedFilter = ui.ImageFilter.shader(_shader);
+        ..setFloat(9, dpr)
+        ..setFloat(10, _isLight ? 1.0 : 0.0)
+        ..setFloat(11, _tintColor.r)
+        ..setFloat(12, _tintColor.g)
+        ..setFloat(13, _tintColor.b)
+        ..setFloat(14, _tintColor.a);
+      _cachedFilter = ui.ImageFilter.compose(
+        inner: ui.ImageFilter.blur(
+          sigmaX: _blurSigma,
+          sigmaY: _blurSigma,
+          tileMode: ui.TileMode.clamp,
+        ),
+        outer: ui.ImageFilter.shader(_shader),
+      );
       _lastGlobalRect = globalRect;
       _filterDirty = false;
     }

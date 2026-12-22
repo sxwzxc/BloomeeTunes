@@ -9,19 +9,32 @@ void main() {
 
   test('persists fixed position and ordered custom points with the switch off',
       () {
-    final points = [SteamAudioPoint(24, 70), SteamAudioPoint(-165, -9)];
+    final points = [
+      SteamAudioPoint(24, 70, distanceCm: 550),
+      SteamAudioPoint(-165, -9),
+    ];
     final steam = defaults.copyWith(
       mode: SteamAudioMode.custom,
       customPoints: points,
       fixedPoint: SteamAudioPoint.above,
       periodSeconds: 13,
+      rendering: SteamAudioRendering.defaults.copyWith(
+        distanceCm: 325,
+        distanceAttenuation: true,
+        referenceDistanceCm: 125,
+        airAbsorption: 75,
+        spreadDegrees: 20,
+        spatialMix: 85,
+        wetGainDb: -2,
+        ambisonicOrder: 2,
+      ),
     );
     points.clear();
     final settings = playback.copyWith(steamAudio: steam);
     final restored = PlaybackAudioSettings.fromJson(settings.toJson());
     expect(restored, settings);
     expect(restored.steamAudio.activePoints,
-        [SteamAudioPoint(24, 70), SteamAudioPoint(-165, -9)]);
+        [SteamAudioPoint(24, 70, distanceCm: 550), SteamAudioPoint(-165, -9)]);
     expect(restored.steamAudio.enabled, isFalse);
     expect(
         buildPlaybackAudioFilter(restored, steamAudioAvailable: true), isEmpty);
@@ -33,16 +46,44 @@ void main() {
       'enabled': 'true',
       'mode': 'custom',
       'periodSeconds': 200,
-      'fixedPoint': [900, -200],
+      'fixedPoint': [900, -200, 5000],
       'customPoints': [
         'invalid',
         [5, 11]
       ],
+      'rendering': {
+        'distanceCm': -50,
+        'referenceDistanceCm': 1.25,
+        'distanceAttenuation': 'true',
+        'airAbsorption': 120,
+        'spreadDegrees': 360,
+        'spatialMix': -5,
+        'wetGainDb': 30,
+        'ambisonicOrder': 0,
+      },
     });
     expect(restored.enabled, isFalse);
     expect(restored.periodSeconds, SteamAudioSettings.maxPeriod);
-    expect(restored.fixedPoint, SteamAudioPoint(180, -90));
+    expect(
+        restored.fixedPoint,
+        SteamAudioPoint(180, -90,
+            distanceCm: SteamAudioRendering.maxDistanceCm));
     expect(restored.customPoints, defaults.customPoints);
+    expect(
+        restored.rendering,
+        SteamAudioRendering.defaults.copyWith(
+          distanceCm: 25,
+          airAbsorption: 100,
+          spreadDegrees: 180,
+          spatialMix: 0,
+          wetGainDb: 12,
+          ambisonicOrder: 1,
+        ));
+    expect(
+        SteamAudioSettings.fromJson({
+          'fixedPoint': [90, 0]
+        }).fixedPoint,
+        SteamAudioPoint.right);
   });
 
   test('capability suffix does not interfere with existing DSP detection', () {
@@ -95,5 +136,49 @@ void main() {
     expect(
         buildPlaybackAudioFilter(playback, steamAudioPreview: point), isEmpty);
     expect(playback.steamAudio, defaults);
+  });
+
+  test('advanced controls reach the route and preview but not legacy mpv', () {
+    final point = SteamAudioPoint(90, 5, distanceCm: 700);
+    final options = SteamAudioRendering.defaults.copyWith(
+      distanceCm: 400,
+      distanceAttenuation: true,
+      referenceDistanceCm: 150,
+      airAbsorption: 70,
+      spreadDegrees: 60,
+      spatialMix: 80,
+      wetGainDb: 4,
+      ambisonicOrder: 2,
+    );
+    final saved = defaults.copyWith(
+      enabled: true,
+      mode: SteamAudioMode.custom,
+      customPoints: [point, SteamAudioPoint.left],
+      rendering: options,
+    );
+    final settings = playback.copyWith(steamAudio: saved);
+    const expected = ':source-distance-cm=400:distance-attenuation=yes:'
+        'reference-cm=150:air-absorption=70:spread=60:mix=80:gain-db=4:order=2';
+    String filter(SteamAudioSettings steam,
+            {SteamAudioPoint? preview, bool advanced = true}) =>
+        buildPlaybackAudioFilter(settings.copyWith(steamAudio: steam),
+            steamAudioAvailable: true,
+            steamAudioAdvancedAvailable: advanced,
+            liveSteamAudioPreview: preview != null,
+            steamAudioPreview: preview);
+    expect(filter(saved),
+        'scaletempo2,bloomee-steam-audio=period=8:points=%14%90/5/700;-90/0$expected');
+    expect(
+        filter(saved.copyWith(enabled: false), preview: point),
+        'scaletempo2,@bloomee-steam-preview:bloomee-steam-audio=period=8:'
+        'points=%8%90/5/700:preview=yes$expected');
+    expect(filter(saved, advanced: false),
+        'scaletempo2,bloomee-steam-audio=period=8:points=%10%90/5;-90/0');
+    expect(filter(saved.copyWith(rendering: options.copyWith(spatialMix: 0))),
+        isEmpty);
+    expect(
+        filter(saved.copyWith(rendering: options.copyWith(spatialMix: 0)),
+            preview: point),
+        isEmpty);
   });
 }

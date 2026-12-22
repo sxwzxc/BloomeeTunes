@@ -15,7 +15,11 @@ Transparency only reveals pixels that are laid out behind the status bar. With a
 - **Crossfade:** `BackdropFilter` filters already-painted content inside the ancestor clip, then paints its child. `ImageFilter.blur` takes one pair of Gaussian sigmas for the whole filter. Blending that fixed blurred result into the sharp backdrop with a vertical alpha ramp fades its *visibility*, not its kernel. Fading only the filter's child does not fade the backdrop, and a tint gradient by itself does not blur. Flutter also warns that an ancestor save layer (for example `Opacity`) can change backdrop blending, so a mask wrapper is not proof of a correct crossfade. [BackdropFilter][backdrop], [Gaussian filter][gaussian].
 - **True variable blur:** The kernel changes with pixel position, e.g. `sigma(y)` tapers to zero. Flutter's public API path is a fragment shader in `ImageFilter.shader` used as the backdrop filter; shader image filters require Impeller, checked with `ImageFilter.isShaderFilterSupported`. The pinned `progressive_blur` example computes sigma from a strength texture and changes the sample weights and radius. It demonstrates the math, not a drop-in backdrop: it filters its own child via `ImageFiltered` or captures that child via `AnimatedSampler`. [Shader API][shader], [backend check][shader-support], [example kernel][example-kernel], [example widget][example-widget].
 
-Source review only. No device rendering, visual parity, or performance measurements were verified.
+BloomeeTunes now uses the crossfade above: an engine Gaussian is applied to
+the backdrop first, then a shader fades it into the original without shifting
+any pixels. The previous sparse variable-radius kernel reproduced multiple
+separate copies of a thin stroke at high pixel density. See
+[Android glass rendering](android-glass-rendering.md) for the comparison.
 
 [uikit-wwdc]: https://developer.apple.com/videos/play/wwdc2025/284/?time=667
 [uikit-attach]: https://developer.apple.com/documentation/uikit/uiscrolledgeelementcontainerinteraction

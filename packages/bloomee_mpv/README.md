@@ -76,12 +76,13 @@ python packages/bloomee_mpv/test_steam_audio_pcm.py $env:BLOOMEE_MPV_RUNTIME_DIR
 $env:PATH = "$env:BLOOMEE_MPV_RUNTIME_DIR;$env:PATH"
 $env:BLOOMEE_TEST_LIBMPV = Join-Path $env:BLOOMEE_MPV_RUNTIME_DIR 'libmpv-2.dll'
 $env:BLOOMEE_TEST_STEAM_AUDIO = '1'
-flutter test --no-pub test/playback_audio_native_test.dart
+$env:BLOOMEE_TEST_STEAM_AUDIO_ADVANCED = '1'
+flutter test --no-pub test/playback_audio_native_test.dart test/audio_effects_export_native_test.dart
 flutter build windows --debug --no-pub
 ```
 
-In the app, open **Audio Effects > Spatial Audio > Steam Audio 360**. The
-switch is off by default. While enabled, the entire mix is a single moving
+In the app, open **Audio Effects > Steam Audio 360**. The switch is off by
+default. At 100% spatial mix and zero spread, the entire mix is a single moving
 point. The **Sound Position & Path** editor can place it around or above/below
 the listener, select a preset, or order up to 12 custom waypoints. Each leg
 uses an equal part of the loop; the final point connects back to the first.
@@ -90,19 +91,38 @@ it. A circular path stays at constant speed. Sweeps and custom paths ease into
 reversals without overshooting waypoints. A live preview travels from the
 current position to its latest target over about 80 ms, using the shorter turn.
 
-Moving paths and live previews encode the source into a third-order Ambisonic
-field, then use Steam Audio's binaural decoder. We ramp the 16 direction weights
+**Distance & Propagation** sets the source distance from 0.25 to 40 m. Fixed
+positions and custom waypoints may override it; distance interpolates with the
+rest of the path. Distance has no effect by itself. Optional inverse-distance
+attenuation is unity inside the reference distance and falls as reference /
+distance outside it. Air absorption (0 to 100%) scales Steam Audio's default
+frequency-dependent absorption, independently of attenuation. These are direct
+sound cues, not near-field HRTFs or a room simulation.
+
+**Spatial Rendering** controls the source's angular spread (0 to 180 degree
+half-angle), the proportion of the original stereo signal mixed with it, and
+the gain of just the spatial signal (-24 to +12 dB). Spread is the apparent
+angular extent of the source, not the radius of the orbit or the size of a room.
+At 180 degrees it covers all directions and positional cues disappear. The
+original point source and full spatial mix are the defaults. Zero spatial mix
+bypasses the Steam Audio filter entirely.
+
+Moving paths, live previews and spread-out sources encode the source into an
+Ambisonic field, then use Steam Audio's binaural decoder. Order is adjustable
+from 1 to 3 (default); the corresponding 4, 9 or 16 weights are ramped
 per sample: the 4.8.1 encoder uses a single weight per channel for the entire
 block. This avoids both nearest-direction stalls and the cancellation from
 fading between two differently delayed ear signals. A fixed high shelf before
 encoding compensates for high-frequency loss in the order-limited field. Fixed
-positions outside the editor retain the less expensive point-source renderer.
+positions without spread retain the less expensive point-source renderer.
 The stereo downmix uses bounded power compensation, and both ears share a peak
 limiter. Enabling spatial audio does not change the saved player volume.
 The filter runs after the existing effects to keep other stereo effects from
 altering its left/right ear cues. It uses the HRTF at 24, 44.1 or 48 kHz
 and converts other input rates while active. Turning the switch off removes the
-filter. A standard runtime or the iOS AVPlayer path does not run it.
+filter. A standard runtime or the iOS AVPlayer path does not run it. A previous
+Steam Audio runtime can still render the basic path, but advanced inputs are
+disabled and export will not silently omit saved advanced processing.
 
 ## Mobile release builds
 
@@ -128,7 +148,7 @@ without publishing, also turn `publish_release` off in **Build Android & iOS**.
 
 `stage_media_kit.py` stages the outputs in an isolated pub cache, keeping the
 existing JNI or framework-loading contract. The release `apk` and `ipa`
-commands in `verify_runtime.py` reject stock mpv, missing Steam Audio or
+commands in `verify_runtime.py` reject stock mpv, missing Steam Audio advanced options or
 current ViPER DSP support, or an unexpected architecture before upload.
 Both mobile build adapters enable FFmpeg's `volume` filter explicitly.
 For iOS, FFmpeg drops unused SDK dylib links, and only packaged dylib paths
@@ -139,7 +159,7 @@ the app's `Frameworks` directory.
 ### Steam Audio on mobile
 
 The mobile releases include Steam Audio 360. The effect is still off by
-default in **Audio Effects > Spatial Audio**, and linked local folders can use
+default in **Audio Effects > Steam Audio 360**, and linked local folders can use
 it without reimporting files. Android signing and iOS sideloading use the
 existing app workflows.
 

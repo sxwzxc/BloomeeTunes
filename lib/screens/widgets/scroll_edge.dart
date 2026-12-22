@@ -227,8 +227,13 @@ class _EdgeFilter extends SingleChildRenderObjectWidget {
 class _RenderEdgeFilter extends RenderProxyBox {
   _RenderEdgeFilter(this._config);
 
+  static final _blur = ui.ImageFilter.blur(
+    sigmaX: 7,
+    sigmaY: 7,
+    tileMode: ui.TileMode.clamp,
+  );
   _EdgeFilterConfig _config;
-  ({double start, double end, double radius})? _lastUniforms;
+  ({double start, double end})? _lastUniforms;
 
   set config(_EdgeFilterConfig value) {
     if (value == _config) return;
@@ -249,16 +254,20 @@ class _RenderEdgeFilter extends RenderProxyBox {
     final uniforms = (
       start: (top + shoulder) * dpr,
       end: (top + size.height) * dpr,
-      radius: 11.0 * dpr,
     );
     final previous = layer as BackdropFilterLayer?;
     final backdrop = previous ?? BackdropFilterLayer();
     if (previous == null || _lastUniforms != uniforms) {
       shader
         ..setFloat(2, uniforms.start)
-        ..setFloat(3, uniforms.end)
-        ..setFloat(4, uniforms.radius);
-      backdrop.filter = ui.ImageFilter.shader(shader);
+        ..setFloat(3, uniforms.end);
+      backdrop.filter = ui.ImageFilter.compose(
+        inner: _blur,
+        outer: ui.ImageFilter.shader(shader),
+      );
+      // The shader emits premultiplied coverage. A clear pixel must reveal
+      // the original list, so this layer cannot use replacement blending.
+      backdrop.blendMode = BlendMode.srcOver;
       _lastUniforms = uniforms;
     }
     layer = backdrop;

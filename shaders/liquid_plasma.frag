@@ -10,6 +10,7 @@ uniform float uGlow;
 uniform vec3 uBase;
 uniform vec3 uMid;
 uniform vec3 uHigh;
+uniform float uTransparentBackground;
 out vec4 fragColor;
 
 // Advect the coordinates as well as the pigment, so the contours bend back
@@ -37,5 +38,12 @@ void main() {
              + edge * (film * (0.22 + 0.38 * uGlow) + threads * 0.13)
              + mix(uHigh, vec3(1.0), 0.46) * seam * (0.54 + 0.8 * uBeat);
   float vignette = 1.0 / (1.0 + 0.48 * dot(p, p));
-  fragColor = vec4(vec3(0.012, 0.017, 0.045) + color * uLight * vignette, 1.0);
+  vec3 light = color * uLight * vignette;
+  if (uTransparentBackground > 0.5) {
+    // Use the emitted light as premultiplied RGB; dark gaps reveal the page.
+    float alpha = min(1.0, max(light.r, max(light.g, light.b)));
+    fragColor = vec4(min(light, vec3(alpha)), alpha);
+  } else {
+    fragColor = vec4(vec3(0.012, 0.017, 0.045) + light, 1.0);
+  }
 }

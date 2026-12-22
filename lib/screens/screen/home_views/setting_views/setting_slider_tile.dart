@@ -16,9 +16,11 @@ class SettingSliderTile extends StatefulWidget {
     this.divisions = 20,
     this.ticks = const [],
     this.live = false,
+    this.sliderHeight,
   });
 
   final bool live;
+  final double? sliderHeight;
 
   final IconData? icon;
   final String title;
@@ -88,27 +90,30 @@ class _SettingSliderTileState extends State<SettingSliderTile> {
                   .onSurfaceVariant
                   .withValues(alpha: 0.2),
             ),
-            child: Semantics(
-              label: widget.live ? null : widget.title,
-              hint: description,
-              child: Slider(
-                min: widget.min,
-                max: widget.max,
-                divisions: widget.divisions,
-                value: value,
-                label: widget.live ? widget.title : widget.format(value),
-                semanticFormatterCallback: widget.format,
-                onChanged: widget.live || widget.onChanged == null
-                    ? widget.onChanged
-                    : (value) => setState(() => _draft = value),
-                onChangeEnd: widget.live
-                    ? null
-                    : (value) {
-                        setState(() => _draft = null);
-                        if (value != widget.value) {
-                          widget.onChanged?.call(value);
-                        }
-                      },
+            child: SizedBox(
+              height: widget.sliderHeight,
+              child: Semantics(
+                label: widget.live ? null : widget.title,
+                hint: description,
+                child: Slider(
+                  min: widget.min,
+                  max: widget.max,
+                  divisions: widget.divisions,
+                  value: value,
+                  label: widget.live ? widget.title : widget.format(value),
+                  semanticFormatterCallback: widget.format,
+                  onChanged: widget.live || widget.onChanged == null
+                      ? widget.onChanged
+                      : (value) => setState(() => _draft = value),
+                  onChangeEnd: widget.live
+                      ? null
+                      : (value) {
+                          setState(() => _draft = null);
+                          if (value != widget.value) {
+                            widget.onChanged?.call(value);
+                          }
+                        },
+                ),
               ),
             ),
           ),

@@ -334,9 +334,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get audioEffectsExportSuffix => 'Effects';
 
   @override
-  String get audioBuiltInEffects => 'Built-in effects';
-
-  @override
   String get audioEffectLibraries => 'Effect libraries';
 
   @override
@@ -496,6 +493,58 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get audioSteamPositionPath => 'Klangposition und Bewegungspfad';
+
+  @override
+  String get audioGeneralSettings => 'Allgemeine Einstellungen';
+
+  @override
+  String get audioSteamOutputBypass =>
+      'Die Wiedergabeverarbeitung wird für die aktuelle Audioausgabe umgangen.';
+
+  @override
+  String get audioSteamAdvancedUnavailable =>
+      'Einfacher Raumklang ist verfügbar. Die erweiterten Einstellungen benötigen eine neuere Steam-Audio-Komponente.';
+
+  @override
+  String get audioSteamPropagation => 'Entfernung und Ausbreitung';
+
+  @override
+  String get audioSteamRendering => 'Raumklang-Rendering';
+
+  @override
+  String get audioSteamDistance => 'Entfernung der Schallquelle';
+
+  @override
+  String get audioSteamDistanceAttenuation => 'Entfernungsdämpfung';
+
+  @override
+  String get audioSteamReferenceDistance => 'Ungedämpfte Entfernung';
+
+  @override
+  String get audioSteamAirAbsorption => 'Luftabsorption';
+
+  @override
+  String get audioSteamDistanceInactive =>
+      'Die Entfernung wirkt sich nur bei Entfernungsdämpfung oder Luftabsorption aus.';
+
+  @override
+  String get audioSteamSpread => 'Quellenausdehnung (Halbwinkel)';
+
+  @override
+  String get audioSteamSpatialMix => 'Raumklanganteil';
+
+  @override
+  String get audioSteamWetGain => 'Raumklangverstärkung';
+
+  @override
+  String get audioSteamAmbisonicOrder => 'Ambisonics-Ordnung';
+
+  @override
+  String get audioSteamOrderInactive =>
+      'Für einen festen Punkt ohne Ausdehnung nicht aktiv.';
+
+  @override
+  String get audioSteamPointDistanceOverride => 'Eigene Entfernung verwenden';
 
   @override
   String get audioSteamPath => 'Bewegungspfad';

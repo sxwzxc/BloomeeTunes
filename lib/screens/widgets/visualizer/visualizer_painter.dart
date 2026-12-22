@@ -49,7 +49,9 @@ class VisualInks {
 
 class VisualizerPainter extends CustomPainter {
   VisualizerPainter(this.motion, this.profile, this.artwork, this.reduced,
-      {this.edgeToEdge = false, this.plasmaShader})
+      {this.edgeToEdge = false,
+      this.transparentBackground = false,
+      this.plasmaShader})
       : ink = VisualInks.forPalette(profile.params.palette, artwork),
         super(repaint: motion);
 
@@ -58,6 +60,7 @@ class VisualizerPainter extends CustomPainter {
   final Color? artwork;
   final bool reduced;
   final bool edgeToEdge;
+  final bool transparentBackground;
   final ui.FragmentShader? plasmaShader;
   final VisualInks ink;
   VisualParams get p => profile.params;
@@ -429,9 +432,11 @@ class VisualizerPainter extends CustomPainter {
                 end: Alignment.bottomCenter,
                 colors: [
                   inkLine.withValues(alpha: glow ? .64 : .24),
-                  AppTheme.themeColor.withValues(alpha: .94)
-                ]).createShader(Rect.fromLTRB(
-                r.left, bottom - .48 * r.height, r.right, bottom)));
+                  transparentBackground
+                      ? inkLine.withValues(alpha: 0)
+                      : AppTheme.themeColor.withValues(alpha: .94)
+                ]).createShader(Rect.fromLTRB(r.left, bottom - .48 * r.height,
+                r.right, transparentBackground ? r.bottom : bottom)));
       canvas.drawPath(
           ridge,
           brush
@@ -491,5 +496,6 @@ class VisualizerPainter extends CustomPainter {
       old.artwork != artwork ||
       old.reduced != reduced ||
       old.plasmaShader != plasmaShader ||
+      old.transparentBackground != transparentBackground ||
       old.edgeToEdge != edgeToEdge;
 }

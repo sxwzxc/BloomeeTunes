@@ -732,12 +732,6 @@ abstract class AppLocalizations {
   /// **'Effects'**
   String get audioEffectsExportSuffix;
 
-  /// No description provided for @audioBuiltInEffects.
-  ///
-  /// In en, this message translates to:
-  /// **'Built-in effects'**
-  String get audioBuiltInEffects;
-
   /// No description provided for @audioEffectLibraries.
   ///
   /// In en, this message translates to:
@@ -1043,6 +1037,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sound Position & Path'**
   String get audioSteamPositionPath;
+
+  /// No description provided for @audioGeneralSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'General Settings'**
+  String get audioGeneralSettings;
+
+  /// No description provided for @audioSteamOutputBypass.
+  ///
+  /// In en, this message translates to:
+  /// **'Playback processing is bypassed for the current audio output.'**
+  String get audioSteamOutputBypass;
+
+  /// No description provided for @audioSteamAdvancedUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Basic surround is available. The advanced controls require a newer Steam Audio component.'**
+  String get audioSteamAdvancedUnavailable;
+
+  /// No description provided for @audioSteamPropagation.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance & Propagation'**
+  String get audioSteamPropagation;
+
+  /// No description provided for @audioSteamRendering.
+  ///
+  /// In en, this message translates to:
+  /// **'Spatial Rendering'**
+  String get audioSteamRendering;
+
+  /// No description provided for @audioSteamDistance.
+  ///
+  /// In en, this message translates to:
+  /// **'Source Distance'**
+  String get audioSteamDistance;
+
+  /// No description provided for @audioSteamDistanceAttenuation.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance Attenuation'**
+  String get audioSteamDistanceAttenuation;
+
+  /// No description provided for @audioSteamReferenceDistance.
+  ///
+  /// In en, this message translates to:
+  /// **'Unattenuated Distance'**
+  String get audioSteamReferenceDistance;
+
+  /// No description provided for @audioSteamAirAbsorption.
+  ///
+  /// In en, this message translates to:
+  /// **'Air Absorption'**
+  String get audioSteamAirAbsorption;
+
+  /// No description provided for @audioSteamDistanceInactive.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance takes effect with distance attenuation or air absorption.'**
+  String get audioSteamDistanceInactive;
+
+  /// No description provided for @audioSteamSpread.
+  ///
+  /// In en, this message translates to:
+  /// **'Source Spread (Half-angle)'**
+  String get audioSteamSpread;
+
+  /// No description provided for @audioSteamSpatialMix.
+  ///
+  /// In en, this message translates to:
+  /// **'Spatial Mix'**
+  String get audioSteamSpatialMix;
+
+  /// No description provided for @audioSteamWetGain.
+  ///
+  /// In en, this message translates to:
+  /// **'Spatial Gain'**
+  String get audioSteamWetGain;
+
+  /// No description provided for @audioSteamAmbisonicOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'Ambisonics Order'**
+  String get audioSteamAmbisonicOrder;
+
+  /// No description provided for @audioSteamOrderInactive.
+  ///
+  /// In en, this message translates to:
+  /// **'Not used for a fixed point with zero spread.'**
+  String get audioSteamOrderInactive;
+
+  /// No description provided for @audioSteamPointDistanceOverride.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a Separate Distance'**
+  String get audioSteamPointDistanceOverride;
 
   /// No description provided for @audioSteamPath.
   ///

@@ -24,7 +24,11 @@ void main() {
       Duration? seek;
       var plays = 0;
 
-      Future<void> mount({required bool playing, bool reduced = false}) async {
+      Future<void> mount({
+        required bool playing,
+        bool reduced = false,
+        List<int> colors = const [0x137662, 0x276cce, 0x695293],
+      }) async {
         await tester.pumpWidget(MaterialApp(
           home: MediaQuery(
             data: MediaQueryData(disableAnimations: reduced),
@@ -36,7 +40,7 @@ void main() {
                 theme: PlayerTheme.defaults.copyWith(
                   tone: light ? PlayerTone.light : PlayerTone.dark,
                   source: PlayerBackgroundSource.custom,
-                  colors: [0x137662, 0x276cce, 0x695293],
+                  colors: colors,
                 ),
                 child: Center(
                   child: SizedBox(
@@ -106,7 +110,8 @@ void main() {
       final before = await capture();
       final background = pixel(before, 55, 107);
       expect(colorDelta(pixel(before, 81, 38), background),
-          greaterThanOrEqualTo(9), reason: 'the rail glow is visible off-track');
+          greaterThanOrEqualTo(9),
+          reason: 'the rail glow is visible off-track');
       expect(colorDelta(pixel(before, 115, 107), background),
           greaterThanOrEqualTo(light ? 28 : 44),
           reason: 'the halo is visible 10 pixels outside the button');
@@ -128,6 +133,10 @@ void main() {
       await mount(playing: false);
       await frames(48);
       final stopped = await capture();
+      int blueMinusRed(int rgba) => ((rgba >> 8) & 0xff) - (rgba >> 24);
+      expect(blueMinusRed(pixel(before, 115, 107)),
+          greaterThan(blueMinusRed(pixel(stopped, 115, 107))),
+          reason: 'the halo shifts from cool blue to the paused button hue');
       await tester.pump(const Duration(seconds: 2));
       expect(
           (await capture()).buffer.asUint8List(), stopped.buffer.asUint8List());
@@ -155,6 +164,18 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
       expect((await capture()).buffer.asUint8List(),
           staticFrame.buffer.asUint8List());
+
+      await mount(
+          playing: true,
+          reduced: true,
+          colors: const [0xb62938, 0xe49b45, 0xd0526d]);
+      final newPalette = await capture();
+      for (final (x, y) in haloSamples) {
+        expect(pixel(newPalette, x, y), pixel(staticFrame, x, y),
+            reason: 'the backdrop palette does not tint the button halo');
+      }
+      expect(pixel(newPalette, 81, 32), isNot(pixel(staticFrame, 81, 32)),
+          reason: 'the played track still follows the backdrop palette');
     });
   }
 }

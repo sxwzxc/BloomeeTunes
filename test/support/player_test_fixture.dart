@@ -86,6 +86,8 @@ class TestPlayerEngine implements PlayerEngine {
   @override
   bool get steamAudioAvailable =>
       steamAudioAvailability == SteamAudioAvailability.available;
+  @override
+  bool get steamAudioAdvancedAvailable => false;
 
   final positions =
       BehaviorSubject<Duration>.seeded(const Duration(seconds: 31));

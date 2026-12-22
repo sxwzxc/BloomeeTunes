@@ -318,9 +318,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get audioEffectsExportSuffix => '音效';
 
   @override
-  String get audioBuiltInEffects => '内置音效';
-
-  @override
   String get audioEffectLibraries => '音效库';
 
   @override
@@ -461,20 +458,68 @@ class AppLocalizationsZh extends AppLocalizations {
   String get audioSpatialGroup => '空间音效';
 
   @override
-  String get audioSteamAudio => 'Steam Audio 360 环绕';
+  String get audioSteamAudio => 'Steam Audio 360 环绕音效';
 
   @override
   String get audioSteamChecking => '正在检查 Steam Audio 环绕音效组件…';
 
   @override
   String get audioSteamUnavailable =>
-      '此版本未检测到可用的环绕音效组件。本地文件需要支持 Steam Audio 360 的版本。';
+      '当前安装包未检测到 Steam Audio 360 组件。使用包含该组件的版本后，本地文件可启用环绕。';
 
   @override
   String get audioSteamSystemMusic => '系统「音乐」资料库的曲目不经过此音效。可改为播放从「文件」导入或链接的音频。';
 
   @override
   String get audioSteamPositionPath => '声源位置与轨迹';
+
+  @override
+  String get audioGeneralSettings => '通用设置';
+
+  @override
+  String get audioSteamOutputBypass => '当前音频输出已开启「旁路播放处理」，音效不生效。';
+
+  @override
+  String get audioSteamAdvancedUnavailable => '基础环绕可用，高级参数需要新版 Steam Audio 组件。';
+
+  @override
+  String get audioSteamPropagation => '距离与传播';
+
+  @override
+  String get audioSteamRendering => '空间渲染';
+
+  @override
+  String get audioSteamDistance => '声源距离';
+
+  @override
+  String get audioSteamDistanceAttenuation => '距离衰减';
+
+  @override
+  String get audioSteamReferenceDistance => '不衰减距离';
+
+  @override
+  String get audioSteamAirAbsorption => '空气吸收';
+
+  @override
+  String get audioSteamDistanceInactive => '开启距离衰减或调高空气吸收后，距离才会影响声音。';
+
+  @override
+  String get audioSteamSpread => '声源扩散半角';
+
+  @override
+  String get audioSteamSpatialMix => '环绕声占比';
+
+  @override
+  String get audioSteamWetGain => '环绕声增益';
+
+  @override
+  String get audioSteamAmbisonicOrder => 'Ambisonics 阶数';
+
+  @override
+  String get audioSteamOrderInactive => '固定点声源且扩散角为 0 时不使用。';
+
+  @override
+  String get audioSteamPointDistanceOverride => '使用独立距离';
 
   @override
   String get audioSteamPath => '移动轨迹';

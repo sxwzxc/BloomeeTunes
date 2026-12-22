@@ -1,4 +1,3 @@
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:Bloomee/core/theme/app_theme.dart';
@@ -105,46 +104,4 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
-
-  testWidgets('shader spreads the samples near the top and not at its end',
-      (tester) async {
-    final pixels = (await tester.runAsync(() async {
-      const size = 100;
-      final recorder = ui.PictureRecorder();
-      final canvas = Canvas(recorder);
-      canvas.drawColor(Colors.black, BlendMode.src);
-      for (var x = 0; x < size; x += 10) {
-        canvas.drawRect(Rect.fromLTWH(x.toDouble(), 0, 5, size.toDouble()),
-            Paint()..color = Colors.white);
-      }
-      final stripes = recorder.endRecording();
-      final backdrop = await stripes.toImage(size, size);
-      stripes.dispose();
-      final program =
-          await ui.FragmentProgram.fromAsset('shaders/scroll_edge.frag');
-      final shader = program.fragmentShader()
-        ..setFloat(0, size.toDouble())
-        ..setFloat(1, size.toDouble())
-        ..setFloat(2, 20)
-        ..setFloat(3, 80)
-        ..setFloat(4, 11)
-        ..setImageSampler(0, backdrop);
-      final resultRecorder = ui.PictureRecorder();
-      Canvas(resultRecorder).drawRect(
-          const Rect.fromLTWH(0, 0, 100, 100), Paint()..shader = shader);
-      final picture = resultRecorder.endRecording();
-      final image = await picture.toImage(size, size);
-      final ByteData? result =
-          await image.toByteData(format: ui.ImageByteFormat.rawRgba);
-      image.dispose();
-      picture.dispose();
-      shader.dispose();
-      backdrop.dispose();
-      return result;
-    }))!;
-    int red(int y) => pixels.getUint8((y * 100 + 42) * 4);
-    expect(red(10), inInclusiveRange(45, 215));
-    expect(red(78), greaterThan(red(10)));
-    expect(red(85), 255);
-  });
 }

@@ -229,6 +229,10 @@ void main() {
   final lyricsPage = find.byType(FullscreenLyricsView);
   final playerScreen = find.byType(AudioPlayerView);
   final meter = find.byKey(const Key('system-volume-meter'));
+  final meterTrack = find.descendant(
+    of: meter,
+    matching: find.byType(RotatedBox),
+  );
 
   testWidgets('a vertical drag inside the cover does not read system volume',
       (tester) async {
@@ -250,12 +254,13 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  for (final (platform, size) in [
-    (TargetPlatform.iOS, const Size(375, 667)),
-    (TargetPlatform.android, const Size(900, 450)),
+  for (final (platform, size, trackHeight) in [
+    (TargetPlatform.iOS, const Size(375, 667), inInclusiveRange(88, 144)),
+    (TargetPlatform.iOS, const Size(390, 844), equals(144)),
+    (TargetPlatform.android, const Size(900, 450), equals(144)),
   ]) {
     testWidgets(
-        '$platform drags the blank right gutter to change system volume',
+        '$platform drags the blank right gutter to change system volume at $size',
         (tester) async {
       var systemVolume = 0.35;
       var reads = 0;
@@ -305,6 +310,9 @@ void main() {
       expect(writes.last, greaterThan(0.35));
       expect(find.descendant(of: meter, matching: find.byType(Text)),
           findsOneWidget);
+      final track = tester.getSize(meterTrack);
+      expect(track.width, 8);
+      expect(track.height, trackHeight);
       final progress = find.descendant(
           of: meter, matching: find.byType(LinearProgressIndicator));
       expect(
@@ -352,6 +360,41 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
   }
+
+  testWidgets('the system volume meter shortens its track in short landscape',
+      (tester) async {
+    const viewport = Size(640, 300);
+    const inset = 28.0;
+    tester.view.padding = const FakeViewPadding(right: inset);
+    tester.view.viewPadding = const FakeViewPadding(right: inset);
+    addTearDown(tester.view.resetPadding);
+    addTearDown(tester.view.resetViewPadding);
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemMediaVolume.channel, (call) async {
+      return call.method == 'get' ? 0.5 : call.arguments;
+    });
+    addTearDown(() =>
+        messenger.setMockMethodCallHandler(SystemMediaVolume.channel, null));
+    await mount(tester, viewport,
+        supportsAppVolume: false,
+        textScale: 2,
+        themeMode: ThemeMode.light,
+        reduceMotion: true);
+
+    await tester.dragFrom(
+        Offset(viewport.width - inset - 6, 150), const Offset(0, -40));
+    await tester.pumpAndSettle();
+
+    final track = tester.getSize(meterTrack);
+    final bounds = tester.getRect(meter);
+    expect(track.width, 8);
+    expect(track.height, inExclusiveRange(48, 144));
+    expect(bounds.width, 64, reason: 'the panel was not scaled down');
+    expect(bounds.right, lessThanOrEqualTo(viewport.width - inset));
+    expect(meter.hitTestable(), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
 
   testWidgets('only the newest system volume is written after a slow response',
       (tester) async {
@@ -552,6 +595,50 @@ void main() {
     expect(
         plot.right, lessThan(tester.getTopLeft(find.byType(UpNextPanel)).dx));
     expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('embedded visualizers paint without a background on both pages',
+      (tester) async {
+    await mount(tester, const Size(375, 812), reduceMotion: true);
+    final prefs = tester.element(playerScreen).read<VisualizerCubit>();
+    const scope = VisualizerProfile(VisualStyle.scope);
+    prefs.update(VisualSurface.player, scope);
+    prefs.update(VisualSurface.lyrics, scope);
+    await tester.pumpAndSettle();
+
+    Future<void> expectTransparent(VisualSurface surface) async {
+      final visualizer = find.byWidgetPredicate(
+          (widget) => widget is MusicVisualizer && widget.surface == surface);
+      final boundary = tester.renderObject<RenderRepaintBoundary>(find
+          .descendant(of: visualizer, matching: find.byType(RepaintBoundary))
+          .first);
+      final (clear, painted) = (await tester.runAsync(() async {
+        final image = await boundary.toImage();
+        try {
+          final rgba = (await image.toByteData())!.buffer.asUint8List();
+          var clear = 0;
+          var painted = 0;
+          for (var i = 3; i < rgba.length; i += 4) {
+            if (rgba[i] == 0) {
+              clear++;
+            } else {
+              painted++;
+            }
+          }
+          return (clear, painted);
+        } finally {
+          image.dispose();
+        }
+      }))!;
+      expect(painted, greaterThan(0), reason: surface.name);
+      expect(clear, greaterThan(painted), reason: surface.name);
+    }
+
+    await expectTransparent(VisualSurface.player);
+    await tester.tap(artwork);
+    await tester.pumpAndSettle();
+    await expectTransparent(VisualSurface.lyrics);
     await tester.pumpWidget(const SizedBox());
   });
 

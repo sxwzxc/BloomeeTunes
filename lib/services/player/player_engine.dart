@@ -27,6 +27,7 @@ enum SteamAudioAvailability {
   checking,
   unsupportedRuntime,
   systemMusic,
+  bypassedOutput,
   available
 }
 
@@ -252,6 +253,7 @@ class PlayerEngine {
     await _applyAudioFilters(playbackAudioSettings);
     await Future.wait([_playerA.setRate(speed), _playerB.setRate(speed)]);
     if (_disposed) return;
+    _updateAudioEffectsAvailability();
     _audioSettings.add(playbackAudioSettings);
     _outputChanges.add(null);
   });
@@ -303,6 +305,7 @@ class PlayerEngine {
   bool _nativePreGainAvailable = false;
   bool? _nativeSteamAudioAvailable;
   bool _nativeSteamAudioPreviewAvailable = false;
+  bool _nativeSteamAudioAdvancedAvailable = false;
   SteamAudioPoint? _steamAudioPreviewPoint;
   Future<void>? _steamAudioPreviewUpdate;
   bool get _bloomeeDspAvailable => _dspSupport != PlaybackDspSupport.none;
@@ -393,6 +396,8 @@ class PlayerEngine {
           supported.every((player) => player.steamAudio);
       _nativeSteamAudioPreviewAvailable =
           supported.every((player) => player.steamAudioPreview);
+      _nativeSteamAudioAdvancedAvailable =
+          supported.every((player) => player.steamAudioAdvanced);
     }).then((_) => audioOutput.initialize()).whenComplete(() {
       _nativeSteamAudioAvailable ??= false;
       if (!_disposed) _updateAudioEffectsAvailability();
@@ -408,6 +413,7 @@ class PlayerEngine {
         bool preGain,
         bool steamAudio,
         bool steamAudioPreview,
+        bool steamAudioAdvanced,
       })> _configureNativePlayer(Player player) async {
     if (player.platform is NativePlayer) {
       final native = player.platform as NativePlayer;
@@ -452,6 +458,9 @@ class PlayerEngine {
       final steamAudio = await _checkAudioFilter(native, steamAudioFilterName);
       final steamAudioPreview = steamAudio &&
           await _checkAudioFilter(native, '$steamAudioFilterName=preview=yes');
+      final steamAudioAdvanced = steamAudio &&
+          await _checkAudioFilter(
+              native, '$steamAudioFilterName=source-distance-cm=100');
       if (steamAudioPreview) {
         await native.observeProperty('audio-out-params', (value) async {
           if (!_disposed &&
@@ -467,6 +476,7 @@ class PlayerEngine {
         preGain: await _checkAudioFilter(native, 'lavfi-volume'),
         steamAudio: steamAudio,
         steamAudioPreview: steamAudioPreview,
+        steamAudioAdvanced: steamAudioAdvanced,
       );
     }
     return (
@@ -474,6 +484,7 @@ class PlayerEngine {
       preGain: false,
       steamAudio: false,
       steamAudioPreview: false,
+      steamAudioAdvanced: false,
     );
   }
 
@@ -827,6 +838,8 @@ class PlayerEngine {
       _steamAudioAvailability.stream;
   bool get steamAudioAvailable =>
       steamAudioAvailability == SteamAudioAvailability.available;
+  bool get steamAudioAdvancedAvailable =>
+      steamAudioAvailable && _nativeSteamAudioAdvancedAvailable;
   double get speed => audioOutput.bypassProcessing ? 1.0 : playbackAudioSettings.speed;
   LoopMode get loopMode => _loopMode;
   Stream<EngineState> get stateStream => _stateSubject.stream;
@@ -1462,6 +1475,8 @@ class PlayerEngine {
       null => SteamAudioAvailability.checking,
       false => SteamAudioAvailability.unsupportedRuntime,
       true when _iosPlayback != null => SteamAudioAvailability.systemMusic,
+      true when audioOutput.bypassProcessing =>
+        SteamAudioAvailability.bypassedOutput,
       true => SteamAudioAvailability.available,
     });
   }
@@ -1691,7 +1706,8 @@ class PlayerEngine {
         'af-command',
         steamAudioPreviewLabel,
         'point',
-        '${point.azimuth}/${point.elevation}',
+        steamAudioPointOption(point,
+            includeDistance: _nativeSteamAudioAdvancedAvailable),
       ]);
 
   String _buildAudioGraph(PlaybackAudioSettings settings,
@@ -1703,6 +1719,7 @@ class PlayerEngine {
           oversamplingAvailable: _supportsOversampling,
           catalogAvailable: _dspSupport == PlaybackDspSupport.catalog,
           steamAudioAvailable: _nativeSteamAudioAvailable == true,
+          steamAudioAdvancedAvailable: _nativeSteamAudioAdvancedAvailable,
           steamAudioPreview: preview,
           liveSteamAudioPreview: livePreview,
           equalizer: _eqEnabled ? _equalizerFilters() : const []);
@@ -1718,6 +1735,7 @@ class PlayerEngine {
     final requested = buildPlaybackAudioFilter(settings,
         catalogAvailable: true,
         steamAudioAvailable: true,
+        steamAudioAdvancedAvailable: true,
         equalizer: _eqEnabled ? _equalizerFilters() : const []);
     // An export must not silently omit an effect saved on a different runtime.
     if (actual != requested) return null;
@@ -1726,7 +1744,11 @@ class PlayerEngine {
 
   Future<void> _applyAudioFilters(PlaybackAudioSettings settings) async {
     final bypass = audioOutput.bypassProcessing;
-    final point = !bypass && steamAudioAvailable ? _steamAudioPreviewPoint : null;
+    final point = !bypass &&
+            steamAudioAvailable &&
+            settings.steamAudio.rendering.spatialMix > 0
+        ? _steamAudioPreviewPoint
+        : null;
     final livePreview = point != null && _nativeSteamAudioPreviewAvailable;
     String build(SteamAudioPoint? preview) =>
         _buildAudioGraph(settings, preview: preview, livePreview: livePreview);

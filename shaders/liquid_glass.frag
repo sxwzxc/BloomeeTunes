@@ -15,14 +15,12 @@ uniform float uRectH;        // 5: widget height in physical pixels
 uniform float uCornerRadius; // 6: corner radius in physical pixels
 uniform float uBezelWidth;   // 7: curved bezel width in physical pixels
 uniform float uRefraction;   // 8: refraction strength
-uniform float uDispersion;   // 9: chromatic dispersion strength
-uniform float uDpr;          // 10: device pixel ratio
-uniform float uLightMode;    // 11: 0.0 dark, 1.0 light
-uniform float uTintR;        // 12: glass tint red (0..1)
-uniform float uTintG;        // 13: glass tint green (0..1)
-uniform float uTintB;        // 14: glass tint blue (0..1)
-uniform float uTintA;        // 15: glass tint alpha (0..1)
-uniform float uBlurRadius;   // 16: soft micro-blur radius in physical pixels
+uniform float uDpr;          // 9: device pixel ratio
+uniform float uLightMode;    // 10: 0.0 dark, 1.0 light
+uniform float uTintR;        // 11: glass tint red (0..1)
+uniform float uTintG;        // 12: glass tint green (0..1)
+uniform float uTintB;        // 13: glass tint blue (0..1)
+uniform float uTintA;        // 14: glass tint alpha (0..1)
 
 out vec4 fragColor;
 
@@ -41,24 +39,26 @@ vec2 calcNormal(vec2 p, vec2 b, float r, float eps) {
   return len > 1e-5 ? grad / len : vec2(0.0, -1.0);
 }
 
-vec2 toTexUv(vec2 uv) {
-  vec2 clamped = clamp(uv, vec2(0.001), vec2(0.999));
+vec4 backdrop(vec2 uv) {
+  vec2 halfTexel = 0.5 / uSize;
+  uv = clamp(uv, halfTexel, 1.0 - halfTexel);
 #if defined(IMPELLER_TARGET_OPENGLES) && !defined(IMPELLER_OPENGLES_UNFLIPPED_DEPRECATED)
-  clamped.y = 1.0 - clamped.y;
+  uv.y = 1.0 - uv.y;
 #endif
-  return clamped;
+  return texture(uTexture, uv);
 }
 
-vec3 sampleSoft(vec2 uv, vec2 blurUv) {
-  if (blurUv.x <= 1e-5 && blurUv.y <= 1e-5) {
-    return texture(uTexture, toTexUv(uv)).rgb;
-  }
-  vec3 sum = texture(uTexture, toTexUv(uv)).rgb * 0.36;
-  sum += texture(uTexture, toTexUv(uv + vec2( blurUv.x,  blurUv.y))).rgb * 0.16;
-  sum += texture(uTexture, toTexUv(uv + vec2(-blurUv.x,  blurUv.y))).rgb * 0.16;
-  sum += texture(uTexture, toTexUv(uv + vec2( blurUv.x, -blurUv.y))).rgb * 0.16;
-  sum += texture(uTexture, toTexUv(uv + vec2(-blurUv.x, -blurUv.y))).rgb * 0.16;
-  return sum;
+vec4 sampleLens(vec2 px) {
+  // The implicit Impeller sampler is nearest. Interpolate only where the
+  // lens shifts pixels; the undistorted glass center uses one texture read.
+  vec2 cell = px - 0.5;
+  vec2 blend = fract(cell);
+  vec2 origin = (floor(cell) + 0.5) / uSize;
+  vec2 texel = 1.0 / uSize;
+  vec4 top = mix(backdrop(origin), backdrop(origin + vec2(texel.x, 0.0)), blend.x);
+  vec4 bottom = mix(backdrop(origin + vec2(0.0, texel.y)),
+                    backdrop(origin + texel), blend.x);
+  return mix(top, bottom, blend.y);
 }
 
 void main() {
@@ -86,21 +86,13 @@ void main() {
   float dpr = max(uDpr, 1.0);
   vec2 normal = calcNormal(p, halfSize, r, dpr);
 
-  // Convex lens edge refraction + subtle interior magnification.
-  vec2 refractPx = -normal * curve * bezel * 0.45 * uRefraction;
-  vec2 centerZoomPx = (localUv - 0.5) * widgetSize * (-0.015 * (1.0 - t));
-  vec2 baseUv = uv + (refractPx + centerZoomPx) / safeSize;
-
-  // Keep curved rim crisp while softly frosting the center for readability.
-  float effectiveBlurPx = max(uBlurRadius, 0.0) * mix(1.0, 0.42, curve);
-  vec2 blurUv = vec2(effectiveBlurPx) / safeSize;
-
-  // Prism chromatic dispersion along the refraction vector.
-  vec2 dispUv = (refractPx * 0.16 * uDispersion) / safeSize;
-  float rCol = sampleSoft(baseUv + dispUv, blurUv).r;
-  float gCol = sampleSoft(baseUv, blurUv).g;
-  float bCol = sampleSoft(baseUv - dispUv, blurUv).b;
-  vec3 color = vec3(rCol, gCol, bCol);
+  // The input is already Gaussian blurred. Keep one full-color sample, with
+  // a small inward bend at the rim and no displacement in the center.
+  float bend = curve * min(bezel * 0.16 * uRefraction, 3.5 * dpr);
+  vec4 scene = bend > 0.01
+      ? sampleLens(fragCoord - normal * bend)
+      : backdrop(uv);
+  vec3 color = scene.rgb / max(scene.a, 1e-5);
 
   // Vibrancy lift to prevent muddy desaturation, followed by subtle glass tint.
   float luma = dot(color, vec3(0.299, 0.587, 0.114));
@@ -110,18 +102,18 @@ void main() {
 
   // Asymmetric specular rim highlight (top-left key light, bottom-right bounce).
   float rimWidth = 2.4 * dpr;
-  float rimMask = smoothstep(rimWidth, 0.0, edgeDist);
-  float innerRim = smoothstep(bezel * 0.55, 0.0, edgeDist) * (1.0 - rimMask);
+  float rimMask = 1.0 - smoothstep(0.0, rimWidth, edgeDist);
+  float innerRim = (1.0 - smoothstep(0.0, bezel * 0.55, edgeDist)) * (1.0 - rimMask);
   float lightDir = dot(normal, normalize(vec2(-0.68, -0.73)));
   float keySpec = pow(max(0.0, lightDir), 1.35);
   float bounceSpec = max(0.0, -lightDir) * 0.30;
-  float rimStrength = mix(0.84, 0.92, uLightMode);
+  float rimStrength = mix(0.62, 0.72, uLightMode);
   color += vec3(1.0) * rimMask * (keySpec * 0.78 + bounceSpec) * rimStrength;
   color += vec3(1.0) * innerRim * keySpec * mix(0.14, 0.22, uLightMode);
 
   // Gentle overhead environmental sheen across the upper half.
-  float topSheen = smoothstep(0.52, 0.0, localUv.y) * mix(0.07, 0.13, uLightMode);
+  float topSheen = (1.0 - smoothstep(0.0, 0.52, localUv.y)) * mix(0.07, 0.13, uLightMode);
   color += vec3(1.0) * topSheen;
 
-  fragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
+  fragColor = vec4(clamp(color, 0.0, 1.0) * scene.a, scene.a);
 }

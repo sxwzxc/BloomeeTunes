@@ -334,9 +334,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get audioEffectsExportSuffix => 'Effects';
 
   @override
-  String get audioBuiltInEffects => 'Built-in effects';
-
-  @override
   String get audioEffectLibraries => 'Effect libraries';
 
   @override
@@ -497,6 +494,58 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get audioSteamPositionPath => 'Position et trajectoire du son';
+
+  @override
+  String get audioGeneralSettings => 'Réglages généraux';
+
+  @override
+  String get audioSteamOutputBypass =>
+      'Le traitement de lecture est contourné pour la sortie audio actuelle.';
+
+  @override
+  String get audioSteamAdvancedUnavailable =>
+      'Le son surround de base est disponible. Les réglages avancés nécessitent un composant Steam Audio plus récent.';
+
+  @override
+  String get audioSteamPropagation => 'Distance et propagation';
+
+  @override
+  String get audioSteamRendering => 'Rendu spatial';
+
+  @override
+  String get audioSteamDistance => 'Distance de la source';
+
+  @override
+  String get audioSteamDistanceAttenuation => 'Atténuation avec la distance';
+
+  @override
+  String get audioSteamReferenceDistance => 'Distance sans atténuation';
+
+  @override
+  String get audioSteamAirAbsorption => 'Absorption par l’air';
+
+  @override
+  String get audioSteamDistanceInactive =>
+      'La distance agit avec l’atténuation ou l’absorption par l’air.';
+
+  @override
+  String get audioSteamSpread => 'Étendue de la source (demi-angle)';
+
+  @override
+  String get audioSteamSpatialMix => 'Mixage spatial';
+
+  @override
+  String get audioSteamWetGain => 'Gain spatial';
+
+  @override
+  String get audioSteamAmbisonicOrder => 'Ordre ambisonique';
+
+  @override
+  String get audioSteamOrderInactive =>
+      'Non utilisé pour un point fixe sans étendue.';
+
+  @override
+  String get audioSteamPointDistanceOverride => 'Utiliser une distance propre';
 
   @override
   String get audioSteamPath => 'Trajectoire';

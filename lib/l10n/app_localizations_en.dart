@@ -331,9 +331,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get audioEffectsExportSuffix => 'Effects';
 
   @override
-  String get audioBuiltInEffects => 'Built-in effects';
-
-  @override
   String get audioEffectLibraries => 'Effect libraries';
 
   @override
@@ -493,6 +490,58 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get audioSteamPositionPath => 'Sound Position & Path';
+
+  @override
+  String get audioGeneralSettings => 'General Settings';
+
+  @override
+  String get audioSteamOutputBypass =>
+      'Playback processing is bypassed for the current audio output.';
+
+  @override
+  String get audioSteamAdvancedUnavailable =>
+      'Basic surround is available. The advanced controls require a newer Steam Audio component.';
+
+  @override
+  String get audioSteamPropagation => 'Distance & Propagation';
+
+  @override
+  String get audioSteamRendering => 'Spatial Rendering';
+
+  @override
+  String get audioSteamDistance => 'Source Distance';
+
+  @override
+  String get audioSteamDistanceAttenuation => 'Distance Attenuation';
+
+  @override
+  String get audioSteamReferenceDistance => 'Unattenuated Distance';
+
+  @override
+  String get audioSteamAirAbsorption => 'Air Absorption';
+
+  @override
+  String get audioSteamDistanceInactive =>
+      'Distance takes effect with distance attenuation or air absorption.';
+
+  @override
+  String get audioSteamSpread => 'Source Spread (Half-angle)';
+
+  @override
+  String get audioSteamSpatialMix => 'Spatial Mix';
+
+  @override
+  String get audioSteamWetGain => 'Spatial Gain';
+
+  @override
+  String get audioSteamAmbisonicOrder => 'Ambisonics Order';
+
+  @override
+  String get audioSteamOrderInactive =>
+      'Not used for a fixed point with zero spread.';
+
+  @override
+  String get audioSteamPointDistanceOverride => 'Use a Separate Distance';
 
   @override
   String get audioSteamPath => 'Path';

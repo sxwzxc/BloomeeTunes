@@ -273,8 +273,6 @@ class _MiniPlayerGlass extends StatelessWidget {
       borderRadius: _radius,
       bezelWidth: 20,
       refraction: 1.25,
-      dispersion: 0.85,
-      blurRadius: 2.4,
       fallbackBlurSigma: 12,
       brightness: colors.brightness,
       iosStyle: LiquidGlassIosStyle.regular,

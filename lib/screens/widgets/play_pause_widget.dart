@@ -78,16 +78,18 @@ class _PlayPauseButtonState extends State<PlayPauseButton>
     final colors = PlayerColors.of(context);
     final playing = colors.light ? colors.accent : Default_Theme.accentColor1;
     final paused = colors.light ? colors.rose : Default_Theme.accentColor2;
+    final buttonColor = ColorTween(begin: paused, end: playing)
+        .chain(CurveTween(curve: Curves.easeOutCubic))
+        .animate(_colorController);
     final lighting = PlayerLighting.maybeOf(context);
     final reduced = MediaQuery.disableAnimationsOf(context);
 
     final button = GestureDetector(
       onTap: _togglePlayPause,
       child: AnimatedBuilder(
-        animation: _colorController,
+        animation: buttonColor,
         builder: (context, child) {
-          final color = Color.lerp(paused, playing,
-              Curves.easeOutCubic.transform(_colorController.value))!;
+          final color = buttonColor.value!;
           return Container(
             decoration: BoxDecoration(
               boxShadow: lighting == null
@@ -161,8 +163,9 @@ class _PlayPauseButtonState extends State<PlayPauseButton>
           bottom: -bleed,
           child: IgnorePointer(
             child: RepaintBoundary(
-              child:
-                  CustomPaint(painter: _PlayHalo(lighting, colors, size / 2)),
+              child: CustomPaint(
+                  painter:
+                      _PlayHalo(lighting, buttonColor, colors.light, size / 2)),
             ),
           ),
         ),
@@ -173,23 +176,26 @@ class _PlayPauseButtonState extends State<PlayPauseButton>
 }
 
 class _PlayHalo extends CustomPainter {
-  _PlayHalo(this.frame, this.tone, this.radius) : super(repaint: frame);
+  _PlayHalo(this.frame, this.buttonColor, this.isLight, this.radius)
+      : super(repaint: Listenable.merge([frame, buttonColor]));
 
   final ValueListenable<PlayerLightFrame> frame;
-  final PlayerColors tone;
+  final Animation<Color?> buttonColor;
+  final bool isLight;
   final double radius;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final (time: t, palette: (primary, accent, wash, _), artworkMix: _) =
-        frame.value;
+    final t = frame.value.time;
+    final color = buttonColor.value!;
+    // Only the motion clock comes from the backdrop; tint follows the button.
+    final tint = Color.lerp(color, Colors.white, isLight ? .26 : .55)!;
     final center = size.center(Offset.zero);
     final paint = Paint()
-      ..blendMode = tone.light ? BlendMode.srcOver : BlendMode.screen;
+      ..blendMode = isLight ? BlendMode.srcOver : BlendMode.screen;
 
     // Broad feathered stops approximate a soft blur without an offscreen pass.
-    void light(Offset origin, double extent, Color color, double alpha) {
-      final tint = transportTint(color, tone);
+    void light(Offset origin, double extent, Color tint, double alpha) {
       paint.shader = ui.Gradient.radial(origin, extent, [
         tint.withValues(alpha: alpha),
         tint.withValues(alpha: alpha * .92),
@@ -204,23 +210,24 @@ class _PlayHalo extends CustomPainter {
       canvas.drawCircle(origin, extent, paint);
     }
 
-    light(center, radius * 1.78, primary, tone.light ? .27 : .45);
-    for (final (color, phase, x, y, pulse) in [
-      (primary, 0.0, .52, .71, .39),
-      (accent, 2.1, .68, .43, .57),
-      (wash, 4.2, .37, .83, .48),
+    light(center, radius * 1.78, tint, isLight ? .27 : .45);
+    for (final (shade, phase, x, y, pulse) in [
+      (tint, 0.0, .52, .71, .39),
+      (Color.lerp(tint, color, .25)!, 2.1, .68, .43, .57),
+      (Color.lerp(tint, Colors.white, .16)!, 4.2, .37, .83, .48),
     ]) {
       final breath = math.sin(t * pulse + phase);
       final orbit = Offset(
           math.sin(t * x + phase) * .11, math.cos(t * y + phase * 1.3) * .095);
-      light(center + orbit * radius, radius * 1.64 * (1 + .055 * breath), color,
-          (tone.light ? .12 : .21) * (1 + .15 * breath));
+      light(center + orbit * radius, radius * 1.64 * (1 + .055 * breath), shade,
+          (isLight ? .12 : .21) * (1 + .15 * breath));
     }
   }
 
   @override
   bool shouldRepaint(_PlayHalo oldDelegate) =>
       frame != oldDelegate.frame ||
-      tone.light != oldDelegate.tone.light ||
+      buttonColor != oldDelegate.buttonColor ||
+      isLight != oldDelegate.isLight ||
       radius != oldDelegate.radius;
 }

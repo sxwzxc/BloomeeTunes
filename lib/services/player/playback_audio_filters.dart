@@ -11,6 +11,11 @@ final _dspMarker = RegExp(
 const steamAudioFilterName = 'bloomee-steam-audio';
 const steamAudioPreviewLabel = 'bloomee-steam-preview';
 
+String steamAudioPointOption(SteamAudioPoint point,
+        {required bool includeDistance}) =>
+    '${point.azimuth}/${point.elevation}'
+    '${includeDistance && point.distanceCm != null ? '/${point.distanceCm}' : ''}';
+
 PlaybackDspSupport detectPlaybackDspSupport(String version) {
   final marker = _dspMarker.firstMatch(version);
   if (marker == null) return PlaybackDspSupport.none;
@@ -33,6 +38,7 @@ String buildPlaybackAudioFilter(
   bool oversamplingAvailable = true,
   bool catalogAvailable = false,
   bool steamAudioAvailable = false,
+  bool steamAudioAdvancedAvailable = false,
   SteamAudioPoint? steamAudioPreview,
   bool liveSteamAudioPreview = false,
   Iterable<String> equalizer = const [],
@@ -50,12 +56,15 @@ String buildPlaybackAudioFilter(
   if (input.isNotEmpty) filters.add('lavfi=graph=%${input.length}%$input');
   final steam = steamAudioPreview == null
       ? settings.steamAudio
-      : SteamAudioSettings.defaults.copyWith(
+      : settings.steamAudio.copyWith(
           enabled: true,
           mode: SteamAudioMode.fixed,
+          periodSeconds: SteamAudioSettings.defaults.periodSeconds,
           fixedPoint: steamAudioPreview,
         );
-  final renderSteam = steamAudioAvailable && steam.enabled;
+  final rendering = steam.rendering;
+  final renderSteam =
+      steamAudioAvailable && steam.enabled && rendering.spatialMix > 0;
 
   final mix = switch (settings.reverb) {
     ReverbPreset.off => 0,
@@ -99,14 +108,36 @@ String buildPlaybackAudioFilter(
         '${catalog.isEmpty ? '' : ':catalog=%${catalog.length}%$catalog'}');
   }
   if (renderSteam) {
+    final distance = steamAudioAdvancedAvailable && rendering.hasDistanceModel;
     final points = steam.activePoints
-        .map((point) => '${point.azimuth}/${point.elevation}')
+        .map((point) => steamAudioPointOption(point, includeDistance: distance))
         .join(';');
     final live = steamAudioPreview != null && liveSteamAudioPreview;
+    final options = [
+      'period=${steam.periodSeconds}',
+      'points=%${points.length}%$points',
+      if (live) 'preview=yes',
+      if (steamAudioAdvancedAvailable) ...[
+        if (distance &&
+            rendering.distanceCm != SteamAudioRendering.defaults.distanceCm)
+          'source-distance-cm=${rendering.distanceCm}',
+        if (rendering.distanceAttenuation) ...[
+          'distance-attenuation=yes',
+          'reference-cm=${rendering.referenceDistanceCm}',
+        ],
+        if (rendering.airAbsorption > 0)
+          'air-absorption=${rendering.airAbsorption}',
+        if (rendering.spreadDegrees > 0) 'spread=${rendering.spreadDegrees}',
+        if (rendering.spatialMix != 100) 'mix=${rendering.spatialMix}',
+        if (rendering.wetGainDb != 0) 'gain-db=${rendering.wetGainDb}',
+        if ((live || steam.usesAmbisonics) &&
+            rendering.ambisonicOrder != SteamAudioRendering.maxAmbisonicOrder)
+          'order=${rendering.ambisonicOrder}',
+      ],
+    ].join(':');
     // Render last so other stereo processing does not change the ear cues.
     filters.add('${live ? '@$steamAudioPreviewLabel:' : ''}'
-        '$steamAudioFilterName=period=${steam.periodSeconds}:'
-        'points=%${points.length}%$points${live ? ':preview=yes' : ''}');
+        '$steamAudioFilterName=$options');
   }
   return filters.join(',');
 }

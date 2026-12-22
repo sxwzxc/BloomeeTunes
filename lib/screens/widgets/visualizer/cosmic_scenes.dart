@@ -7,7 +7,9 @@ extension _CosmicScenes on VisualizerPainter {
 
   void _cosmic(Canvas canvas, Rect r) {
     final s = r.shortestSide;
-    canvas.drawRect(r, Paint()..color = const Color(0xFF030612));
+    if (!transparentBackground) {
+      canvas.drawRect(r, Paint()..color = const Color(0xFF030612));
+    }
     _haze(canvas, r.center, s * .84, ink.base, .045 + .16 * motion.light);
     switch (profile.style) {
       case VisualStyle.tunnel:
@@ -212,6 +214,7 @@ extension _CosmicScenes on VisualizerPainter {
         ..setFloat(index++, color.g)
         ..setFloat(index++, color.b);
     }
+    shader.setFloat(index, transparentBackground ? 1 : 0);
     canvas.drawRect(r, Paint()..shader = shader);
   }
 
@@ -326,7 +329,12 @@ extension _CosmicScenes on VisualizerPainter {
             ..strokeWidth = width * (6 + 8 * _beat)
             ..maskFilter = MaskFilter.blur(BlurStyle.normal, width * 5));
     }
-    canvas.drawCircle(Offset.zero, horizon, Paint()..color = Colors.black);
+    canvas.drawCircle(
+        Offset.zero,
+        horizon,
+        Paint()
+          ..color =
+              Colors.black.withValues(alpha: transparentBackground ? .35 : 1));
     canvas.drawCircle(
         Offset.zero,
         horizon,

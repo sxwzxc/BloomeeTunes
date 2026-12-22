@@ -1,15 +1,10 @@
-import 'dart:async';
 import 'dart:developer';
 
 import 'package:Bloomee/core/models/playback_audio_settings.dart';
-import 'package:Bloomee/core/models/steam_audio_settings.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/setting_shared_widgets.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/setting_slider_tile.dart';
-import 'package:Bloomee/screens/screen/player_views/steam_audio_editor.dart';
-import 'package:Bloomee/screens/screen/player_views/viper_audio_controls.dart';
 import 'package:Bloomee/services/bloomee_player.dart';
-import 'package:Bloomee/services/player/player_engine.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -45,41 +40,6 @@ class _PlaybackAudioSettingsSectionState
     }
   }
 
-  Future<void> _editSteamAudio(SteamAudioSettings settings) async {
-    final engine = widget.player.engine;
-    try {
-      final edited = await showDialog<SteamAudioSettings>(
-        context: context,
-        builder: (context) => SteamAudioEditor(
-          settings: settings,
-          onPreviewPoint: (point) =>
-              unawaited(_previewSteamAudio(engine, point)),
-        ),
-      );
-      if (!mounted ||
-          edited == null ||
-          engine != widget.player.engine ||
-          !engine.steamAudioAvailable) {
-        return;
-      }
-      final current = engine.playbackAudioSettings;
-      await _apply(current.copyWith(
-          steamAudio: edited.copyWith(enabled: current.steamAudio.enabled)));
-    } finally {
-      await _previewSteamAudio(engine, null);
-    }
-  }
-
-  Future<void> _previewSteamAudio(
-      PlayerEngine engine, SteamAudioPoint? point) async {
-    try {
-      await engine.setSteamAudioPreviewPoint(point);
-    } catch (error, stack) {
-      log('Could not preview Steam Audio position',
-          name: 'PlaybackAudioControls', error: error, stackTrace: stack);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final engine = widget.player.engine;
@@ -89,19 +49,13 @@ class _PlaybackAudioSettingsSectionState
       builder: (context, snapshot) => StreamBuilder<bool>(
         stream: engine.audioEffectsAvailableStream,
         initialData: engine.audioEffectsAvailable,
-        builder: (context, availability) =>
-            StreamBuilder<SteamAudioAvailability>(
-          stream: engine.steamAudioAvailabilityStream,
-          initialData: engine.steamAudioAvailability,
-          builder: (context, steam) => _buildSettings(
-            context,
-            snapshot.requireData,
-            effectsAvailable: availability.requireData,
-            preGainAvailable: engine.preGainAvailable,
-            floatProcessingAvailable: engine.floatProcessingAvailable,
-            oversamplingAvailable: engine.oversamplingAvailable,
-            steamAudioAvailability: steam.requireData,
-          ),
+        builder: (context, availability) => _buildSettings(
+          context,
+          snapshot.requireData,
+          effectsAvailable: availability.requireData,
+          preGainAvailable: engine.preGainAvailable,
+          floatProcessingAvailable: engine.floatProcessingAvailable,
+          oversamplingAvailable: engine.oversamplingAvailable,
         ),
       ),
     );
@@ -111,19 +65,10 @@ class _PlaybackAudioSettingsSectionState
       {required bool effectsAvailable,
       required bool preGainAvailable,
       required bool floatProcessingAvailable,
-      required bool oversamplingAvailable,
-      required SteamAudioAvailability steamAudioAvailability}) {
+      required bool oversamplingAvailable}) {
     final l10n = AppLocalizations.of(context)!;
     final decimals = NumberFormat('0.##', l10n.localeName);
     final percent = NumberFormat.percentPattern(l10n.localeName);
-    final steamAudioReason = switch (steamAudioAvailability) {
-      SteamAudioAvailability.checking => l10n.audioSteamChecking,
-      SteamAudioAvailability.unsupportedRuntime => l10n.audioSteamUnavailable,
-      SteamAudioAvailability.systemMusic => l10n.audioSteamSystemMusic,
-      SteamAudioAvailability.available => null,
-    };
-    final steamAudioAvailable = steamAudioReason == null;
-    final steamAudioEditable = steamAudioAvailable && !_saving;
     final reset = (effectsAvailable
             ? PlaybackAudioSettings.defaults
             : settings.copyWith(speed: 1))
@@ -133,9 +78,8 @@ class _PlaybackAudioSettingsSectionState
       floatProcessing: !floatProcessingAvailable && settings.floatProcessing,
       oversampling:
           oversamplingAvailable ? AudioOversampling.off : settings.oversampling,
-      steamAudio: steamAudioAvailable
-          ? SteamAudioSettings.defaults
-          : settings.steamAudio,
+      steamAudio: settings.steamAudio,
+      viper: settings.viper,
     );
 
     String rate(double value) => '${decimals.format(value)}\u00d7';
@@ -238,51 +182,15 @@ class _PlaybackAudioSettingsSectionState
                 ? null
                 : (value) => _apply(settings.copyWith(speed: value)),
           ),
-          if (!effectsAvailable && !steamAudioAvailable) ...[
+          if (!effectsAvailable) ...[
             const SettingDivider(),
             SettingInfoText(text: l10n.audioEffectsUnavailable),
           ],
         ]),
-        const SizedBox(height: 24),
-        SettingSectionHeader(label: l10n.audioSpatialGroup),
-        SettingCard(children: [
-          SettingToggleTile(
-            key: const Key('steam-audio-toggle'),
-            icon: Icons.headphones_rounded,
-            title: l10n.audioSteamAudio,
-            value: steamAudioAvailable && settings.steamAudio.enabled,
-            optimistic: false,
-            onChanged: steamAudioEditable
-                ? (enabled) => _apply(settings.copyWith(
-                    steamAudio: settings.steamAudio.copyWith(enabled: enabled)))
-                : null,
-          ),
-          const SettingDivider(),
-          Material(
-            type: MaterialType.transparency,
-            child: ListTile(
-              key: const Key('steam-audio-editor'),
-              leading: const Icon(Icons.route_outlined),
-              title: Text(l10n.audioSteamPositionPath),
-              subtitle:
-                  Text(steamAudioModeLabel(l10n, settings.steamAudio.mode)),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              enabled: steamAudioEditable,
-              onTap: steamAudioEditable
-                  ? () => _editSteamAudio(settings.steamAudio)
-                  : null,
-            ),
-          ),
-          if (steamAudioReason != null)
-            Semantics(
-              liveRegion: true,
-              child: SettingInfoText(
-                text: steamAudioReason,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          if (effectsAvailable) ...[
-            const SettingDivider(),
+        if (effectsAvailable) ...[
+          const SizedBox(height: 24),
+          SettingSectionHeader(label: l10n.audioSpatialGroup),
+          SettingCard(children: [
             SettingDropdownTile<ReverbPreset>(
               key: const Key('audio-reverb-preset'),
               icon: Icons.waves_rounded,
@@ -362,9 +270,7 @@ class _PlaybackAudioSettingsSectionState
                   ? null
                   : (value) => _apply(settings.copyWith(crossfeed: value)),
             ),
-          ],
-        ]),
-        if (effectsAvailable) ...[
+          ]),
           const SizedBox(height: 24),
           SettingSectionHeader(label: l10n.audioDynamicsGroup),
           SettingCard(children: [
@@ -424,14 +330,6 @@ class _PlaybackAudioSettingsSectionState
               ),
             ],
           ]),
-          const SizedBox(height: 24),
-          ViperAudioControls(
-            settings: settings.viper,
-            expanded: widget.player.engine.expandedViperAvailable,
-            onChanged: _saving
-                ? null
-                : (value) => _apply(settings.copyWith(viper: value)),
-          ),
         ],
       ],
     );

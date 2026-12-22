@@ -325,9 +325,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get audioEffectsExportSuffix => 'Effects';
 
   @override
-  String get audioBuiltInEffects => 'Built-in effects';
-
-  @override
   String get audioEffectLibraries => 'Effect libraries';
 
   @override
@@ -486,6 +483,55 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get audioSteamPositionPath => '音源の位置と軌道';
+
+  @override
+  String get audioGeneralSettings => '一般設定';
+
+  @override
+  String get audioSteamOutputBypass => '現在の音声出力では再生処理がバイパスされています。';
+
+  @override
+  String get audioSteamAdvancedUnavailable =>
+      '基本のサラウンドは利用できます。詳細設定には新しい Steam Audio コンポーネントが必要です。';
+
+  @override
+  String get audioSteamPropagation => '距離と伝搬';
+
+  @override
+  String get audioSteamRendering => '空間レンダリング';
+
+  @override
+  String get audioSteamDistance => '音源までの距離';
+
+  @override
+  String get audioSteamDistanceAttenuation => '距離減衰';
+
+  @override
+  String get audioSteamReferenceDistance => '減衰しない距離';
+
+  @override
+  String get audioSteamAirAbsorption => '空気吸収';
+
+  @override
+  String get audioSteamDistanceInactive => '距離減衰または空気吸収が有効な場合に距離が反映されます。';
+
+  @override
+  String get audioSteamSpread => '音源の広がり（半角）';
+
+  @override
+  String get audioSteamSpatialMix => '空間音のミックス比';
+
+  @override
+  String get audioSteamWetGain => '空間音のゲイン';
+
+  @override
+  String get audioSteamAmbisonicOrder => 'Ambisonics の次数';
+
+  @override
+  String get audioSteamOrderInactive => '広がりのない固定点音源では使われません。';
+
+  @override
+  String get audioSteamPointDistanceOverride => '個別の距離を使う';
 
   @override
   String get audioSteamPath => '軌道';
