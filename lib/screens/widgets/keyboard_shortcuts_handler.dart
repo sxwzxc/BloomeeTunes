@@ -204,13 +204,19 @@ class _KeyboardShortcutsHandlerState extends State<KeyboardShortcutsHandler> {
       return true;
     }
 
-    if (key == LogicalKeyboardKey.arrowUp) {
-      _startVolumeAdjust(key, 0.05);
-      return true;
-    }
-    if (key == LogicalKeyboardKey.arrowDown) {
-      _startVolumeAdjust(key, -0.05);
-      return true;
+    if (player.engine.supportsAppVolume) {
+      if (key == LogicalKeyboardKey.arrowUp) {
+        _startVolumeAdjust(key, 0.05);
+        return true;
+      }
+      if (key == LogicalKeyboardKey.arrowDown) {
+        _startVolumeAdjust(key, -0.05);
+        return true;
+      }
+      if (key == LogicalKeyboardKey.keyM) {
+        unawaited(_toggleMute());
+        return true;
+      }
     }
 
     if (key == LogicalKeyboardKey.keyR) {
@@ -223,11 +229,6 @@ class _KeyboardShortcutsHandlerState extends State<KeyboardShortcutsHandler> {
       final newShuffleState = !player.shuffleMode.value;
       player.shuffle(newShuffleState);
       context.read<ShortcutIndicatorCubit>().showShuffle(newShuffleState);
-      return true;
-    }
-
-    if (key == LogicalKeyboardKey.keyM) {
-      unawaited(_toggleMute());
       return true;
     }
 

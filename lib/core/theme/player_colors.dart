@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:Bloomee/core/models/player_theme.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
@@ -76,6 +78,20 @@ class PlayerColors {
       }
     }
     return Color.lerp(color, end, hi)!;
+  }
+
+  Color fitArtwork(Color color) {
+    if (!light) return fit(color);
+    // Lift the artwork's value before tinting it towards white so dark hues
+    // retain more chroma under the light mode's contrast constraint.
+    final value = math.max(color.r, math.max(color.g, color.b));
+    if (value == 0) return fit(color);
+    final gain = .90 + .10 / value;
+    return fit(color.withValues(
+      red: color.r * gain,
+      green: color.g * gain,
+      blue: color.b * gain,
+    ));
   }
 }
 

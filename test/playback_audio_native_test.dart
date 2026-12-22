@@ -27,6 +27,126 @@ void main() {
       Platform.environment['BLOOMEE_TEST_LIBMPV_EFFECTS'] != '0';
   final steamExpected = Platform.environment['BLOOMEE_TEST_STEAM_AUDIO'] == '1';
 
+  test('legacy phone volume cannot attenuate unprocessed local PCM', () async {
+    MediaKit.ensureInitialized(libmpv: libmpv);
+    final temp = await Directory.systemTemp.createTemp('bloomee_volume_test_');
+    addTearDown(() => temp.delete(recursive: true));
+    final song = await File.fromUri(temp.uri.resolve('song.wav'))
+        .writeAsBytes(_wave(440));
+
+    Future<Float32List> render(String name,
+        {required bool supportsAppVolume,
+        double? legacyVolume,
+        bool muted = false}) async {
+      final a = Player();
+      final engine =
+          PlayerEngine(playerA: a, supportsAppVolume: supportsAppVolume);
+      final native = a.platform as NativePlayer;
+      final output = File.fromUri(temp.uri.resolve('$name.raw'));
+      try {
+        await native.setProperty('ao', 'pcm');
+        await native.setProperty('options/ao-pcm-file', output.path);
+        await native.setProperty('options/ao-pcm-waveheader', 'no');
+        await native.setProperty('audio-format', 'float');
+        await native.setProperty('untimed', 'yes');
+        if (legacyVolume != null) {
+          await engine.restoreVolume(legacyVolume, muted: muted);
+        }
+        expect(await engine.openDirect(song.uri, autoPlay: false),
+            isA<EngineSuccess>());
+        await _waitForAudio(native);
+        expect(await native.getProperty('current-ao'), 'pcm');
+        expect(await native.getProperty('af'), isEmpty);
+        // Untimed output can jump to EOF before the playhead is published.
+        final done = a.stream.completed.firstWhere((complete) => complete);
+        await engine.play();
+        await done.timeout(const Duration(seconds: 8));
+      } finally {
+        await engine.dispose();
+      }
+      return Float32List.sublistView(await output.readAsBytes());
+    }
+
+    final reference = await render('reference', supportsAppVolume: true);
+    final phone = await render('phone',
+        supportsAppVolume: false, legacyVolume: 0.5);
+    expect(reference, isNotEmpty);
+    expect(phone, hasLength(reference.length));
+    var referencePower = 0.0;
+    var phonePower = 0.0;
+    var errorPower = 0.0;
+    for (var i = 0; i < reference.length; i++) {
+      referencePower += reference[i] * reference[i];
+      phonePower += phone[i] * phone[i];
+      final error = reference[i] - phone[i];
+      errorPower += error * error;
+    }
+    expect(math.sqrt(phonePower / referencePower), closeTo(1, 1e-5),
+        reason: 'Phone output must have the same level as the unity reference.');
+    expect(math.sqrt(errorPower / referencePower), lessThan(1e-5));
+    final legacyMuted = await render('phone-legacy-muted',
+        supportsAppVolume: false, legacyVolume: 0.1, muted: true);
+    expect(legacyMuted, orderedEquals(reference));
+
+    final desktop = await render('desktop',
+        supportsAppVolume: true, legacyVolume: 0.5);
+    expect(desktop, hasLength(reference.length));
+    final desktopPower = desktop.fold(0.0, (sum, value) => sum + value * value);
+    expect(math.sqrt(desktopPower / referencePower), closeTo(0.125, 1e-5));
+  }, skip: libmpv == null);
+
+  test('system Music opens at unity and does not inherit a stopped duck',
+      () async {
+    MediaKit.ensureInitialized(libmpv: libmpv);
+    final a = Player();
+    final b = Player();
+    final engine = PlayerEngine(
+        playerA: a, playerB: b, iosSources: true, supportsAppVolume: false);
+    addTearDown(engine.dispose);
+    const system = IosMusicReference(IosMusicKind.system, ['42']);
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final openVolumes = <Object?>[];
+    final changes = <Object?>[];
+    messenger.setMockMethodCallHandler(IosPlayback.channel, (call) async {
+      final args = call.arguments as Map;
+      switch (call.method) {
+        case 'open':
+          openVolumes.add(args['volume']);
+          return {
+            'session': args['session'],
+            'position': 0,
+            'duration': 6000,
+            'buffered': 6000,
+            'playing': true,
+            'rate': 1.0,
+          };
+        case 'volume':
+          changes.add(args['value']);
+          return null;
+        case 'close':
+          return null;
+        default:
+          throw MissingPluginException(call.method);
+      }
+    });
+    addTearDown(
+        () => messenger.setMockMethodCallHandler(IosPlayback.channel, null));
+
+    await engine.restoreVolume(0.5, muted: true);
+    expect(await engine.openDirect(system.uri), isA<EngineSuccess>());
+    expect(openVolumes, [1.0]);
+    await engine.setVolume(0.2);
+    expect(engine.volume, 1);
+    expect(changes, isEmpty);
+    await engine.setDucked(true);
+    expect(changes, [0.35]);
+    await engine.stop();
+    expect(await engine.openDirect(system.uri), isA<EngineSuccess>());
+    expect(openVolumes, [1.0, 1.0]);
+    await engine.stop();
+  }, skip: libmpv == null);
+
   test('focus regain clears ducking even after it escalates to an interruption',
       () async {
     MediaKit.ensureInitialized(libmpv: libmpv);

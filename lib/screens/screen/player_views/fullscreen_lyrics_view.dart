@@ -9,7 +9,9 @@ import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
 import 'package:Bloomee/core/theme/player_colors.dart';
+import 'package:Bloomee/screens/widgets/liquid_glass.dart';
 import 'package:Bloomee/screens/widgets/player_backdrop.dart';
+import 'package:Bloomee/screens/widgets/player_view_activity.dart';
 import 'package:Bloomee/screens/widgets/player_progress_bar.dart';
 import 'package:Bloomee/screens/widgets/media_metadata_links.dart';
 import 'package:Bloomee/screens/widgets/play_pause_widget.dart';
@@ -199,153 +201,159 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
                 if (!didPop) _back();
               },
               child: ImmersiveCaption(
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    const Positioned.fill(child: PlayerBackdrop()),
-                    Scaffold(
-                      backgroundColor: Colors.transparent,
-                      appBar: _lyricsOnly
-                          ? null
-                          : AppBar(
-                              backgroundColor: Colors.transparent,
-                              surfaceTintColor: Colors.transparent,
-                              foregroundColor: colors.ink,
-                              iconTheme: IconThemeData(color: colors.ink),
-                              actionsIconTheme:
-                                  IconThemeData(color: colors.ink),
-                              systemOverlayStyle: colors.overlay,
-                              leading: IconButton(
-                                tooltip: MaterialLocalizations.of(context)
-                                    .backButtonTooltip,
-                                onPressed: _saving ? null : _back,
-                                icon: const Icon(
-                                    Icons.keyboard_arrow_down_rounded,
-                                    size: 30),
-                              ),
-                              title:
-                                  _LyricsTrackHeader(title: l10n.lyricsTitle),
-                              actions: [
-                                IconButton(
-                                  tooltip: l10n.lyricsEnterFullscreen,
-                                  icon: const Icon(Icons.fullscreen_rounded),
-                                  onPressed: () {
-                                    _queueController.collapse();
-                                    setState(() {
-                                      _lyricsOnly = true;
-                                      _queueOpen = false;
-                                    });
-                                  },
-                                ),
-                                IconButton(
-                                  tooltip: l10n.upNextTitle,
-                                  icon: const Icon(Icons.queue_music_rounded),
-                                  onPressed: () {
-                                    if (desktop) {
-                                      setState(() => _queueOpen = !_queueOpen);
-                                    } else {
-                                      _queueController.toggle();
-                                    }
-                                  },
-                                ),
-                                IconButton(
-                                  tooltip: l10n.tooltipMoreOptions,
-                                  onPressed: _saving ? null : _openSettings,
-                                  icon: const Icon(MingCute.more_2_fill),
-                                ),
-                                const SizedBox(width: 8),
-                              ],
+                child: PlayerBackdrop(
+                  child: Scaffold(
+                    backgroundColor: Colors.transparent,
+                    appBar: _lyricsOnly
+                        ? null
+                        : AppBar(
+                            backgroundColor: Colors.transparent,
+                            surfaceTintColor: Colors.transparent,
+                            foregroundColor: colors.ink,
+                            iconTheme: IconThemeData(color: colors.ink),
+                            actionsIconTheme: IconThemeData(color: colors.ink),
+                            systemOverlayStyle: colors.overlay,
+                            leading: IconButton(
+                              tooltip: MaterialLocalizations.of(context)
+                                  .backButtonTooltip,
+                              onPressed: _saving ? null : _back,
+                              icon: const Icon(
+                                  Icons.keyboard_arrow_down_rounded,
+                                  size: 30),
                             ),
-                      body: BlocListener<LyricsCubit, LyricsState>(
-                        listener: (context, state) => _onLyricsChanged(state),
-                        child: SafeArea(
-                          top: false,
-                          child: LayoutBuilder(builder: (context, viewport) {
-                            return Stack(
+                            title: _LyricsTrackHeader(title: l10n.lyricsTitle),
+                            actions: [
+                              IconButton(
+                                tooltip: l10n.lyricsEnterFullscreen,
+                                icon: const Icon(Icons.fullscreen_rounded),
+                                onPressed: () {
+                                  _queueController.collapse();
+                                  setState(() {
+                                    _lyricsOnly = true;
+                                    _queueOpen = false;
+                                  });
+                                },
+                              ),
+                              IconButton(
+                                tooltip: l10n.upNextTitle,
+                                icon: const Icon(Icons.queue_music_rounded),
+                                onPressed: () {
+                                  if (desktop) {
+                                    setState(() => _queueOpen = !_queueOpen);
+                                  } else {
+                                    _queueController.toggle();
+                                  }
+                                },
+                              ),
+                              IconButton(
+                                tooltip: l10n.tooltipMoreOptions,
+                                onPressed: _saving ? null : _openSettings,
+                                icon: const Icon(MingCute.more_2_fill),
+                              ),
+                              const SizedBox(width: 8),
+                            ],
+                          ),
+                    body: BlocListener<LyricsCubit, LyricsState>(
+                      listener: (context, state) => _onLyricsChanged(state),
+                      child: LayoutBuilder(builder: (context, viewport) {
+                        final insets = MediaQuery.paddingOf(context);
+                        final safeHeight = (viewport.maxHeight - insets.bottom)
+                            .clamp(0.0, double.infinity);
+                        return Stack(
+                          children: [
+                            Column(
                               children: [
-                                Column(
-                                  children: [
-                                    Expanded(
-                                      child: Row(
-                                        children: [
-                                          Expanded(
-                                              child: _lyricsPane(
-                                                  desktop, showStrip)),
-                                          if (desktop && !_lyricsOnly)
-                                            ClipRect(
-                                              child: AnimatedContainer(
-                                                duration: const Duration(
-                                                    milliseconds: 240),
-                                                curve: Curves.easeInOutCubic,
-                                                width: _queueOpen ? 360 : 0,
-                                                child: Visibility(
-                                                  visible: _queueOpen,
-                                                  maintainState: true,
-                                                  child: OverflowBox(
-                                                    alignment:
-                                                        Alignment.centerRight,
-                                                    minWidth: 360,
-                                                    maxWidth: 360,
-                                                    child: Padding(
-                                                      padding: const EdgeInsets
-                                                          .fromLTRB(
-                                                          0, 12, 16, 12),
-                                                      child: UpNextPanel(
-                                                        peekHeight: 60,
-                                                        parentHeight:
-                                                            viewport.maxHeight,
-                                                        isDesktopMode: true,
-                                                        onDesktopCollapse: () =>
-                                                            setState(() =>
-                                                                _queueOpen =
-                                                                    false),
-                                                      ),
+                                Expanded(
+                                  child: SafeArea(
+                                    top: false,
+                                    bottom: _lyricsOnly,
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                            child: _lyricsPane(
+                                                desktop, showStrip)),
+                                        if (desktop && !_lyricsOnly)
+                                          ClipRect(
+                                            child: AnimatedContainer(
+                                              duration: const Duration(
+                                                  milliseconds: 240),
+                                              curve: Curves.easeInOutCubic,
+                                              width: _queueOpen ? 360 : 0,
+                                              child: Visibility(
+                                                visible: _queueOpen,
+                                                maintainState: true,
+                                                child: OverflowBox(
+                                                  alignment:
+                                                      Alignment.centerRight,
+                                                  minWidth: 360,
+                                                  maxWidth: 360,
+                                                  child: Padding(
+                                                    padding: const EdgeInsets
+                                                        .fromLTRB(
+                                                        0, 12, 16, 12),
+                                                    child: UpNextPanel(
+                                                      peekHeight: 60,
+                                                      parentHeight: safeHeight,
+                                                      isDesktopMode: true,
+                                                      onDesktopCollapse: () =>
+                                                          setState(() =>
+                                                              _queueOpen =
+                                                                  false),
                                                     ),
                                                   ),
                                                 ),
                                               ),
                                             ),
-                                        ],
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                if (_editingTiming && !_lyricsOnly)
+                                  ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                        maxHeight: safeHeight * 0.45),
+                                    child: SingleChildScrollView(
+                                      child: SafeArea(
+                                        top: false,
+                                        bottom: false,
+                                        child: _buildTimingControls(),
                                       ),
                                     ),
-                                    if (_editingTiming && !_lyricsOnly)
-                                      ConstrainedBox(
-                                        constraints: BoxConstraints(
-                                            maxHeight:
-                                                viewport.maxHeight * 0.45),
-                                        child: SingleChildScrollView(
-                                            child: _buildTimingControls()),
-                                      ),
-                                    if (!_lyricsOnly) const _LyricsTransport(),
-                                  ],
-                                ),
-                                if (!desktop && !_lyricsOnly)
-                                  UpNextPanel(
+                                  ),
+                                if (!_lyricsOnly) const _LyricsTransport(),
+                              ],
+                            ),
+                            if (!desktop && !_lyricsOnly)
+                              Positioned.fill(
+                                child: SafeArea(
+                                  top: false,
+                                  child: UpNextPanel(
                                     controller: _queueController,
                                     peekHeight: 60,
-                                    parentHeight: viewport.maxHeight,
+                                    parentHeight: safeHeight,
                                     canBeHidden: true,
                                   ),
-                                if (_lyricsOnly)
-                                  Positioned(
-                                    top: MediaQuery.paddingOf(context).top + 8,
-                                    right: 16,
-                                    child: IconButton(
-                                      color: colors.ink,
-                                      tooltip: l10n.lyricsExitFullscreen,
-                                      onPressed: () =>
-                                          setState(() => _lyricsOnly = false),
-                                      icon: const Icon(
-                                          Icons.fullscreen_exit_rounded),
-                                    ),
-                                  ),
-                              ],
-                            );
-                          }),
-                        ),
-                      ),
+                                ),
+                              ),
+                            if (_lyricsOnly)
+                              Positioned(
+                                top: insets.top + 8,
+                                right: insets.right + 16,
+                                child: IconButton(
+                                  color: colors.ink,
+                                  tooltip: l10n.lyricsExitFullscreen,
+                                  onPressed: () =>
+                                      setState(() => _lyricsOnly = false),
+                                  icon:
+                                      const Icon(Icons.fullscreen_exit_rounded),
+                                ),
+                              ),
+                          ],
+                        );
+                      }),
                     ),
-                  ],
+                  ),
                 ),
               ),
             )));
@@ -551,66 +559,82 @@ class _LyricsTransport extends StatelessWidget {
   Widget build(BuildContext context) {
     final cubit = context.read<BloomeePlayerCubit>();
     final player = cubit.bloomeePlayer;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: PlayerColors.of(context).panel,
-        border: Border(
-            top: BorderSide(
-                color: PlayerColors.of(context).ink.withValues(alpha: 0.1))),
-      ),
-      child: Center(
-        heightFactor: 1,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 880),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const PlayerProgressBar(),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+    final colors = PlayerColors.of(context);
+    final brightness = colors.light ? Brightness.light : Brightness.dark;
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 880),
+            child: LiquidGlassSurface(
+              borderRadius: 28,
+              bezelWidth: 22,
+              refraction: 1.25,
+              dispersion: 0.85,
+              blurRadius: 2.6,
+              fallbackBlurSigma: 14,
+              brightness: brightness,
+              tintColor: (colors.light
+                      ? const Color(0xFFFFFFFF)
+                      : const Color(0xFF0A0D18))
+                  .withValues(alpha: colors.light ? 0.22 : 0.16),
+              iosStyle: LiquidGlassIosStyle.regular,
+              enabled: PlayerViewActivity.isActive(context),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    IconButton(
-                        color: PlayerColors.of(context).ink,
-                        onPressed: player.skipToPrevious,
-                        icon: const Icon(MingCute.skip_previous_fill),
-                        iconSize: 28),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                      child: BlocBuilder<MiniPlayerCubit, MiniPlayerState>(
-                        builder: (context, state) {
-                          if (state.isLoading || state.isResolving) {
-                            return const SizedBox.square(
-                                dimension: 48,
-                                child: Center(
-                                    child: SizedBox.square(
-                                        dimension: 22,
-                                        child: CircularProgressIndicator(
-                                            strokeWidth: 2))));
-                          }
-                          return PlayPauseButton(
-                            size: 48,
-                            isPlaying: state.isPlaying,
-                            onPause: player.pause,
-                            onPlay: () async {
-                              if (state.isCompleted) {
-                                await player.seek(Duration.zero);
+                    const PlayerProgressBar(),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        IconButton(
+                            color: colors.ink,
+                            onPressed: player.skipToPrevious,
+                            icon: const Icon(MingCute.skip_previous_fill),
+                            iconSize: 28),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          child: BlocBuilder<MiniPlayerCubit, MiniPlayerState>(
+                            builder: (context, state) {
+                              if (state.isLoading || state.isResolving) {
+                                return const SizedBox.square(
+                                    dimension: 48,
+                                    child: Center(
+                                        child: SizedBox.square(
+                                            dimension: 22,
+                                            child: CircularProgressIndicator(
+                                                strokeWidth: 2))));
                               }
-                              await player.play();
+                              return PlayPauseButton(
+                                size: 48,
+                                isPlaying: state.isPlaying,
+                                onPause: player.pause,
+                                onPlay: () async {
+                                  if (state.isCompleted) {
+                                    await player.seek(Duration.zero);
+                                  }
+                                  await player.play();
+                                },
+                              );
                             },
-                          );
-                        },
-                      ),
+                          ),
+                        ),
+                        IconButton(
+                            color: colors.ink,
+                            onPressed: player.skipToNext,
+                            icon: const Icon(MingCute.skip_forward_fill),
+                            iconSize: 28),
+                      ],
                     ),
-                    IconButton(
-                        color: PlayerColors.of(context).ink,
-                        onPressed: player.skipToNext,
-                        icon: const Icon(MingCute.skip_forward_fill),
-                        iconSize: 28),
                   ],
                 ),
-              ],
+              ),
             ),
           ),
         ),

@@ -22,6 +22,14 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'support/player_test_fixture.dart';
 
+ByteData _artworkSample(List<int> pixels) {
+  final bytes = ByteData(pixels.length * 4);
+  for (final (i, rgba) in pixels.indexed) {
+    bytes.setUint32(i * 4, rgba);
+  }
+  return bytes;
+}
+
 Future<Uint8List> _flowPixels(WidgetTester tester, GlobalKey key,
         {double pixelRatio = .25}) async =>
     (await tester.runAsync(() async {
@@ -91,22 +99,16 @@ void main() {
   });
 
   test('artwork preserves separate vivid colors and rejects neutrals', () {
-    ByteData sample(List<int> pixels) {
-      final bytes = ByteData(pixels.length * 4);
-      for (final (i, rgba) in pixels.indexed) {
-        bytes.setUint32(i * 4, rgba);
-      }
-      return bytes;
-    }
-
-    final grey = sample([0x010101ff, 0xccccccff, 0x00ff0000, 0xffffffff]);
+    final grey =
+        _artworkSample([0x010101ff, 0xccccccff, 0x00ff0000, 0xffffffff]);
     expect(ArtworkGlowColor.palette(grey), isNull);
-    expect(ArtworkGlowColor.palette(sample([0xfbfaffff, 0x181619ff])), isNull);
+    expect(ArtworkGlowColor.palette(_artworkSample([0xfbfaffff, 0x181619ff])),
+        isNull);
     expect(
         ArtworkGlowColor.palette(
-            sample([0xff0000ff, ...List.filled(50, 0x888888ff)])),
+            _artworkSample([0xff0000ff, ...List.filled(50, 0x888888ff)])),
         isNull);
-    final palette = ArtworkGlowColor.palette(sample([
+    final palette = ArtworkGlowColor.palette(_artworkSample([
       0xff0000ff,
       0xff0000ff,
       0x0000ffff,
@@ -117,10 +119,35 @@ void main() {
     expect(palette.$3, isNot(palette.$1));
     expect(
         palette.$4.computeLuminance(), lessThan(palette.$1.computeLuminance()));
-    final single = ArtworkGlowColor.palette(sample([0xf5a438ff, 0xeea33aff]))!;
+    final single =
+        ArtworkGlowColor.palette(_artworkSample([0xf5a438ff, 0xeea33aff]))!;
     expect(HSVColor.fromColor(single.$2).hue,
         closeTo(HSVColor.fromColor(single.$1).hue, 15));
     expect(HSVColor.fromColor(single.$2).value, lessThan(.8));
+  });
+
+  test('dark green covers retain their hue and depth', () {
+    const light = PlayerColors(true);
+    for (final rgb in [0x203526, 0x20452e]) {
+      final cover = HSVColor.fromColor(Color(0xff000000 | rgb));
+      final palette = ArtworkGlowColor.palette(
+          _artworkSample([for (var i = 0; i < 24; i++) rgb << 8 | 0xff]))!;
+      final primary = HSVColor.fromColor(palette.$1);
+      expect(primary.hue, closeTo(cover.hue, 1));
+      expect(primary.value, closeTo(cover.value, .05));
+      expect(HSVColor.fromColor(palette.$2).value, lessThan(cover.value + .07));
+      expect(HSVColor.fromColor(palette.$4).value, lessThan(cover.value));
+
+      final tint = light.fitArtwork(palette.$1);
+      final plainTint = light.fit(palette.$1);
+      // Compare the green hue before 8-bit rounding in HSVColor.fromColor.
+      double hueFraction(Color green) =>
+          (green.b - green.r) / (green.g - green.r);
+      expect(hueFraction(tint), closeTo(hueFraction(palette.$1), .001));
+      expect(HSVColor.fromColor(tint).saturation,
+          greaterThan(HSVColor.fromColor(plainTint).saturation));
+      expect(tint.computeLuminance(), greaterThanOrEqualTo(.52));
+    }
   });
 
   test('bounded artwork decode, wallpaper import and failures', () async {
@@ -172,6 +199,7 @@ void main() {
       ]) {
         for (final background in [
           colors.fit(source),
+          colors.fitArtwork(source),
           Color.alphaBlend(colors.wallpaperScrim, source)
         ]) {
           final ink = Color.alphaBlend(colors.secondary, background)

@@ -7,6 +7,7 @@ import 'package:Bloomee/blocs/mini_player/mini_player_cubit.dart';
 import 'package:Bloomee/blocs/player_overlay/player_overlay_cubit.dart';
 import 'package:Bloomee/core/constants/route_paths.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
+import 'package:Bloomee/screens/widgets/liquid_glass.dart';
 import 'package:Bloomee/screens/widgets/media_metadata_links.dart';
 import 'package:Bloomee/screens/widgets/player_view_activity.dart';
 import 'package:Bloomee/utils/load_image.dart';
@@ -157,79 +158,81 @@ class _MiniPlayerCardState extends State<MiniPlayerCard>
     final isDesktop = ResponsiveBreakpoints.of(context).isDesktop;
     final thumbUrl = song.thumbnail.urlLow ?? song.thumbnail.url;
 
-    return GestureDetector(
-      onTap: () {
-        HapticFeedback.selectionClick();
-        context.read<PlayerOverlayCubit>().showPlayer();
-      },
-      onHorizontalDragUpdate: _onHorizontalDragUpdate,
-      onHorizontalDragEnd: _onHorizontalDragEnd,
-      onVerticalDragEnd: _onVerticalDragEnd,
-      child: Transform.translate(
-        offset: Offset(_dragOffset, 0),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          child: _MiniPlayerGlass(
-            child: SizedBox(
-              height: _cardHeight,
-              child: Stack(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    child: Row(
-                      children: [
-                        _Artwork(
-                          imageUrl: thumbUrl,
-                          fallbackUrl: song.thumbnail.url,
-                          size: _artworkSize,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _TrackInfo(
-                            song: song,
-                            waveController: _waveController,
-                            isPlaying: widget.state.isPlaying,
+    return RepaintBoundary(
+      child: GestureDetector(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          context.read<PlayerOverlayCubit>().showPlayer();
+        },
+        onHorizontalDragUpdate: _onHorizontalDragUpdate,
+        onHorizontalDragEnd: _onHorizontalDragEnd,
+        onVerticalDragEnd: _onVerticalDragEnd,
+        child: Transform.translate(
+          offset: Offset(_dragOffset, 0),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            child: _MiniPlayerGlass(
+              child: SizedBox(
+                height: _cardHeight,
+                child: Stack(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      child: Row(
+                        children: [
+                          _Artwork(
+                            imageUrl: thumbUrl,
+                            fallbackUrl: song.thumbnail.url,
+                            size: _artworkSize,
                           ),
-                        ),
-                        if (isDesktop)
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: _TrackInfo(
+                              song: song,
+                              waveController: _waveController,
+                              isPlaying: widget.state.isPlaying,
+                            ),
+                          ),
+                          if (isDesktop)
+                            _ControlButton(
+                              icon: FontAwesome.backward_step_solid,
+                              size: 20,
+                              onPressed: () {
+                                HapticFeedback.lightImpact();
+                                context
+                                    .read<BloomeePlayerCubit>()
+                                    .bloomeePlayer
+                                    .skipToPrevious();
+                              },
+                            ),
+                          _PlayPauseButton(state: widget.state),
+                          if (isDesktop)
+                            _ControlButton(
+                              icon: FontAwesome.forward_step_solid,
+                              size: 20,
+                              onPressed: () {
+                                HapticFeedback.lightImpact();
+                                context
+                                    .read<BloomeePlayerCubit>()
+                                    .bloomeePlayer
+                                    .skipToNext();
+                              },
+                            ),
                           _ControlButton(
-                            icon: FontAwesome.backward_step_solid,
-                            size: 20,
+                            icon: FontAwesome.plus_solid,
+                            size: 18,
                             onPressed: () {
                               HapticFeedback.lightImpact();
-                              context
-                                  .read<BloomeePlayerCubit>()
-                                  .bloomeePlayer
-                                  .skipToPrevious();
+                              context.read<AddToPlaylistCubit>().setTrack(song);
+                              context.pushNamed(RoutePaths.addToPlaylistScreen);
                             },
                           ),
-                        _PlayPauseButton(state: widget.state),
-                        if (isDesktop)
-                          _ControlButton(
-                            icon: FontAwesome.forward_step_solid,
-                            size: 20,
-                            onPressed: () {
-                              HapticFeedback.lightImpact();
-                              context
-                                  .read<BloomeePlayerCubit>()
-                                  .bloomeePlayer
-                                  .skipToNext();
-                            },
-                          ),
-                        _ControlButton(
-                          icon: FontAwesome.plus_solid,
-                          size: 18,
-                          onPressed: () {
-                            HapticFeedback.lightImpact();
-                            context.read<AddToPlaylistCubit>().setTrack(song);
-                            context.pushNamed(RoutePaths.addToPlaylistScreen);
-                          },
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                  if (!widget.state.isCompleted) const _GlowingProgressBar(),
-                ],
+                    if (!widget.state.isCompleted) const _GlowingProgressBar(),
+                  ],
+                ),
               ),
             ),
           ),
@@ -244,34 +247,25 @@ class _MiniPlayerGlass extends StatelessWidget {
 
   final Widget child;
 
-  static const _radius = BorderRadius.all(Radius.circular(24));
-  static final _blur = ImageFilter.blur(sigmaX: 12, sigmaY: 12);
+  static const double _radius = 26;
+
   @override
   Widget build(BuildContext context) {
     final colors = AppTheme.colorsOf(context);
-    final light = colors.brightness == Brightness.light;
-    final tint = BoxDecoration(
+    // Only the rounded liquid glass samples the page; the margins paint nothing.
+    return LiquidGlassSurface(
       borderRadius: _radius,
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          Color.lerp(colors.surface, colors.onSurface, .06)!
-              .withValues(alpha: light ? .78 : .68),
-          colors.surface.withValues(alpha: light ? .88 : .79),
-        ],
-      ),
-      border: Border.all(
-          color: colors.onSurface.withValues(alpha: .18), width: .75),
-    );
-    // Only the rounded glass samples the page; the margins paint nothing.
-    return ClipRRect(
-      borderRadius: _radius,
-      child: BackdropFilter(
-        enabled: PlayerViewActivity.isActive(context),
-        filter: _blur,
-        child: DecoratedBox(decoration: tint, child: child),
-      ),
+      bezelWidth: 20,
+      refraction: 1.25,
+      dispersion: 0.85,
+      blurRadius: 2.4,
+      fallbackBlurSigma: 12,
+      brightness: colors.brightness,
+      iosStyle: LiquidGlassIosStyle.regular,
+      grouped: true,
+      enabled: PlayerViewActivity.isActive(context),
+      repaintBoundary: false,
+      child: child,
     );
   }
 }
@@ -523,8 +517,8 @@ class _GlowingProgressBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Positioned(
       bottom: 0,
-      left: 0,
-      right: 0,
+      left: 16,
+      right: 16,
       height: 3,
       child: StreamBuilder<ProgressBarStreams>(
         stream: PlayerViewActivity.isActive(context)

@@ -4,7 +4,7 @@ class _FlowPainter extends CustomPainter {
   _FlowPainter(this.frame, this.base, this.devicePixelRatio)
       : super(repaint: frame);
 
-  final ValueNotifier<_FlowFrame> frame;
+  final ValueNotifier<PlayerLightFrame> frame;
   final Color base;
   final double devicePixelRatio;
   static const _cells = 32;

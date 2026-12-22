@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:Bloomee/core/models/player_theme.dart';
 import 'package:Bloomee/core/theme/player_colors.dart';
+import 'package:Bloomee/screens/widgets/player_lighting.dart';
 import 'package:Bloomee/screens/widgets/player_view_activity.dart';
 import 'package:Bloomee/utils/artwork_glow_color.dart';
 import 'package:flutter/material.dart';
@@ -18,18 +19,20 @@ class PlayerFlow extends StatefulWidget {
     required this.imageUrl,
     this.fallbackUrl,
     required this.playing,
+    this.overlays = const [],
+    this.child,
   });
 
   final PlayerTheme theme;
   final String imageUrl;
   final String? fallbackUrl;
   final bool playing;
+  final List<Widget> overlays;
+  final Widget? child;
 
   @override
   State<PlayerFlow> createState() => _PlayerFlowState();
 }
-
-typedef _FlowFrame = ({double time, FlowColors palette});
 
 class _PlayerFlowState extends State<PlayerFlow>
     with SingleTickerProviderStateMixin {
@@ -37,7 +40,7 @@ class _PlayerFlowState extends State<PlayerFlow>
   static const _rampSeconds = .65;
   late final Ticker _ticker = createTicker(_tick);
   late final AppLifecycleListener _lifecycle;
-  late final ValueNotifier<_FlowFrame> _frame;
+  late final ValueNotifier<PlayerLightFrame> _frame;
   late PlayerColors _colors;
   Duration _last = Duration.zero;
   FlowColors? _art, _target, _fadeFrom;
@@ -132,7 +135,11 @@ class _PlayerFlowState extends State<PlayerFlow>
       PlayerBackgroundSource.artwork => _art ?? colors.artworkFallback,
       _ => colors.defaults,
     };
-    final next = (colors.fit(a), colors.fit(b), colors.fit(c), colors.fit(d));
+    final fit =
+        widget.theme.source == PlayerBackgroundSource.artwork && _art != null
+            ? colors.fitArtwork
+            : colors.fit;
+    final next = (fit(a), fit(b), fit(c), fit(d));
     if (_target == null) {
       _frame = ValueNotifier((time: 0.0, palette: next));
     } else if (toneChanged || next != _target) {
@@ -208,9 +215,28 @@ class _PlayerFlowState extends State<PlayerFlow>
   }
 
   @override
-  Widget build(BuildContext context) => CustomPaint(
-        painter: _FlowPainter(
-            _frame, _colors.base, MediaQuery.devicePixelRatioOf(context)),
-        child: const SizedBox.expand(),
-      );
+  Widget build(BuildContext context) {
+    final backdrop = IgnorePointer(
+      child: RepaintBoundary(
+        child: Stack(
+            alignment: Alignment.topLeft,
+            fit: StackFit.expand,
+            children: [
+              CustomPaint(
+                  painter: _FlowPainter(_frame, _colors.base,
+                      MediaQuery.devicePixelRatioOf(context))),
+              ...widget.overlays,
+            ]),
+      ),
+    );
+    final child = widget.child;
+    if (child == null) return backdrop;
+    return PlayerLighting(
+      frame: _frame,
+      child: Stack(
+          alignment: Alignment.topLeft,
+          fit: StackFit.expand,
+          children: [backdrop, child]),
+    );
+  }
 }

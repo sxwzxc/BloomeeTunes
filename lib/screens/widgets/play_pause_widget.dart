@@ -1,4 +1,9 @@
 // ignore_for_file: public_member_api_docs, sort_constructors_first
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:Bloomee/screens/widgets/player_lighting.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'package:Bloomee/core/theme/app_theme.dart';
@@ -43,7 +48,9 @@ class _PlayPauseButtonState extends State<PlayPauseButton>
   void didUpdateWidget(covariant PlayPauseButton oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.isPlaying != widget.isPlaying) {
-      if (widget.isPlaying) {
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _colorController.value = widget.isPlaying ? 1 : 0;
+      } else if (widget.isPlaying) {
         _colorController.forward();
       } else {
         _colorController.reverse();
@@ -71,8 +78,10 @@ class _PlayPauseButtonState extends State<PlayPauseButton>
     final colors = PlayerColors.of(context);
     final playing = colors.light ? colors.accent : Default_Theme.accentColor1;
     final paused = colors.light ? colors.rose : Default_Theme.accentColor2;
+    final lighting = PlayerLighting.maybeOf(context);
+    final reduced = MediaQuery.disableAnimationsOf(context);
 
-    return GestureDetector(
+    final button = GestureDetector(
       onTap: _togglePlayPause,
       child: AnimatedBuilder(
         animation: _colorController,
@@ -81,13 +90,15 @@ class _PlayPauseButtonState extends State<PlayPauseButton>
               Curves.easeOutCubic.transform(_colorController.value))!;
           return Container(
             decoration: BoxDecoration(
-              boxShadow: [
-                BoxShadow(
-                  color: color.withValues(alpha: colors.light ? .25 : .6),
-                  spreadRadius: 1,
-                  blurRadius: 20,
-                )
-              ],
+              boxShadow: lighting == null
+                  ? [
+                      BoxShadow(
+                        color: color.withValues(alpha: colors.light ? .25 : .6),
+                        spreadRadius: 1,
+                        blurRadius: 20,
+                      )
+                    ]
+                  : null,
               shape: BoxShape.circle,
               color: color,
             ),
@@ -95,7 +106,8 @@ class _PlayPauseButtonState extends State<PlayPauseButton>
             height: size,
             child: Center(
               child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 200),
+                duration:
+                    reduced ? Duration.zero : const Duration(milliseconds: 200),
                 switchInCurve: Curves.easeOutCubic,
                 switchOutCurve: Curves.easeInCubic,
                 transitionBuilder: (child, animation) {
@@ -135,5 +147,79 @@ class _PlayPauseButtonState extends State<PlayPauseButton>
         },
       ),
     );
+    if (lighting == null) return button;
+
+    // The light can spill beyond the button without growing its hit target.
+    final bleed = size * .45;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned(
+          left: -bleed,
+          right: -bleed,
+          top: -bleed,
+          bottom: -bleed,
+          child: IgnorePointer(
+            child: RepaintBoundary(
+              child:
+                  CustomPaint(painter: _PlayHalo(lighting, colors, size / 2)),
+            ),
+          ),
+        ),
+        button,
+      ],
+    );
   }
+}
+
+class _PlayHalo extends CustomPainter {
+  _PlayHalo(this.frame, this.tone, this.radius) : super(repaint: frame);
+
+  final ValueListenable<PlayerLightFrame> frame;
+  final PlayerColors tone;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final (time: t, palette: (primary, accent, wash, _)) = frame.value;
+    final center = size.center(Offset.zero);
+    final paint = Paint()
+      ..blendMode = tone.light ? BlendMode.srcOver : BlendMode.screen;
+
+    // Broad feathered stops approximate a soft blur without an offscreen pass.
+    void light(Offset origin, double extent, Color color, double alpha) {
+      final tint = transportTint(color, tone);
+      paint.shader = ui.Gradient.radial(origin, extent, [
+        tint.withValues(alpha: alpha),
+        tint.withValues(alpha: alpha * .86),
+        tint.withValues(alpha: alpha * .34),
+        tint.withValues(alpha: 0),
+      ], const [
+        0,
+        .52,
+        .73,
+        1
+      ]);
+      canvas.drawCircle(origin, extent, paint);
+    }
+
+    light(center, radius * 1.63, primary, tone.light ? .13 : .26);
+    for (final (color, phase, x, y, pulse) in [
+      (primary, 0.0, .52, .71, .39),
+      (accent, 2.1, .68, .43, .57),
+      (wash, 4.2, .37, .83, .48),
+    ]) {
+      final breath = math.sin(t * pulse + phase);
+      final orbit = Offset(
+          math.sin(t * x + phase) * .11, math.cos(t * y + phase * 1.3) * .095);
+      light(center + orbit * radius, radius * 1.55 * (1 + .055 * breath), color,
+          (tone.light ? .07 : .15) * (1 + .11 * breath));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PlayHalo oldDelegate) =>
+      frame != oldDelegate.frame ||
+      tone.light != oldDelegate.tone.light ||
+      radius != oldDelegate.radius;
 }

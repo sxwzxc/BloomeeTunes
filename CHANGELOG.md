@@ -1,3 +1,13 @@
+## [5.5.0] - 2026-12-22
+
+### Added
+- **Liquid Glass**: The mini player, bottom navigation and lyrics controls use a glass surface. iOS 26 uses the system glass effect. Other platforms use a shader when the renderer supports it, and a lighter blur otherwise.
+- **System volume**: On iPhone and Android, drag up or down on the player artwork to change the device media volume. A meter shows the level while you drag.
+
+### Changed
+- **Player controls**: Play, pause and the progress bar pick up the moving background colors.
+- **Mobile volume**: iPhone and Android no longer restore an in-app volume. The device volume stays in charge.
+
 ## [5.4.1] - 2026-12-22
 
 ### Added

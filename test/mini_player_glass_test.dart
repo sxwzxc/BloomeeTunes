@@ -10,6 +10,7 @@ import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/routes/shell_branch_container.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_view.dart';
 import 'package:Bloomee/screens/widgets/global_footer.dart';
+import 'package:Bloomee/screens/widgets/liquid_glass.dart';
 import 'package:Bloomee/screens/widgets/mini_player_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -50,7 +51,8 @@ void main() {
         (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = size;
-      tester.view.padding = const FakeViewPadding(bottom: 22);
+      const bottomInset = 22.0;
+      tester.view.padding = const FakeViewPadding(bottom: bottomInset);
       addTearDown(tester.view.reset);
       final player = TestMusicPlayer();
       final cubit = BloomeePlayerCubit(player);
@@ -113,6 +115,18 @@ void main() {
         ),
       ));
       await tester.pumpAndSettle();
+      if (size.shortestSide < 600) {
+        final nav = find.byType(HorizontalNavBar);
+        expect(tester.getRect(nav).bottom, size.height - bottomInset,
+            reason: 'the tabs sit directly above the system safe area');
+        expect(
+          find.descendant(
+            of: nav,
+            matching: find.byType(LiquidGlassSurface),
+          ),
+          findsOneWidget,
+        );
+      }
       Future<Color Function(Offset)> capture() async =>
           (await tester.runAsync(() async {
             final boundary = captureKey.currentContext!.findRenderObject()!

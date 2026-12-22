@@ -66,15 +66,22 @@ typedef PlaybackCheckpoint = ({String? id, Duration position, double volume, boo
 /// The small, device-only cursor is independent of the potentially very large
 /// queue. A cursor is valid only for the exact track selected by queue restore.
 final class PlaybackSession {
-  PlaybackSession(this._settings, {required this.capture, required this.saveQueue,
-      required this.onFailure});
+  PlaybackSession(this._settings, {
+    required this.capture,
+    required this.saveQueue,
+    required this.onFailure,
+    required bool supportsAppVolume,
+  })  : _supportsAppVolume = supportsAppVolume,
+        _options = BehaviorSubject.seeded(
+            (position: true, volume: supportsAppVolume));
 
   final SettingsDAO _settings;
+  final bool _supportsAppVolume;
   final PlaybackCheckpoint Function() capture;
   final Future<void> Function() saveQueue;
   final void Function() onFailure;
   final _writes = SerialExecutor();
-  final _options = BehaviorSubject<ResumeOptions>.seeded((position: true, volume: true));
+  final BehaviorSubject<ResumeOptions> _options;
   ValueStream<ResumeOptions> get options => _options.stream;
   Timer? _debounce;
   Timer? _progress;
@@ -89,8 +96,10 @@ final class PlaybackSession {
     try {
       final json = jsonDecode(raw);
       if (json is! Map || json['v'] != 1) return null;
-      final keep = (position: json['rememberPosition'] != false,
-                    volume: json['rememberVolume'] != false);
+      final keep = (
+        position: json['rememberPosition'] != false,
+        volume: _supportsAppVolume && json['rememberVolume'] != false,
+      );
       _options.add(keep);
       final level = json['volume'];
       final ms = json['ms'];
@@ -107,7 +116,10 @@ final class PlaybackSession {
   }
 
   Future<void> setOptions(ResumeOptions options) {
-    _options.add(options);
+    _options.add((
+      position: options.position,
+      volume: _supportsAppVolume && options.volume,
+    ));
     return flush();
   }
 

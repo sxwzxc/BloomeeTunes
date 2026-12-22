@@ -1,0 +1,267 @@
+import 'dart:async';
+
+import 'package:Bloomee/services/player/system_media_volume.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+class ArtworkVolumeGesture extends StatefulWidget {
+  const ArtworkVolumeGesture({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<ArtworkVolumeGesture> createState() => _ArtworkVolumeGestureState();
+}
+
+class _VolumeSwipe {
+  double offsetBeforeRead = 0;
+  double? target;
+  double? sent;
+  bool ended = false;
+
+  void move(double delta) {
+    if (target case final level?) {
+      target = (level + delta).clamp(0.0, 1.0);
+    } else {
+      offsetBeforeRead += delta;
+    }
+  }
+
+  void initialize(double level) {
+    // Keep fractional drag movement even when the output has discrete steps.
+    sent = level;
+    target = (level + offsetBeforeRead).clamp(0.0, 1.0);
+  }
+}
+
+class _ArtworkVolumeGestureState extends State<ArtworkVolumeGesture> {
+  _VolumeSwipe? _swipe;
+  bool _sending = false;
+  double? _volume;
+  Timer? _hide;
+
+  void _start() {
+    _hide?.cancel();
+    _swipe = _VolumeSwipe();
+    unawaited(_sendLatest());
+  }
+
+  void _move(double delta) {
+    _swipe?.move(delta);
+    unawaited(_sendLatest());
+  }
+
+  void _end() {
+    _swipe?.ended = true;
+    unawaited(_sendLatest());
+  }
+
+  void _cancel() {
+    _swipe = null;
+    _hideSoon();
+  }
+
+  void _hideSoon() {
+    _hide?.cancel();
+    if (_volume != null) {
+      _hide = Timer(const Duration(milliseconds: 850), () => _show(null));
+    }
+  }
+
+  void _show(double? value) {
+    if (_volume != value) setState(() => _volume = value);
+  }
+
+  Future<void> _sendLatest() async {
+    // One in-flight native call; the next write uses the newest finger position.
+    if (_sending) return;
+    _sending = true;
+    try {
+      while (mounted && _swipe != null) {
+        final swipe = _swipe!;
+        if (swipe.target == null) {
+          final level = await SystemMediaVolume.read();
+          if (!mounted || _swipe != swipe) continue;
+          if (level == null) {
+            _swipe = null;
+            _show(null);
+            break;
+          }
+          swipe.initialize(level);
+          _show(level);
+        }
+        if (swipe.target == swipe.sent) {
+          if (swipe.ended) _cancel();
+          break;
+        }
+        final target = swipe.sent = swipe.target!;
+        final level = await SystemMediaVolume.set(target);
+        if (!mounted || _swipe != swipe) continue;
+        if (level == null) _swipe = null;
+        _show(level);
+      }
+    } finally {
+      _sending = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _hide?.cancel();
+    _swipe = null;
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, constraints) => Stack(
+          fit: StackFit.expand,
+          children: [
+            widget.child,
+            Positioned.fill(
+              child: FractionallySizedBox(
+                alignment: Alignment.centerRight,
+                widthFactor: 0.5,
+                child: RawGestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  excludeFromSemantics: true,
+                  gestures: {
+                    _VolumeDragRecognizer: GestureRecognizerFactoryWithHandlers<
+                        _VolumeDragRecognizer>(
+                      () => _VolumeDragRecognizer(debugOwner: this),
+                      (recognizer) {
+                        recognizer
+                          ..onlyAcceptDragOnThreshold = true
+                          ..dragStartBehavior = DragStartBehavior.down
+                          ..gestureSettings =
+                              MediaQuery.gestureSettingsOf(context)
+                          ..onStart = ((_) => _start())
+                          ..onUpdate = ((details) => _move(-details.delta.dy /
+                              constraints.maxHeight.clamp(180.0, 360.0)))
+                          ..onEnd = ((_) => _end())
+                          ..onCancel = _cancel;
+                      },
+                    ),
+                  },
+                ),
+              ),
+            ),
+            if (_volume case final volume?)
+              Positioned(
+                top: 8,
+                right: 12,
+                bottom: 8,
+                child: IgnorePointer(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: _VolumeMeter(level: volume),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+}
+
+class _VolumeDragRecognizer extends VerticalDragGestureRecognizer {
+  _VolumeDragRecognizer({super.debugOwner})
+      : super(supportedDevices: const {PointerDeviceKind.touch});
+
+  int? _pointer;
+  Offset _origin = Offset.zero;
+  Offset _travel = Offset.zero;
+
+  @override
+  bool isPointerAllowed(PointerEvent event) =>
+      _pointer == null && super.isPointerAllowed(event);
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    _pointer = event.pointer;
+    _origin = event.position;
+    _travel = Offset.zero;
+    super.addAllowedPointer(event);
+  }
+
+  @override
+  void handleEvent(PointerEvent event) {
+    if (event is PointerMoveEvent) _travel = event.position - _origin;
+    super.handleEvent(event);
+  }
+
+  @override
+  bool hasSufficientGlobalDistanceToAccept(
+          PointerDeviceKind pointerDeviceKind, double? deviceTouchSlop) =>
+      // Diagonal swipes that are mostly horizontal belong to lyrics.
+      _travel.dy.abs() > _travel.dx.abs() &&
+      super.hasSufficientGlobalDistanceToAccept(
+          pointerDeviceKind, deviceTouchSlop);
+
+  @override
+  void didStopTrackingLastPointer(int pointer) {
+    _pointer = null;
+    super.didStopTrackingLastPointer(pointer);
+  }
+}
+
+class _VolumeMeter extends StatelessWidget {
+  const _VolumeMeter({required this.level});
+
+  final double level;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final percent = NumberFormat.decimalPercentPattern(
+            locale: Localizations.localeOf(context).toLanguageTag())
+        .format(level);
+    return Material(
+      key: const Key('artwork-system-volume-meter'),
+      color: colors.surfaceContainerHigh,
+      borderRadius: BorderRadius.circular(8),
+      child: SizedBox(
+        width: 64,
+        height: 124,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+                level == 0 ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+                color: colors.onSurface,
+                size: 22),
+            const SizedBox(height: 6),
+            SizedBox(
+              width: 8,
+              height: 48,
+              child: ExcludeSemantics(
+                child: RotatedBox(
+                  quarterTurns: -1,
+                  child: LinearProgressIndicator(
+                    value: level,
+                    color: colors.primary,
+                    backgroundColor: colors.outlineVariant,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            SizedBox(
+              width: 56,
+              height: 22,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(percent, style: theme.textTheme.labelMedium),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

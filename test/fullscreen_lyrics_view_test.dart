@@ -5,6 +5,7 @@ import 'package:Bloomee/screens/widgets/visualizer/music_visualizer.dart';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/blocs/mini_player/mini_player_cubit.dart';
 import 'package:Bloomee/core/models/lyrics_models.dart';
+import 'package:Bloomee/core/models/player_theme.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/src/rust/api/plugin/models.dart'
@@ -13,6 +14,8 @@ import 'package:Bloomee/screens/screen/player_views/fullscreen_lyrics_view.dart'
 import 'package:Bloomee/screens/screen/player_views/synced_lyric_text.dart';
 import 'package:Bloomee/screens/widgets/player_flow.dart';
 import 'package:Bloomee/screens/widgets/gradient_progress_bar.dart';
+import 'package:Bloomee/screens/widgets/liquid_glass.dart';
+import 'package:Bloomee/screens/widgets/play_pause_widget.dart';
 import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:Bloomee/screens/widgets/up_next_panel.dart';
 import 'package:flutter/gestures.dart';
@@ -72,6 +75,7 @@ void main() {
       bool reducedMotion = false,
       Locale locale = const Locale('en'),
       Size size = const Size(1280, 800),
+      PlayerTone tone = PlayerTone.system,
       double textScale = 1}) async {
     final player = TestMusicPlayer();
     (player.engine as TestPlayerEngine)
@@ -95,7 +99,11 @@ void main() {
     await tester.pumpWidget(MultiBlocProvider(
       providers: [
         BlocProvider(create: (_) => VisualizerCubit(null)),
-        BlocProvider<SettingsCubit>(create: (_) => TestSettingsCubit()),
+        BlocProvider<SettingsCubit>(
+          create: (_) => TestSettingsCubit(
+            theme: PlayerTheme.defaults.copyWith(tone: tone, animated: false),
+          ),
+        ),
         BlocProvider.value(value: cubit),
         BlocProvider.value(value: mini),
         BlocProvider<LyricsCubit>.value(value: lyrics),
@@ -125,6 +133,74 @@ void main() {
 
   Finder lyricRow(String line) => find.byWidgetPredicate(
       (widget) => widget is SyncedLyricLine && widget.line.text == line);
+
+  for (final (size, insets, tone) in [
+    (const Size(375, 812), const FakeViewPadding(bottom: 34), PlayerTone.dark),
+    (
+      const Size(740, 375),
+      const FakeViewPadding(left: 44, right: 44, bottom: 21),
+      PlayerTone.light,
+    ),
+    (const Size(1280, 800), const FakeViewPadding(), PlayerTone.dark),
+  ]) {
+    testWidgets(
+        'the transport floats in liquid glass and keeps controls safe at $size',
+        (tester) async {
+      tester.view.padding = insets;
+      tester.view.viewPadding = insets;
+      addTearDown(tester.view.resetPadding);
+      addTearDown(tester.view.resetViewPadding);
+      await mount(tester, position: 25, size: size, tone: tone, textScale: 1.5);
+
+      final progress = find.byType(PlayerProgressBar);
+      final panel = find.ancestor(
+        of: progress,
+        matching: find.byType(LiquidGlassSurface),
+      );
+      expect(panel, findsOneWidget);
+      final glass = tester.widget<LiquidGlassSurface>(panel);
+      expect(
+        glass.brightness,
+        tone == PlayerTone.light ? Brightness.light : Brightness.dark,
+      );
+      final panelRect = tester.getRect(panel);
+      expect(panelRect.left, greaterThanOrEqualTo(insets.left + 12));
+      expect(
+          panelRect.right, lessThanOrEqualTo(size.width - insets.right - 12));
+      expect(
+          panelRect.bottom,
+          closeTo(
+              size.height - insets.bottom.clamp(12.0, double.infinity), 0.01));
+      final scrubber = tester.getRect(progress);
+      expect(scrubber.left, greaterThanOrEqualTo(insets.left + 24));
+      expect(scrubber.right, lessThanOrEqualTo(size.width - insets.right - 24));
+      final play = tester.getRect(find.byType(PlayPauseButton));
+      expect(play.size, const Size(48, 48));
+      expect(play.bottom, lessThanOrEqualTo(panelRect.bottom));
+
+      await tester.tap(find.byTooltip('Fullscreen lyrics'));
+      await tester.pumpAndSettle();
+      expect(progress, findsNothing);
+      expect(find.byType(LiquidGlassSurface), findsNothing);
+      expect(tester.getRect(find.byType(ScrollablePositionedList)).bottom,
+          size.height - insets.bottom);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  testWidgets('synced lines have a tighter gap and a full-size touch target',
+      (tester) async {
+    await mount(tester,
+        position: 25, size: const Size(375, 800), reducedMotion: true);
+    final current = tester.getRect(find.text('Line 2'));
+    final next = tester.getRect(find.text('Line 3'));
+    expect(next.top - current.bottom, 24);
+    final touchTarget =
+        find.descendant(of: lyricRow('Line 2'), matching: find.byType(InkWell));
+    expect(tester.getSize(touchTarget).height, greaterThanOrEqualTo(48));
+    await tester.pumpWidget(const SizedBox());
+  });
 
   for (final locale in AppLocalizations.supportedLocales) {
     testWidgets(

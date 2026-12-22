@@ -22,6 +22,7 @@ import 'package:Bloomee/screens/widgets/player_backdrop.dart';
 import 'package:Bloomee/screens/widgets/more_bottom_sheet.dart';
 import 'package:Bloomee/screens/widgets/up_next_panel.dart';
 import 'package:Bloomee/screens/widgets/volume_slider.dart';
+import 'package:Bloomee/screens/widgets/artwork_volume_gesture.dart';
 import 'package:Bloomee/screens/widgets/media_metadata_links.dart';
 import 'package:Bloomee/screens/screen/player_views/music_haptics_view.dart';
 import 'package:Bloomee/screens/screen/player_views/haptic_monitor_view.dart';
@@ -105,6 +106,7 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
     final l10n = AppLocalizations.of(context)!;
     final bloomeePlayerCubit = context.read<BloomeePlayerCubit>();
     final musicPlayer = bloomeePlayerCubit.bloomeePlayer;
+    final supportsAppVolume = musicPlayer.engine.supportsAppVolume;
     final isMobile = MediaQuery.sizeOf(context).width <= 800;
     final insets = MediaQuery.viewPaddingOf(context);
     final visualizerButtonStyle = IconButton.styleFrom(
@@ -116,7 +118,6 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
     final player = Stack(
       fit: StackFit.expand,
       children: [
-        const Positioned.fill(child: PlayerBackdrop()),
         Scaffold(
           backgroundColor: Colors.transparent,
           resizeToAvoidBottomInset: false,
@@ -224,11 +225,12 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
                             musicPlayer: musicPlayer,
                           ),
                         ),
-                        Positioned.fill(
-                          top: insets.top + kToolbarHeight,
-                          bottom: insets.bottom + peekHeight,
-                          child: const PlayerVolumeEdge(),
-                        ),
+                        if (supportsAppVolume)
+                          Positioned.fill(
+                            top: insets.top + kToolbarHeight,
+                            bottom: insets.bottom + peekHeight,
+                            child: const PlayerVolumeEdge(),
+                          ),
                         UpNextPanel(
                           peekHeight: peekHeight,
                           parentHeight: constraints.maxHeight,
@@ -304,7 +306,7 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
                   ),
                 ),
         ),
-        if (!isMobile)
+        if (!isMobile && supportsAppVolume)
           Positioned.fill(
             top: insets.top + kToolbarHeight,
             bottom: insets.bottom,
@@ -326,7 +328,10 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
         },
         onVerticalDragEnd: _onDismissSwipeEnd,
         onVerticalDragCancel: () => _dismissSwipeOrigin = null,
-        child: PlayerColorScope(colors: colors, child: player),
+        child: PlayerColorScope(
+          colors: colors,
+          child: PlayerBackdrop(child: player),
+        ),
       ),
     );
   }
@@ -412,6 +417,19 @@ class _PlayerArtworkState extends State<PlayerArtwork> {
     final enabled = context
         .select((VisualizerCubit c) => c.state[VisualSurface.player].enabled);
     final player = context.read<BloomeePlayerCubit>().bloomeePlayer;
+    final artwork = enabled
+        ? const MusicVisualizer(surface: VisualSurface.player)
+        : StreamBuilder<MediaItem?>(
+            stream: player.mediaItem,
+            builder: (context, snapshot) {
+              final art = player.currentTrackInfo.thumbnail;
+              return LoadImageCached(
+                imageUrl: art.urlHigh ?? art.url,
+                fallbackUrl: art.urlLow ?? art.url,
+                fit: BoxFit.contain,
+              );
+            },
+          );
     return SizedBox.expand(
       child: Center(
         child: AspectRatio(
@@ -435,19 +453,9 @@ class _PlayerArtworkState extends State<PlayerArtwork> {
                       _openLyrics(context);
                     }
                   },
-                  child: enabled
-                      ? const MusicVisualizer(surface: VisualSurface.player)
-                      : StreamBuilder<MediaItem?>(
-                          stream: player.mediaItem,
-                          builder: (context, snapshot) {
-                            final art = player.currentTrackInfo.thumbnail;
-                            return LoadImageCached(
-                              imageUrl: art.urlHigh ?? art.url,
-                              fallbackUrl: art.urlLow ?? art.url,
-                              fit: BoxFit.contain,
-                            );
-                          },
-                        ),
+                  child: player.engine.supportsAppVolume
+                      ? artwork
+                      : ArtworkVolumeGesture(child: artwork),
                 ),
               ),
             ),

@@ -1,6 +1,8 @@
 import 'package:Bloomee/blocs/player_overlay/player_overlay_cubit.dart';
 import 'package:Bloomee/screens/widgets/player_overlay_wrapper.dart';
+import 'package:Bloomee/screens/widgets/liquid_glass.dart';
 import 'package:Bloomee/screens/widgets/mini_player_widget.dart';
+import 'package:Bloomee/screens/widgets/player_view_activity.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:flutter/foundation.dart'
@@ -121,29 +123,28 @@ class GlobalFooter extends StatelessWidget {
                       ),
                     ],
                   ),
-            bottomNavigationBar: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SafeArea(
-                  top: false,
-                  bottom: !isMobile,
-                  child: const MiniPlayerWidget(),
-                ),
-                if (isMobile)
-                  ColoredBox(
-                    color: AppTheme.colorsOf(context).surface,
-                    child: SafeArea(
+            bottomNavigationBar: LiquidGlassGroup(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SafeArea(
+                    top: false,
+                    bottom: !isMobile,
+                    child: const MiniPlayerWidget(),
+                  ),
+                  if (isMobile)
+                    SafeArea(
                       top: false,
+                      minimum: const EdgeInsets.only(bottom: 6),
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                            vertical: 5, horizontal: 10),
+                        padding: const EdgeInsets.fromLTRB(10, 4, 10, 0),
                         child:
                             HorizontalNavBar(navigationShell: navigationShell),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -223,81 +224,96 @@ class HorizontalNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppTheme.colorsOf(context);
+    final light = colors.brightness == Brightness.light;
     final labels = _branchLabels(AppLocalizations.of(context)!);
 
-    return LayoutBuilder(builder: (context, constraints) {
-      final selectedIndex = navigationShell.currentIndex;
-      final textStyle = Default_Theme.secondoryTextStyleMedium.merge(
-          TextStyle(color: AppTheme.colorsOf(context).primary, fontSize: 18));
-      final compact = constraints.maxWidth < 420 ||
-          labels.any((label) {
-            final painter = TextPainter(
-              text: TextSpan(text: label, style: textStyle),
-              textDirection: Directionality.of(context),
-              textScaler: MediaQuery.textScalerOf(context),
-            )..layout();
-            final fits =
-                painter.width + labels.length * 56 + 16 <= constraints.maxWidth;
-            painter.dispose();
-            return !fits;
-          });
-      // Each icon keeps a 48px target. Cap the selected label at the
-      // remaining space, while letting short labels keep their natural width.
-      const selectedLabelEndPadding = 8.0;
-      final labelWidth = (constraints.maxWidth -
-              labels.length * 48 -
-              7 -
-              selectedLabelEndPadding)
-          .clamp(1.0, double.infinity);
-      return GNav(
-        gap: 7,
-        tabBackgroundColor:
-            AppTheme.colorsOf(context).primary.withValues(alpha: 0.22),
-        color: AppTheme.colorsOf(context).onSurfaceVariant,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        activeColor: AppTheme.colorsOf(context).primary,
-        textStyle: textStyle,
-        padding:
-            EdgeInsets.symmetric(horizontal: compact ? 12 : 16, vertical: 12),
-        backgroundColor:
-            AppTheme.colorsOf(context).surface.withValues(alpha: 0.3),
-        tabs: List.generate(labels.length, (index) {
-          final selected = index == selectedIndex;
-          final icon = _branchIcons[index];
-          return GButton(
-            icon: icon,
-            text: compact ? '' : labels[index],
-            semanticLabel: labels[index],
-            leading: compact
-                ? Tooltip(
-                    message: labels[index],
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(icon,
-                          size: 24,
-                          color: selected
-                              ? AppTheme.colorsOf(context).primary
-                              : AppTheme.colorsOf(context).onSurfaceVariant),
-                      if (selected) ...[
-                        const SizedBox(width: 7),
-                        ConstrainedBox(
-                          constraints: BoxConstraints(maxWidth: labelWidth),
-                          child: Text(labels[index],
-                              style: Default_Theme.secondoryTextStyleMedium
-                                  .copyWith(
-                                      fontSize: 16,
-                                      color:
-                                          AppTheme.colorsOf(context).primary)),
-                        ),
-                        const SizedBox(width: selectedLabelEndPadding),
-                      ],
-                    ]),
-                  )
-                : null,
+    return LiquidGlassSurface(
+      borderRadius: 28,
+      bezelWidth: 18,
+      refraction: 1.2,
+      dispersion: 0.8,
+      blurRadius: 2.2,
+      fallbackBlurSigma: 12,
+      brightness: colors.brightness,
+      iosStyle: LiquidGlassIosStyle.regular,
+      capsule: true,
+      grouped: true,
+      enabled: PlayerViewActivity.isActive(context),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        child: LayoutBuilder(builder: (context, constraints) {
+          final selectedIndex = navigationShell.currentIndex;
+          final textStyle = Default_Theme.secondoryTextStyleMedium
+              .merge(TextStyle(color: colors.primary, fontSize: 18));
+          final compact = constraints.maxWidth < 420 ||
+              labels.any((label) {
+                final painter = TextPainter(
+                  text: TextSpan(text: label, style: textStyle),
+                  textDirection: Directionality.of(context),
+                  textScaler: MediaQuery.textScalerOf(context),
+                )..layout();
+                final fits = painter.width + labels.length * 56 + 16 <=
+                    constraints.maxWidth;
+                painter.dispose();
+                return !fits;
+              });
+          // Each icon keeps a 48px target. Cap the selected label at the
+          // remaining space, while letting short labels keep their natural width.
+          const selectedLabelEndPadding = 8.0;
+          final labelWidth = (constraints.maxWidth -
+                  labels.length * 48 -
+                  7 -
+                  selectedLabelEndPadding)
+              .clamp(1.0, double.infinity);
+          return GNav(
+            gap: 7,
+            tabBackgroundColor:
+                colors.primary.withValues(alpha: light ? 0.16 : 0.24),
+            color: colors.onSurfaceVariant,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            activeColor: colors.primary,
+            textStyle: textStyle,
+            padding: EdgeInsets.symmetric(
+                horizontal: compact ? 12 : 16, vertical: 12),
+            backgroundColor: Colors.transparent,
+            tabs: List.generate(labels.length, (index) {
+              final selected = index == selectedIndex;
+              final icon = _branchIcons[index];
+              return GButton(
+                icon: icon,
+                text: compact ? '' : labels[index],
+                semanticLabel: labels[index],
+                leading: compact
+                    ? Tooltip(
+                        message: labels[index],
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(icon,
+                              size: 24,
+                              color: selected
+                                  ? colors.primary
+                                  : colors.onSurfaceVariant),
+                          if (selected) ...[
+                            const SizedBox(width: 7),
+                            ConstrainedBox(
+                              constraints: BoxConstraints(maxWidth: labelWidth),
+                              child: Text(labels[index],
+                                  style: Default_Theme.secondoryTextStyleMedium
+                                      .copyWith(
+                                          fontSize: 16, color: colors.primary)),
+                            ),
+                            const SizedBox(width: selectedLabelEndPadding),
+                          ],
+                        ]),
+                      )
+                    : null,
+              );
+            }),
+            selectedIndex: selectedIndex,
+            onTabChange: (index) => navigationShell.goBranch(index),
           );
         }),
-        selectedIndex: selectedIndex,
-        onTabChange: (index) => navigationShell.goBranch(index),
-      );
-    });
+      ),
+    );
   }
 }

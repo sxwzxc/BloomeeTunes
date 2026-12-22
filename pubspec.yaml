@@ -3,7 +3,7 @@ description: A Cross-Platform Music Player. Bloomee is a music player that suppo
 
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 
-version: 5.4.1+0
+version: 5.5.0+0
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -116,6 +116,9 @@ flutter_launcher_icons:
 flutter:
   generate: true
   uses-material-design: true
+
+  shaders:
+    - shaders/liquid_glass.frag
 
   # To add assets to your application, add an assets section, like this:
   assets:

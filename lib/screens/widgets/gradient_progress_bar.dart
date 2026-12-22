@@ -1,3 +1,9 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:Bloomee/core/theme/player_colors.dart';
+import 'package:Bloomee/screens/widgets/player_lighting.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 /// Defines the style of gradient generation
@@ -301,7 +307,9 @@ class _GradientProgressBarState extends State<GradientProgressBar>
   void didUpdateWidget(covariant GradientProgressBar oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.isPlaying != widget.isPlaying) {
-      if (widget.isPlaying) {
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _animationController.value = widget.isPlaying ? 1 : 0;
+      } else if (widget.isPlaying) {
         _animationController.forward();
       } else {
         _animationController.reverse();
@@ -471,6 +479,8 @@ class _GradientProgressBarState extends State<GradientProgressBar>
   }
 
   Widget _buildProgressBar(BoxConstraints constraints, TextStyle labelStyle) {
+    final lighting = PlayerLighting.maybeOf(context);
+    final tone = PlayerColors.of(context);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onHorizontalDragStart: (details) =>
@@ -515,20 +525,24 @@ class _GradientProgressBarState extends State<GradientProgressBar>
               0.08, // Mostly white with subtle color hint
             );
 
-            return CustomPaint(
-              size: Size(constraints.maxWidth, widget.thumbRadius * 2 + 16),
-              painter: _GradientProgressBarPainter(
-                progressRatio: _progressRatio,
-                bufferedRatio: _bufferedRatio,
-                gradientColors: currentGradient,
-                thumbInnerColor: currentThumbColor,
-                trackHeight: widget.trackHeight,
-                thumbRadius: widget.thumbRadius,
-                inactiveTrackColor:
-                    widget.inactiveTrackColor ?? const Color(0xFF252525),
-                bufferedTrackColor:
-                    widget.bufferedTrackColor ?? currentBufferedColor!,
-                isDragging: _isDragging,
+            return RepaintBoundary(
+              child: CustomPaint(
+                size: Size(constraints.maxWidth, widget.thumbRadius * 2 + 16),
+                painter: _GradientProgressBarPainter(
+                  progressRatio: _progressRatio,
+                  bufferedRatio: _bufferedRatio,
+                  gradientColors: currentGradient,
+                  thumbInnerColor: currentThumbColor,
+                  trackHeight: widget.trackHeight,
+                  thumbRadius: widget.thumbRadius,
+                  inactiveTrackColor:
+                      widget.inactiveTrackColor ?? const Color(0xFF252525),
+                  bufferedTrackColor:
+                      widget.bufferedTrackColor ?? currentBufferedColor!,
+                  isDragging: _isDragging,
+                  lighting: lighting,
+                  tone: tone,
+                ),
               ),
             );
           },
@@ -548,6 +562,8 @@ class _GradientProgressBarPainter extends CustomPainter {
   final Color inactiveTrackColor;
   final Color bufferedTrackColor;
   final bool isDragging;
+  final ValueListenable<PlayerLightFrame>? lighting;
+  final PlayerColors tone;
 
   _GradientProgressBarPainter({
     required this.progressRatio,
@@ -559,7 +575,9 @@ class _GradientProgressBarPainter extends CustomPainter {
     required this.inactiveTrackColor,
     required this.bufferedTrackColor,
     required this.isDragging,
-  });
+    required this.lighting,
+    required this.tone,
+  }) : super(repaint: lighting);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -568,7 +586,7 @@ class _GradientProgressBarPainter extends CustomPainter {
     final double trackBottom = centerY + trackHeight / 2;
 
     // Track spans the full width for visual alignment with other UI elements
-    final double trackStartX = 0;
+    const double trackStartX = 0;
     final double trackEndX = size.width;
     final double trackWidth = trackEndX - trackStartX;
 
@@ -583,6 +601,9 @@ class _GradientProgressBarPainter extends CustomPainter {
     // Buffered position spans the full track width
     final double bufferedX =
         trackStartX + (trackWidth * bufferedRatio.clamp(0.0, 1.0));
+    final frame = lighting?.value;
+    final thumb =
+        frame == null ? thumbInnerColor : transportTint(frame.palette.$2, tone);
 
     // 1. Draw inactive (background) track - full width
     final inactivePaint = Paint()
@@ -610,29 +631,26 @@ class _GradientProgressBarPainter extends CustomPainter {
 
     // 3. Draw active (progress) track with gradient
     if (progressRatio > 0) {
-      // Create gradient rect that spans the full track for consistent gradient appearance
-      final fullGradientRect =
-          Rect.fromLTRB(trackStartX, trackTop, trackEndX, trackBottom);
       // Active track ends at thumb center for smooth visual connection
       final activeRect =
           Rect.fromLTRB(trackStartX, trackTop, thumbX, trackBottom);
 
-      final activePaint = Paint()
-        ..style = PaintingStyle.fill
-        ..shader = LinearGradient(
-          colors: gradientColors,
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
-        ).createShader(fullGradientRect);
-
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(activeRect, Radius.circular(trackHeight / 2)),
-        activePaint,
-      );
+      final played =
+          RRect.fromRectAndRadius(activeRect, Radius.circular(trackHeight / 2));
+      if (frame == null) {
+        canvas.drawRRect(
+          played,
+          Paint()
+            ..shader = LinearGradient(colors: gradientColors)
+                .createShader(inactiveRect.outerRect),
+        );
+      } else {
+        _paintLiquid(canvas, played, trackWidth, frame, thumb);
+      }
     }
 
     // 4. Draw thumb glow when dragging (behind thumb)
-    if (isDragging) {
+    if (isDragging && frame == null) {
       final glowPaint = Paint()
         ..color = thumbInnerColor.withValues(alpha: 0.15)
         ..style = PaintingStyle.fill
@@ -658,7 +676,7 @@ class _GradientProgressBarPainter extends CustomPainter {
 
     // 7. Draw colored inner thumb
     final thumbInnerPaint = Paint()
-      ..color = thumbInnerColor
+      ..color = thumb
       ..style = PaintingStyle.fill;
     canvas.drawCircle(
       Offset(thumbX, centerY),
@@ -667,15 +685,86 @@ class _GradientProgressBarPainter extends CustomPainter {
     );
   }
 
+  void _paintLiquid(Canvas canvas, RRect played, double width,
+      PlayerLightFrame frame, Color accent) {
+    final base = transportTint(frame.palette.$1, tone);
+    final boost = isDragging ? 1.3 : 1.0;
+    final paint = Paint();
+    final rect = played.outerRect;
+    final tip = rect.centerRight;
+
+    canvas.drawRRect(
+      played,
+      paint
+        ..color = base.withValues(alpha: (tone.light ? .20 : .30) * boost)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 3.8 * boost),
+    );
+    paint.maskFilter = null;
+    canvas.drawRRect(played, paint..color = base);
+
+    // A wavelength tied to the whole rail keeps the pattern stable as the
+    // played clip grows (and keeps short slivers from turning into flashes).
+    canvas.save();
+    canvas.clipRRect(played);
+    void wave(Color color, double period, double velocity, double phase,
+        double alpha, BlendMode blend) {
+      final x = rect.left + (frame.time * velocity + period * phase) % period;
+      final clear = color.withValues(alpha: 0);
+      paint
+        ..color = Colors.white
+        ..blendMode = blend
+        ..shader = ui.Gradient.linear(
+            Offset(x, tip.dy),
+            Offset(x + period, tip.dy),
+            [
+              clear,
+              color.withValues(alpha: alpha * .46),
+              color.withValues(alpha: alpha),
+              color.withValues(alpha: alpha * .50),
+              clear,
+            ],
+            const [0, .24, .50, .72, 1],
+            TileMode.repeated);
+      canvas.drawRect(rect, paint);
+    }
+
+    const sheen = Color(0xFFF3F7FF);
+    wave(accent, math.max(112, width * .57), 24, .61, .65, BlendMode.srcOver);
+    wave(sheen, math.max(72, width * .34), 39, .18, tone.light ? .16 : .28,
+        BlendMode.screen);
+
+    // Keep the core just inside the existing thumb so a soft tail remains
+    // visible on the track; its highlight never spills onto the unplayed side.
+    final core = tip - Offset(thumbRadius * .55, 0);
+    final radius = trackHeight * 2.4 * boost;
+    paint
+      ..blendMode = BlendMode.screen
+      ..shader = ui.Gradient.radial(core, radius, [
+        sheen.withValues(alpha: (tone.light ? .22 : .50) * boost),
+        accent.withValues(alpha: .20 * boost),
+        accent.withValues(alpha: 0),
+      ], const [
+        0,
+        .43,
+        1
+      ]);
+    canvas.drawCircle(core, radius, paint);
+    canvas.restore();
+  }
+
   @override
   bool shouldRepaint(covariant _GradientProgressBarPainter oldDelegate) {
     return oldDelegate.progressRatio != progressRatio ||
         oldDelegate.bufferedRatio != bufferedRatio ||
         oldDelegate.isDragging != isDragging ||
-        oldDelegate.gradientColors != gradientColors ||
+        !listEquals(oldDelegate.gradientColors, gradientColors) ||
         oldDelegate.thumbInnerColor != thumbInnerColor ||
         oldDelegate.inactiveTrackColor != inactiveTrackColor ||
-        oldDelegate.bufferedTrackColor != bufferedTrackColor;
+        oldDelegate.bufferedTrackColor != bufferedTrackColor ||
+        oldDelegate.trackHeight != trackHeight ||
+        oldDelegate.thumbRadius != thumbRadius ||
+        oldDelegate.lighting != lighting ||
+        oldDelegate.tone.light != tone.light;
   }
 }
 

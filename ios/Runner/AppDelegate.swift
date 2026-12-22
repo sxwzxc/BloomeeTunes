@@ -7,11 +7,18 @@ private func setStemForeground(_ active: Int32)
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private let stemProcessing = StemProcessing()
+  private let systemMediaVolume = IOSSystemMediaVolume()
   private var stemWantsScreenAwake = false
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
-    let messenger = engineBridge.applicationRegistrar.messenger()
+    let registrar = engineBridge.applicationRegistrar
+    let messenger = registrar.messenger()
+    registrar.register(
+      IOSLiquidGlassViewFactory(messenger: messenger),
+      withId: IOSLiquidGlassViewFactory.viewType
+    )
+    systemMediaVolume.register(messenger: messenger)
     let library = IOSMusicLibrary(messenger: messenger)
     IOSMusicPlayback.register(messenger: messenger, library: library)
     IOSMusicHaptics.register(messenger: messenger, library: library)

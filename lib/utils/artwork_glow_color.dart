@@ -92,10 +92,13 @@ class ArtworkGlowColor {
       opaque++;
       final hsv = HSVColor.fromColor(Color.fromARGB(
           255, data.getUint8(i), data.getUint8(i + 1), data.getUint8(i + 2)));
-      if (hsv.value < .12 || hsv.saturation * hsv.value < .09) continue;
+      final chroma = hsv.saturation * hsv.value;
+      // Muted shadows can still carry the main hue of a cover. Keep the
+      // stricter chroma threshold for highlights that are almost neutral.
+      if (hsv.value < .12 || chroma < .055 + .035 * hsv.value) continue;
       chromatic++;
       final bucket = (hsv.hue / 360 * bins).floor() % bins;
-      final weight = .35 + .65 * hsv.saturation * hsv.value;
+      final weight = .35 + .65 * chroma;
       masses[bucket] += weight;
       scores[bucket] += weight * hsv.saturation;
       hues[bucket] += hsv.hue * weight;
@@ -128,14 +131,14 @@ class ArtworkGlowColor {
     Color tone(HSVColor color, double level, [double hueOffset = 0]) => color
         .withHue((color.hue + hueOffset) % 360)
         .withSaturation((color.saturation * 1.12).clamp(.23, .88))
-        .withValue((.19 + color.value * level).clamp(.22, .78))
+        .withValue((.13 + color.value * level).clamp(.15, .78))
         .toColor();
     final shadow = selected.reduce((a, b) => a.value < b.value ? a : b);
     return (
-      tone(primary, .52),
-      selected.length > 1 ? tone(selected[1], .62) : tone(primary, .62, 13),
-      selected.length > 2 ? tone(selected[2], .48) : tone(primary, .29, -16),
-      tone(shadow, .12),
+      tone(primary, .59),
+      selected.length > 1 ? tone(selected[1], .68) : tone(primary, .68, 10),
+      selected.length > 2 ? tone(selected[2], .54) : tone(primary, .34, -12),
+      tone(shadow, .19),
     );
   }
 

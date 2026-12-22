@@ -1,0 +1,141 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:Bloomee/core/models/player_theme.dart';
+import 'package:Bloomee/core/theme/player_colors.dart';
+import 'package:Bloomee/screens/widgets/gradient_progress_bar.dart';
+import 'package:Bloomee/screens/widgets/play_pause_widget.dart';
+import 'package:Bloomee/screens/widgets/player_flow.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  for (final light in [false, true]) {
+    testWidgets('local light stays within the controls in light=$light',
+        (tester) async {
+      const width = 320;
+      const railWidth = 272.0;
+      const railOrigin = Offset(24, 32);
+      const playCenter = Offset(160, 107);
+      final tone = PlayerColors(light);
+      final key = GlobalKey();
+      Duration? seek;
+      var plays = 0;
+
+      Future<void> mount({required bool playing, bool reduced = false}) async {
+        await tester.pumpWidget(MaterialApp(
+          home: MediaQuery(
+            data: MediaQueryData(disableAnimations: reduced),
+            child: PlayerColorScope(
+              colors: tone,
+              child: PlayerFlow(
+                playing: playing,
+                imageUrl: '',
+                theme: PlayerTheme.defaults.copyWith(
+                  tone: light ? PlayerTone.light : PlayerTone.dark,
+                  source: PlayerBackgroundSource.custom,
+                  colors: [0x137662, 0x276cce, 0x695293],
+                ),
+                child: Center(
+                  child: SizedBox(
+                    width: width.toDouble(),
+                    height: 168,
+                    child: RepaintBoundary(
+                      key: key,
+                      child: ColoredBox(
+                        color: tone.base,
+                        child: Stack(children: [
+                          Positioned(
+                            left: railOrigin.dx,
+                            width: railWidth,
+                            top: railOrigin.dy - 16,
+                            child: GradientProgressBar(
+                              progress: const Duration(seconds: 48),
+                              total: const Duration(minutes: 2),
+                              onSeek: (value) => seek = value,
+                              isPlaying: playing,
+                              showTimeLabels: false,
+                              inactiveTrackColor:
+                                  tone.ink.withValues(alpha: .19),
+                            ),
+                          ),
+                          Positioned(
+                            left: playCenter.dx - 35,
+                            top: playCenter.dy - 35,
+                            child: PlayPauseButton(
+                              size: 70,
+                              isPlaying: playing,
+                              onPlay: () => plays++,
+                            ),
+                          ),
+                        ]),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ));
+      }
+
+      Future<ByteData> capture() async => (await tester.runAsync(() async {
+            final boundary = key.currentContext!.findRenderObject()!
+                as RenderRepaintBoundary;
+            final image = await boundary.toImage();
+            final data =
+                await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+            image.dispose();
+            return data;
+          }))!;
+      int pixel(ByteData frame, int x, int y) =>
+          frame.getUint32((y * width + x) * 4);
+      Future<void> frames(int count) async {
+        for (var i = 0; i < count; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+      }
+
+      await mount(playing: true);
+      final before = await capture();
+      await frames(90);
+      final after = await capture();
+      expect(pixel(after, 81, 32), isNot(pixel(before, 81, 32)));
+      expect(pixel(after, 220, 32), pixel(before, 220, 32));
+      expect(pixel(after, 115, 107), isNot(pixel(before, 115, 107)));
+      expect(pixel(after, 55, 107), pixel(before, 55, 107));
+
+      await mount(playing: false);
+      await frames(48);
+      final stopped = await capture();
+      await tester.pump(const Duration(seconds: 2));
+      expect(
+          (await capture()).buffer.asUint8List(), stopped.buffer.asUint8List());
+
+      final origin = tester.getTopLeft(find.byKey(key));
+      final sameRatio = origin + railOrigin + const Offset(railWidth * .4, 0);
+      final drag = await tester.startGesture(sameRatio);
+      await drag.moveBy(const Offset(26, 0));
+      await drag.moveTo(sameRatio);
+      await tester.pump();
+      final dragging = await capture();
+      expect(pixel(dragging, 83, 38), isNot(pixel(stopped, 83, 38)));
+      expect(pixel(dragging, 220, 32), pixel(stopped, 220, 32));
+      await drag.up();
+      expect(seek?.inMilliseconds, closeTo(48000, 5));
+
+      await tester.tapAt(origin + Offset(115, playCenter.dy));
+      expect(plays, 0);
+      await tester.tapAt(origin + playCenter);
+      expect(plays, 1);
+
+      await mount(playing: true, reduced: true);
+      await tester.pumpAndSettle();
+      final staticFrame = await capture();
+      await tester.pump(const Duration(seconds: 2));
+      expect((await capture()).buffer.asUint8List(),
+          staticFrame.buffer.asUint8List());
+    });
+  }
+}

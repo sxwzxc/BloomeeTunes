@@ -39,6 +39,7 @@ import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:Bloomee/screens/widgets/up_next_panel.dart';
 import 'package:Bloomee/screens/widgets/volume_slider.dart';
 import 'package:Bloomee/services/player/player_engine.dart';
+import 'package:Bloomee/services/player/system_media_volume.dart';
 import 'package:Bloomee/services/stems/local_stem_source.dart';
 import 'package:Bloomee/services/stems/stem_exporter.dart';
 import 'package:Bloomee/services/stems/stem_model.dart';
@@ -129,9 +130,12 @@ void main() {
     double textScale = 1,
     bool reduceMotion = false,
     TargetPlatform platform = TargetPlatform.android,
+    bool supportsAppVolume = true,
+    bool lightTheme = false,
     StemService? stemService,
   }) async {
     final player = TestMusicPlayer(stemService: stemService);
+    (player.engine as TestPlayerEngine).supportsAppVolume = supportsAppVolume;
     final cubit = BloomeePlayerCubit(player);
     final timer = TimerBloc(ticker: const Ticker(), bloomeePlayer: cubit);
     final mini = MiniPlayerCubit(playerCubit: cubit);
@@ -184,7 +188,10 @@ void main() {
       ],
       child: MaterialApp.router(
         routerConfig: router,
-        theme: AppTheme().defaultThemeData.copyWith(platform: platform),
+        theme: (lightTheme
+                ? AppTheme().lightThemeData
+                : AppTheme().defaultThemeData)
+            .copyWith(platform: platform),
         locale: locale,
         scaffoldMessengerKey: SnackbarService.messengerKey,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -218,13 +225,173 @@ void main() {
   );
   final lyricsPage = find.byType(FullscreenLyricsView);
   final playerScreen = find.byType(AudioPlayerView);
+  final meter = find.byKey(const Key('artwork-system-volume-meter'));
+
+  for (final (platform, size) in [
+    (TargetPlatform.iOS, const Size(375, 667)),
+    (TargetPlatform.android, const Size(900, 450)),
+  ]) {
+    testWidgets(
+        '$platform drags the artwork right half to change system volume',
+        (tester) async {
+      var systemVolume = 0.35;
+      var reads = 0;
+      final writes = <double>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemMediaVolume.channel,
+          (call) async {
+        if (call.method == 'get') {
+          reads++;
+          return systemVolume;
+        }
+        expect(call.method, 'set');
+        final level = call.arguments as double;
+        writes.add(level);
+        systemVolume = platform == TargetPlatform.android
+            ? (level * 15).round() / 15
+            : level;
+        return systemVolume;
+      });
+      addTearDown(() =>
+          messenger.setMockMethodCallHandler(SystemMediaVolume.channel, null));
+      final player = await mount(tester, size,
+          platform: platform,
+          supportsAppVolume: false,
+          lightTheme: platform == TargetPlatform.android,
+          textScale: 1.4,
+          reduceMotion: true);
+      final appVolume = player.engine.volume;
+      Offset artworkPoint(double x) {
+        final rect = tester.getRect(artwork);
+        return Offset(rect.left + x * rect.width, rect.center.dy);
+      }
+
+      expect(find.byType(PlayerVolumeEdge), findsNothing);
+      expect(meter, findsNothing);
+      await tester.dragFrom(artworkPoint(0.56), const Offset(0, -44));
+      await tester.pumpAndSettle();
+      expect(reads, 1);
+      expect(writes.last, greaterThan(0.35));
+      expect(find.descendant(of: meter, matching: find.byType(Text)),
+          findsOneWidget);
+      final progress = find.descendant(
+          of: meter, matching: find.byType(LinearProgressIndicator));
+      expect(
+          tester.widget<LinearProgressIndicator>(progress).value, systemVolume);
+
+      // A physical volume key can change the level between two drags.
+      systemVolume = 0.8;
+      await tester.dragFrom(artworkPoint(0.9), const Offset(0, 44));
+      await tester.pumpAndSettle();
+      expect(reads, 2);
+      expect(writes.last, inExclusiveRange(0.45, 0.8));
+      expect(player.engine.volume, appVolume);
+      expect(playerScreen, findsOneWidget);
+      await tester.pump(const Duration(seconds: 1));
+      expect(meter, findsNothing);
+
+      final writeCount = writes.length;
+      await tester.tapAt(artworkPoint(0.65));
+      await tester.pumpAndSettle();
+      expect(lyricsPage, findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      final horizontal = await tester.startGesture(artworkPoint(0.7));
+      await horizontal.moveBy(const Offset(-90, 30));
+      await horizontal.up();
+      await tester.pumpAndSettle();
+      expect(lyricsPage, findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(reads, 2);
+      expect(writes, hasLength(writeCount));
+
+      await tester.dragFrom(artworkPoint(0.35), const Offset(0, 110));
+      await tester.pumpAndSettle();
+      expect(writes, hasLength(writeCount));
+      if (size.width > 800) {
+        // The wide layout scrolls the cover and controls together.
+        expect(playerScreen, findsOneWidget);
+        await tester.dragFrom(
+            Offset(12, size.height / 2), const Offset(0, 110));
+        await tester.pumpAndSettle();
+      }
+      expect(playerScreen, findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  testWidgets('only the newest system volume is written after a slow response',
+      (tester) async {
+    final firstWrite = Completer<void>();
+    final writes = <double>[];
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemMediaVolume.channel, (call) async {
+      if (call.method == 'get') return 0.4;
+      expect(call.method, 'set');
+      writes.add(call.arguments as double);
+      if (writes.length == 1) await firstWrite.future;
+      return call.arguments;
+    });
+    addTearDown(() =>
+        messenger.setMockMethodCallHandler(SystemMediaVolume.channel, null));
+
+    final player =
+        await mount(tester, const Size(375, 800), supportsAppVolume: false);
+    final rect = tester.getRect(artwork);
+    final gesture =
+        await tester.startGesture(rect.center + const Offset(30, 0));
+    await gesture.moveBy(const Offset(0, -35));
+    await tester.pump();
+    expect(writes, hasLength(1));
+    await gesture.moveBy(const Offset(0, -12));
+    await gesture.moveBy(const Offset(0, -18));
+    await gesture.up();
+    await tester.pump();
+    expect(writes, hasLength(1));
+    firstWrite.complete();
+    await tester.pumpAndSettle();
+    expect(writes, hasLength(2));
+    expect(
+        writes.last, closeTo(0.4 + 65 / rect.height.clamp(180.0, 360.0), 1e-5));
+    expect(player.engine.volume, 0.7);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('an unavailable system output never falls back to player gain',
+      (tester) async {
+    var writes = 0;
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemMediaVolume.channel, (call) async {
+      if (call.method == 'get') return 0.4;
+      expect(call.method, 'set');
+      writes++;
+      return null;
+    });
+    addTearDown(() =>
+        messenger.setMockMethodCallHandler(SystemMediaVolume.channel, null));
+    final player =
+        await mount(tester, const Size(375, 800), supportsAppVolume: false);
+    final rect = tester.getRect(artwork);
+    await tester.dragFrom(
+        rect.center + const Offset(30, 0), const Offset(0, -45));
+    await tester.pumpAndSettle();
+    expect(writes, 1);
+    expect(player.engine.volume, 0.7);
+    expect(meter, findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('player toolbar keeps controls without a playback-source title',
       (tester) async {
     final player = await mount(tester, const Size(375, 812),
         locale: const Locale('zh'), reduceMotion: true);
     player.queueTitle.add('歌曲');
     await tester.pumpAndSettle();
-    final toolbar = find.descendant(of: playerScreen, matching: find.byType(AppBar));
+    final toolbar =
+        find.descendant(of: playerScreen, matching: find.byType(AppBar));
     final appBar = tester.widget<AppBar>(toolbar);
     expect(appBar.title, isNull);
     expect(appBar.leading, isA<IconButton>());
@@ -237,7 +404,8 @@ void main() {
     await mount(tester, const Size(390, 844));
     final settings = tester.element(playerScreen).read<SettingsCubit>();
     final theme = PlayerTheme.defaults.copyWith(
-        animated: false, source: PlayerBackgroundSource.custom,
+        animated: false,
+        source: PlayerBackgroundSource.custom,
         colors: [0xffbc0a, 0x1188cc, 0x375522]);
     await settings.setPlayerTheme(theme);
     final platform = tester.binding.platformDispatcher;
@@ -554,10 +722,13 @@ void main() {
     for (final label in ['Bea', 'Live', 'Ada']) {
       final paragraph = tester.renderObject<RenderParagraph>(line);
       final start = paragraph.text.toPlainText().indexOf(label);
-      final rect = paragraph.getBoxesForSelection(TextSelection(
-        baseOffset: start,
-        extentOffset: start + label.length,
-      )).single.toRect();
+      final rect = paragraph
+          .getBoxesForSelection(TextSelection(
+            baseOffset: start,
+            extentOffset: start + label.length,
+          ))
+          .single
+          .toRect();
       await tester.longPressAt(paragraph.localToGlobal(rect.center));
       await tester.pumpAndSettle();
     }
@@ -569,9 +740,10 @@ void main() {
   testWidgets('local playback shows time and seeking without a buffered layer',
       (tester) async {
     final player = await mount(tester, const Size(375, 812));
-    final progress = tester.widget<GradientProgressBar>(
-        find.byType(GradientProgressBar));
-    expect(await player.engine.bufferedStream.first, const Duration(minutes: 1));
+    final progress =
+        tester.widget<GradientProgressBar>(find.byType(GradientProgressBar));
+    expect(
+        await player.engine.bufferedStream.first, const Duration(minutes: 1));
     expect(progress.progress, const Duration(seconds: 31));
     expect(progress.total, const Duration(minutes: 3));
     expect(progress.buffered, Duration.zero);
@@ -930,7 +1102,8 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('queue header swipes open and close without stealing list scrolls',
+  testWidgets(
+      'queue header swipes open and close without stealing list scrolls',
       (tester) async {
     await mount(tester, const Size(360, 700));
     final header = find.text('Up Next');

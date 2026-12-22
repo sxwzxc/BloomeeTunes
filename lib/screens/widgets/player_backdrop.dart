@@ -14,10 +14,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'player_flow.dart';
 
 class PlayerBackdrop extends StatelessWidget {
-  const PlayerBackdrop({super.key, this.preview, this.wallpaperError});
+  const PlayerBackdrop(
+      {super.key, this.preview, this.wallpaperError, this.child});
 
   final PlayerTheme? preview;
   final String? wallpaperError;
+  final Widget? child;
 
   @override
   Widget build(BuildContext context) {
@@ -30,37 +32,31 @@ class PlayerBackdrop extends StatelessWidget {
     final player = context.read<BloomeePlayerCubit>().bloomeePlayer;
     final wallpaper = theme.source == PlayerBackgroundSource.wallpaper;
     final inset = MediaQuery.paddingOf(context).top;
-    return IgnorePointer(
-      child: RepaintBoundary(
-        child: ClipRect(
-          child: Stack(fit: StackFit.expand, children: [
-            StreamBuilder<MediaItem?>(
-              stream: player.mediaItem,
-              initialData: player.mediaItem.valueOrNull,
-              builder: (context, snapshot) {
-                final item = snapshot.data;
-                final art = player.currentTrackInfo.thumbnail;
-                final extras = item?.extras;
-                String? url(String key) {
-                  final value = extras?[key];
-                  return value is String && value.isNotEmpty ? value : null;
-                }
+    return StreamBuilder<MediaItem?>(
+      stream: player.mediaItem,
+      initialData: player.mediaItem.valueOrNull,
+      builder: (context, snapshot) {
+        final item = snapshot.data;
+        final art = player.currentTrackInfo.thumbnail;
+        final extras = item?.extras;
+        String? url(String key) {
+          final value = extras?[key];
+          return value is String && value.isNotEmpty ? value : null;
+        }
 
-                return PlayerFlow(
-                  theme: theme,
-                  playing: playing,
-                  imageUrl: item == null
-                      ? art.urlHigh ?? art.url
-                      : item.artUri?.toString() ??
-                          url('thumbnailUrlHigh') ??
-                          url('thumbnailUrl') ??
-                          '',
-                  fallbackUrl: item == null
-                      ? art.urlLow ?? art.url
-                      : url('thumbnailUrlLow') ?? url('thumbnailUrl'),
-                );
-              },
-            ),
+        return PlayerFlow(
+          theme: theme,
+          playing: playing,
+          imageUrl: item == null
+              ? art.urlHigh ?? art.url
+              : item.artUri?.toString() ??
+                  url('thumbnailUrlHigh') ??
+                  url('thumbnailUrl') ??
+                  '',
+          fallbackUrl: item == null
+              ? art.urlLow ?? art.url
+              : url('thumbnailUrlLow') ?? url('thumbnailUrl'),
+          overlays: [
             if (wallpaper && theme.wallpaperId != 0)
               _Wallpaper(
                   key: ValueKey(theme.wallpaperId),
@@ -77,9 +73,10 @@ class PlayerBackdrop extends StatelessWidget {
                   right: 0,
                   height: inset,
                   child: const ColoredBox(color: Color(0x990B0D24))),
-          ]),
-        ),
-      ),
+          ],
+          child: child,
+        );
+      },
     );
   }
 }

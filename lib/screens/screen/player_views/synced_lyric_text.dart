@@ -68,7 +68,7 @@ class _SyncedLyricLineState extends State<SyncedLyricLine> {
             onHover: (hovered) => setState(() => _hovered = hovered),
             onFocusChange: (focused) => setState(() => _focused = focused),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               child: TweenAnimationBuilder<double>(
                 duration: widget.reducedMotion
                     ? Duration.zero

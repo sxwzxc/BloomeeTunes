@@ -160,11 +160,12 @@ class BloomeeMusicPlayer extends BaseAudioHandler
         _settings = SettingsRepository(settings ?? SettingsDAO(DBProvider.db)),
         _resolver = resolver ?? MediaResolverService.create(),
         _recordPlay = recordPlay ?? HistoryDAO(DBProvider.db, TrackDAO(DBProvider.db)).recordPlay {
+    _initEngine();
     _session = PlaybackSession(settings ?? SettingsDAO(DBProvider.db),
+        supportsAppVolume: engine.supportsAppVolume,
         capture: _checkpoint,
         saveQueue: () => _queueManager.persistQueueState(loopMode: loopMode.value),
         onFailure: () => _notices.add(const PlaybackNotice(PlaybackNoticeKind.sessionWrite)));
-    _initEngine();
     _initModules();
     _initSubscriptions();
     _setupInterruptionListeners();

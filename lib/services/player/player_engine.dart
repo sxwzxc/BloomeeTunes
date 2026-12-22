@@ -91,6 +91,9 @@ class PlayerEngine {
   late final Player _playerA;
   late final Player _playerB;
   final bool _iosSources;
+
+  /// Phones use the OS media volume. Deck fades and focus are still separate.
+  final bool supportsAppVolume;
   bool _aIsActive = true;
   bool _disposed = false;
 
@@ -359,7 +362,10 @@ class PlayerEngine {
     Player? playerB,
     SettingsRepository? outputSettings,
     @visibleForTesting bool? iosSources,
-  }) : _iosSources = iosSources ?? Platform.isIOS {
+    @visibleForTesting bool? supportsAppVolume,
+  })  : _iosSources = iosSources ?? Platform.isIOS,
+        supportsAppVolume =
+            supportsAppVolume ?? !(Platform.isIOS || Platform.isAndroid) {
     _playerA = playerA ??
         Player(
             configuration: const PlayerConfiguration(
@@ -1284,7 +1290,12 @@ class PlayerEngine {
         _releaseSource(pending?.takeRelease())
       ]);
       if (gen != _generation || _disposed) return;
-      await _mixer.restore(_active);
+      if (!keepLoadingState && _mixer.ducked) {
+        // Stopping can release audio focus without a matching duck-end event.
+        await setDucked(false);
+      } else {
+        await _mixer.restore(_active);
+      }
     } catch (e) {
       log('Stop error: $e', name: 'PlayerEngine');
     }
@@ -1375,7 +1386,7 @@ class PlayerEngine {
   }
 
   Future<void> setVolume(double value) async {
-    if (_disposed || !value.isFinite) return;
+    if (_disposed || !supportsAppVolume || !value.isFinite) return;
     final applied = _mixer.setVolume(value);
     _volumeSubject.add(_mixer.volume);
     _syncMusicHaptics();
@@ -1384,6 +1395,7 @@ class PlayerEngine {
   }
 
   Future<void> restoreVolume(double level, {required bool muted}) async {
+    if (_disposed || !supportsAppVolume) return;
     _mixer.unmutedVolume = level;
     await setVolume(muted ? 0 : level);
   }

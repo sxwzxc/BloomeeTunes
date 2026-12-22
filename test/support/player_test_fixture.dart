@@ -63,6 +63,8 @@ class _TestDeck implements kit.Player {
 
 class TestPlayerEngine implements PlayerEngine {
   @override
+  bool supportsAppVolume = true;
+  @override
   final audioOutput =
       AudioOutput(_TestDeck(), _TestDeck(), active: _TestDeck.new);
   final signals =

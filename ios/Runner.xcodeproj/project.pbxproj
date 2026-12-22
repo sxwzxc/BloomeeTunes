@@ -11,6 +11,8 @@
 		BC0000000000000000000003 /* IOSMusicPlayback.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC0000000000000000000004; };
 		BC0000000000000000000005 /* CoreHapticsOutput.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC0000000000000000000006; };
 		BC0000000000000000000007 /* StemProcessing.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC0000000000000000000008; };
+		BC0000000000000000000009 /* IOSSystemMediaVolume.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC000000000000000000000A; };
+		BC000000000000000000000B /* IOSLiquidGlassView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC000000000000000000000C; };
 		1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */ = {isa = PBXBuildFile; fileRef = 1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */; };
 		331C808B294A63AB00263BE5 /* RunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 331C807B294A618700263BE5 /* RunnerTests.swift */; };
 		3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */ = {isa = PBXBuildFile; fileRef = 3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */; };
@@ -48,6 +50,8 @@
 		BC0000000000000000000004 /* IOSMusicPlayback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSMusicPlayback.swift; sourceTree = "<group>"; };
 		BC0000000000000000000006 /* CoreHapticsOutput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Haptics/CoreHapticsOutput.swift; sourceTree = "<group>"; };
 		BC0000000000000000000008 /* StemProcessing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StemProcessing.swift; sourceTree = "<group>"; };
+		BC000000000000000000000A /* IOSSystemMediaVolume.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSSystemMediaVolume.swift; sourceTree = "<group>"; };
+		BC000000000000000000000C /* IOSLiquidGlassView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSLiquidGlassView.swift; sourceTree = "<group>"; };
 		1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GeneratedPluginRegistrant.h; sourceTree = "<group>"; };
 		1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GeneratedPluginRegistrant.m; sourceTree = "<group>"; };
 		331C807B294A618700263BE5 /* RunnerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunnerTests.swift; sourceTree = "<group>"; };
@@ -128,6 +132,8 @@
 				BC0000000000000000000004 /* IOSMusicPlayback.swift */,
 				BC0000000000000000000006 /* CoreHapticsOutput.swift */,
 				BC0000000000000000000008 /* StemProcessing.swift */,
+				BC000000000000000000000A /* IOSSystemMediaVolume.swift */,
+				BC000000000000000000000C /* IOSLiquidGlassView.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 			);
 			path = Runner;
@@ -285,6 +291,8 @@
 				BC0000000000000000000003 /* IOSMusicPlayback.swift in Sources */,
 				BC0000000000000000000005 /* CoreHapticsOutput.swift in Sources */,
 				BC0000000000000000000007 /* StemProcessing.swift in Sources */,
+				BC0000000000000000000009 /* IOSSystemMediaVolume.swift in Sources */,
+				BC000000000000000000000B /* IOSLiquidGlassView.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
