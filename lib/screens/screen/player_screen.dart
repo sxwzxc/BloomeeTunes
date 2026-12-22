@@ -41,7 +41,6 @@ import 'package:Bloomee/screens/widgets/like_widget.dart';
 import 'package:Bloomee/screens/widgets/play_pause_widget.dart';
 import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
-import 'package:Bloomee/utils/load_image.dart';
 import '../../blocs/media_player/bloomee_player_cubit.dart';
 import '../../blocs/mini_player/mini_player_cubit.dart';
 import 'player_views/fullscreen_lyrics_view.dart';
@@ -498,19 +497,7 @@ class _PlayerArtworkState extends State<PlayerArtwork> {
     final enabled = context
         .select((VisualizerCubit c) => c.state[VisualSurface.player].enabled);
     final player = context.read<BloomeePlayerCubit>().bloomeePlayer;
-    final artwork = enabled
-        ? const SizedBox.expand()
-        : StreamBuilder<MediaItem?>(
-            stream: player.mediaItem,
-            builder: (context, snapshot) {
-              final art = player.currentTrackInfo.thumbnail;
-              return LoadImageCached(
-                imageUrl: art.urlHigh ?? art.url,
-                fallbackUrl: art.urlLow ?? art.url,
-                fit: BoxFit.contain,
-              );
-            },
-          );
+    final artwork = enabled ? const SizedBox.expand() : const PlayerCover();
     Widget cover = Semantics(
       button: true,
       label: AppLocalizations.of(context)!.lyricsTitle,

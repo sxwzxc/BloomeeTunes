@@ -1,4 +1,5 @@
 import 'package:Bloomee/core/theme/app_theme.dart';
+import 'package:Bloomee/screens/widgets/scroll_edge.dart';
 import 'package:flutter/material.dart';
 
 class AudioEffectsScaffold extends StatelessWidget {
@@ -13,11 +14,10 @@ class AudioEffectsScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+        extendBodyBehindAppBar: true,
         backgroundColor: AppTheme.colorsOf(context).surface,
-        appBar: AppBar(
-          backgroundColor: AppTheme.colorsOf(context).surface,
-          surfaceTintColor: Colors.transparent,
-          elevation: 0,
+        appBar: ScrollEdgeAppBar(
+          context,
           leadingWidth: 64,
           leading: const Padding(
               padding: EdgeInsets.only(left: 12), child: BackButton()),
@@ -32,6 +32,8 @@ class AudioEffectsScaffold extends StatelessWidget {
               )),
           actions: actions,
         ),
-        body: SafeArea(top: false, child: body),
+        body: ScrollEdgeBody(
+          builder: (_) => SafeArea(top: false, child: body),
+        ),
       );
 }

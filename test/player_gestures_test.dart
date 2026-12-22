@@ -503,6 +503,42 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets(
+      'combined cover leaves gesture targets, transport and volume edges in place',
+      (tester) async {
+    final player = await mount(tester, const Size(375, 812));
+    final prefs = tester.element(playerScreen).read<VisualizerCubit>();
+    final hit = tester.getRect(artwork);
+    final transport = tester.getRect(find.byType(PlayerCtrlWidgets));
+    const surface = VisualSurface.player;
+    prefs.update(
+        surface,
+        prefs.state[surface].copyWith(
+            playerMode: PlayerVisualMode.both, style: VisualStyle.blackHole));
+    await tester.pumpAndSettle();
+    expect(find.byType(PlayerCover), findsOneWidget);
+    expect(find.byType(MusicVisualizer), findsOneWidget);
+    expect(tester.getRect(artwork), hit);
+    expect(tester.getRect(find.byType(PlayerCtrlWidgets)), transport);
+    expect((player.engine as TestPlayerEngine).signals.hasListener, isTrue);
+    await tester.dragFrom(
+        Offset(hit.right + 2, hit.center.dy), const Offset(0, -40));
+    await tester.pumpAndSettle();
+    expect(player.engine.volume, closeTo(.9, .001));
+    await tester.drag(artwork, const Offset(-80, 0));
+    await tester.pumpAndSettle();
+    expect(lyricsPage, findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    prefs.update(surface,
+        prefs.state[surface].copyWith(playerMode: PlayerVisualMode.cover));
+    await tester.pumpAndSettle();
+    expect(find.byType(PlayerCover), findsOneWidget);
+    expect(find.byType(MusicVisualizer), findsNothing);
+    expect((player.engine as TestPlayerEngine).signals.hasListener, isFalse);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('stacked desktop visualizer fills the player column, not queue',
       (tester) async {
     await mount(tester, const Size(920, 800));

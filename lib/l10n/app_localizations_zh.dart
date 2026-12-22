@@ -105,7 +105,52 @@ class AppLocalizationsZh extends AppLocalizations {
   String get visualizerHideControls => '隐藏控制栏';
 
   @override
-  String get visualizerReplaceCover => '替换专辑封面';
+  String get visualizerCover => '专辑封面';
+
+  @override
+  String get visualizerOnly => '音频可视化';
+
+  @override
+  String get visualizerBoth => '共存';
+
+  @override
+  String get visualizerTunnel => '2D 星际脉冲隧道';
+
+  @override
+  String get visualizerKaleidoscope => '万花筒分形';
+
+  @override
+  String get visualizerPlasma => '液态等离子流场';
+
+  @override
+  String get visualizerWarp => '超空间曲速星轨';
+
+  @override
+  String get visualizerBlackHole => '黑洞吸积盘';
+
+  @override
+  String get visualizerConstellation => '深空星座连线';
+
+  @override
+  String get visualizerIce => '深空冰蓝';
+
+  @override
+  String get visualizerNeon => '赛博霓虹';
+
+  @override
+  String get visualizerGold => '星际熔金';
+
+  @override
+  String get visualizerViolet => '紫罗兰星云';
+
+  @override
+  String get visualizerIntensity => '全局动态强度';
+
+  @override
+  String get visualizerStyleColors => '各样式默认配色';
+
+  @override
+  String get visualizerCosmicColors => '深空系列共享配色';
 
   @override
   String get visualizerLyricsStrip => '在歌词页显示可视化';

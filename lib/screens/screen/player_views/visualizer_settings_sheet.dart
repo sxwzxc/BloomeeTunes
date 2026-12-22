@@ -86,6 +86,8 @@ class _VisualizerSheetState extends State<_VisualizerSheet> {
     void update(VisualizerProfile next) =>
         context.read<VisualizerCubit>().update(_surface, next);
     final stage = _surface == VisualSurface.stage;
+    final coverOnly = _surface == VisualSurface.player &&
+        profile.playerMode == PlayerVisualMode.cover;
     return SafeArea(
       top: false,
       minimum: const EdgeInsets.fromLTRB(8, 0, 8, 8),
@@ -145,8 +147,12 @@ class _VisualizerSheetState extends State<_VisualizerSheet> {
                         color: const Color(0xFF100E17),
                         child: SizedBox(
                           height: (box.maxHeight * .24).clamp(42.0, 190.0),
-                          child:
-                              MusicVisualizer(surface: _surface, preview: true),
+                          child: coverOnly
+                              ? const Center(
+                                  child: AspectRatio(
+                                      aspectRatio: 1, child: PlayerCover()))
+                              : MusicVisualizer(
+                                  surface: _surface, preview: true),
                         ),
                       ),
                     ),
@@ -185,43 +191,53 @@ class _VisualizerSheetState extends State<_VisualizerSheet> {
                               label: Text(l.visualizerOpenStage,
                                   textAlign: TextAlign.center),
                             ),
-                          SettingToggleTile(
-                            optimistic: false,
-                            icon: switch (_surface) {
-                              VisualSurface.player => Icons.album_outlined,
-                              VisualSurface.lyrics => Icons.waves_rounded,
-                              VisualSurface.stage => Icons.lyrics_outlined,
-                            },
-                            title: switch (_surface) {
-                              VisualSurface.player => l.visualizerReplaceCover,
-                              VisualSurface.lyrics => l.visualizerLyricsStrip,
-                              VisualSurface.stage => l.visualizerShowLyrics,
-                            },
-                            value: stage ? profile.showLyrics : profile.enabled,
-                            onChanged: (v) => update(stage
-                                ? profile.copyWith(showLyrics: v)
-                                : profile.copyWith(enabled: v)),
-                          ),
-                          _StylePicker(
-                              selected: profile.style,
-                              onSelect: (style) =>
-                                  update(profile.copyWith(style: style))),
-                          const SizedBox(height: 20),
-                          _Parameters(
-                              profile: profile,
-                              onChanged: (p) =>
-                                  update(profile.copyWith(params: p))),
-                          TextButton.icon(
-                            style: TextButton.styleFrom(
-                                foregroundColor:
-                                    AppTheme.colorsOf(context).onSurfaceVariant,
-                                minimumSize: const Size(48, 48)),
-                            icon: const Icon(Icons.restart_alt_rounded),
-                            label: Text(l.visualizerResetStyle,
-                                textAlign: TextAlign.center),
-                            onPressed: () => update(profile.copyWith(
-                                params: VisualParams.defaults(profile.style))),
-                          ),
+                          if (_surface == VisualSurface.player) ...[
+                            _Segments<PlayerVisualMode>(
+                              choices: PlayerVisualMode.values,
+                              selected: profile.playerMode,
+                              label: (mode) => mode.label(l),
+                              onSelect: (mode) =>
+                                  update(profile.copyWith(playerMode: mode)),
+                            ),
+                            const SizedBox(height: 16),
+                          ] else
+                            SettingToggleTile(
+                              optimistic: false,
+                              icon: stage
+                                  ? Icons.lyrics_outlined
+                                  : Icons.waves_rounded,
+                              title: stage
+                                  ? l.visualizerShowLyrics
+                                  : l.visualizerLyricsStrip,
+                              value:
+                                  stage ? profile.showLyrics : profile.enabled,
+                              onChanged: (v) => update(stage
+                                  ? profile.copyWith(showLyrics: v)
+                                  : profile.copyWith(enabled: v)),
+                            ),
+                          if (!coverOnly) ...[
+                            _StylePicker(
+                                selected: profile.style,
+                                onSelect: (style) =>
+                                    update(profile.copyWith(style: style))),
+                            const SizedBox(height: 20),
+                            _Parameters(
+                                profile: profile,
+                                onChanged: (p) =>
+                                    update(profile.copyWith(params: p))),
+                            TextButton.icon(
+                              style: TextButton.styleFrom(
+                                  foregroundColor: AppTheme.colorsOf(context)
+                                      .onSurfaceVariant,
+                                  minimumSize: const Size(48, 48)),
+                              icon: const Icon(Icons.restart_alt_rounded),
+                              label: Text(l.visualizerResetStyle,
+                                  textAlign: TextAlign.center),
+                              onPressed: () => update(profile.copyWith(
+                                  params:
+                                      VisualParams.defaults(profile.style))),
+                            ),
+                          ],
                         ]),
                   )),
                 ]);
@@ -315,6 +331,11 @@ class _StylePicker extends StatelessWidget {
                               .withValues(alpha: .04),
                       foregroundColor:
                           AppTheme.colorsOf(context).onSurfaceVariant,
+                      minimumSize: const Size(48, 48),
+                      side: style == selected
+                          ? BorderSide(
+                              color: AppTheme.colorsOf(context).primary)
+                          : null,
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12)),
                     ),
@@ -349,6 +370,10 @@ class _Parameters extends StatelessWidget {
     final l = AppLocalizations.of(context)!;
     final p = profile.params;
     final style = profile.style;
+    final cosmic = style.isCosmic;
+    final cubit = context.read<VisualizerCubit>();
+    final shared = cubit.state.cosmicPalette;
+    final selected = cosmic ? shared ?? p.palette : p.palette;
     final retro = style == VisualStyle.retro;
     final scope = style == VisualStyle.scope;
     Widget slider(
@@ -366,16 +391,20 @@ class _Parameters extends StatelessWidget {
           onChanged: (v) => change(v.round()),
         );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SettingControlHeader(title: l.visualizerPalette, compact: true),
+      SettingControlHeader(
+          title: cosmic ? l.visualizerCosmicColors : l.visualizerPalette,
+          compact: true),
       const SizedBox(height: 4),
-      Row(children: [
+      Wrap(alignment: WrapAlignment.center, children: [
         for (final palette in VisualPalette.values)
-          Expanded(
-              child: Semantics(
-            selected: palette == p.palette,
+          Semantics(
+            selected: palette == selected,
             child: IconButton(
+              constraints: const BoxConstraints.tightFor(width: 48, height: 48),
               tooltip: palette.label(l),
-              onPressed: () => onChanged(p.copyWith(palette: palette)),
+              onPressed: () => cosmic
+                  ? cubit.setCosmicPalette(palette)
+                  : onChanged(p.copyWith(palette: palette)),
               icon: Container(
                 width: 32,
                 height: 32,
@@ -387,24 +416,34 @@ class _Parameters extends StatelessWidget {
                       colors: VisualInks.forPalette(palette, null).colors),
                 ),
                 child: Icon(
-                    p.palette == palette
+                    selected == palette
                         ? Icons.check_rounded
                         : palette == VisualPalette.artwork
                             ? Icons.album_outlined
                             : null,
-                    color: AppTheme.colorsOf(context).surface,
+                    color: Colors.black,
                     size: 21),
               ),
             ),
-          )),
+          ),
       ]),
-      Text(p.palette.label(l),
+      Text(selected.label(l),
           textAlign: TextAlign.center,
           style: AppTheme.secondoryTextStyleMedium.copyWith(
               fontSize: 13,
               color: AppTheme.colorsOf(context).onSurfaceVariant)),
+      if (cosmic && shared != null)
+        TextButton(
+          style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+          onPressed: () => cubit.setCosmicPalette(null),
+          child: Text(l.visualizerStyleColors, textAlign: TextAlign.center),
+        ),
       const SizedBox(height: 18),
       SettingCard(children: [
+        const SizedBox(height: 8),
+        slider(l.visualizerIntensity, cubit.state.intensity, 40, 200,
+            cubit.setIntensity),
+        const SettingDivider(),
         if (retro)
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 14, 14, 4),
@@ -419,12 +458,13 @@ class _Parameters extends StatelessWidget {
             ]),
           ),
         const SizedBox(height: 12),
-        if (!scope && style != VisualStyle.stars)
+        if (!cosmic && !scope && style != VisualStyle.stars)
           slider(l.visualizerBands, p.bands, 12, 48,
               (v) => onChanged(p.copyWith(bands: v)),
               step: 1, suffix: ''),
-        slider(l.visualizerSensitivity, p.sensitivity, 40, 200,
-            (v) => onChanged(p.copyWith(sensitivity: v))),
+        if (!cosmic)
+          slider(l.visualizerSensitivity, p.sensitivity, 40, 200,
+              (v) => onChanged(p.copyWith(sensitivity: v))),
         slider(l.visualizerFall, p.fall, 40, 220,
             (v) => onChanged(p.copyWith(fall: v))),
         if (retro)

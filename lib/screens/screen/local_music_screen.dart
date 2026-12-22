@@ -20,6 +20,7 @@ import 'package:Bloomee/services/local_music_service.dart';
 import 'package:Bloomee/services/ios_music_library.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:Bloomee/screens/widgets/scroll_edge.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:icons_plus/icons_plus.dart';
 import 'package:path/path.dart' as p;
@@ -50,7 +51,8 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
   final TextEditingController _searchController = TextEditingController();
   List<Track> _filteredTracks = [];
   bool get _isIos => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
-  bool get _isWindows => !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+  bool get _isWindows =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
 
   @override
   void initState() {
@@ -229,28 +231,32 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      bottom: false,
-      child: Scaffold(
-        backgroundColor: AppTheme.colorsOf(context).surface,
-        body: BlocConsumer<LocalMusicCubit, LocalMusicState>(
-          listener: (context, state) {
-            if (state is LocalMusicLoaded) {
-              _syncFilteredTracks(state.tracks);
-            }
-          },
-          builder: (context, state) {
-            return CustomScrollView(
-              slivers: [
-                _buildSliverAppBar(context, state),
-                ..._buildBody(context, state),
-                SliverPadding(
-                  padding: EdgeInsets.only(
-                      bottom: 16 + MediaQuery.paddingOf(context).bottom),
-                ),
-              ],
-            );
-          },
+    return Scaffold(
+      backgroundColor: AppTheme.colorsOf(context).surface,
+      body: ScrollEdgeBody(
+        fadeLength: 12,
+        builder: (_) => SafeArea(
+          top: false,
+          bottom: false,
+          child: BlocConsumer<LocalMusicCubit, LocalMusicState>(
+            listener: (context, state) {
+              if (state is LocalMusicLoaded) {
+                _syncFilteredTracks(state.tracks);
+              }
+            },
+            builder: (context, state) {
+              return CustomScrollView(
+                slivers: [
+                  _buildSliverAppBar(context, state),
+                  ..._buildBody(context, state),
+                  SliverPadding(
+                    padding: EdgeInsets.only(
+                        bottom: 16 + MediaQuery.paddingOf(context).bottom),
+                  ),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
@@ -346,7 +352,9 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(Icons.shield_outlined,
-                  color: AppTheme.colorsOf(context).onSurfaceVariant.withValues(alpha: 0.5),
+                  color: AppTheme.colorsOf(context)
+                      .onSurfaceVariant
+                      .withValues(alpha: 0.5),
                   size: 64),
               const SizedBox(height: 20),
               Text(
@@ -360,7 +368,9 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
                 AppLocalizations.of(context)!.localMusicStorageAccessDesc,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                    color: AppTheme.colorsOf(context).onSurfaceVariant.withValues(alpha: 0.7),
+                    color: AppTheme.colorsOf(context)
+                        .onSurfaceVariant
+                        .withValues(alpha: 0.7),
                     fontSize: 14,
                     height: 1.4),
               ),
@@ -480,7 +490,9 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
               Text(
                 l10n.localMusicTrackCount(displayedTracks.length),
                 style: TextStyle(
-                    color: AppTheme.colorsOf(context).onSurfaceVariant.withValues(alpha: 0.6),
+                    color: AppTheme.colorsOf(context)
+                        .onSurfaceVariant
+                        .withValues(alpha: 0.6),
                     fontSize: 13),
               ),
               if (displayedTracks.isNotEmpty)
@@ -558,7 +570,10 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
                       deleteLabel: referenceOnly
                           ? AppLocalizations.of(context)!
                               .iosMusicRemoveReference
-                          : _isWindows ? AppLocalizations.of(context)!.desktopRecycleTrack : null,
+                          : _isWindows
+                              ? AppLocalizations.of(context)!
+                                  .desktopRecycleTrack
+                              : null,
                       onDelete: () => _handleDelete(track));
                 },
               );
@@ -748,6 +763,7 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
       floating: true,
       pinned: false,
       surfaceTintColor: Colors.transparent,
+      systemOverlayStyle: ScrollEdgeBody.overlayStyleOf(context),
       backgroundColor: AppTheme.colorsOf(context).surface,
       automaticallyImplyLeading: false,
       toolbarHeight: toolbarHeight,
@@ -766,11 +782,13 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
                   hintText: l10n.localMusicSearchHint,
                   border: InputBorder.none,
                   hintStyle: TextStyle(
-                      color:
-                          AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.4)),
+                      color: AppTheme.colorsOf(context)
+                          .onSurface
+                          .withValues(alpha: 0.4)),
                 ),
                 style: Default_Theme.secondoryTextStyle.merge(TextStyle(
-                    color: AppTheme.colorsOf(context).onSurface, fontSize: 16.0)),
+                    color: AppTheme.colorsOf(context).onSurface,
+                    fontSize: 16.0)),
               )
             : Text(
                 l10n.navLocal,
@@ -886,7 +904,9 @@ class _DeleteConfirmDialogState extends State<_DeleteConfirmDialog> {
             Text(
               AppLocalizations.of(context)!.dialogDeleteTrackLinkedPlaylists,
               style: TextStyle(
-                color: AppTheme.colorsOf(context).onSurfaceVariant.withValues(alpha: 0.7),
+                color: AppTheme.colorsOf(context)
+                    .onSurfaceVariant
+                    .withValues(alpha: 0.7),
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
               ),
@@ -903,11 +923,13 @@ class _DeleteConfirmDialogState extends State<_DeleteConfirmDialog> {
                         vertical: 6,
                       ),
                       decoration: BoxDecoration(
-                        color:
-                            AppTheme.colorsOf(context).onSurfaceVariant.withValues(alpha: 0.05),
+                        color: AppTheme.colorsOf(context)
+                            .onSurfaceVariant
+                            .withValues(alpha: 0.05),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
-                          color: AppTheme.colorsOf(context).onSurfaceVariant
+                          color: AppTheme.colorsOf(context)
+                              .onSurfaceVariant
                               .withValues(alpha: 0.1),
                         ),
                       ),
@@ -916,12 +938,13 @@ class _DeleteConfirmDialogState extends State<_DeleteConfirmDialog> {
                         children: [
                           Icon(MingCute.playlist_2_line,
                               size: 14,
-                              color: AppTheme.colorsOf(context).onSurfaceVariant
+                              color: AppTheme.colorsOf(context)
+                                  .onSurfaceVariant
                                   .withValues(alpha: 0.8)),
                           const SizedBox(width: 6),
                           Text(
                             playlist,
-                          style: TextStyle(
+                            style: TextStyle(
                               color: AppTheme.colorsOf(context).onSurface,
                               fontSize: 12,
                               fontWeight: FontWeight.w500,
@@ -949,8 +972,9 @@ class _DeleteConfirmDialogState extends State<_DeleteConfirmDialog> {
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(4)),
                     side: BorderSide(
-                        color:
-                            AppTheme.colorsOf(context).onSurfaceVariant.withValues(alpha: 0.5)),
+                        color: AppTheme.colorsOf(context)
+                            .onSurfaceVariant
+                            .withValues(alpha: 0.5)),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -958,7 +982,8 @@ class _DeleteConfirmDialogState extends State<_DeleteConfirmDialog> {
                   onTap: () => setState(() => _dontAskAgain = !_dontAskAgain),
                   child: Text(AppLocalizations.of(context)!.dialogDontAskAgain,
                       style: TextStyle(
-                          color: AppTheme.colorsOf(context).onSurfaceVariant
+                          color: AppTheme.colorsOf(context)
+                              .onSurfaceVariant
                               .withValues(alpha: 0.8),
                           fontSize: 14)),
                 ),
@@ -971,8 +996,9 @@ class _DeleteConfirmDialogState extends State<_DeleteConfirmDialog> {
               TextButton(
                 onPressed: () => Navigator.pop(context),
                 style: TextButton.styleFrom(
-                  foregroundColor:
-                      AppTheme.colorsOf(context).onSurfaceVariant.withValues(alpha: 0.72),
+                  foregroundColor: AppTheme.colorsOf(context)
+                      .onSurfaceVariant
+                      .withValues(alpha: 0.72),
                   textStyle: const TextStyle(
                     fontWeight: FontWeight.w600,
                     fontSize: 14,

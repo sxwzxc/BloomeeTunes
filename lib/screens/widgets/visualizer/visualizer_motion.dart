@@ -15,7 +15,14 @@ class VisualizerMotion extends ChangeNotifier {
   final history = <List<double>>[];
   double energy = 0;
   double bass = 0;
+  double treble = 0;
+  double beat = 0;
+  double _lowEnvelope = 0;
+  double _inputBass = 0;
+  double _refractory = 0;
   double phase = 0;
+  double get light => (energy * 1.65 + bass * .35 + beat * .22).clamp(0.0, 1.0);
+  int intensity = 100;
   double _historyTime = 0;
   double _sinceInput = 0;
   VisualizerFrame? _current;
@@ -27,10 +34,18 @@ class VisualizerMotion extends ChangeNotifier {
   void reconfigure(VisualizerProfile profile, {required bool reduced}) {
     final current = _current;
     final age = _sinceInput;
+    final clock = phase;
+    final onset = (beat, _refractory, _lowEnvelope);
     clear();
     if (current != null) {
       accept(current, profile, reduced: reduced);
       _sinceInput = age;
+      if (!reduced) {
+        phase = clock;
+        beat = onset.$1;
+        _refractory = onset.$2;
+        _lowEnvelope = onset.$3;
+      }
     }
   }
 
@@ -40,7 +55,8 @@ class VisualizerMotion extends ChangeNotifier {
       list.fillRange(0, list.length, 0);
     }
     history.clear();
-    _historyTime = _sinceInput = phase = energy = bass = 0;
+    _historyTime = _sinceInput = phase = energy = bass = treble = 0;
+    beat = _refractory = _lowEnvelope = _inputBass = 0;
     _current = null;
     moving = false;
     if (repaint) notifyListeners();
@@ -53,7 +69,21 @@ class VisualizerMotion extends ChangeNotifier {
     _current = frame.state == SignalState.live ? frame : null;
     _target.fillRange(0, _target.length, 0);
     if (_live) {
-      final gain = p.sensitivity / 100;
+      final gain = p.sensitivity * intensity / 10000;
+      if (profile.style.isCosmic && !reduced) {
+        // Measure attacks before the display's peak hold and gain clipping.
+        double low = 0;
+        for (var i = 0; i < VisualizerFrame.bands ~/ 5; i++) {
+          low = math.max(low, frame.levels[i]);
+        }
+        _inputBass = low;
+        final rise = low - _lowEnvelope;
+        if (_refractory <= 0 && low > .24 && rise > .085) {
+          beat = ((rise - .055) * 4 * gain).clamp(0.0, 1.0);
+          _refractory = .18;
+        }
+        _lowEnvelope = math.max(_lowEnvelope, low);
+      }
       for (var i = 0; i < frame.levels.length; i++) {
         final band = i * p.bands ~/ frame.levels.length;
         _target[band] =
@@ -112,7 +142,24 @@ class VisualizerMotion extends ChangeNotifier {
     }
     _measure(p.bands);
     final elapsed = seconds * p.speed / 100;
-    phase += elapsed * (0.36 + bass * 1.25 + energy * 0.7);
+    if (profile.style.isCosmic) {
+      beat = math.max(0.0, beat - 2.4 * seconds * fall);
+      _refractory -= seconds;
+      _lowEnvelope += ((_live ? _inputBass : 0) - _lowEnvelope) *
+          (1 - math.exp(-seconds * 12));
+      moving |= beat > 0;
+      final drive = switch (profile.style) {
+        VisualStyle.tunnel ||
+        VisualStyle.warp =>
+          .9 * bass + 1.2 * energy + 3 * beat,
+        VisualStyle.blackHole => 2.6 * treble + .4 * energy,
+        VisualStyle.plasma => 2 * energy + .5 * beat,
+        _ => energy + .7 * treble,
+      };
+      phase += elapsed * (.35 * light + drive);
+    } else {
+      phase += elapsed * (0.36 * light + bass * 1.25 + energy * 0.7);
+    }
     final scope = profile.style == VisualStyle.scope;
     if (moving && (scope || profile.style == VisualStyle.ridges)) {
       _historyTime += elapsed;
@@ -123,16 +170,25 @@ class VisualizerMotion extends ChangeNotifier {
         if (history.length > p.trails) history.length = p.trails;
       }
     }
-    if (!moving) clear();
+    if (!moving) {
+      final stoppedAt = phase;
+      clear();
+      if (profile.style.isCosmic) phase = stoppedAt;
+    }
     notifyListeners();
   }
 
   void _measure(int count) {
-    double total = 0, low = 0;
+    double total = 0, low = 0, upper = 0;
     for (int i = 0; i < count; i++) {
       total += bars[i];
-      if (i < count ~/ 5) low = math.max(low, bars[i]);
+      if (i < count ~/ 5) {
+        low = math.max(low, bars[i]);
+      } else {
+        upper += bars[i];
+      }
     }
+    treble = upper / (count - count ~/ 5);
     energy = total / count;
     bass = low;
   }

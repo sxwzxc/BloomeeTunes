@@ -1,3 +1,14 @@
+## [5.6.0] - 2026-12-22
+
+### Added
+- **Cosmic visualizer**: Six new looks: 2D pulse tunnel, kaleidoscope fractal, liquid plasma, hyperspace warp, black hole accretion, and constellation web. They can use deep space ice, cyber neon, molten gold, or violet nebula, or follow the album cover.
+- **Player visualizer modes**: On the player, choose album cover, visualizer, or both. Both keeps the cover and draws the visualizer around it.
+- **Scroll edge**: Library, local music, settings, and lyrics pages scroll under a transparent top bar. Content fades and blurs at the top edge.
+
+### Changed
+- **Visualizer intensity**: A global intensity from 40% to 200% applies to every visualizer page and style. Cosmic styles can share one color set, or keep each style's default colors.
+- **Languages**: The new labels are translated.
+
 ## [5.5.1] - 2026-12-22
 
 ### Changed

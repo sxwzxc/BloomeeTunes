@@ -9,6 +9,7 @@ import 'package:Bloomee/screens/screen/home_views/setting_views/setting_shared_w
 import 'package:Bloomee/services/local_music_service.dart';
 import 'package:Bloomee/services/ios_music_library.dart';
 import 'package:flutter/material.dart';
+import 'package:Bloomee/screens/widgets/scroll_edge.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:icons_plus/icons_plus.dart';
 import 'package:path/path.dart' as p;
@@ -152,11 +153,10 @@ class _LocalMusicSettingsState extends State<LocalMusicSettings> {
         ) ||
         _scanning;
     return Scaffold(
+      extendBodyBehindAppBar: true,
       backgroundColor: AppTheme.colorsOf(context).surface,
-      appBar: AppBar(
-        backgroundColor: AppTheme.colorsOf(context).surface,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
+      appBar: ScrollEdgeAppBar(
+        context,
         leadingWidth: 64,
         leading: Padding(
           padding: const EdgeInsets.only(left: 12.0),
@@ -181,155 +181,171 @@ class _LocalMusicSettingsState extends State<LocalMusicSettings> {
           ).merge(Default_Theme.secondoryTextStyleMedium),
         ),
       ),
-      body: BlocListener<LocalMusicCubit, LocalMusicState>(
-        listener: (context, state) {
-          if (state is LocalMusicError) {
-            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-              content: Text(l10n.localMusicScanFailed(state.message)),
-            ));
-          } else if (state is LocalMusicNoPermission) {
-            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-              content: Text(l10n.localMusicStorageAccessRequired),
-            ));
-          }
-        },
-        child: ListView(
-          physics: const BouncingScrollPhysics(),
-          padding: settingsPagePadding(context),
-          children: [
-            SettingSectionHeader(label: l10n.settingsScanning),
-            SettingCard(
-              children: [
-                SettingToggleTile(
-                  icon: MingCute.refresh_2_line,
-                  title: l10n.localSettingAutoScan,
-                  subtitle: l10n.localSettingAutoScanSubtitle,
-                  value: _autoScan,
-                  onChanged: (v) async {
-                    setState(() => _autoScan = v);
-                    await _cubit.setAutoScan(v);
-                  },
-                ),
-                const SettingDivider(),
-                if (Platform.isWindows) ...[
-                  SettingToggleTile(icon: Icons.folder_open_rounded,
-                    title: l10n.desktopWatchFolders, value: _watchFolders, optimistic: false,
-                    onChanged: (value) async {
-                      try {
-                        await _cubit.setWatchDesktopFolders(value);
-                        if (mounted) setState(() => _watchFolders = value);
-                      } catch (_) {
-                        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(l10n.desktopFileFailed)));
-                      }
-                    }),
-                  if (scanning) const CatalogScanStatus(),
-                  const SettingDivider(),
-                ],
-                SettingNavTile(
-                  icon: MingCute.time_line,
-                  title: l10n.localSettingLastScan,
-                  subtitle:
-                      _formatLastScan(_lastScan, l10n.localSettingNeverScanned),
-                  onTap: () {},
-                ),
-                const SettingDivider(),
-                Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: scanning ? null : _scanNow,
-                    borderRadius: const BorderRadius.vertical(
-                        bottom: Radius.circular(20)),
-                    highlightColor:
-                        AppTheme.colorsOf(context).onSurfaceVariant.withValues(alpha: 0.05),
-                    splashColor:
-                        AppTheme.colorsOf(context).onSurfaceVariant.withValues(alpha: 0.05),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 16),
-                      child: Row(
-                        children: [
-                          SettingIconBox(
-                            icon: scanning
-                                ? Icons.hourglass_empty_rounded
-                                : MingCute.search_line,
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  l10n.localMusicScanNow,
-                                  style: TextStyle(
-                                    color: AppTheme.colorsOf(context).onSurfaceVariant,
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w600,
-                                    letterSpacing: -0.2,
+      body: ScrollEdgeBody(
+          builder: (context) => BlocListener<LocalMusicCubit, LocalMusicState>(
+                listener: (context, state) {
+                  if (state is LocalMusicError) {
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                      content: Text(l10n.localMusicScanFailed(state.message)),
+                    ));
+                  } else if (state is LocalMusicNoPermission) {
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                      content: Text(l10n.localMusicStorageAccessRequired),
+                    ));
+                  }
+                },
+                child: ListView(
+                  physics: const BouncingScrollPhysics(),
+                  padding: settingsPagePadding(context),
+                  children: [
+                    SettingSectionHeader(label: l10n.settingsScanning),
+                    SettingCard(
+                      children: [
+                        SettingToggleTile(
+                          icon: MingCute.refresh_2_line,
+                          title: l10n.localSettingAutoScan,
+                          subtitle: l10n.localSettingAutoScanSubtitle,
+                          value: _autoScan,
+                          onChanged: (v) async {
+                            setState(() => _autoScan = v);
+                            await _cubit.setAutoScan(v);
+                          },
+                        ),
+                        const SettingDivider(),
+                        if (Platform.isWindows) ...[
+                          SettingToggleTile(
+                              icon: Icons.folder_open_rounded,
+                              title: l10n.desktopWatchFolders,
+                              value: _watchFolders,
+                              optimistic: false,
+                              onChanged: (value) async {
+                                try {
+                                  await _cubit.setWatchDesktopFolders(value);
+                                  if (mounted)
+                                    setState(() => _watchFolders = value);
+                                } catch (_) {
+                                  if (context.mounted)
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                            content:
+                                                Text(l10n.desktopFileFailed)));
+                                }
+                              }),
+                          if (scanning) const CatalogScanStatus(),
+                          const SettingDivider(),
+                        ],
+                        SettingNavTile(
+                          icon: MingCute.time_line,
+                          title: l10n.localSettingLastScan,
+                          subtitle: _formatLastScan(
+                              _lastScan, l10n.localSettingNeverScanned),
+                          onTap: () {},
+                        ),
+                        const SettingDivider(),
+                        Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            onTap: scanning ? null : _scanNow,
+                            borderRadius: const BorderRadius.vertical(
+                                bottom: Radius.circular(20)),
+                            highlightColor: AppTheme.colorsOf(context)
+                                .onSurfaceVariant
+                                .withValues(alpha: 0.05),
+                            splashColor: AppTheme.colorsOf(context)
+                                .onSurfaceVariant
+                                .withValues(alpha: 0.05),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 16, vertical: 16),
+                              child: Row(
+                                children: [
+                                  SettingIconBox(
+                                    icon: scanning
+                                        ? Icons.hourglass_empty_rounded
+                                        : MingCute.search_line,
                                   ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  scanning
-                                      ? l10n.localSettingScanInProgress
-                                      : l10n.localSettingScanNowSubtitle,
-                                  style: TextStyle(
-                                    color: AppTheme.colorsOf(context).onSurfaceVariant
-                                        .withValues(alpha: 0.5),
-                                    fontSize: 13,
+                                  const SizedBox(width: 14),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          l10n.localMusicScanNow,
+                                          style: TextStyle(
+                                            color: AppTheme.colorsOf(context)
+                                                .onSurfaceVariant,
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w600,
+                                            letterSpacing: -0.2,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          scanning
+                                              ? l10n.localSettingScanInProgress
+                                              : l10n
+                                                  .localSettingScanNowSubtitle,
+                                          style: TextStyle(
+                                            color: AppTheme.colorsOf(context)
+                                                .onSurfaceVariant
+                                                .withValues(alpha: 0.5),
+                                            fontSize: 13,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          if (scanning)
-                            SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: AppTheme.colorsOf(context).primary,
+                                  if (scanning)
+                                    SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color:
+                                            AppTheme.colorsOf(context).primary,
+                                      ),
+                                    ),
+                                ],
                               ),
                             ),
-                        ],
-                      ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
+                    if (LocalMusicService.supportsFolderPicker) ...[
+                      const SizedBox(height: 28),
+                      SettingSectionHeader(label: l10n.settingsMusicFolders),
+                      _folderList(
+                        folders: _folders,
+                        excluded: false,
+                        emptyLabel: LocalMusicService.isMobile
+                            ? l10n.localSettingAndroidAllFolders
+                            : l10n.localSettingNoFolders,
+                        addLabel: Platform.isIOS
+                            ? l10n.iosMusicLinkFolder
+                            : l10n.localSettingAddFolder,
+                        removeLabel: l10n.localMusicRemoveFolder,
+                        enabled: !scanning,
+                      ),
+                    ],
+                    if (LocalMusicService.supportsExcludedFolders) ...[
+                      const SizedBox(height: 28),
+                      SettingSectionHeader(
+                          label: l10n.localSettingExcludedFolders),
+                      _folderList(
+                        folders: _excludedFolders,
+                        excluded: true,
+                        emptyLabel: l10n.localSettingNoExcludedFolders,
+                        addLabel: l10n.localSettingAddExcludedFolder,
+                        removeLabel: l10n.localMusicRemoveFolder,
+                        enabled: !scanning,
+                      ),
+                    ],
+                    const SizedBox(height: 40),
+                  ],
                 ),
-              ],
-            ),
-            if (LocalMusicService.supportsFolderPicker) ...[
-              const SizedBox(height: 28),
-              SettingSectionHeader(label: l10n.settingsMusicFolders),
-              _folderList(
-                folders: _folders,
-                excluded: false,
-                emptyLabel: LocalMusicService.isMobile
-                    ? l10n.localSettingAndroidAllFolders
-                    : l10n.localSettingNoFolders,
-                addLabel: Platform.isIOS
-                    ? l10n.iosMusicLinkFolder
-                    : l10n.localSettingAddFolder,
-                removeLabel: l10n.localMusicRemoveFolder,
-                enabled: !scanning,
-              ),
-            ],
-            if (LocalMusicService.supportsExcludedFolders) ...[
-              const SizedBox(height: 28),
-              SettingSectionHeader(label: l10n.localSettingExcludedFolders),
-              _folderList(
-                folders: _excludedFolders,
-                excluded: true,
-                emptyLabel: l10n.localSettingNoExcludedFolders,
-                addLabel: l10n.localSettingAddExcludedFolder,
-                removeLabel: l10n.localMusicRemoveFolder,
-                enabled: !scanning,
-              ),
-            ],
-            const SizedBox(height: 40),
-          ],
-        ),
-      ),
+              )),
     );
   }
 }

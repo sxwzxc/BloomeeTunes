@@ -18,6 +18,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/screens/widgets/snackbar.dart';
+import 'package:Bloomee/screens/widgets/scroll_edge.dart';
 import 'package:icons_plus/icons_plus.dart';
 
 class SettingsView extends StatelessWidget {
@@ -27,11 +28,10 @@ class SettingsView extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppTheme.colorsOf(context);
     return Scaffold(
-      appBar: AppBar(
+      extendBodyBehindAppBar: true,
+      appBar: ScrollEdgeAppBar(
+        context,
         automaticallyImplyLeading: false,
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        surfaceTintColor: Colors.transparent,
         centerTitle: true,
         iconTheme: IconThemeData(color: colors.onSurface),
         title: Text(
@@ -44,116 +44,132 @@ class SettingsView extends StatelessWidget {
           ),
         ),
       ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-              maxWidth: 640), // Desktop & tablet responsive
-          child: ListView(
-            padding: EdgeInsets.fromLTRB(
-                16, 16, 16, 8 + MediaQuery.paddingOf(context).bottom),
-            children: [
-              const _SettingsSection(children: [_AppearanceTile()]),
-              // ── Group 2: Playback & Media ──
-              _SettingsSection(
-                children: [
-                  _SettingsTile(
-                    title: AppLocalizations.of(context)!.settingsPlayer,
-                    subtitle:
-                        AppLocalizations.of(context)!.settingsPlayerSubtitle,
-                    icon: MingCute.airpods_fill,
-                    iconColor: AppTheme.colorsOf(context).primary,
-                    onTap: () => _navigate(context, const PlayerSettings()),
-                  ),
-                  _SettingsTile(
-                    title: AppLocalizations.of(context)!.audioSettingsTitle,
-                    subtitle: 'DaisySP / Airwindows',
-                    icon: Icons.graphic_eq_rounded,
-                    iconColor: AppTheme.colorsOf(context).primary,
-                    onTap: () => _navigate(
-                        context,
-                        AudioEffectsSettings(
-                          player:
-                              context.read<BloomeePlayerCubit>().bloomeePlayer,
-                        )),
-                  ),
-                  _SettingsTile(
-                    title: AppLocalizations.of(context)!.visualizerTitle,
-                    subtitle:
-                        AppLocalizations.of(context)!.visualizerPlayerSubtitle,
-                    icon: Icons.equalizer_rounded,
-                    iconColor: AppTheme.colorsOf(context).primary,
-                    onTap: () =>
-                        showVisualizerSettings(context, VisualSurface.player),
-                  ),
-                  _SettingsTile(
-                    title: AppLocalizations.of(context)!.settingsLocalTracks,
-                    subtitle: AppLocalizations.of(context)!
-                        .settingsLocalTracksSubtitle,
-                    icon: MingCute.music_2_fill,
-                    iconColor: AppTheme.colorsOf(context).primary,
-                    onTap: () => _navigate(context, const LocalMusicSettings()),
-                  ),
-                ],
-              ),
+      body: ScrollEdgeBody(
+          builder: (context) => Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                      maxWidth: 640), // Desktop & tablet responsive
+                  child: ListView(
+                    padding: EdgeInsets.fromLTRB(
+                        16,
+                        16 + ScrollEdgeBody.topInsetOf(context),
+                        16,
+                        8 + MediaQuery.paddingOf(context).bottom),
+                    children: [
+                      const _SettingsSection(children: [_AppearanceTile()]),
+                      // ── Group 2: Playback & Media ──
+                      _SettingsSection(
+                        children: [
+                          _SettingsTile(
+                            title: AppLocalizations.of(context)!.settingsPlayer,
+                            subtitle: AppLocalizations.of(context)!
+                                .settingsPlayerSubtitle,
+                            icon: MingCute.airpods_fill,
+                            iconColor: AppTheme.colorsOf(context).primary,
+                            onTap: () =>
+                                _navigate(context, const PlayerSettings()),
+                          ),
+                          _SettingsTile(
+                            title: AppLocalizations.of(context)!
+                                .audioSettingsTitle,
+                            subtitle: 'DaisySP / Airwindows',
+                            icon: Icons.graphic_eq_rounded,
+                            iconColor: AppTheme.colorsOf(context).primary,
+                            onTap: () => _navigate(
+                                context,
+                                AudioEffectsSettings(
+                                  player: context
+                                      .read<BloomeePlayerCubit>()
+                                      .bloomeePlayer,
+                                )),
+                          ),
+                          _SettingsTile(
+                            title:
+                                AppLocalizations.of(context)!.visualizerTitle,
+                            subtitle: AppLocalizations.of(context)!
+                                .visualizerPlayerSubtitle,
+                            icon: Icons.equalizer_rounded,
+                            iconColor: AppTheme.colorsOf(context).primary,
+                            onTap: () => showVisualizerSettings(
+                                context, VisualSurface.player),
+                          ),
+                          _SettingsTile(
+                            title: AppLocalizations.of(context)!
+                                .settingsLocalTracks,
+                            subtitle: AppLocalizations.of(context)!
+                                .settingsLocalTracksSubtitle,
+                            icon: MingCute.music_2_fill,
+                            iconColor: AppTheme.colorsOf(context).primary,
+                            onTap: () =>
+                                _navigate(context, const LocalMusicSettings()),
+                          ),
+                        ],
+                      ),
 
-              // ── Group 3: Preferences & Integrations ──
-              _SettingsSection(
-                children: [
-                  _SettingsTile(
-                    title: AppLocalizations.of(context)!
-                        .countrySettingLanguageLabel,
-                    subtitle: '',
-                    icon: MingCute.globe_fill,
-                    iconColor: AppTheme.colorsOf(context).primary,
-                    onTap: () => _navigate(context, const CountrySettings()),
-                  ),
-                  _SettingsTile(
-                    title: AppLocalizations.of(context)!.settingsStorage,
-                    subtitle:
-                        AppLocalizations.of(context)!.settingsStorageSubtitle,
-                    icon: MingCute.coin_2_fill,
-                    iconColor: AppTheme.colorsOf(context).primary,
-                    onTap: () => _navigate(context, const BackupSettings()),
-                  ),
-                  if (DesktopWindow.isCustomFrame)
-                    _SettingsTile(
-                      title: AppLocalizations.of(context)!.settingsWindow,
-                      subtitle:
-                          AppLocalizations.of(context)!.settingsWindowSubtitle,
-                      icon: MingCute.computer_fill,
-                      iconColor: AppTheme.colorsOf(context).primary,
-                      onTap: () => _navigate(context, const WindowSettings()),
-                    ),
-                ],
-              ),
+                      // ── Group 3: Preferences & Integrations ──
+                      _SettingsSection(
+                        children: [
+                          _SettingsTile(
+                            title: AppLocalizations.of(context)!
+                                .countrySettingLanguageLabel,
+                            subtitle: '',
+                            icon: MingCute.globe_fill,
+                            iconColor: AppTheme.colorsOf(context).primary,
+                            onTap: () =>
+                                _navigate(context, const CountrySettings()),
+                          ),
+                          _SettingsTile(
+                            title:
+                                AppLocalizations.of(context)!.settingsStorage,
+                            subtitle: AppLocalizations.of(context)!
+                                .settingsStorageSubtitle,
+                            icon: MingCute.coin_2_fill,
+                            iconColor: AppTheme.colorsOf(context).primary,
+                            onTap: () =>
+                                _navigate(context, const BackupSettings()),
+                          ),
+                          if (DesktopWindow.isCustomFrame)
+                            _SettingsTile(
+                              title:
+                                  AppLocalizations.of(context)!.settingsWindow,
+                              subtitle: AppLocalizations.of(context)!
+                                  .settingsWindowSubtitle,
+                              icon: MingCute.computer_fill,
+                              iconColor: AppTheme.colorsOf(context).primary,
+                              onTap: () =>
+                                  _navigate(context, const WindowSettings()),
+                            ),
+                        ],
+                      ),
 
-              // ── Group 4: Info ──
-              _SettingsSection(
-                children: [
-                  if (!AppDistribution.updatesManagedExternally)
-                    _SettingsTile(
-                      title:
-                          AppLocalizations.of(context)!.updateCheckForUpdates,
-                      subtitle:
-                          AppLocalizations.of(context)!.updateCheckSubtitle,
-                      icon: MingCute.download_3_fill,
-                      iconColor: AppTheme.colorsOf(context).primary,
-                      onTap: () => _navigate(context, const CheckUpdateView()),
-                    ),
-                  _SettingsTile(
-                    title: AppLocalizations.of(context)!.settingsAbout,
-                    subtitle:
-                        AppLocalizations.of(context)!.settingsAboutSubtitle,
-                    icon: MingCute.github_fill,
-                    iconColor: AppTheme.colorsOf(context).primary,
-                    onTap: () => _navigate(context, const About()),
+                      // ── Group 4: Info ──
+                      _SettingsSection(
+                        children: [
+                          if (!AppDistribution.updatesManagedExternally)
+                            _SettingsTile(
+                              title: AppLocalizations.of(context)!
+                                  .updateCheckForUpdates,
+                              subtitle: AppLocalizations.of(context)!
+                                  .updateCheckSubtitle,
+                              icon: MingCute.download_3_fill,
+                              iconColor: AppTheme.colorsOf(context).primary,
+                              onTap: () =>
+                                  _navigate(context, const CheckUpdateView()),
+                            ),
+                          _SettingsTile(
+                            title: AppLocalizations.of(context)!.settingsAbout,
+                            subtitle: AppLocalizations.of(context)!
+                                .settingsAboutSubtitle,
+                            icon: MingCute.github_fill,
+                            iconColor: AppTheme.colorsOf(context).primary,
+                            onTap: () => _navigate(context, const About()),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
+                ),
+              )),
     );
   }
 

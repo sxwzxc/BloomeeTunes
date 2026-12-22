@@ -109,7 +109,52 @@ class AppLocalizationsTr extends AppLocalizations {
   String get visualizerHideControls => 'Denetimleri gizle';
 
   @override
-  String get visualizerReplaceCover => 'Albüm kapağı yerine göster';
+  String get visualizerCover => 'Albüm kapağı';
+
+  @override
+  String get visualizerOnly => 'Görselleştirici';
+
+  @override
+  String get visualizerBoth => 'İkisi de';
+
+  @override
+  String get visualizerTunnel => '2B nabız tüneli';
+
+  @override
+  String get visualizerKaleidoscope => 'Kaleydoskop fraktalı';
+
+  @override
+  String get visualizerPlasma => 'Sıvı plazma';
+
+  @override
+  String get visualizerWarp => 'Hiperuzay sıçraması';
+
+  @override
+  String get visualizerBlackHole => 'Kara delik diski';
+
+  @override
+  String get visualizerConstellation => 'Takımyıldız ağı';
+
+  @override
+  String get visualizerIce => 'Buz mavisi';
+
+  @override
+  String get visualizerNeon => 'Siber neon';
+
+  @override
+  String get visualizerGold => 'Erimiş altın';
+
+  @override
+  String get visualizerViolet => 'Mor bulutsu';
+
+  @override
+  String get visualizerIntensity => 'Genel yoğunluk';
+
+  @override
+  String get visualizerStyleColors => 'Stil varsayılanları';
+
+  @override
+  String get visualizerCosmicColors => 'Uzay stillerinin ortak renkleri';
 
   @override
   String get visualizerLyricsStrip =>

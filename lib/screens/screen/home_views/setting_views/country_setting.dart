@@ -2,6 +2,7 @@ import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
 import 'package:Bloomee/l10n/language_options.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/setting_shared_widgets.dart';
 import 'package:flutter/material.dart';
+import 'package:Bloomee/screens/widgets/scroll_edge.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
@@ -24,10 +25,10 @@ class CountrySettings extends StatelessWidget {
       ),
     ];
     return Scaffold(
+      extendBodyBehindAppBar: true,
       backgroundColor: AppTheme.colorsOf(context).surface,
-      appBar: AppBar(
-        backgroundColor: AppTheme.colorsOf(context).surface,
-        surfaceTintColor: Colors.transparent,
+      appBar: ScrollEdgeAppBar(
+        context,
         centerTitle: true,
         leading: IconButton(
           icon: Icon(Icons.arrow_back_ios_new_rounded,
@@ -43,43 +44,48 @@ class CountrySettings extends StatelessWidget {
           ).merge(Default_Theme.secondoryTextStyle),
         ),
       ),
-      body: BlocBuilder<SettingsCubit, SettingsState>(
-        buildWhen: (prev, curr) => prev.languageCode != curr.languageCode,
-        builder: (context, state) {
-          final currentLanguageCode =
-              localeForLanguageCode(state.languageCode)?.toString() ?? '';
-          final currentLanguageLabel = languageItems
-              .firstWhere(
-                (item) => item.value == currentLanguageCode,
-                orElse: () => languageItems.first,
-              )
-              .label;
+      body: ScrollEdgeBody(
+          builder: (_) => BlocBuilder<SettingsCubit, SettingsState>(
+                buildWhen: (prev, curr) =>
+                    prev.languageCode != curr.languageCode,
+                builder: (context, state) {
+                  final currentLanguageCode =
+                      localeForLanguageCode(state.languageCode)?.toString() ??
+                          '';
+                  final currentLanguageLabel = languageItems
+                      .firstWhere(
+                        (item) => item.value == currentLanguageCode,
+                        orElse: () => languageItems.first,
+                      )
+                      .label;
 
-          return ListView(
-            padding:
-                settingsPagePadding(context, minHorizontal: 16, vertical: 8),
-            children: [
-              SettingCard(
-                children: [
-                  SettingDropdownTile<String>(
-                    icon: MingCute.translate_2_line,
-                    title: l10n.countrySettingLanguageLabel,
-                    subtitle: currentLanguageLabel,
-                    value: currentLanguageCode,
-                    items: languageItems,
-                    onChanged: (newValue) {
-                      if (newValue != null) {
-                        context.read<SettingsCubit>().setLanguageCode(newValue);
-                      }
-                    },
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
-            ],
-          );
-        },
-      ),
+                  return ListView(
+                    padding: settingsPagePadding(context,
+                        minHorizontal: 16, vertical: 8),
+                    children: [
+                      SettingCard(
+                        children: [
+                          SettingDropdownTile<String>(
+                            icon: MingCute.translate_2_line,
+                            title: l10n.countrySettingLanguageLabel,
+                            subtitle: currentLanguageLabel,
+                            value: currentLanguageCode,
+                            items: languageItems,
+                            onChanged: (newValue) {
+                              if (newValue != null) {
+                                context
+                                    .read<SettingsCubit>()
+                                    .setLanguageCode(newValue);
+                              }
+                            },
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 24),
+                    ],
+                  );
+                },
+              )),
     );
   }
 }

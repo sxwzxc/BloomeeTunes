@@ -96,7 +96,9 @@ class _DesktopSurfaceHostState extends State<DesktopSurfaceHost> {
     if (!mounted || _stage == null) return;
     final elapsed = (_clock.elapsedMicroseconds / 1000000).clamp(0.0, .2);
     _clock.reset();
-    final profile = context.read<VisualizerCubit>().state[VisualSurface.stage];
+    final visualizer = context.read<VisualizerCubit>().state;
+    final profile = visualizer.forDisplay(VisualSurface.stage);
+    _motion.intensity = visualizer.intensity;
     final reduced = MediaQuery.disableAnimationsOf(context);
     final frame = _latest;
     _latest = null;

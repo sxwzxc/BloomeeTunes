@@ -76,6 +76,69 @@ void main() {
     expect(restored[stage].style, VisualStyle.halo);
   });
 
+  test(
+      'legacy player modes migrate and shared controls leave old styles intact',
+      () {
+    for (final enabled in [true, false]) {
+      final old =
+          VisualizerSettings.fromJson('{"player":{"enabled":$enabled}}');
+      expect(old[player].playerMode,
+          enabled ? PlayerVisualMode.visualizer : PlayerVisualMode.cover);
+      expect(old.intensity, 100);
+      expect(old.cosmicPalette, isNull);
+    }
+    final custom = defaults
+        .update(
+            player,
+            retro.copyWith(
+                playerMode: PlayerVisualMode.both, style: VisualStyle.tunnel))
+        .update(stage, defaults[stage].copyWith(style: VisualStyle.plasma))
+        .withIntensity(165)
+        .withCosmicPalette(VisualPalette.artwork);
+    final saved = VisualizerSettings.fromJson(custom.toJson());
+    expect(saved, custom);
+    expect(saved.forDisplay(player).params.palette, VisualPalette.artwork);
+    expect(saved.forDisplay(stage).params.palette, VisualPalette.artwork);
+    expect(saved.forDisplay(lyrics), defaults[lyrics]);
+    expect(saved.withCosmicPalette(null).forDisplay(stage).params.palette,
+        VisualPalette.violet);
+    expect(VisualizerSettings.fromJson('{"intensity":500}').intensity, 200);
+    expect(VisualizerSettings.fromJson('{"intensity":"x","cosmicPalette":123}'),
+        defaults);
+  });
+
+  test('bass onsets decay under sustained notes and recover after silence', () {
+    const profile = VisualizerProfile(VisualStyle.kaleidoscope);
+    final motion = VisualizerMotion();
+    addTearDown(motion.dispose);
+    motion.accept(transient(.85), profile);
+    expect(motion.beat, greaterThan(.7));
+    for (var i = 0; i < 24; i++) {
+      motion.advance(.025, profile);
+      motion.accept(transient(.85), profile);
+    }
+    expect(motion.beat, 0);
+    expect(motion.treble, greaterThan(0));
+    motion.accept(quiet, profile);
+    motion.advance(.15, profile);
+    expect(motion.bass, inExclusiveRange(0, .85));
+    motion.advance(.5, profile);
+    final phase = motion.phase;
+    expect(phase, greaterThan(0));
+    expect(motion.moving, isFalse);
+    motion.advance(.25, profile);
+    expect(motion.phase, phase);
+    motion.accept(transient(.7), profile);
+    expect(motion.beat, greaterThan(0));
+    motion.intensity = 50;
+    motion.reconfigure(profile, reduced: false);
+    expect(motion.bass, closeTo(.35, 1e-5));
+    expect(motion.phase, phase);
+    motion.accept(quiet, profile, reduced: true);
+    motion.accept(transient(1), profile, reduced: true);
+    expect(motion.beat, 0);
+  });
+
   test('unknown effects and malformed data cannot corrupt other surfaces', () {
     for (final raw in [null, '', '{', '[]', 'true', '42']) {
       expect(VisualizerSettings.fromJson(raw), defaults);
@@ -96,6 +159,8 @@ void main() {
     final cubit = VisualizerCubit(store);
     cubit.update(player, retro.copyWith(enabled: false));
     cubit.update(player, retro.copyWith(style: VisualStyle.stars));
+    cubit.setIntensity(155);
+    cubit.setCosmicPalette(VisualPalette.gold);
     final saving = cubit.flush();
     await Future<void>.delayed(Duration.zero);
     expect(store.writes, isEmpty);
@@ -104,6 +169,8 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect(store.writes, hasLength(1));
     expect(cubit.state[player].style, VisualStyle.stars);
+    expect(cubit.state.intensity, 155);
+    expect(cubit.state.cosmicPalette, VisualPalette.gold);
     expect(cubit.state[lyrics].enabled, isFalse);
     cubit.update(stage, defaults[stage].copyWith(showLyrics: true));
     final queued = cubit.flush();

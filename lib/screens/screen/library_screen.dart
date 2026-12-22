@@ -8,6 +8,7 @@ import 'package:Bloomee/screens/widgets/sign_board_widget.dart';
 import 'package:Bloomee/screens/widgets/song_tile.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:Bloomee/screens/widgets/scroll_edge.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -138,127 +139,133 @@ class _LibraryScreenViewState extends State<_LibraryScreenView> {
   Widget _buildScaffold(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.colorsOf(context).surface,
-      body: SafeArea(
-        bottom: false,
-        child: BlocBuilder<LibraryItemsCubit, LibraryItemsState>(
-          builder: (context, itemsState) {
-            final footerPadding = SliverPadding(
-              padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
-            );
-            if (itemsState is LibraryItemsLoading) {
-              return const Center(child: CircularProgressIndicator());
-            }
-
-            if (itemsState is LibraryItemsError) {
-              return Center(
-                child: SignBoardWidget(
-                  message: itemsState.message,
-                  icon: Icons.error_outline_rounded,
-                ),
-              );
-            }
-
-            final playlists = itemsState.playlists
-                .where((item) => item.type == PlaylistType.userPlaylist)
-                .toList();
-            if (playlists.isEmpty && !_isSearching) {
-              return CustomScrollView(
-                physics: const BouncingScrollPhysics(),
-                slivers: [
-                  customDiscoverBar(context),
-                  SliverFillRemaining(
-                    child: Center(
-                      child: SignBoardWidget(
-                        message:
-                            AppLocalizations.of(context)!.libraryEmptyState,
-                        icon: MingCute.playlist_fill,
-                      ),
-                    ),
-                  ),
-                  footerPadding,
-                ],
-              );
-            }
-
-            return BlocBuilder<LibrarySearchCubit, LibrarySearchState>(
-              builder: (context, searchState) {
-                final isSearching = searchState is LibrarySearchSuccess;
-                final isLoading = searchState is LibrarySearchLoading;
-
-                final filteredPlaylists = isSearching
-                    ? searchState.filteredPlaylists
-                        .where((item) => item.type == PlaylistType.userPlaylist)
-                        .toList()
-                    : playlists;
-                final filteredSongs = isSearching
-                    ? searchState.songResults
-                    : <SongSearchResult>[];
-
-                final hasResults =
-                    filteredPlaylists.isNotEmpty || filteredSongs.isNotEmpty;
-
-                return CustomScrollView(
-                  physics: const BouncingScrollPhysics(),
-                  slivers: [
-                    customDiscoverBar(context),
-                    if (_isSearching)
-                      SliverToBoxAdapter(
-                        child: _buildSearchBar(),
-                      ),
-                    if (isLoading)
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.only(top: 4, bottom: 8),
-                          child: Center(
-                            child: SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: AppTheme.colorsOf(context).secondary
-                                    .withValues(alpha: 0.6),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    if (_isSearching && !hasResults && !isLoading)
-                      SliverFillRemaining(
-                        child: Center(
-                          child: SignBoardWidget(
-                            message:
-                                AppLocalizations.of(context)!.emptyNoResults,
-                            icon: MingCute.search_line,
-                          ),
-                        ),
-                      ),
-                    if (hasResults) ...[
-                      if (filteredSongs.isNotEmpty)
-                        _buildSongSearchResults(context, filteredSongs),
-                      if (filteredPlaylists.isNotEmpty) ...[
-                        SliverToBoxAdapter(
-                          child: _ReorderHint(
-                            visible: _isReordering && !isSearching,
-                            hasPinned: filteredPlaylists.any((p) => p.isPinned),
-                          ),
-                        ),
-                        _ListOfPlaylists(
-                          playlists: filteredPlaylists,
-                          isReorderable: _isReordering && !isSearching,
-                          onEnterReorder: isSearching ? null : _enterReorder,
-                        ),
-                      ],
-                    ],
-                    footerPadding,
-                  ],
-                );
-              },
-            );
-          },
+      body: ScrollEdgeBody(
+        fadeLength: 12,
+        builder: (_) => SafeArea(
+          top: false,
+          bottom: false,
+          child: _buildLibraryBody(),
         ),
       ),
     );
   }
+
+  Widget _buildLibraryBody() =>
+      BlocBuilder<LibraryItemsCubit, LibraryItemsState>(
+        builder: (context, itemsState) {
+          final footerPadding = SliverPadding(
+            padding:
+                EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+          );
+          if (itemsState is LibraryItemsLoading) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          if (itemsState is LibraryItemsError) {
+            return Center(
+              child: SignBoardWidget(
+                message: itemsState.message,
+                icon: Icons.error_outline_rounded,
+              ),
+            );
+          }
+
+          final playlists = itemsState.playlists
+              .where((item) => item.type == PlaylistType.userPlaylist)
+              .toList();
+          if (playlists.isEmpty && !_isSearching) {
+            return CustomScrollView(
+              physics: const BouncingScrollPhysics(),
+              slivers: [
+                customDiscoverBar(context),
+                SliverFillRemaining(
+                  child: Center(
+                    child: SignBoardWidget(
+                      message: AppLocalizations.of(context)!.libraryEmptyState,
+                      icon: MingCute.playlist_fill,
+                    ),
+                  ),
+                ),
+                footerPadding,
+              ],
+            );
+          }
+
+          return BlocBuilder<LibrarySearchCubit, LibrarySearchState>(
+            builder: (context, searchState) {
+              final isSearching = searchState is LibrarySearchSuccess;
+              final isLoading = searchState is LibrarySearchLoading;
+
+              final filteredPlaylists = isSearching
+                  ? searchState.filteredPlaylists
+                      .where((item) => item.type == PlaylistType.userPlaylist)
+                      .toList()
+                  : playlists;
+              final filteredSongs =
+                  isSearching ? searchState.songResults : <SongSearchResult>[];
+
+              final hasResults =
+                  filteredPlaylists.isNotEmpty || filteredSongs.isNotEmpty;
+
+              return CustomScrollView(
+                physics: const BouncingScrollPhysics(),
+                slivers: [
+                  customDiscoverBar(context),
+                  if (_isSearching)
+                    SliverToBoxAdapter(
+                      child: _buildSearchBar(),
+                    ),
+                  if (isLoading)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 4, bottom: 8),
+                        child: Center(
+                          child: SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: AppTheme.colorsOf(context)
+                                  .secondary
+                                  .withValues(alpha: 0.6),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (_isSearching && !hasResults && !isLoading)
+                    SliverFillRemaining(
+                      child: Center(
+                        child: SignBoardWidget(
+                          message: AppLocalizations.of(context)!.emptyNoResults,
+                          icon: MingCute.search_line,
+                        ),
+                      ),
+                    ),
+                  if (hasResults) ...[
+                    if (filteredSongs.isNotEmpty)
+                      _buildSongSearchResults(context, filteredSongs),
+                    if (filteredPlaylists.isNotEmpty) ...[
+                      SliverToBoxAdapter(
+                        child: _ReorderHint(
+                          visible: _isReordering && !isSearching,
+                          hasPinned: filteredPlaylists.any((p) => p.isPinned),
+                        ),
+                      ),
+                      _ListOfPlaylists(
+                        playlists: filteredPlaylists,
+                        isReorderable: _isReordering && !isSearching,
+                        onEnterReorder: isSearching ? null : _enterReorder,
+                      ),
+                    ],
+                  ],
+                  footerPadding,
+                ],
+              );
+            },
+          );
+        },
+      );
 
   Widget _buildSearchBar() {
     return AnimatedContainer(
@@ -285,13 +292,15 @@ class _LibraryScreenViewState extends State<_LibraryScreenView> {
             hintText: AppLocalizations.of(context)!.searchHintLibrary,
             hintStyle: Default_Theme.secondoryTextStyle.merge(
               TextStyle(
-                color: AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.4),
+                color:
+                    AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.4),
                 fontSize: 15,
               ),
             ),
             prefixIcon: Icon(
               MingCute.search_line,
-              color: AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.5),
+              color:
+                  AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.5),
               size: 20,
             ),
             suffixIcon: ValueListenableBuilder<String>(
@@ -305,7 +314,8 @@ class _LibraryScreenViewState extends State<_LibraryScreenView> {
                           key: const ValueKey('clear'),
                           icon: Icon(
                             MingCute.close_fill,
-                            color: AppTheme.colorsOf(context).onSurface
+                            color: AppTheme.colorsOf(context)
+                                .onSurface
                                 .withValues(alpha: 0.5),
                             size: 18,
                           ),
@@ -333,7 +343,8 @@ class _LibraryScreenViewState extends State<_LibraryScreenView> {
         final result = songs[index];
         final labels = AppLocalizations.of(context)!;
         final name = result.playlistName == SettingKeys.localMusicPlaylist
-            ? labels.localMusicTitle : result.playlistName;
+            ? labels.localMusicTitle
+            : result.playlistName;
         return AnimatedListItem(
           key: ValueKey('song_${result.song.id}_${result.playlistName}'),
           index: index,
@@ -373,7 +384,8 @@ class _LibraryScreenViewState extends State<_LibraryScreenView> {
     return SliverAppBar(
       floating: true,
       pinned: false, // Set to false if you don't want it to stick at the top
-      surfaceTintColor: AppTheme.colorsOf(context).surface,
+      surfaceTintColor: Colors.transparent,
+      systemOverlayStyle: ScrollEdgeBody.overlayStyleOf(context),
       backgroundColor: AppTheme.colorsOf(context).surface,
       title: Row(
         children: [
@@ -496,7 +508,9 @@ class _ReorderHint extends StatelessWidget {
                   Icon(
                     Icons.swap_vert_rounded,
                     size: 16,
-                    color: AppTheme.colorsOf(context).onSurfaceVariant.withValues(alpha: 0.45),
+                    color: AppTheme.colorsOf(context)
+                        .onSurfaceVariant
+                        .withValues(alpha: 0.45),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -507,8 +521,9 @@ class _ReorderHint extends StatelessWidget {
                       style: Default_Theme.secondoryTextStyle.merge(TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
-                        color:
-                            AppTheme.colorsOf(context).onSurfaceVariant.withValues(alpha: 0.55),
+                        color: AppTheme.colorsOf(context)
+                            .onSurfaceVariant
+                            .withValues(alpha: 0.55),
                       )),
                     ),
                   ),
@@ -602,7 +617,9 @@ class _ListOfPlaylists extends StatelessWidget {
                 child: Icon(
                   Icons.drag_handle_rounded,
                   size: 22,
-                  color: AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.45),
+                  color: AppTheme.colorsOf(context)
+                      .onSurface
+                      .withValues(alpha: 0.45),
                 ),
               ),
             ),

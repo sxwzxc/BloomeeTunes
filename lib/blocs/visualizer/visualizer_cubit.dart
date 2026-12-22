@@ -14,6 +14,8 @@ class VisualizerCubit extends Cubit<VisualizerSettings> {
   final SettingsRepository? _settings;
   late final Future<void> _ready;
   final _edited = <VisualSurface>{};
+  bool _paletteEdited = false;
+  bool _intensityEdited = false;
   Timer? _timer;
   Future<void> _write = Future.value();
 
@@ -26,6 +28,10 @@ class VisualizerCubit extends Cubit<VisualizerSettings> {
       for (final surface in _edited) {
         restored = restored.update(surface, state[surface]);
       }
+      if (_intensityEdited) restored = restored.withIntensity(state.intensity);
+      if (_paletteEdited) {
+        restored = restored.withCosmicPalette(state.cosmicPalette);
+      }
       emit(restored);
     } catch (error) {
       log('Could not load visualizer preferences',
@@ -35,7 +41,21 @@ class VisualizerCubit extends Cubit<VisualizerSettings> {
 
   void update(VisualSurface surface, VisualizerProfile profile) {
     _edited.add(surface);
-    emit(state.update(surface, profile));
+    _save(state.update(surface, profile));
+  }
+
+  void setIntensity(int value) {
+    _intensityEdited = true;
+    _save(state.withIntensity(value));
+  }
+
+  void setCosmicPalette(VisualPalette? value) {
+    _paletteEdited = true;
+    _save(state.withCosmicPalette(value));
+  }
+
+  void _save(VisualizerSettings next) {
+    emit(next);
     if (_settings == null) return;
     _timer?.cancel();
     _timer = Timer(const Duration(milliseconds: 180), flush);
@@ -63,6 +83,7 @@ class VisualizerCubit extends Cubit<VisualizerSettings> {
     await flush();
     if (isClosed) return;
     _edited.clear();
+    _intensityEdited = _paletteEdited = false;
     await _load();
   }
 

@@ -110,7 +110,52 @@ class AppLocalizationsPt extends AppLocalizations {
   String get visualizerHideControls => 'Ocultar controles';
 
   @override
-  String get visualizerReplaceCover => 'Substituir a capa do álbum';
+  String get visualizerCover => 'Capa do álbum';
+
+  @override
+  String get visualizerOnly => 'Visualizador';
+
+  @override
+  String get visualizerBoth => 'Ambos';
+
+  @override
+  String get visualizerTunnel => 'Túnel de pulsos 2D';
+
+  @override
+  String get visualizerKaleidoscope => 'Fractal caleidoscópico';
+
+  @override
+  String get visualizerPlasma => 'Plasma líquido';
+
+  @override
+  String get visualizerWarp => 'Salto no hiperespaço';
+
+  @override
+  String get visualizerBlackHole => 'Disco de acreção';
+
+  @override
+  String get visualizerConstellation => 'Teia de constelações';
+
+  @override
+  String get visualizerIce => 'Azul glacial';
+
+  @override
+  String get visualizerNeon => 'Neon cibernético';
+
+  @override
+  String get visualizerGold => 'Ouro fundido';
+
+  @override
+  String get visualizerViolet => 'Nebulosa violeta';
+
+  @override
+  String get visualizerIntensity => 'Intensidade global';
+
+  @override
+  String get visualizerStyleColors => 'Cores de cada estilo';
+
+  @override
+  String get visualizerCosmicColors => 'Cores comuns aos estilos espaciais';
 
   @override
   String get visualizerLyricsStrip =>

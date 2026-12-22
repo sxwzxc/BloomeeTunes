@@ -1,15 +1,16 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/blocs/visualizer/visualizer_cubit.dart';
 import 'package:Bloomee/core/models/visualizer_frame.dart';
 import 'package:Bloomee/core/models/visualizer_settings.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
-import 'package:Bloomee/core/theme/player_colors.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/screens/widgets/player_view_activity.dart';
 import 'package:Bloomee/utils/artwork_glow_color.dart';
+import 'package:Bloomee/utils/load_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -17,6 +18,29 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'visualizer_labels.dart';
 import 'visualizer_motion.dart';
 import 'visualizer_painter.dart';
+
+class PlayerCover extends StatelessWidget {
+  const PlayerCover({super.key, this.fit = BoxFit.contain});
+  final BoxFit fit;
+
+  @override
+  Widget build(BuildContext context) {
+    final player = context.read<BloomeePlayerCubit>().bloomeePlayer;
+    return StreamBuilder(
+      stream: player.mediaItem,
+      initialData: player.mediaItem.valueOrNull,
+      builder: (context, snapshot) {
+        final art = player.currentTrackInfo.thumbnail;
+        return LoadImageCached(
+          imageUrl: art.urlHigh ?? art.url,
+          fallbackUrl: art.urlLow ??
+              (art.url.isEmpty ? snapshot.data?.artUri?.toString() : art.url),
+          fit: fit,
+        );
+      },
+    );
+  }
+}
 
 class MusicVisualizer extends StatelessWidget {
   const MusicVisualizer({
@@ -32,35 +56,117 @@ class MusicVisualizer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final profile = context.select((VisualizerCubit c) => c.state[surface]);
+    final profile =
+        context.select((VisualizerCubit c) => c.state.forDisplay(surface));
+    final intensity = context.select((VisualizerCubit c) => c.state.intensity);
     final cubit = context.read<BloomeePlayerCubit>();
     final player = cubit.bloomeePlayer;
     return StreamBuilder(
       stream: player.mediaItem,
       initialData: player.mediaItem.valueOrNull,
       builder: (context, snapshot) {
-        final art = snapshot.data?.artUri?.toString() ??
-            player.currentTrackInfo.thumbnail.url;
+        final thumbnail = player.currentTrackInfo.thumbnail;
+        final art = snapshot.data?.artUri?.toString() ?? thumbnail.url;
+        final blend = surface == VisualSurface.player &&
+            profile.playerMode == PlayerVisualMode.both;
         return _LiveCanvas(
           profile: profile,
+          intensity: intensity,
           preview: preview,
           edgeToEdge: edgeToEdge,
           frames: cubit.visualizerFrames,
           artwork: profile.params.palette == VisualPalette.artwork ? art : '',
+          cover: blend ? const PlayerCover(fit: BoxFit.cover) : null,
         );
       },
     );
   }
 }
 
+class _IntegratedCover extends StatelessWidget {
+  const _IntegratedCover({required this.style, required this.cover});
+  final VisualStyle style;
+  final Widget cover;
+
+  @override
+  Widget build(BuildContext context) {
+    final bottom = style == VisualStyle.retro || style == VisualStyle.ridges;
+    final (diameter, discCore) = switch (style) {
+      VisualStyle.halo => (.39, .86),
+      VisualStyle.blackHole => (.42, .84),
+      VisualStyle.kaleidoscope => (.39, .55),
+      VisualStyle.tunnel => (.51, .68),
+      VisualStyle.stars || VisualStyle.warp => (.58, null),
+      VisualStyle.retro || VisualStyle.ridges => (.67, null),
+      _ => (.79, null),
+    };
+    Widget feather(Widget child, Gradient mask) => ShaderMask(
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (bounds) => mask.createShader(bounds),
+          child: child,
+        );
+    // The inner disc fits the photon ring. Open scenes instead keep the sleeve's
+    // corners and let stars and filaments show through a softer lower edge.
+    final image = discCore != null
+        ? feather(
+            cover,
+            RadialGradient(
+              colors: const [
+                Colors.white,
+                Color(0xF2FFFFFF),
+                Colors.transparent
+              ],
+              stops: [0, discCore, 1],
+            ))
+        : feather(
+            feather(
+                cover,
+                const LinearGradient(
+                  colors: [
+                    Colors.transparent,
+                    Color(0xCAFFFFFF),
+                    Colors.white,
+                    Color(0xCAFFFFFF),
+                    Colors.transparent
+                  ],
+                  stops: [0, .085, .5, .915, 1],
+                )),
+            LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: const [
+                Colors.transparent,
+                Color(0xE5FFFFFF),
+                Color(0xEDFFFFFF),
+                Colors.transparent
+              ],
+              stops: [0, .09, bottom ? .58 : .69, 1],
+            ));
+    return LayoutBuilder(builder: (context, constraints) {
+      final side = constraints.biggest.shortestSide * diameter;
+      return Align(
+        alignment: bottom ? const Alignment(0, -.66) : Alignment.center,
+        child: SizedBox.square(
+          dimension: side,
+          child: RepaintBoundary(child: image),
+        ),
+      );
+    });
+  }
+}
+
 class _LiveCanvas extends StatefulWidget {
   const _LiveCanvas(
       {required this.profile,
+      required this.intensity,
+      required this.cover,
       required this.preview,
       required this.edgeToEdge,
       required this.frames,
       required this.artwork});
   final VisualizerProfile profile;
+  final int intensity;
+  final Widget? cover;
   final bool preview;
   final bool edgeToEdge;
   final Stream<VisualizerFrame> frames;
@@ -81,12 +187,35 @@ class _LiveCanvasState extends State<_LiveCanvas>
   bool _visible = false;
   bool _reduced = false;
   Color? _art;
+  static Future<ui.FragmentProgram?>? _plasmaProgram;
+  ui.FragmentShader? _plasmaShader;
   SignalState _signal = SignalState.acquiring;
+
+  static Future<ui.FragmentProgram?> _loadPlasma() async {
+    try {
+      return await ui.FragmentProgram.fromAsset('shaders/liquid_plasma.frag');
+    } on Exception catch (error) {
+      debugPrint('Plasma shader unavailable: $error');
+      return null;
+    }
+  }
+
+  Future<void> _preparePlasma() async {
+    if (widget.profile.style != VisualStyle.plasma || _plasmaShader != null) {
+      return;
+    }
+    final program = await (_plasmaProgram ??= _loadPlasma());
+    if (mounted && program != null && _plasmaShader == null) {
+      setState(() => _plasmaShader = program.fragmentShader());
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     _ticker = createTicker(_tick);
+    _motion.intensity = widget.intensity;
+    _preparePlasma();
     _lifecycle = AppLifecycleListener(onStateChange: (_) => _listen());
     _loadColor();
   }
@@ -108,8 +237,11 @@ class _LiveCanvasState extends State<_LiveCanvas>
     if (newStream) _disconnect();
     final before = oldWidget.profile;
     final after = widget.profile;
+    _motion.intensity = widget.intensity;
+    if (before.style != after.style) _preparePlasma();
     if (before.style != after.style ||
         before.params.bands != after.params.bands ||
+        widget.intensity != oldWidget.intensity ||
         (_reduced && before.params.sensitivity != after.params.sensitivity)) {
       _motion.reconfigure(after, reduced: _reduced);
     }
@@ -194,21 +326,52 @@ class _LiveCanvasState extends State<_LiveCanvas>
       _ => null,
     };
     final style = widget.profile.style;
-    final playerColors = widget.edgeToEdge ? PlayerColors.of(context) : null;
+    final scene = Stack(
+      key: ValueKey((style, widget.cover != null)),
+      fit: StackFit.expand,
+      children: [
+        const ColoredBox(color: Color(0xFF030612)),
+        CustomPaint(
+          painter: VisualizerPainter(_motion, widget.profile, _art, _reduced,
+              edgeToEdge: widget.edgeToEdge, plasmaShader: _plasmaShader),
+          willChange: _signal == SignalState.live && !_reduced,
+        ),
+        if (widget.cover case final cover?)
+          _IntegratedCover(style: style, cover: cover),
+      ],
+    );
+    Widget visual = _reduced
+        ? scene
+        : AnimatedSwitcher(
+            duration: const Duration(milliseconds: 320),
+            switchInCurve: Curves.easeInOut,
+            switchOutCurve: Curves.easeInOut,
+            child: scene,
+          );
+    if (widget.edgeToEdge) {
+      visual = ShaderMask(
+        blendMode: BlendMode.dstIn,
+        shaderCallback: (bounds) => const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Colors.transparent,
+            Colors.white,
+            Colors.white,
+            Colors.transparent
+          ],
+          stops: [0, .095, .905, 1],
+        ).createShader(bounds),
+        child: visual,
+      );
+    }
     return RepaintBoundary(
       child: Semantics(
         image: true,
         label: style.label(l),
         value: status,
         child: Stack(fit: StackFit.expand, children: [
-          if (!widget.edgeToEdge &&
-              (style == VisualStyle.retro || style == VisualStyle.scope))
-            const ColoredBox(color: Color(0xCC08090F)),
-          CustomPaint(
-            painter: VisualizerPainter(_motion, widget.profile, _art, _reduced,
-                edgeToEdge: widget.edgeToEdge),
-            willChange: _signal == SignalState.live && !_reduced,
-          ),
+          visual,
           if (status != null &&
               (_signal == SignalState.unavailable ||
                   _signal == SignalState.idle ||
@@ -218,19 +381,26 @@ class _LiveCanvasState extends State<_LiveCanvas>
               right: widget.edgeToEdge,
               top: false,
               bottom: false,
-              child: Center(
+              child: Align(
+                alignment: widget.cover == null
+                    ? Alignment.center
+                    : const Alignment(0, .78),
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Text(status,
-                      textAlign: TextAlign.center,
-                      style: AppTheme.secondoryTextStyleMedium.copyWith(
-                          color: playerColors?.ink ?? AppTheme.primaryColor2,
-                          fontSize: 13,
-                          shadows: [
-                            Shadow(
-                                color: playerColors?.base ?? Colors.black,
-                                blurRadius: 5),
-                          ])),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: .72),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 5),
+                      child: Text(status,
+                          textAlign: TextAlign.center,
+                          style: AppTheme.secondoryTextStyleMedium
+                              .copyWith(color: Colors.white, fontSize: 13)),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -244,6 +414,7 @@ class _LiveCanvasState extends State<_LiveCanvas>
     _lifecycle.dispose();
     _disconnect();
     _ticker.dispose();
+    _plasmaShader?.dispose();
     _motion.dispose();
     super.dispose();
   }

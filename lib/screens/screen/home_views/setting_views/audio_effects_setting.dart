@@ -528,65 +528,69 @@ class _EffectSettingsState extends State<_EffectSettings> {
                     : () => _save(values: const []),
               )
             ],
-            body: ListView(
-              padding: settingsPagePadding(context),
-              children: [
-                SettingSectionHeader(
-                    label:
-                        '${effect.library.label} / ${effect.categoryLabel(chinese)}'),
-                SettingCard(children: [
-                  SettingToggleTile(
-                    key: const ValueKey('audio-effect-enable'),
-                    icon: Icons.graphic_eq_rounded,
-                    title: l10n.audioEffectEnable,
-                    value: slot.enabled,
-                    optimistic: false,
-                    onChanged:
-                        _saving || (!slot.enabled && (!available || full))
-                            ? null
-                            : (value) => _save(enabled: value),
-                  ),
-                  if (!available)
-                    SettingInfoText(
-                        text: engine.audioEffectsAvailable
-                            ? l10n.audioEffectCatalogUnavailable
-                            : l10n.audioEffectsUnavailable),
-                  if (full) SettingInfoText(text: l10n.audioEffectRackFull),
-                ]),
-                if (effect.summary.isNotEmpty)
-                  SettingInfoText(text: effect.summary),
-                if (_failed)
-                  Semantics(
-                      liveRegion: true,
-                      child: SettingInfoText(
-                          text: l10n.audioApplyFailed,
-                          color: Theme.of(context).colorScheme.error)),
-                if (parameters.isNotEmpty) ...[
-                  const SizedBox(height: 16),
-                  SettingSectionHeader(label: l10n.audioEffectParameters),
-                  SettingCard(children: [
-                    for (var i = 0; i < parameters.length; i++) ...[
-                      if (i != 0) const SettingDivider(),
-                      SettingSliderTile(
-                        key: ValueKey('effect-parameter-$i'),
-                        title: parameters[i].label,
-                        value: values[i],
-                        min: 0,
-                        max: 1,
-                        divisions: 100,
-                        format: percent.format,
-                        onChanged: _saving
-                            ? null
-                            : (value) {
-                                final edited = values.toList()..[i] = value;
-                                _save(values: edited);
-                              },
-                      ),
-                    ],
-                  ]),
-                ],
-              ],
-            ),
+            body: Builder(
+                builder: (context) => ListView(
+                      padding: settingsPagePadding(context),
+                      children: [
+                        SettingSectionHeader(
+                            label:
+                                '${effect.library.label} / ${effect.categoryLabel(chinese)}'),
+                        SettingCard(children: [
+                          SettingToggleTile(
+                            key: const ValueKey('audio-effect-enable'),
+                            icon: Icons.graphic_eq_rounded,
+                            title: l10n.audioEffectEnable,
+                            value: slot.enabled,
+                            optimistic: false,
+                            onChanged: _saving ||
+                                    (!slot.enabled && (!available || full))
+                                ? null
+                                : (value) => _save(enabled: value),
+                          ),
+                          if (!available)
+                            SettingInfoText(
+                                text: engine.audioEffectsAvailable
+                                    ? l10n.audioEffectCatalogUnavailable
+                                    : l10n.audioEffectsUnavailable),
+                          if (full)
+                            SettingInfoText(text: l10n.audioEffectRackFull),
+                        ]),
+                        if (effect.summary.isNotEmpty)
+                          SettingInfoText(text: effect.summary),
+                        if (_failed)
+                          Semantics(
+                              liveRegion: true,
+                              child: SettingInfoText(
+                                  text: l10n.audioApplyFailed,
+                                  color: Theme.of(context).colorScheme.error)),
+                        if (parameters.isNotEmpty) ...[
+                          const SizedBox(height: 16),
+                          SettingSectionHeader(
+                              label: l10n.audioEffectParameters),
+                          SettingCard(children: [
+                            for (var i = 0; i < parameters.length; i++) ...[
+                              if (i != 0) const SettingDivider(),
+                              SettingSliderTile(
+                                key: ValueKey('effect-parameter-$i'),
+                                title: parameters[i].label,
+                                value: values[i],
+                                min: 0,
+                                max: 1,
+                                divisions: 100,
+                                format: percent.format,
+                                onChanged: _saving
+                                    ? null
+                                    : (value) {
+                                        final edited = values.toList()
+                                          ..[i] = value;
+                                        _save(values: edited);
+                                      },
+                              ),
+                            ],
+                          ]),
+                        ],
+                      ],
+                    )),
           );
         },
       ),
@@ -601,8 +605,10 @@ class _BuiltInEffects extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AudioEffectsScaffold(
         title: AppLocalizations.of(context)!.audioBuiltInEffects,
-        body: ListView(padding: settingsPagePadding(context), children: [
-          PlaybackAudioSettingsSection(player: player),
-        ]),
+        body: Builder(
+            builder: (context) =>
+                ListView(padding: settingsPagePadding(context), children: [
+                  PlaybackAudioSettingsSection(player: player),
+                ])),
       );
 }

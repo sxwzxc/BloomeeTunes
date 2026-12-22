@@ -8,6 +8,8 @@ import 'package:flutter/material.dart';
 
 import 'visualizer_motion.dart';
 
+part 'cosmic_scenes.dart';
+
 const _tau = math.pi * 2;
 
 class VisualInks {
@@ -25,6 +27,14 @@ class VisualInks {
           Color(0xFFFF8739), Color(0xFFFF5935), Color(0xFFFFF2C1)),
       VisualPalette.bloom => const VisualInks(Color(0xFF9686FF),
           Color(0xFFFF6DB3), Color(0xFFFFAD83), Color(0xFFFFF5F8)),
+      VisualPalette.ice => const VisualInks(Color(0xFF305BFF),
+          Color(0xFF39BEFF), Color(0xFF85F9FF), Color(0xFFF2FEFF)),
+      VisualPalette.neon => const VisualInks(Color(0xFF7044FF),
+          Color(0xFFFF429F), Color(0xFF27F9FA), Color(0xFFFFF2FA)),
+      VisualPalette.gold => const VisualInks(Color(0xFFE44920),
+          Color(0xFFFF983C), Color(0xFFFFDC78), Color(0xFFFFFAD9)),
+      VisualPalette.violet => const VisualInks(Color(0xFF5535DE),
+          Color(0xFFAC5BFF), Color(0xFFFF83D9), Color(0xFFFFF2FF)),
       VisualPalette.artwork => VisualInks(
           cover.withHue((cover.hue + 322) % 360).withLightness(0.6).toColor(),
           cover.withLightness(0.65).toColor(),
@@ -39,7 +49,7 @@ class VisualInks {
 
 class VisualizerPainter extends CustomPainter {
   VisualizerPainter(this.motion, this.profile, this.artwork, this.reduced,
-      {this.edgeToEdge = false})
+      {this.edgeToEdge = false, this.plasmaShader})
       : ink = VisualInks.forPalette(profile.params.palette, artwork),
         super(repaint: motion);
 
@@ -48,6 +58,7 @@ class VisualizerPainter extends CustomPainter {
   final Color? artwork;
   final bool reduced;
   final bool edgeToEdge;
+  final ui.FragmentShader? plasmaShader;
   final VisualInks ink;
   VisualParams get p => profile.params;
   double get phase => reduced ? 0 : motion.phase;
@@ -63,8 +74,22 @@ class VisualizerPainter extends CustomPainter {
     final margin =
         size.shortestSide * (profile.style == VisualStyle.retro ? .06 : .035);
     final horizontal = edgeToEdge ? 0.0 : margin;
+    final bottomAligned = profile.style == VisualStyle.retro ||
+        profile.style == VisualStyle.ridges;
     final rect = Rect.fromLTRB(
-        horizontal, margin, size.width - horizontal, size.height - margin);
+        horizontal,
+        profile.blendCover && bottomAligned ? size.height * .48 : margin,
+        size.width - horizontal,
+        size.height - margin);
+    final dim = !profile.style.isCosmic &&
+        profile.style != VisualStyle.retro &&
+        motion.light < 1;
+    if (dim) {
+      canvas.saveLayer(
+          Offset.zero & size,
+          Paint()
+            ..color = Colors.white.withValues(alpha: .14 + .86 * motion.light));
+    }
     switch (profile.style) {
       case VisualStyle.retro:
         _retro(canvas, rect);
@@ -78,7 +103,15 @@ class VisualizerPainter extends CustomPainter {
         _ridges(canvas, rect);
       case VisualStyle.stars:
         _stars(canvas, rect);
+      case VisualStyle.tunnel:
+      case VisualStyle.kaleidoscope:
+      case VisualStyle.plasma:
+      case VisualStyle.warp:
+      case VisualStyle.blackHole:
+      case VisualStyle.constellation:
+        _cosmic(canvas, Offset.zero & size);
     }
+    if (dim) canvas.restore();
     canvas.restore();
   }
 
@@ -457,5 +490,6 @@ class VisualizerPainter extends CustomPainter {
       old.profile != profile ||
       old.artwork != artwork ||
       old.reduced != reduced ||
+      old.plasmaShader != plasmaShader ||
       old.edgeToEdge != edgeToEdge;
 }

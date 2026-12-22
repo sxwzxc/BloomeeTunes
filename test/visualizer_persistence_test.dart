@@ -39,6 +39,13 @@ void main() {
       await visual.flush();
       visual.update(page, profile.copyWith(style: VisualStyle.halo));
     }
+    visual.setIntensity(145);
+    visual.setCosmicPalette(VisualPalette.violet);
+    final player = visual.state[VisualSurface.player];
+    visual.update(
+        VisualSurface.player,
+        player.copyWith(
+            style: VisualStyle.blackHole, playerMode: PlayerVisualMode.both));
     await visual.close();
     expect(visual.state.saveFailed, isFalse);
     await db.close();
@@ -48,8 +55,16 @@ void main() {
     final settings =
         await restored.stream.first.timeout(const Duration(seconds: 3));
     expect(settings, visual.state);
+    expect(settings.intensity, 145);
+    expect(settings[VisualSurface.player].playerMode, PlayerVisualMode.both);
+    expect(settings.forDisplay(VisualSurface.player).params.palette,
+        VisualPalette.violet);
     for (final page in VisualSurface.values) {
-      expect(settings[page].style, VisualStyle.halo);
+      expect(
+          settings[page].style,
+          page == VisualSurface.player
+              ? VisualStyle.blackHole
+              : VisualStyle.halo);
       final saved = settings[page].copyWith(style: VisualStyle.retro).params;
       expect(saved.bands, 16 + page.index);
       expect(saved.palette, VisualPalette.amber);

@@ -16,6 +16,14 @@ const _preview = String.fromEnvironment('VISUALIZER_PREVIEW');
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  late ui.FragmentShader plasma;
+  setUpAll(() async {
+    final program =
+        await ui.FragmentProgram.fromAsset('shaders/liquid_plasma.frag');
+    plasma = program.fragmentShader();
+  });
+  tearDownAll(() => plasma.dispose());
+
   Future<Uint8List> render(VisualizerMotion motion, VisualizerProfile profile,
       {Size size = const Size(360, 220),
       bool reduced = false,
@@ -25,7 +33,7 @@ void main() {
     final canvas = Canvas(recorder)
       ..drawColor(const Color(0xff100e17), BlendMode.src);
     VisualizerPainter(motion, profile, const Color(0xff26c5da), reduced,
-            edgeToEdge: edgeToEdge)
+            edgeToEdge: edgeToEdge, plasmaShader: plasma)
         .paint(canvas, size);
     final picture = recorder.endRecording();
     final image =
@@ -85,7 +93,7 @@ void main() {
     }
   });
 
-  test('all six styles react at strip, square and full-window sizes', () async {
+  test('all styles react at strip, square and full-window sizes', () async {
     final measured = _preview.isEmpty
         ? null
         : await File('$_preview/signal.bin').readAsBytes();
@@ -136,8 +144,26 @@ void main() {
       for (int i = 0; i < 120; i++) {
         motion.advance(1 / 60, profile);
       }
-      expect(await render(motion, profile), orderedEquals(idle),
-          reason: style.name);
+      if (style.isCosmic) {
+        final resting = await render(motion, profile);
+        int luminance(Uint8List pixels) {
+          var total = 0;
+          for (var i = 0; i < pixels.length; i += 4) {
+            total += pixels[i] + pixels[i + 1] + pixels[i + 2];
+          }
+          return total;
+        }
+
+        expect(motion.moving, isFalse);
+        expect(luminance(resting), lessThan(luminance(active) * .8),
+            reason: style.name);
+        motion.advance(.1, profile);
+        expect(await render(motion, profile), orderedEquals(resting),
+            reason: style.name);
+      } else {
+        expect(await render(motion, profile), orderedEquals(idle),
+            reason: style.name);
+      }
     }
   });
 

@@ -200,7 +200,9 @@ class _AudioEffectsExportViewState extends State<AudioEffectsExportView>
       canPop: !_saving,
       child: AudioEffectsScaffold(
         title: l10n.audioEffectsExportTitle,
-        body: chosen == null ? _pickSong(l10n) : _job(chosen, l10n),
+        body: chosen == null
+            ? _pickSong(l10n)
+            : Builder(builder: (context) => _job(context, chosen, l10n)),
       ),
     );
   }
@@ -320,7 +322,7 @@ class _AudioEffectsExportViewState extends State<AudioEffectsExportView>
     );
   }
 
-  Widget _job(Track track, AppLocalizations l10n) {
+  Widget _job(BuildContext context, Track track, AppLocalizations l10n) {
     final rendering = _rendering;
     final progress = _progress;
     final status = _saving

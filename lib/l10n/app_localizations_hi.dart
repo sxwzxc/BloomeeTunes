@@ -109,7 +109,52 @@ class AppLocalizationsHi extends AppLocalizations {
   String get visualizerHideControls => 'कंट्रोल छिपाएँ';
 
   @override
-  String get visualizerReplaceCover => 'एल्बम कवर की जगह दिखाएँ';
+  String get visualizerCover => 'एल्बम कवर';
+
+  @override
+  String get visualizerOnly => 'विज़ुअलाइज़र';
+
+  @override
+  String get visualizerBoth => 'दोनों';
+
+  @override
+  String get visualizerTunnel => '2D पल्स सुरंग';
+
+  @override
+  String get visualizerKaleidoscope => 'कैलिडोस्कोप फ़्रैक्टल';
+
+  @override
+  String get visualizerPlasma => 'तरल प्लाज़्मा';
+
+  @override
+  String get visualizerWarp => 'हाइपरस्पेस उड़ान';
+
+  @override
+  String get visualizerBlackHole => 'ब्लैक होल की चक्रिका';
+
+  @override
+  String get visualizerConstellation => 'तारामंडल का जाल';
+
+  @override
+  String get visualizerIce => 'बर्फ़ीला नीला';
+
+  @override
+  String get visualizerNeon => 'साइबर नीयॉन';
+
+  @override
+  String get visualizerGold => 'पिघला सोना';
+
+  @override
+  String get visualizerViolet => 'बैंगनी नीहारिका';
+
+  @override
+  String get visualizerIntensity => 'सभी शैलियों की तीव्रता';
+
+  @override
+  String get visualizerStyleColors => 'शैली के डिफ़ॉल्ट रंग';
+
+  @override
+  String get visualizerCosmicColors => 'अंतरिक्ष शैलियों के साझा रंग';
 
   @override
   String get visualizerLyricsStrip => 'गाने के बोल और विज़ुअलाइज़र साथ दिखाएँ';

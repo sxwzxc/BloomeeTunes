@@ -306,11 +306,101 @@ abstract class AppLocalizations {
   /// **'Hide controls'**
   String get visualizerHideControls;
 
-  /// No description provided for @visualizerReplaceCover.
+  /// No description provided for @visualizerCover.
   ///
   /// In en, this message translates to:
-  /// **'Replace album cover'**
-  String get visualizerReplaceCover;
+  /// **'Album cover'**
+  String get visualizerCover;
+
+  /// No description provided for @visualizerOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Visualizer'**
+  String get visualizerOnly;
+
+  /// No description provided for @visualizerBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Both'**
+  String get visualizerBoth;
+
+  /// No description provided for @visualizerTunnel.
+  ///
+  /// In en, this message translates to:
+  /// **'2D pulse tunnel'**
+  String get visualizerTunnel;
+
+  /// No description provided for @visualizerKaleidoscope.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaleidoscope fractal'**
+  String get visualizerKaleidoscope;
+
+  /// No description provided for @visualizerPlasma.
+  ///
+  /// In en, this message translates to:
+  /// **'Liquid plasma'**
+  String get visualizerPlasma;
+
+  /// No description provided for @visualizerWarp.
+  ///
+  /// In en, this message translates to:
+  /// **'Hyperspace warp'**
+  String get visualizerWarp;
+
+  /// No description provided for @visualizerBlackHole.
+  ///
+  /// In en, this message translates to:
+  /// **'Black hole accretion'**
+  String get visualizerBlackHole;
+
+  /// No description provided for @visualizerConstellation.
+  ///
+  /// In en, this message translates to:
+  /// **'Constellation web'**
+  String get visualizerConstellation;
+
+  /// No description provided for @visualizerIce.
+  ///
+  /// In en, this message translates to:
+  /// **'Deep space ice'**
+  String get visualizerIce;
+
+  /// No description provided for @visualizerNeon.
+  ///
+  /// In en, this message translates to:
+  /// **'Cyber neon'**
+  String get visualizerNeon;
+
+  /// No description provided for @visualizerGold.
+  ///
+  /// In en, this message translates to:
+  /// **'Molten gold'**
+  String get visualizerGold;
+
+  /// No description provided for @visualizerViolet.
+  ///
+  /// In en, this message translates to:
+  /// **'Violet nebula'**
+  String get visualizerViolet;
+
+  /// No description provided for @visualizerIntensity.
+  ///
+  /// In en, this message translates to:
+  /// **'Global intensity'**
+  String get visualizerIntensity;
+
+  /// No description provided for @visualizerStyleColors.
+  ///
+  /// In en, this message translates to:
+  /// **'Style defaults'**
+  String get visualizerStyleColors;
+
+  /// No description provided for @visualizerCosmicColors.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared space colors'**
+  String get visualizerCosmicColors;
 
   /// No description provided for @visualizerLyricsStrip.
   ///

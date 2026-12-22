@@ -4,9 +4,45 @@ import 'package:equatable/equatable.dart';
 
 enum VisualSurface { player, lyrics, stage }
 
-enum VisualStyle { retro, halo, aurora, scope, ridges, stars }
+enum PlayerVisualMode { cover, visualizer, both }
 
-enum VisualPalette { classic, cyan, amber, bloom, artwork }
+enum VisualStyle {
+  retro,
+  halo,
+  aurora,
+  scope,
+  ridges,
+  stars,
+  tunnel,
+  kaleidoscope,
+  plasma,
+  warp,
+  blackHole,
+  constellation;
+
+  bool get isCosmic => switch (this) {
+        tunnel ||
+        kaleidoscope ||
+        plasma ||
+        warp ||
+        blackHole ||
+        constellation =>
+          true,
+        _ => false,
+      };
+}
+
+enum VisualPalette {
+  classic,
+  cyan,
+  amber,
+  bloom,
+  ice,
+  neon,
+  gold,
+  violet,
+  artwork
+}
 
 class VisualParams extends Equatable {
   const VisualParams({
@@ -38,6 +74,16 @@ class VisualParams extends Equatable {
             palette: VisualPalette.amber, bands: 48, trails: 10),
         VisualStyle.stars =>
           const VisualParams(palette: VisualPalette.bloom, density: 80),
+        VisualStyle.tunnel ||
+        VisualStyle.warp ||
+        VisualStyle.constellation =>
+          const VisualParams(palette: VisualPalette.ice, bands: 48),
+        VisualStyle.kaleidoscope =>
+          const VisualParams(palette: VisualPalette.neon, bands: 48),
+        VisualStyle.plasma =>
+          const VisualParams(palette: VisualPalette.violet, bands: 48),
+        VisualStyle.blackHole =>
+          const VisualParams(palette: VisualPalette.gold, bands: 48),
       };
 
   VisualParams copyWith(
@@ -118,11 +164,18 @@ class VisualParams extends Equatable {
 class VisualizerProfile extends Equatable {
   const VisualizerProfile(this.style,
       {this.enabled = true,
+      this.blendCover = false,
       this.showLyrics = false,
       Map<VisualStyle, VisualParams> saved = const {}})
       : _saved = saved;
   final VisualStyle style;
   final bool enabled;
+  final bool blendCover;
+  PlayerVisualMode get playerMode => !enabled
+      ? PlayerVisualMode.cover
+      : blendCover
+          ? PlayerVisualMode.both
+          : PlayerVisualMode.visualizer;
   final bool showLyrics;
   final Map<VisualStyle, VisualParams> _saved;
 
@@ -131,11 +184,17 @@ class VisualizerProfile extends Equatable {
   VisualizerProfile copyWith(
           {VisualStyle? style,
           bool? enabled,
+          PlayerVisualMode? playerMode,
           bool? showLyrics,
           VisualParams? params}) =>
       VisualizerProfile(
         style ?? this.style,
-        enabled: enabled ?? this.enabled,
+        enabled: playerMode == null
+            ? enabled ?? this.enabled
+            : playerMode != PlayerVisualMode.cover,
+        blendCover: playerMode == null
+            ? blendCover
+            : playerMode == PlayerVisualMode.both,
         showLyrics: showLyrics ?? this.showLyrics,
         saved: params == null
             ? _saved
@@ -144,17 +203,19 @@ class VisualizerProfile extends Equatable {
 
   Map<String, Object> toMap() => {
         'enabled': enabled,
+        if (blendCover) 'blendCover': true,
         'showLyrics': showLyrics,
         'style': style.name,
         for (final e in _saved.entries) e.key.name: e.value.toMap(),
       };
 
   @override
-  List<Object> get props => [style, enabled, showLyrics, _saved];
+  List<Object> get props => [style, enabled, blendCover, showLyrics, _saved];
 }
 
 class VisualizerSettings extends Equatable {
-  const VisualizerSettings._(this._profiles, this.saveFailed);
+  const VisualizerSettings._(this._profiles, this.saveFailed,
+      {this.intensity = 100, this.cosmicPalette});
   static const defaults = VisualizerSettings._({
     VisualSurface.player: VisualizerProfile(VisualStyle.retro),
     VisualSurface.lyrics: VisualizerProfile(VisualStyle.aurora),
@@ -162,14 +223,27 @@ class VisualizerSettings extends Equatable {
   }, false);
   final Map<VisualSurface, VisualizerProfile> _profiles;
   final bool saveFailed;
+  final int intensity;
+  final VisualPalette? cosmicPalette;
   VisualizerProfile operator [](VisualSurface surface) => _profiles[surface]!;
 
   VisualizerSettings update(VisualSurface surface, VisualizerProfile profile) =>
-      VisualizerSettings._({..._profiles, surface: profile}, false);
-  VisualizerSettings failed() => VisualizerSettings._(_profiles, true);
+      VisualizerSettings._({..._profiles, surface: profile}, false,
+          intensity: intensity, cosmicPalette: cosmicPalette);
+  VisualizerSettings withIntensity(int value) =>
+      VisualizerSettings._(_profiles, false,
+          intensity: value.clamp(40, 200), cosmicPalette: cosmicPalette);
+  VisualizerSettings withCosmicPalette(VisualPalette? value) =>
+      VisualizerSettings._(_profiles, false,
+          intensity: intensity, cosmicPalette: value);
+  VisualizerSettings failed() => VisualizerSettings._(_profiles, true,
+      intensity: intensity, cosmicPalette: cosmicPalette);
 
-  String toJson() => jsonEncode(
-      {for (final e in _profiles.entries) e.key.name: e.value.toMap()});
+  String toJson() => jsonEncode({
+        'intensity': intensity,
+        if (cosmicPalette != null) 'cosmicPalette': cosmicPalette!.name,
+        for (final e in _profiles.entries) e.key.name: e.value.toMap()
+      });
 
   factory VisualizerSettings.fromJson(String? raw) {
     if (raw == null || raw.isEmpty) return defaults;
@@ -180,7 +254,12 @@ class VisualizerSettings extends Equatable {
       return defaults;
     }
     if (data is! Map) return defaults;
-    var result = defaults;
+    final palette = data['cosmicPalette'];
+    var result = defaults.withCosmicPalette(
+        VisualPalette.values.where((v) => v.name == palette).firstOrNull);
+    if (data['intensity'] case final int value) {
+      result = result.withIntensity(value);
+    }
     for (final surface in VisualSurface.values) {
       final profile = data[surface.name];
       if (profile is! Map) continue;
@@ -193,6 +272,8 @@ class VisualizerSettings extends Equatable {
             style ?? defaults[surface].style,
             enabled:
                 surface == VisualSurface.stage || profile['enabled'] != false,
+            blendCover: surface == VisualSurface.player &&
+                profile['blendCover'] == true,
             showLyrics: profile['showLyrics'] == true,
             saved: {
               for (final effect in VisualStyle.values)
@@ -204,6 +285,13 @@ class VisualizerSettings extends Equatable {
     return result;
   }
 
+  VisualizerProfile forDisplay(VisualSurface surface) {
+    final profile = this[surface];
+    if (!profile.style.isCosmic || cosmicPalette == null) return profile;
+    return profile.copyWith(
+        params: profile.params.copyWith(palette: cosmicPalette));
+  }
+
   @override
-  List<Object> get props => [_profiles, saveFailed];
+  List<Object?> get props => [_profiles, saveFailed, intensity, cosmicPalette];
 }

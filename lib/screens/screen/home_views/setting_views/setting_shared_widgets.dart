@@ -1,5 +1,6 @@
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/custom_switch.dart';
+import 'package:Bloomee/screens/widgets/scroll_edge.dart';
 import 'package:flutter/material.dart';
 
 class SettingSectionHeader extends StatelessWidget {
@@ -1114,5 +1115,15 @@ EdgeInsets settingsPagePadding(
   final side = ((width - kSettingsContentMaxWidth) / 2)
       .clamp(minHorizontal, double.infinity)
       .toDouble();
-  return EdgeInsets.symmetric(horizontal: side, vertical: vertical);
+  final top = ScrollEdgeBody.topInsetOf(context);
+  if (top == 0) {
+    return EdgeInsets.symmetric(horizontal: side, vertical: vertical);
+  }
+  final insets = MediaQuery.paddingOf(context);
+  return EdgeInsets.fromLTRB(
+    side + insets.left,
+    vertical + top,
+    side + insets.right,
+    vertical,
+  );
 }

@@ -22,6 +22,7 @@ only change the artwork-led playback surface and its foreground text.
 - Reuse [settings widgets](../lib/screens/screen/home_views/setting_views/setting_shared_widgets.dart) for grouped controls, small icon tiles and dividers. Use flat rows for long lists and one quiet frame for a compact control group or the active task.
 - Use the existing rounded Material or MingCute icons. Pair a primary action with a clear label; give icon-only actions tooltips. Use tabs for views, segmented controls for modes, switches for binary settings, sliders for ranges, and trailing menus for secondary actions.
 - Use `settingsPagePadding` or `kSettingsContentMaxWidth` for centered tool content on wide screens. Match existing sheet limits for contextual actions. Preserve safe areas and keep tap targets at least 48 logical pixels.
+- On scroll-under pages, use [ScrollEdgeBody](../lib/screens/widgets/scroll_edge.dart) for the top fade. Keep the header outside the blur and place the leading inset in the scrollable content, so the first item clears the toolbar at rest but can scroll behind it. See [scroll-edge research](scroll-edge-effect-research.md) for platform behavior.
 
 ## Delivery Checks
 

@@ -10,6 +10,12 @@ extension VisualStyleLabel on VisualStyle {
         VisualStyle.scope => l.visualizerScope,
         VisualStyle.ridges => l.visualizerRidges,
         VisualStyle.stars => l.visualizerStars,
+        VisualStyle.tunnel => l.visualizerTunnel,
+        VisualStyle.kaleidoscope => l.visualizerKaleidoscope,
+        VisualStyle.plasma => l.visualizerPlasma,
+        VisualStyle.warp => l.visualizerWarp,
+        VisualStyle.blackHole => l.visualizerBlackHole,
+        VisualStyle.constellation => l.visualizerConstellation,
       };
 
   IconData get icon => switch (this) {
@@ -19,6 +25,12 @@ extension VisualStyleLabel on VisualStyle {
         VisualStyle.scope => Icons.monitor_heart_outlined,
         VisualStyle.ridges => Icons.landscape_outlined,
         VisualStyle.stars => Icons.auto_awesome_outlined,
+        VisualStyle.tunnel => Icons.hexagon_outlined,
+        VisualStyle.kaleidoscope => Icons.filter_vintage_outlined,
+        VisualStyle.plasma => Icons.water_drop_outlined,
+        VisualStyle.warp => Icons.flare_rounded,
+        VisualStyle.blackHole => Icons.donut_large_rounded,
+        VisualStyle.constellation => Icons.hub_outlined,
       };
 }
 
@@ -28,7 +40,19 @@ extension VisualPaletteLabel on VisualPalette {
         VisualPalette.cyan => l.visualizerCyan,
         VisualPalette.amber => l.visualizerAmber,
         VisualPalette.bloom => l.visualizerBloom,
+        VisualPalette.ice => l.visualizerIce,
+        VisualPalette.neon => l.visualizerNeon,
+        VisualPalette.gold => l.visualizerGold,
+        VisualPalette.violet => l.visualizerViolet,
         VisualPalette.artwork => l.visualizerArtwork,
+      };
+}
+
+extension VisualModeLabel on PlayerVisualMode {
+  String label(AppLocalizations l) => switch (this) {
+        PlayerVisualMode.cover => l.visualizerCover,
+        PlayerVisualMode.visualizer => l.visualizerOnly,
+        PlayerVisualMode.both => l.visualizerBoth,
       };
 }
 

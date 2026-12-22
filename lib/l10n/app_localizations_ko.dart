@@ -105,7 +105,52 @@ class AppLocalizationsKo extends AppLocalizations {
   String get visualizerHideControls => '재생 컨트롤 숨기기';
 
   @override
-  String get visualizerReplaceCover => '앨범 커버 대신 표시';
+  String get visualizerCover => '앨범 커버';
+
+  @override
+  String get visualizerOnly => '시각화';
+
+  @override
+  String get visualizerBoth => '둘 다';
+
+  @override
+  String get visualizerTunnel => '2D 펄스 터널';
+
+  @override
+  String get visualizerKaleidoscope => '만화경 프랙탈';
+
+  @override
+  String get visualizerPlasma => '액체 플라스마';
+
+  @override
+  String get visualizerWarp => '초공간 워프';
+
+  @override
+  String get visualizerBlackHole => '블랙홀 강착 원반';
+
+  @override
+  String get visualizerConstellation => '별자리 연결망';
+
+  @override
+  String get visualizerIce => '우주 아이스 블루';
+
+  @override
+  String get visualizerNeon => '사이버 네온';
+
+  @override
+  String get visualizerGold => '녹아내린 금빛';
+
+  @override
+  String get visualizerViolet => '보랏빛 성운';
+
+  @override
+  String get visualizerIntensity => '전체 반응 강도';
+
+  @override
+  String get visualizerStyleColors => '스타일별 기본 색상';
+
+  @override
+  String get visualizerCosmicColors => '우주 시리즈 공통 색상';
 
   @override
   String get visualizerLyricsStrip => '가사와 함께 시각화 표시';

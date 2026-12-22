@@ -20,6 +20,7 @@ import 'package:Bloomee/screens/widgets/up_next_panel.dart';
 import 'package:Bloomee/screens/widgets/window_frame.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
+import 'package:Bloomee/screens/widgets/scroll_edge.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:icons_plus/icons_plus.dart';
@@ -203,15 +204,15 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
                 child: PlayerBackdrop(
                   child: Scaffold(
                     backgroundColor: Colors.transparent,
+                    extendBodyBehindAppBar: true,
                     appBar: _lyricsOnly
                         ? null
-                        : AppBar(
-                            backgroundColor: Colors.transparent,
-                            surfaceTintColor: Colors.transparent,
+                        : ScrollEdgeAppBar(
+                            context,
                             foregroundColor: colors.ink,
                             iconTheme: IconThemeData(color: colors.ink),
                             actionsIconTheme: IconThemeData(color: colors.ink),
-                            systemOverlayStyle: colors.overlay,
+                            overlayStyle: colors.overlay,
                             leading: IconButton(
                               tooltip: MaterialLocalizations.of(context)
                                   .backButtonTooltip,
@@ -256,77 +257,86 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
                       listener: (context, state) => _onLyricsChanged(state),
                       child: LayoutBuilder(builder: (context, viewport) {
                         final insets = MediaQuery.paddingOf(context);
-                        final safeHeight = (viewport.maxHeight - insets.bottom)
-                            .clamp(0.0, double.infinity);
+                        final safeHeight =
+                            (viewport.maxHeight - insets.top - insets.bottom)
+                                .clamp(0.0, double.infinity);
                         return Stack(
+                          fit: StackFit.expand,
                           children: [
-                            Column(
-                              children: [
-                                Expanded(
-                                  child: SafeArea(
-                                    top: false,
-                                    bottom: _lyricsOnly,
-                                    child: Row(
-                                      children: [
-                                        Expanded(
-                                            child: _lyricsPane(
-                                                desktop, showStrip)),
-                                        if (desktop && !_lyricsOnly)
-                                          ClipRect(
-                                            child: AnimatedContainer(
-                                              duration: const Duration(
-                                                  milliseconds: 240),
-                                              curve: Curves.easeInOutCubic,
-                                              width: _queueOpen ? 360 : 0,
-                                              child: Visibility(
-                                                visible: _queueOpen,
-                                                maintainState: true,
-                                                child: OverflowBox(
-                                                  alignment:
-                                                      Alignment.centerRight,
-                                                  minWidth: 360,
-                                                  maxWidth: 360,
-                                                  child: Padding(
-                                                    padding: const EdgeInsets
-                                                        .fromLTRB(
-                                                        0, 12, 16, 12),
-                                                    child: UpNextPanel(
-                                                      peekHeight: 60,
-                                                      parentHeight: safeHeight,
-                                                      isDesktopMode: true,
-                                                      onDesktopCollapse: () =>
-                                                          setState(() =>
-                                                              _queueOpen =
-                                                                  false),
+                            ScrollEdgeBody(
+                              tint: colors.base,
+                              overlayStyle: colors.overlay
+                                  .copyWith(statusBarColor: Colors.transparent),
+                              builder: (_) => Column(
+                                children: [
+                                  Expanded(
+                                    child: SafeArea(
+                                      top: false,
+                                      bottom: _lyricsOnly,
+                                      child: Row(
+                                        children: [
+                                          Expanded(
+                                              child: _lyricsPane(
+                                                  desktop, showStrip)),
+                                          if (desktop && !_lyricsOnly)
+                                            ClipRect(
+                                              child: AnimatedContainer(
+                                                duration: const Duration(
+                                                    milliseconds: 240),
+                                                curve: Curves.easeInOutCubic,
+                                                width: _queueOpen ? 360 : 0,
+                                                child: Visibility(
+                                                  visible: _queueOpen,
+                                                  maintainState: true,
+                                                  child: OverflowBox(
+                                                    alignment:
+                                                        Alignment.centerRight,
+                                                    minWidth: 360,
+                                                    maxWidth: 360,
+                                                    child: Padding(
+                                                      padding: const EdgeInsets
+                                                              .fromLTRB(
+                                                              0, 12, 16, 12)
+                                                          .add(EdgeInsets.only(
+                                                              top: insets.top)),
+                                                      child: UpNextPanel(
+                                                        peekHeight: 60,
+                                                        parentHeight:
+                                                            safeHeight,
+                                                        isDesktopMode: true,
+                                                        onDesktopCollapse: () =>
+                                                            setState(() =>
+                                                                _queueOpen =
+                                                                    false),
+                                                      ),
                                                     ),
                                                   ),
                                                 ),
                                               ),
                                             ),
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                if (_editingTiming && !_lyricsOnly)
-                                  ConstrainedBox(
-                                    constraints: BoxConstraints(
-                                        maxHeight: safeHeight * 0.45),
-                                    child: SingleChildScrollView(
-                                      child: SafeArea(
-                                        top: false,
-                                        bottom: false,
-                                        child: _buildTimingControls(),
+                                        ],
                                       ),
                                     ),
                                   ),
-                                if (!_lyricsOnly) const _LyricsTransport(),
-                              ],
+                                  if (_editingTiming && !_lyricsOnly)
+                                    ConstrainedBox(
+                                      constraints: BoxConstraints(
+                                          maxHeight: safeHeight * 0.45),
+                                      child: SingleChildScrollView(
+                                        child: SafeArea(
+                                          top: false,
+                                          bottom: false,
+                                          child: _buildTimingControls(),
+                                        ),
+                                      ),
+                                    ),
+                                  if (!_lyricsOnly) const _LyricsTransport(),
+                                ],
+                              ),
                             ),
                             if (!desktop && !_lyricsOnly)
                               Positioned.fill(
                                 child: SafeArea(
-                                  top: false,
                                   child: UpNextPanel(
                                     controller: _queueController,
                                     peekHeight: 60,
@@ -428,7 +438,8 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
         }
         return Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+            padding: EdgeInsets.fromLTRB(
+                32, 16 + ScrollEdgeBody.topInsetOf(context), 32, 16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -654,7 +665,8 @@ class _PlainLyrics extends StatelessWidget {
         constraints: const BoxConstraints(maxWidth: 880),
         child: Scrollbar(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 36),
+            padding: EdgeInsets.fromLTRB(
+                32, 36 + ScrollEdgeBody.topInsetOf(context), 32, 36),
             child: SelectionArea(
               child: InkWell(
                 onLongPress: () =>

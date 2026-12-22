@@ -371,6 +371,8 @@ void main() {
       (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(375, 812);
+    tester.view.padding = const FakeViewPadding(top: 47);
+    tester.view.viewPadding = tester.view.padding;
     addTearDown(tester.view.reset);
     final tracks = List.generate(
       20,
@@ -428,6 +430,20 @@ void main() {
     await tester.pumpAndSettle();
 
     final rows = find.byType(SongCardWidget);
+    final songs = find.byType(LocalMusicScreen);
+    final scrollable =
+        find.descendant(of: songs, matching: find.byType(Scrollable));
+    final scroll = tester.state<ScrollableState>(scrollable).position;
+    expect(tester.getTopLeft(scrollable).dy, 0);
+    expect(tester.getTopLeft(find.byTooltip('Search')).dy,
+        greaterThanOrEqualTo(47));
+    final firstRow = tester.getTopLeft(rows.first).dy;
+    scroll.jumpTo(firstRow - 12);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(rows.first).dy, closeTo(12, 1));
+    scroll.jumpTo(0);
+    await tester.pumpAndSettle();
+
     final first = rows.hitTestable().first;
     final selected = tester.widget<SongCardWidget>(first).song.id;
     await tester.tap(first);

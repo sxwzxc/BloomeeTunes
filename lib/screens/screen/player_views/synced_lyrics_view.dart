@@ -9,6 +9,7 @@ import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:Bloomee/utils/lyrics_timing.dart';
 import 'package:flutter/material.dart';
+import 'package:Bloomee/screens/widgets/scroll_edge.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -58,6 +59,7 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
   bool _pendingJump = false;
   bool _pendingWave = false;
   Size? _viewport;
+  double _alignment = _anchor;
   double _waveDistance = 0;
   int _waveAnchor = 0;
 
@@ -165,10 +167,11 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
     if (jump || position == null) {
       // The leading padding already puts item zero on the focus line.
       _scrollController.jumpTo(
-          index: target, alignment: target == 0 ? 0 : _anchor);
+          index: target, alignment: target == 0 ? 0 : _alignment);
       return;
     }
-    final distance = (position.itemLeadingEdge - _anchor) * _viewport!.height;
+    final distance =
+        (position.itemLeadingEdge - _alignment) * _viewport!.height;
     if (distance.abs() < 1) return;
     if (wave && !wasMoving && distance > 0 && distance <= 180) {
       _waveAnchor = target;
@@ -177,7 +180,7 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
     }
     unawaited(_scrollController.scrollTo(
       index: target,
-      alignment: _anchor,
+      alignment: _alignment,
       duration: _followDuration,
       curve: _followCurve,
     ));
@@ -242,10 +245,15 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final highContrast = MediaQuery.highContrastOf(context);
+    final edgeInset = ScrollEdgeBody.topInsetOf(context);
     return LayoutBuilder(builder: (context, constraints) {
       final size = constraints.biggest;
-      if (size != _viewport) {
+      final protected = math.min(edgeInset, size.height);
+      final focusY = protected + (size.height - protected) * _anchor;
+      final alignment = size.height > 0 ? focusY / size.height : _anchor;
+      if (size != _viewport || alignment != _alignment) {
         _viewport = size;
+        _alignment = alignment;
         _scheduleScroll(jump: true);
       }
       final horizontal =
@@ -254,13 +262,13 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
         itemScrollController: _scrollController,
         itemPositionsListener: _itemPositions,
         initialScrollIndex: _target,
-        initialAlignment: _target == 0 ? 0 : _anchor,
+        initialAlignment: _target == 0 ? 0 : alignment,
         itemCount: _lines.length,
         padding: EdgeInsets.fromLTRB(
           horizontal,
-          size.height * _anchor,
+          focusY,
           horizontal,
-          size.height * (1 - _anchor),
+          size.height - focusY,
         ),
         itemBuilder: (context, index) {
           final line = _lines[index];
@@ -327,16 +335,16 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
               blendMode: _following && !_reducedMotion && !highContrast
                   ? BlendMode.dstIn
                   : BlendMode.dst,
-              shaderCallback: (rect) => const LinearGradient(
+              shaderCallback: (rect) => LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  Colors.transparent,
+                  edgeInset > 0 ? Colors.white : Colors.transparent,
                   Colors.white,
                   Colors.white,
                   Colors.transparent
                 ],
-                stops: [0, 0.12, 0.86, 1],
+                stops: const [0, 0.12, 0.86, 1],
               ).createShader(rect),
               child: list,
             ),

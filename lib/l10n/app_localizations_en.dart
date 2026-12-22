@@ -109,7 +109,52 @@ class AppLocalizationsEn extends AppLocalizations {
   String get visualizerHideControls => 'Hide controls';
 
   @override
-  String get visualizerReplaceCover => 'Replace album cover';
+  String get visualizerCover => 'Album cover';
+
+  @override
+  String get visualizerOnly => 'Visualizer';
+
+  @override
+  String get visualizerBoth => 'Both';
+
+  @override
+  String get visualizerTunnel => '2D pulse tunnel';
+
+  @override
+  String get visualizerKaleidoscope => 'Kaleidoscope fractal';
+
+  @override
+  String get visualizerPlasma => 'Liquid plasma';
+
+  @override
+  String get visualizerWarp => 'Hyperspace warp';
+
+  @override
+  String get visualizerBlackHole => 'Black hole accretion';
+
+  @override
+  String get visualizerConstellation => 'Constellation web';
+
+  @override
+  String get visualizerIce => 'Deep space ice';
+
+  @override
+  String get visualizerNeon => 'Cyber neon';
+
+  @override
+  String get visualizerGold => 'Molten gold';
+
+  @override
+  String get visualizerViolet => 'Violet nebula';
+
+  @override
+  String get visualizerIntensity => 'Global intensity';
+
+  @override
+  String get visualizerStyleColors => 'Style defaults';
+
+  @override
+  String get visualizerCosmicColors => 'Shared space colors';
 
   @override
   String get visualizerLyricsStrip => 'Show visualizer with lyrics';

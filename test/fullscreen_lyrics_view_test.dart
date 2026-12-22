@@ -17,6 +17,7 @@ import 'package:Bloomee/screens/widgets/gradient_progress_bar.dart';
 import 'package:Bloomee/screens/widgets/liquid_glass.dart';
 import 'package:Bloomee/screens/widgets/play_pause_widget.dart';
 import 'package:Bloomee/screens/widgets/snackbar.dart';
+import 'package:Bloomee/screens/widgets/scroll_edge.dart';
 import 'package:Bloomee/screens/widgets/up_next_panel.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -135,7 +136,11 @@ void main() {
       (widget) => widget is SyncedLyricLine && widget.line.text == line);
 
   for (final (size, insets, tone) in [
-    (const Size(375, 812), const FakeViewPadding(bottom: 34), PlayerTone.dark),
+    (
+      const Size(375, 812),
+      const FakeViewPadding(top: 47, bottom: 34),
+      PlayerTone.dark
+    ),
     (
       const Size(740, 375),
       const FakeViewPadding(left: 44, right: 44, bottom: 21),
@@ -184,6 +189,7 @@ void main() {
       expect(find.byType(LiquidGlassSurface), findsNothing);
       expect(tester.getRect(find.byType(ScrollablePositionedList)).bottom,
           size.height - insets.bottom);
+      expect(tester.getRect(find.byType(ScrollablePositionedList)).top, 0);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     });
@@ -351,8 +357,9 @@ void main() {
     await tester.pump();
     final viewport = tester.getRect(find.byType(ScrollablePositionedList));
     final current = lyricRow('Following line');
+    final toolbarBottom = tester.getRect(find.byType(ScrollEdgeAppBar)).bottom;
     expect(tester.getTopLeft(current).dy,
-        closeTo(viewport.top + viewport.height * 0.32, 2));
+        closeTo(toolbarBottom + (viewport.bottom - toolbarBottom) * 0.32, 2));
     final filters =
         find.descendant(of: current, matching: find.byType(ImageFiltered));
     expect(tester.widget<ImageFiltered>(filters).enabled, isFalse);

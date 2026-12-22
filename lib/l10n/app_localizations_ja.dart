@@ -105,7 +105,52 @@ class AppLocalizationsJa extends AppLocalizations {
   String get visualizerHideControls => '操作ボタンを隠す';
 
   @override
-  String get visualizerReplaceCover => 'ジャケットの代わりに表示';
+  String get visualizerCover => 'ジャケット';
+
+  @override
+  String get visualizerOnly => 'ビジュアライザー';
+
+  @override
+  String get visualizerBoth => '両方';
+
+  @override
+  String get visualizerTunnel => '2D パルストンネル';
+
+  @override
+  String get visualizerKaleidoscope => '万華鏡フラクタル';
+
+  @override
+  String get visualizerPlasma => '液体プラズマ';
+
+  @override
+  String get visualizerWarp => '超空間ワープ';
+
+  @override
+  String get visualizerBlackHole => 'ブラックホールの降着円盤';
+
+  @override
+  String get visualizerConstellation => '星座のネットワーク';
+
+  @override
+  String get visualizerIce => '深宇宙の氷青';
+
+  @override
+  String get visualizerNeon => 'サイバーネオン';
+
+  @override
+  String get visualizerGold => '溶けた黄金';
+
+  @override
+  String get visualizerViolet => 'すみれ色の星雲';
+
+  @override
+  String get visualizerIntensity => '全体の反応強度';
+
+  @override
+  String get visualizerStyleColors => '各スタイルの初期色';
+
+  @override
+  String get visualizerCosmicColors => '宇宙シリーズ共通の配色';
 
   @override
   String get visualizerLyricsStrip => '歌詞と一緒にビジュアライザーを表示';

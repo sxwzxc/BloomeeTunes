@@ -29,6 +29,7 @@ void main() {
       {Locale locale = const Locale('en'),
       Size size = const Size(390, 844),
       double scale = 1,
+      ThemeMode mode = ThemeMode.dark,
       bool reduced = false}) async {
     final player = TestMusicPlayer();
     player.mediaItem.add(player.mediaItem.value!.copyWith(artUri: null));
@@ -49,7 +50,9 @@ void main() {
         BlocProvider(create: (_) => settings)
       ],
       child: MaterialApp(
-        theme: AppTheme().defaultThemeData,
+        theme: AppTheme().lightThemeData,
+        darkTheme: AppTheme().defaultThemeData,
+        themeMode: mode,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         locale: locale,
@@ -89,8 +92,10 @@ void main() {
     final l = await AppLocalizations.delegate.load(const Locale('en'));
     expect(engine.signals.hasListener, isTrue);
     expect(find.text(l.visualizerNoSignal), findsOneWidget);
-    await tap(tester, find.byType(BloomeeSwitch).first);
-    expect(cubit.state[player].enabled, isFalse);
+    await tap(tester, find.text(l.visualizerCover));
+    expect(cubit.state[player].playerMode, PlayerVisualMode.cover);
+    await tap(tester, find.text(l.visualizerBoth));
+    expect(cubit.state[player].playerMode, PlayerVisualMode.both);
     await tap(tester, find.byTooltip(l.visualizerAmber));
     await tap(tester, find.text(l.visualizerSolid));
     expect(cubit.state[player].params.segmented, isFalse);
@@ -115,7 +120,9 @@ void main() {
     expect(cubit.state[player].params.bands, 48);
     await tap(tester, find.text(l.visualizerResetStyle));
     expect(cubit.state[player].params, const VisualParams());
-    expect(cubit.state[player].enabled, isFalse);
+    expect(cubit.state[player].playerMode, PlayerVisualMode.both);
+    await tap(tester, find.text(l.visualizerOnly));
+    expect(cubit.state[player].playerMode, PlayerVisualMode.visualizer);
     await tap(tester, find.text(l.visualizerStars));
     expect(cubit.state[player].params.palette, VisualPalette.cyan);
     await tap(tester, find.text(l.lyricsTitle));
@@ -131,6 +138,109 @@ void main() {
     expect(engine.signals.hasListener, isFalse);
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets('shared color and intensity, crossfade and cover-only preview',
+      (tester) async {
+    final (cubit, engine, _) = await mount(tester, size: const Size(375, 812));
+    final l = await AppLocalizations.delegate.load(const Locale('en'));
+    final paint = find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.painter is VisualizerPainter);
+    await tap(tester, find.text(l.visualizerCover));
+    expect(find.byType(PlayerCover), findsOneWidget);
+    expect(paint, findsNothing);
+    expect(engine.signals.hasListener, isFalse);
+    await tap(tester, find.text(l.visualizerBoth));
+    await tap(tester, find.text(l.visualizerTunnel));
+    expect(find.byType(PlayerCover), findsOneWidget);
+    expect(engine.signals.hasListener, isTrue);
+    await tap(tester, find.byTooltip(l.visualizerGold));
+    final slider = find.descendant(
+        of: find.byKey(ValueKey(l.visualizerIntensity)),
+        matching: find.byType(Slider));
+    await tester.ensureVisible(slider);
+    await tester.pumpAndSettle();
+    await tester
+        .tapAt(tester.getRect(slider).centerRight - const Offset(20, 0));
+    await tester.pumpAndSettle();
+    expect(cubit.state.intensity, greaterThan(150));
+    final warp = find.text(l.visualizerWarp);
+    await tester.ensureVisible(warp);
+    await tester.pumpAndSettle();
+    final previous =
+        (tester.widget<CustomPaint>(paint).painter! as VisualizerPainter)
+            .motion;
+    await tester.tap(warp);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(paint, findsNWidgets(2));
+    await tester.pumpAndSettle();
+    final next =
+        tester.widget<CustomPaint>(paint).painter! as VisualizerPainter;
+    expect(next.motion, same(previous));
+    expect(next.motion.intensity, cubit.state.intensity);
+    expect(next.profile.style, VisualStyle.warp);
+    expect(next.profile.params.palette, VisualPalette.gold);
+    await tap(tester, find.text(l.visualizerStyleColors));
+    expect(cubit.state.cosmicPalette, isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+    testWidgets(
+        'sheet contrast, mode labels and reduced motion with explicit $mode',
+        (tester) async {
+      final dispatcher = tester.binding.platformDispatcher;
+      dispatcher.platformBrightnessTestValue =
+          mode == ThemeMode.dark ? Brightness.light : Brightness.dark;
+      addTearDown(dispatcher.clearPlatformBrightnessTestValue);
+      final (cubit, _, _) = await mount(tester,
+          mode: mode,
+          reduced: true,
+          size: const Size(375, 812),
+          locale: const Locale('zh'));
+      final expected = (mode == ThemeMode.light
+              ? AppTheme().lightThemeData
+              : AppTheme().defaultThemeData)
+          .colorScheme;
+      final title = find.text('音乐可视化');
+      final sheet = tester.widget<Material>(
+          find.ancestor(of: title, matching: find.byType(Material)).first);
+      expect(sheet.color, expected.surface);
+      double contrast(Color a, Color b) {
+        final first = a.computeLuminance() + .05,
+            second = b.computeLuminance() + .05;
+        return first > second ? first / second : second / first;
+      }
+
+      expect(contrast(sheet.color!, tester.widget<Text>(title).style!.color!),
+          greaterThanOrEqualTo(4.5));
+      for (final name in ['专辑封面', '音频可视化', '共存']) {
+        final button = find.widgetWithText(TextButton, name);
+        expect(tester.getSize(button).shortestSide, greaterThanOrEqualTo(48));
+      }
+      await tap(tester, find.text('共存'));
+      final blackHole = find.text('黑洞吸积盘');
+      await tester.ensureVisible(blackHole);
+      await tester.pumpAndSettle();
+      await tester.tap(blackHole);
+      await tester.pump();
+      expect(cubit.state[VisualSurface.player].style, VisualStyle.blackHole);
+      expect(
+          find.byWidgetPredicate(
+              (w) => w is CustomPaint && w.painter is VisualizerPainter),
+          findsOneWidget);
+      expect(find.byType(PlayerCover), findsOneWidget);
+      await tester.pumpAndSettle();
+      final ink = DefaultTextStyle.of(tester.element(blackHole)).style.color!;
+      final style = tester
+          .widget<TextButton>(find.widgetWithText(TextButton, '黑洞吸积盘'))
+          .style!;
+      final background =
+          Color.alphaBlend(style.backgroundColor!.resolve({})!, sheet.color!);
+      expect(contrast(ink, background), greaterThanOrEqualTo(4.5));
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
 
   for (final locale in AppLocalizations.supportedLocales) {
     testWidgets(
