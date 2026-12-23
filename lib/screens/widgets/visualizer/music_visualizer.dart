@@ -161,7 +161,11 @@ class _IntegratedCover extends StatelessWidget {
                   const PlayerBloom(),
                   RepaintBoundary(child: image),
                 ])
-              : RepaintBoundary(child: image),
+              : PlayerCoverShadow(
+                  feathered: true,
+                  disc: discCore != null,
+                  child: RepaintBoundary(child: image),
+                ),
         ),
       );
     });

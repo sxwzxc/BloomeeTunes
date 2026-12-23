@@ -1,5 +1,6 @@
 // ignore_for_file: public_member_api_docs, sort_constructors_first
 import 'dart:io';
+import 'package:Bloomee/core/constants/app_brand.dart';
 import 'package:flutter/material.dart';
 
 // Helpers
@@ -81,7 +82,7 @@ Widget _buildLocalFileImage({
 ImageProvider<Object> getImageProviderSync(
   String? imageUrl, {
   String? fallbackUrl,
-  String placeholderUrl = "assets/icons/bloomee_new_logo_c.png",
+  String placeholderUrl = AppBrand.artwork,
 }) {
   final file =
       _resolveLocalImageFile(imageUrl) ?? _resolveLocalImageFile(fallbackUrl);
@@ -102,7 +103,7 @@ class LoadImageCached extends StatefulWidget {
   const LoadImageCached({
     Key? key,
     required this.imageUrl,
-    this.placeholderUrl = "assets/icons/bloomee_new_logo_c.png",
+    this.placeholderUrl = AppBrand.artwork,
     this.fit = BoxFit.cover,
     this.fallbackUrl,
     this.width,
@@ -117,7 +118,7 @@ class LoadImageCached extends StatefulWidget {
     Key? key,
     required String imageUrl,
     String? fallbackUrl,
-    String placeholderUrl = "assets/icons/bloomee_new_logo_c.png",
+    String placeholderUrl = AppBrand.artwork,
     BoxFit fit = BoxFit.cover,
     BorderRadius? borderRadius,
   }) {
@@ -193,7 +194,7 @@ class _LoadImageCachedState extends State<LoadImageCached> {
 // Async ImageProvider resolver (unchanged API)
 Future<ImageProvider> getImageProvider(
   String imageUrl, {
-  String placeholderUrl = "assets/icons/bloomee_new_logo_c.png",
+  String placeholderUrl = AppBrand.artwork,
 }) async {
   return getImageProviderSync(imageUrl, placeholderUrl: placeholderUrl);
 }

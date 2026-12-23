@@ -1,5 +1,44 @@
 part of 'player_flow.dart';
 
+class PlayerCoverShadow extends StatelessWidget {
+  const PlayerCoverShadow({
+    super.key,
+    required this.child,
+    this.radius = 20,
+    this.feathered = false,
+    this.disc = false,
+  });
+
+  final Widget child;
+  final double radius;
+  final bool feathered, disc;
+
+  @override
+  Widget build(BuildContext context) {
+    final mode = PlayerLighting.modeOf(context);
+    if (mode == PlayerFlowMode.obsidian ||
+        (mode == PlayerFlowMode.bloom && feathered)) {
+      return child;
+    }
+    final light = PlayerColors.of(context).light;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        shape: disc ? BoxShape.circle : BoxShape.rectangle,
+        borderRadius: disc ? null : BorderRadius.circular(radius),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: light ? .23 : .43),
+            blurRadius: feathered ? 26 : 24,
+            offset: const Offset(0, 12),
+            spreadRadius: feathered ? -10 : -3,
+          ),
+        ],
+      ),
+      child: child,
+    );
+  }
+}
+
 FlowColors _flowPalette(PlayerTheme theme, PlayerColors tone, FlowColors? art) {
   final mode = theme.activeMode;
   final light = tone.light;

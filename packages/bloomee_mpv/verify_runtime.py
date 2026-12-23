@@ -252,11 +252,11 @@ def verify_windows_runtime(path, *, require_steam_audio=False):
         verify_pe_x64(dll.read_bytes(), dll)
 
 
-def verify_windows_packages(zip_path, msix_path, audio_path, ort_path=None):
+def verify_windows_packages(zip_path, audio_path, *, msix_path=None, ort_path=None):
     expected = {dll.name.lower(): hashlib.sha256(dll.read_bytes()).hexdigest()
                 for path in (audio_path, ort_path) if path for dll in path.glob('*.dll')}
     common = None
-    for package in (zip_path, msix_path):
+    for package in (zip_path, msix_path) if msix_path else (zip_path,):
         with zipfile.ZipFile(package) as archive:
             entries = {name.lower(): name for name in archive.namelist()}
             required = (*expected, 'bloomee.exe', 'rust_lib_bloomee.dll', 'flutter_windows.dll')
@@ -293,8 +293,8 @@ def main():
     windows.add_argument('--require-steam-audio', action='store_true')
     windows_packages = commands.add_parser('windows-packages')
     windows_packages.add_argument('zip', type=Path)
-    windows_packages.add_argument('msix', type=Path)
     windows_packages.add_argument('audio', type=Path)
+    windows_packages.add_argument('--msix', type=Path)
     windows_packages.add_argument('--ort', type=Path)
     for command in (library, ios):
         command.add_argument('--require-steam-audio', action='store_true')
@@ -321,7 +321,7 @@ def main():
         case 'windows-runtime':
             verify_windows_runtime(args.path, require_steam_audio=args.require_steam_audio)
         case 'windows-packages':
-            verify_windows_packages(args.zip, args.msix, args.audio, args.ort)
+            verify_windows_packages(args.zip, args.audio, msix_path=args.msix, ort_path=args.ort)
         case 'replace-jar':
             replace_jar(args.stock, args.library, args.abi, args.output,
                         steam_library=args.steam_library)

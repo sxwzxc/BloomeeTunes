@@ -19,8 +19,6 @@ jobs:
     name: Build Android
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    outputs:
-      version: ${{ steps.version.outputs.version }}
     env:
       GRADLE_OPTS: ${{ inputs.clean_build == true && '-Dorg.gradle.caching=false' || '-Dorg.gradle.caching=true' }}
     steps:
@@ -71,12 +69,10 @@ jobs:
           clean_build: ${{ inputs.clean_build == true }}
 
       - name: Extract version from pubspec.yaml
-        id: version
         run: |
           VERSION=$(awk '/^version:/ { split($2, parts, "+"); print parts[1]; exit }' pubspec.yaml)
           test -n "$VERSION"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Configure Release Signing
         env:
@@ -135,7 +131,7 @@ jobs:
             "$BUILD_TOOLS/apksigner" verify "$APK"
             python3 packages/bloomee_mpv/verify_runtime.py apk "$APK" "${ABIS[@]}"
             python3 .github/scripts/verify-stem-assets.py apk "$APK" "${ABIS[@]}"
-            cp "$APK" "dist/bloomee_tunes_android_v${VERSION}+${GITHUB_RUN_NUMBER}_${ABI}.apk"
+            cp "$APK" "dist/astertune_android_v${VERSION}+${GITHUB_RUN_NUMBER}_${ABI}.apk"
           done
           printf '%s\n' "$GITHUB_RUN_NUMBER" > dist/build-number.txt
 
@@ -154,96 +150,10 @@ jobs:
 
   build-windows:
     name: Build Windows
-    # These plugins use legacy coroutines that MSVC in VS 2026 rejects.
-    runs-on: windows-2022
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          channel: stable
-          cache: ${{ inputs.clean_build != true }}
-
-      - name: Setup Rust Toolchain
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Prepare Windows audio and inference runtimes
-        uses: ./.github/actions/prepare-windows-runtime
-        with:
-          clean_build: ${{ inputs.clean_build }}
-          ort_version: ${{ vars.BLOOMEE_WINDOWS_ORT_VERSION }}
-          directml_version: ${{ vars.BLOOMEE_WINDOWS_DIRECTML_VERSION }}
-
-      - name: Cache Rust Dependencies
-        if: inputs.clean_build != true
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: rust -> ../build/windows/x64/plugins/rust_lib_Bloomee/cargokit_build
-          key: windows-2022-vs2022-flutter-${{ env.FLUTTER_VERSION }}
-          cache-workspace-crates: true
-
-      - name: Install Dependencies
-        run: flutter pub get --enforce-lockfile
-
-      - name: Extract version from pubspec.yaml
-        shell: pwsh
-        run: |
-          $vLine = Select-String -Path pubspec.yaml -Pattern '^version:\s*(\S+)' | Select-Object -First 1
-          if (-not $vLine) { throw 'version not found in pubspec.yaml' }
-          $version = $vLine.Matches[0].Groups[1].Value.Split('+')[0]
-          "VERSION=$version" >> $env:GITHUB_ENV
-
-      - name: Build Windows App
-        run: >-
-          flutter build windows --release --build-number $env:GITHUB_RUN_NUMBER
-          --dart-define="BLOOMEE_RELEASE_REPOSITORY=$env:GITHUB_REPOSITORY"
-          --dart-define=BLOOMEE_RELEASE_CHANNEL=preview
-
-      # Unsigned Store package (Partner Center signs it). Built from the
-      # Release folder above, also used unchanged by the portable ZIP.
-      - name: Package Microsoft Store MSIX
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Path dist -Force | Out-Null
-          dart run msix:create --build-windows false --output-path dist --output-name "bloomee_tunes_store_v$env:VERSION"
-
-      - name: Package Windows App
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Path dist -Force | Out-Null
-          $archive = "dist/bloomee_tunes_windows_x64_v$env:VERSION+$env:GITHUB_RUN_NUMBER.zip"
-          Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath $archive
-
-      - name: Verify Windows package payloads without launching the application
-        shell: pwsh
-        run: |
-          $zip = (Get-ChildItem dist/*.zip).FullName
-          $msix = (Get-ChildItem dist/*.msix).FullName
-          $options = @()
-          if ($env:BLOOMEE_ORT_RUNTIME_DIR) { $options += @('--ort', $env:BLOOMEE_ORT_RUNTIME_DIR) }
-          python packages/bloomee_mpv/verify_runtime.py windows-packages $zip $msix $env:BLOOMEE_MPV_RUNTIME_DIR @options
-          if ($LASTEXITCODE -ne 0) { throw 'Windows package verification failed' }
-
-      - name: Upload Microsoft Store MSIX
-        uses: actions/upload-artifact@v4
-        with:
-          name: Store-Windows
-          path: dist/*.msix
-          if-no-files-found: error
-          compression-level: 0
-          overwrite: true
-
-      - name: Upload Windows Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: Release-Windows
-          path: dist/*.zip
-          if-no-files-found: error
-          compression-level: 0
-          overwrite: true
+    uses: ./.github/workflows/build-windows.yml
+    with:
+      clean_build: ${{ inputs.clean_build }}
+      package_store: true
 
   build-linux:
     name: Build Linux
@@ -290,7 +200,7 @@ jobs:
       - name: Package Linux App
         run: |
           mkdir -p dist
-          tar -czf "dist/bloomee_tunes_linux_x64_v${VERSION}+${GITHUB_RUN_NUMBER}.tar.gz" -C build/linux/x64/release/bundle .
+          tar -czf "dist/astertune_linux_x64_v${VERSION}+${GITHUB_RUN_NUMBER}.tar.gz" -C build/linux/x64/release/bundle .
 
       - name: Upload Linux Artifact
         uses: actions/upload-artifact@v4
@@ -303,35 +213,81 @@ jobs:
 
   publish-release:
     name: Publish Release
+    if: >-
+      ${{ !cancelled() && (needs.build-android.result == 'success' ||
+           needs.build-windows.result == 'success' || needs.build-linux.result == 'success') }}
     needs: [build-android, build-windows, build-linux]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
-    env:
-      VERSION: ${{ needs.build-android.outputs.version }}
     steps:
-      - name: Download Release Artifacts
+      - name: Check out release source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Download Android artifacts
+        if: needs.build-android.result == 'success'
         uses: actions/download-artifact@v4
         with:
-          pattern: Release-*
+          name: Release-Android
           path: dist
-          merge-multiple: true
 
-      - name: Check Release Artifacts
+      - name: Download Windows artifact
+        if: needs.build-windows.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: Release-Windows
+          path: dist
+
+      - name: Download Linux artifact
+        if: needs.build-linux.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: Release-Linux
+          path: dist
+
+      - name: Collect Release Assets
+        id: release-assets
+        shell: bash
+        env:
+          ANDROID_RESULT: ${{ needs.build-android.result }}
+          WINDOWS_RESULT: ${{ needs.build-windows.result }}
+          LINUX_RESULT: ${{ needs.build-linux.result }}
         run: |
-          for ABI in universal armeabi-v7a arm64-v8a x86_64; do
-            test -s "dist/bloomee_tunes_android_v${VERSION}+${GITHUB_RUN_NUMBER}_${ABI}.apk"
-          done
-          test -s "dist/bloomee_tunes_windows_x64_v${VERSION}+${GITHUB_RUN_NUMBER}.zip"
-          test -s "dist/bloomee_tunes_linux_x64_v${VERSION}+${GITHUB_RUN_NUMBER}.tar.gz"
-          test "$(cat dist/build-number.txt)" = "$GITHUB_RUN_NUMBER"
+          VERSION=$(awk '/^version:/ { split($2, parts, "+"); print parts[1]; exit }' pubspec.yaml)
+          test -n "$VERSION"
+          packages=()
+          add_package() {
+            if [[ ! -s "$1" ]]; then
+              echo "::error::Missing or empty release package: $1"
+              exit 1
+            fi
+            packages+=("$1")
+          }
+          if [[ "$ANDROID_RESULT" == success ]]; then
+            test "$(cat dist/build-number.txt)" = "$GITHUB_RUN_NUMBER"
+            for ABI in universal armeabi-v7a arm64-v8a x86_64; do
+              add_package "dist/astertune_android_v${VERSION}+${GITHUB_RUN_NUMBER}_${ABI}.apk"
+            done
+          fi
+          if [[ "$WINDOWS_RESULT" == success ]]; then
+            add_package "dist/astertune_windows_x64_v${VERSION}+${GITHUB_RUN_NUMBER}.zip"
+          fi
+          if [[ "$LINUX_RESULT" == success ]]; then
+            add_package "dist/astertune_linux_x64_v${VERSION}+${GITHUB_RUN_NUMBER}.tar.gz"
+          fi
+          test "${#packages[@]}" -gt 0
+          printf 'tag=v%s+%s\n' "$VERSION" "$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+          (IFS=,; printf 'files=%s\n' "${packages[*]}") >> "$GITHUB_OUTPUT"
 
       - name: Create Release
         uses: ncipollo/release-action@v1
         with:
-          artifacts: dist/*
+          artifacts: ${{ steps.release-assets.outputs.files }}
           artifactErrorsFailBuild: true
-          tag: v${{ env.VERSION }}+${{ github.run_number }}
+          tag: ${{ steps.release-assets.outputs.tag }}
+          name: AsterTune ${{ steps.release-assets.outputs.tag }}
           commit: ${{ github.sha }}
           token: ${{ secrets.SECRET_KEY || github.token }}
           prerelease: true

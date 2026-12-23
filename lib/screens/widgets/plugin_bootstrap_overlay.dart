@@ -3,6 +3,7 @@ library;
 import 'dart:io' show Platform, exit;
 import 'dart:ui';
 
+import 'package:Bloomee/core/constants/app_brand.dart';
 import 'package:Bloomee/core/di/service_locator.dart';
 import 'package:Bloomee/core/constants/setting_keys.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
@@ -247,7 +248,7 @@ class _SpinnerBody extends StatelessWidget {
           ),
           const SizedBox(height: 32),
           Text(
-            l10n?.pluginBootstrapTitle ?? 'Setting up Bloomee',
+            l10n?.pluginBootstrapTitle ?? 'Setting up ${AppBrand.name}',
             textAlign: TextAlign.center,
             style: const TextStyle(
               color: Colors.white,

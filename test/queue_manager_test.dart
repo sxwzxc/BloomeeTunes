@@ -90,6 +90,20 @@ void main() {
       expect(restored.shuffleMode.value, isTrue);
     });
 
+    test('restores the original queue cursor after temporary playback', () async {
+      final before = _queue('abcd', index: 1);
+      addTearDown(before.dispose);
+      before.selectTemporaryTrack(_t('x'));
+      await before.persistQueueState(loopMode: LoopMode.off);
+
+      final restored = QueueManager();
+      addTearDown(restored.dispose);
+      expect(await restored.restoreQueueState(), LoopMode.off);
+      expect(_ids(restored), 'abcd');
+      expect(restored.currentTrack?.id, 'b');
+      expect(restored.peekNext()?.id, 'c');
+    });
+
     test('restores an older queue with sequential playback defaults', () async {
       await TrackDAO(DBProvider.db).upsertTracks(_tracks('abc'));
       await SettingsDAO(DBProvider.db).putSettingStr(
@@ -131,6 +145,66 @@ void main() {
     test('remaining counts tracks after the current one', () {
       expect(_queue('abcd', index: 1).remaining, 2);
       expect(QueueManager().remaining, 0);
+    });
+  });
+
+  group('temporary playback', () {
+    test('successive selections do not change which track comes next', () {
+      final q = QueueManager()
+        ..loadTracks(_tracks('abcd'), index: 1, title: 'Mix');
+      addTearDown(q.dispose);
+      q.selectTemporaryTrack(_t('x'));
+      q.selectTemporaryTrack(_t('y'));
+
+      expect(q.currentTrack?.id, 'y');
+      expect(q.queueTitle.value, 'Mix');
+      expect(_ids(q), 'abcd');
+      expect(q.peekNext()?.id, 'c');
+      expect(q.advanceToNext(), isTrue);
+      expect(q.currentTrack?.id, 'c');
+      expect(q.isPlayingTemporaryTrack, isFalse);
+    });
+
+    test('an upcoming search hit keeps its original place in shuffle order', () {
+      final q = _queue('abcdef', index: 2)..setShuffle(true);
+      addTearDown(q.dispose);
+      final original = q.tracks;
+      final expected = original.skip(1).map((track) => track.id).toList();
+      q.selectTemporaryTrack(original.last);
+
+      expect(q.currentTrack?.id, expected.last);
+      expect(q.tracks, orderedEquals(original));
+      expect(q.shuffleMode.value, isTrue);
+      final played = <String>[];
+      while (q.advanceToNext()) {
+        played.add(q.currentTrack!.id);
+      }
+      expect(played, expected);
+      q.setShuffle(false);
+      expect(_ids(q), 'abcdef');
+    });
+
+    test('previous returns to the interrupted track and jump clears the one-off',
+        () {
+      final q = _queue('abcd', index: 1);
+      addTearDown(q.dispose);
+      q.selectTemporaryTrack(_t('x'));
+      expect(q.advanceToPrevious(), isTrue);
+      expect(q.currentTrack?.id, 'b');
+
+      q.selectTemporaryTrack(_t('y'));
+      q.jumpTo(3);
+      expect(q.currentTrack?.id, 'd');
+      expect(q.peekNext(), isNull);
+    });
+
+    test('an empty queue starts with only the selected track', () {
+      final q = QueueManager();
+      addTearDown(q.dispose);
+      q.selectTemporaryTrack(_t('x'));
+      expect(_ids(q), 'x');
+      expect(q.currentTrack?.id, 'x');
+      expect(q.peekNext(), isNull);
     });
   });
 

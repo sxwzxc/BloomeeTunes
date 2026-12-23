@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:developer';
 import 'dart:io';
 
+import 'package:Bloomee/core/constants/app_brand.dart';
 import 'package:Bloomee/core/models/exported.dart' show Track;
 import 'package:Bloomee/services/file_tools/windows_file_tools.dart';
 import 'package:file_picker/file_picker.dart';
@@ -146,6 +147,6 @@ final class StemExporter {
       if (bytes > 180) break;
       prefix.write(character);
     }
-    return '${prefix.isEmpty ? 'BloomeeTunes' : prefix}$suffix';
+    return '${prefix.isEmpty ? AppBrand.name : prefix}$suffix';
   }
 }

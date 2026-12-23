@@ -1,3 +1,12 @@
+## [5.7.0] - 2026-12-23
+
+### Changed
+- **AsterTune**: The app is now named AsterTune. The launcher icon, tray icon, and in-app name follow the new branding. Existing Bloomee backups still import.
+- **Search playback**: Tapping a library playlist search result or a local music search result plays that song without replacing the current queue. Next and previous return to the interrupted queue.
+- **Back**: Back from a settings subpage no longer hides the player first.
+- **Cover bloom**: Cover bloom spills color from the sleeve edges and draws a rim. Player covers cast a shadow except on Obsidian glass.
+- **Languages**: The updated labels are translated.
+
 ## [5.6.3] - 2026-12-23
 
 ### Added

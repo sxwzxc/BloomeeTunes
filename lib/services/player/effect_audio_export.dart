@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:developer';
 import 'dart:io';
 
+import 'package:Bloomee/core/constants/app_brand.dart';
 import 'package:Bloomee/core/constants/sentinel_values.dart';
 import 'package:Bloomee/core/models/exported.dart' show Track;
 import 'package:Bloomee/plugins/utils/media_id.dart';
@@ -167,6 +168,6 @@ class EffectAudioExporter {
       if (bytes > 180) break;
       basename.write(character);
     }
-    return '${basename.isEmpty ? 'Bloomee' : basename}$suffix';
+    return '${basename.isEmpty ? AppBrand.name : basename}$suffix';
   }
 }

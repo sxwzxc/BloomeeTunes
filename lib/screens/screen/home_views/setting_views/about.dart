@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:Bloomee/core/constants/app_brand.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:icons_plus/icons_plus.dart';
@@ -108,6 +109,8 @@ class _AboutState extends State<About> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            Image.asset(AppBrand.icon, width: 64, height: 64),
+            const SizedBox(height: 12),
             FittedBox(
               fit: BoxFit.scaleDown,
               child: ShaderMask(
@@ -115,23 +118,13 @@ class _AboutState extends State<About> {
                 shaderCallback: (bounds) => titleGradient.createShader(
                   Rect.fromLTWH(0, 0, bounds.width, bounds.height),
                 ),
-                // Use Wrap so title + flower can wrap on narrow widths.
-                child: const Wrap(
-                  alignment: WrapAlignment.center,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 6,
-                  children: [
-                    Text(
-                      'BloomeeTunes',
-                      style: TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.bold,
-                        fontFamily: 'Gilroy',
-                      ),
-                    ),
-                    // Small animated flower
-                    GentleRotatingFlower(size: 28),
-                  ],
+                child: const Text(
+                  AppBrand.name,
+                  style: TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.bold,
+                    fontFamily: 'Gilroy',
+                  ),
                 ),
               ),
             ),
@@ -643,74 +636,4 @@ class Particle {
       required this.lifespan,
       required this.maxLifespan,
       required this.isSharp});
-}
-
-// A calming, natural-looking rotating flower using a sinusoidal motion.
-class GentleRotatingFlower extends StatefulWidget {
-  final double size;
-  const GentleRotatingFlower({this.size = 28, super.key});
-
-  @override
-  State<GentleRotatingFlower> createState() => _GentleRotatingFlowerState();
-}
-
-class _GentleRotatingFlowerState extends State<GentleRotatingFlower>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    // Slow, calming cycle. Repeats forever.
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 8),
-    )..repeat();
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _controller.stop();
-    } else if (!_controller.isAnimating) {
-      _controller.repeat();
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, child) {
-        final t = _controller.value; // 0..1
-        // Sinusoidal rotation: small angle in radians (~ +/-9 deg)
-        final angle = sin(t * 2 * pi) * (pi / 20);
-        // Slight 'breathing' scale for softness
-        final scale = 1 + 0.03 * sin(t * 2 * pi);
-        // Gentle horizontal sway in logical pixels
-        final dx = 2.0 * sin(t * 2 * pi);
-
-        return Transform.translate(
-          offset: Offset(dx, 0),
-          child: Transform.rotate(
-            angle: angle,
-            child: Transform.scale(
-              scale: scale,
-              child: Text(
-                "🌸",
-                style: TextStyle(fontSize: widget.size),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
 }

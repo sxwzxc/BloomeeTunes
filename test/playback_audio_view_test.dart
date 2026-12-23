@@ -7,6 +7,7 @@ import 'package:Bloomee/core/models/steam_audio_settings.dart';
 import 'package:Bloomee/core/models/viper_audio_settings.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
+import 'package:Bloomee/l10n/desktop_labels.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_view.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/audio_effects_setting.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/custom_switch.dart';
@@ -193,11 +194,20 @@ void main() {
       expect(find.text(l10n.audioDaisyEffects), findsOneWidget);
       expect(find.text(l10n.audioAirwindowsEffects), findsOneWidget);
       final search = find.byKey(const ValueKey('audio-effect-search'));
+      final presets =
+          find.widgetWithText(SettingNavTile, l10n.desktopAudioPresets);
       final export = find.byKey(const ValueKey('audio-effects-export'));
-      expect(tester.getBottomLeft(export).dy,
-          lessThan(tester.getTopLeft(search).dy));
+      void expectEntryOrder() {
+        expect(tester.getBottomLeft(search).dy,
+            lessThan(tester.getTopLeft(presets).dy));
+        expect(tester.getBottomLeft(presets).dy,
+            lessThan(tester.getTopLeft(export).dy));
+      }
+
+      expectEntryOrder();
       await tester.enterText(search, l10n.playerSettingCrossfade);
       await tester.pumpAndSettle();
+      expectEntryOrder();
       expect(find.widgetWithText(SettingNavTile, l10n.audioGeneralSettings),
           findsOneWidget);
       expect(

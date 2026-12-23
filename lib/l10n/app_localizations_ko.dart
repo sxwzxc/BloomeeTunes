@@ -1199,7 +1199,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get audioApplyFailed => '오디오 설정을 적용하거나 저장할 수 없습니다.';
 
   @override
-  String get onboardingTitle => 'Bloomee에 오신 것을 환영합니다';
+  String get onboardingTitle => 'AsterTune에 오신 것을 환영합니다';
 
   @override
   String get onboardingSubtitle => '언어와 지역 설정을 시작합니다.';
@@ -1306,7 +1306,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get iosMusicHapticsForeground =>
-      '음악에 맞춘 진동은 Bloomee가 화면에 표시될 때만 작동합니다. 화면을 잠가도 재생은 계속됩니다.';
+      '음악에 맞춘 진동은 AsterTune이 화면에 표시될 때만 작동합니다. 화면을 잠가도 재생은 계속됩니다.';
 
   @override
   String get localMusicScanNow => '지금 스캔';
@@ -2058,7 +2058,7 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get updateNewVersionAvailable => '새로운 버전의 Bloomee🌸가 출시되었습니다!';
+  String get updateNewVersionAvailable => '새로운 버전의 AsterTune이 출시되었습니다!';
 
   @override
   String updateVersion(String ver, String build) {
@@ -2329,7 +2329,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aboutCreativeHighlights => '업데이트 및 주요 소식';
 
   @override
-  String get aboutTipQuote => 'Bloomee가 마음에 드시나요? 소중한 후원이 더 멋진 발전을 만듭니다. 🌸';
+  String get aboutTipQuote => 'AsterTune이 마음에 드시나요? 소중한 후원이 더 멋진 발전을 만듭니다. 🌸';
 
   @override
   String get aboutTipButton => '후원하기';
@@ -2532,7 +2532,7 @@ class AppLocalizationsKo extends AppLocalizations {
       '가져오기 플러그인이 없습니다. 외부 플레이리스트를 가져오려면 플러그인을 설치하세요.';
 
   @override
-  String get importBloomeeFiles => 'Bloomee 파일 가져오기';
+  String get importBloomeeFiles => 'AsterTune 파일 가져오기';
 
   @override
   String get importM3UFiles => 'M3U 플레이리스트 가져오기';
@@ -2551,7 +2551,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get importNoteMessage =>
-      'Bloomee에서 생성한 파일만 정상적으로 가져올 수 있습니다. 계속하시겠습니까?';
+      'AsterTune / Bloomee에서 생성한 파일만 정상적으로 가져올 수 있습니다. 계속하시겠습니까?';
 
   @override
   String get importTitle => '가져오기';
@@ -2852,7 +2852,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String updateAvailableBody(String ver, String build) {
-    return '새로운 버전의 Bloomee🌸가 출시되었습니다!\n\n버전: $ver+$build';
+    return '새로운 버전의 AsterTune이 출시되었습니다!\n\n버전: $ver+$build';
   }
 
   @override
@@ -2866,7 +2866,7 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get pluginBootstrapTitle => 'Bloomee 설정 중';
+  String get pluginBootstrapTitle => 'AsterTune 설정 중';
 
   @override
   String pluginBootstrapProgress(int percent) {
@@ -2922,7 +2922,7 @@ class AppLocalizationsKo extends AppLocalizations {
       '다음 앱 시작 시 데이터베이스의 모든 데이터를 초기화합니다. 다운로드한 오디오 파일과 설치된 플러그인 파일은 기기에 남습니다. 먼저 비공개 복구 사본이 생성됩니다.';
 
   @override
-  String get backupResetPending => '초기화가 예약되었습니다. Bloomee를 닫았다가 다시 열면 완료됩니다.';
+  String get backupResetPending => '초기화가 예약되었습니다. AsterTune을 닫았다가 다시 열면 완료됩니다.';
 
   @override
   String backupPreviewCounts(int playlists, int tracks) {
@@ -2937,7 +2937,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get backupRefreshFailed =>
-      '데이터를 가져왔습니다. 모든 설정을 새로 적용하려면 Bloomee를 닫았다가 다시 여세요.';
+      '데이터를 가져왔습니다. 모든 설정을 새로 적용하려면 AsterTune을 닫았다가 다시 여세요.';
 
   @override
   String get backupRecoveryCopies => '복구 사본';
@@ -2995,7 +2995,7 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get backupStartupFailed => 'Bloomee를 시작할 수 없습니다';
+  String get backupStartupFailed => 'AsterTune을 시작할 수 없습니다';
 
   @override
   String get backupStartupFailedDetails =>
@@ -3102,7 +3102,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get pluginBootstrapInternetBody =>
-      '국가를 감지하고 플러그인 엔진을 설정하려면 Bloomee에 한 번 인터넷 연결이 필요합니다.';
+      '국가를 감지하고 플러그인 엔진을 설정하려면 AsterTune에 한 번 인터넷 연결이 필요합니다.';
 
   @override
   String get buttonExit => '종료';
@@ -3380,7 +3380,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get discordPreviewEmpty => '곡을 재생하면 카드를 미리 볼 수 있습니다.';
 
   @override
-  String get discordKindListening => 'Bloomee 듣는 중';
+  String get discordKindListening => 'AsterTune으로 듣는 중';
 
   @override
   String get discordWhenPaused => '일시정지 시';
@@ -3507,7 +3507,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get windowCloseMinimizeSubtitleMac => '창을 Dock으로 최소화한 채 계속 재생합니다.';
 
   @override
-  String get windowCloseQuit => 'Bloomee 종료';
+  String get windowCloseQuit => 'AsterTune 종료';
 
   @override
   String get windowCloseQuitSubtitle => '재생을 멈추고 앱을 완전히 종료합니다.';
@@ -3520,11 +3520,11 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get windowTrayFootnote =>
-      '트레이 아이콘을 클릭하면 Bloomee로 돌아가고, 마우스 오른쪽 버튼으로 재생을 제어할 수 있습니다.';
+      '트레이 아이콘을 클릭하면 AsterTune로 돌아가고, 마우스 오른쪽 버튼으로 재생을 제어할 수 있습니다.';
 
   @override
   String get windowTrayFootnoteMac =>
-      '메뉴 막대 아이콘을 클릭해 재생을 제어하거나 Bloomee로 돌아갈 수 있습니다.';
+      '메뉴 막대 아이콘을 클릭해 재생을 제어하거나 AsterTune로 돌아갈 수 있습니다.';
 
   @override
   String get windowTrayFootnoteLinux =>
@@ -3546,13 +3546,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get trayPrevious => '이전';
 
   @override
-  String get trayShowWindow => 'Bloomee 표시';
+  String get trayShowWindow => 'AsterTune 표시';
 
   @override
-  String get trayHideWindow => 'Bloomee 숨기기';
+  String get trayHideWindow => 'AsterTune 숨기기';
 
   @override
-  String get trayQuit => 'Bloomee 종료';
+  String get trayQuit => 'AsterTune 종료';
 
   @override
   String get feedKindAnnouncement => '소식';
@@ -3571,7 +3571,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String feedUpdateTitle(String version) {
-    return 'Bloomee $version 버전을 사용할 수 있습니다';
+    return 'AsterTune $version 버전을 사용할 수 있습니다';
   }
 
   @override

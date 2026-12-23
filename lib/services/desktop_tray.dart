@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:Bloomee/core/constants/app_brand.dart';
 import 'package:Bloomee/services/audio_service_initializer.dart';
 import 'package:Bloomee/services/bloomee_player.dart';
 import 'package:Bloomee/services/desktop_window.dart';
@@ -114,7 +115,9 @@ abstract final class DesktopTray {
       await trayManager.setContextMenu(menu);
       if (!Platform.isLinux) {
         // Windows limits tooltips to 127 characters.
-        final tip = nowPlaying == null ? 'Bloomee' : 'Bloomee\n$nowPlaying';
+        final tip = nowPlaying == null
+            ? AppBrand.name
+            : '${AppBrand.name}\n$nowPlaying';
         await trayManager
             .setToolTip(tip.length > 127 ? '${tip.substring(0, 126)}…' : tip);
       }

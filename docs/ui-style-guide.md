@@ -1,6 +1,6 @@
-# Bloomee UI Style
+# AsterTune UI Style
 
-Bloomee uses a music-first style. The app shell, main tabs and standard settings
+AsterTune uses a music-first style. The app shell, main tabs and standard settings
 can be light or dark, with the same typography and rose accent. Playback, lyrics, albums,
 and playlists let the cover art set the mood. Settings, queues, and other tools use the
 same typography and accents on quiet surfaces from the active app theme. The app's

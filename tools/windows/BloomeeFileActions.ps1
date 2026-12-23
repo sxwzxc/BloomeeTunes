@@ -13,7 +13,7 @@ $verbs = @('BloomeeTunes.Play', 'BloomeeTunes.Enqueue')
 $program = "$classes\$programId"
 
 if ($Uninstall) {
-    if (!$PSCmdlet.ShouldProcess('Current user Bloomee file actions', 'Remove')) { return }
+    if (!$PSCmdlet.ShouldProcess('Current user AsterTune file actions', 'Remove')) { return }
     foreach ($extension in $extensions) {
         $openWith = "$classes\$extension\OpenWithProgids"
         if (Test-Path -LiteralPath $openWith) {
@@ -31,10 +31,10 @@ if ($Uninstall) {
     return
 }
 
-if (!$Executable) { throw 'Specify -Executable with the portable Bloomee executable.' }
+if (!$Executable) { throw 'Specify -Executable with the portable AsterTune executable (bloomee.exe).' }
 $exe = Get-Item -LiteralPath $Executable
 if ($exe -isnot [System.IO.FileInfo] -or $exe.Name -ine 'bloomee.exe') {
-    throw 'Choose the Bloomee executable from your portable installation.'
+    throw 'Choose bloomee.exe from your portable AsterTune installation.'
 }
 if (!$PSCmdlet.ShouldProcess($exe.FullName, 'Register current user Open With and Explorer actions')) { return }
 
@@ -44,7 +44,7 @@ function Set-DefaultValue([string] $Path, [string] $Value) {
 }
 
 $quotedExe = '"{0}"' -f $exe.FullName
-Set-DefaultValue $program 'Bloomee'
+Set-DefaultValue $program 'AsterTune'
 Set-DefaultValue "$program\shell\open\command" "$quotedExe `"%1`""
 foreach ($extension in $extensions) {
     $openWith = "$classes\$extension\OpenWithProgids"
@@ -53,7 +53,7 @@ foreach ($extension in $extensions) {
     foreach ($verb in $verbs) {
         $key = "$classes\SystemFileAssociations\$extension\shell\$verb"
         $enqueue = $verb -eq 'BloomeeTunes.Enqueue'
-        Set-DefaultValue $key $(if ($enqueue) { 'Add to Bloomee queue' } else { 'Play with Bloomee' })
+        Set-DefaultValue $key $(if ($enqueue) { 'Add to AsterTune queue' } else { 'Play with AsterTune' })
         New-ItemProperty -LiteralPath $key -Name MultiSelectModel -Value Single -PropertyType String -Force | Out-Null
         $flag = if ($enqueue) { ' --enqueue' } else { '' }
         Set-DefaultValue "$key\command" "$quotedExe$flag `"%1`""

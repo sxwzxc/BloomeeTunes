@@ -32,6 +32,7 @@ import 'package:Bloomee/services/player/player_error_handler.dart';
 import 'package:Bloomee/l10n/desktop_labels.dart';
 import 'package:Bloomee/services/shortcut_indicator_service.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
+import 'package:Bloomee/core/constants/app_brand.dart';
 import 'package:Bloomee/screens/widgets/backup_import_flow.dart';
 import 'package:Bloomee/screens/widgets/desktop_files.dart';
 import 'package:Bloomee/screens/widgets/desktop_surface_host.dart';
@@ -300,6 +301,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                 DesktopWindow.locale = locale;
 
                 return MaterialApp.router(
+                  title: AppBrand.name,
                     localizationsDelegates:
                         AppLocalizations.localizationsDelegates,
                     supportedLocales: AppLocalizations.supportedLocales,

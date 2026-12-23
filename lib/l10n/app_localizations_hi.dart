@@ -1214,7 +1214,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get audioApplyFailed => 'ऑडियो सेटिंग लागू या सेव नहीं हो सकीं।';
 
   @override
-  String get onboardingTitle => 'Bloomee में आपका स्वागत है';
+  String get onboardingTitle => 'AsterTune में आपका स्वागत है';
 
   @override
   String get onboardingSubtitle => 'आइए आपकी भाषा और क्षेत्र सेट करें।';
@@ -1323,7 +1323,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get iosMusicHapticsForeground =>
-      'म्यूज़िक के साथ वाइब्रेशन तभी चलता है जब Bloomee स्क्रीन पर हो। स्क्रीन लॉक होने पर भी ऑडियो चलता रहता है।';
+      'म्यूज़िक के साथ वाइब्रेशन तभी चलता है जब AsterTune स्क्रीन पर हो। स्क्रीन लॉक होने पर भी ऑडियो चलता रहता है।';
 
   @override
   String get localMusicScanNow => 'अभी स्कैन करें';
@@ -2070,7 +2070,7 @@ class AppLocalizationsHi extends AppLocalizations {
       'गाना बजते समय उसके लिरिक्स अपने-आप डिवाइस में सेव कर लें।';
 
   @override
-  String get storageResetApp => 'Bloomee ऐप को रीसेट करें';
+  String get storageResetApp => 'AsterTune ऐप को रीसेट करें';
 
   @override
   String get storageResetConfirmTitle => 'रीसेट की पुष्टि करें';
@@ -2105,7 +2105,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get updateCheckSubtitle =>
-      'देखें कि Bloomee का कोई नया वर्शन मौजूद है या नहीं।';
+      'देखें कि AsterTune का कोई नया वर्शन मौजूद है या नहीं।';
 
   @override
   String get updateAutoNotify => 'ऑटो अपडेट सूचना';
@@ -2118,7 +2118,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get updateCheckTitle => 'अपडेट्स चेक करें';
 
   @override
-  String get updateUpToDate => 'Bloomee🌸 पूरी तरह से अपडेटेड है!';
+  String get updateUpToDate => 'AsterTune पूरी तरह से अपडेटेड है!';
 
   @override
   String get updateViewPreRelease => 'नया प्री-रिलीज़ वर्शन देखें';
@@ -2130,7 +2130,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get updateNewVersionAvailable =>
-      'Bloomee🌸 का एक नया वर्शन उपलब्ध है!';
+      'AsterTune का एक नया वर्शन उपलब्ध है!';
 
   @override
   String updateVersion(String ver, String build) {
@@ -2412,13 +2412,13 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get aboutTipQuote =>
-      'Bloomee पसंद आ रहा है? आपका छोटा-सा सहयोग इसे और बेहतर बनाने में मदद करेगा। 🌸';
+      'AsterTune पसंद आ रहा है? आपका छोटा-सा सहयोग इसे और बेहतर बनाने में मदद करेगा। 🌸';
 
   @override
   String get aboutTipButton => 'मैं सहायता करना चाहता/चाहती हूँ';
 
   @override
-  String get aboutTipDesc => 'Bloomee को और बेहतर बनाने में अपना योगदान दें।';
+  String get aboutTipDesc => 'AsterTune को और बेहतर बनाने में अपना योगदान दें।';
 
   @override
   String get aboutGitHub => 'GitHub';
@@ -2529,13 +2529,13 @@ class AppLocalizationsHi extends AppLocalizations {
       'इस सोर्स के लिए नया डेटा लाना उपलब्ध नहीं है';
 
   @override
-  String get songInfoSearchTitle => 'Bloomee में यह गाना खोजें';
+  String get songInfoSearchTitle => 'AsterTune में यह गाना खोजें';
 
   @override
-  String get songInfoSearchArtist => 'Bloomee में इस कलाकार को खोजें';
+  String get songInfoSearchArtist => 'AsterTune में इस कलाकार को खोजें';
 
   @override
-  String get songInfoSearchAlbum => 'Bloomee में इस एल्बम को खोजें';
+  String get songInfoSearchAlbum => 'AsterTune में इस एल्बम को खोजें';
 
   @override
   String get eqTitle => 'इक्वलाइज़र';
@@ -2627,7 +2627,7 @@ class AppLocalizationsHi extends AppLocalizations {
       'कोई इम्पोर्टर प्लगइन मौजूद नहीं है।\nबाहरी जगहों से प्लेलिस्ट लाने के लिए पहले कोई इम्पोर्टर प्लगइन इंस्टॉल करें।';
 
   @override
-  String get importBloomeeFiles => 'Bloomee फ़ाइलें इम्पोर्ट करें';
+  String get importBloomeeFiles => 'AsterTune फ़ाइलें इम्पोर्ट करें';
 
   @override
   String get importM3UFiles => 'M3U प्लेलिस्ट इम्पोर्ट करें';
@@ -2647,7 +2647,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get importNoteMessage =>
-      'आप केवल Bloomee द्वारा बनाई गई फ़ाइलें ही इम्पोर्ट कर सकते हैं।\nयदि आपकी फ़ाइल किसी और जगह की है, तो वह काम नहीं करेगी। क्या आप फिर भी आगे बढ़ना चाहते हैं?';
+      'आप केवल AsterTune / Bloomee द्वारा बनाई गई फ़ाइलें ही इम्पोर्ट कर सकते हैं।\nयदि आपकी फ़ाइल किसी और जगह की है, तो वह काम नहीं करेगी। क्या आप फिर भी आगे बढ़ना चाहते हैं?';
 
   @override
   String get importTitle => 'इम्पोर्ट करें';
@@ -2986,7 +2986,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String updateAvailableBody(String ver, String build) {
-    return 'Bloomee🌸 का नया वर्शन आ गया है!\n\nवर्शन: $ver+$build';
+    return 'AsterTune का नया वर्शन आ गया है!\n\nवर्शन: $ver+$build';
   }
 
   @override
@@ -3000,7 +3000,7 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
-  String get pluginBootstrapTitle => 'Bloomee को तैयार किया जा रहा है';
+  String get pluginBootstrapTitle => 'AsterTune को तैयार किया जा रहा है';
 
   @override
   String pluginBootstrapProgress(int percent) {
@@ -3057,7 +3057,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get backupResetPending =>
-      'रीसेट तय किया गया है। इसे पूरा करने के लिए Bloomee बंद करके फिर खोलें।';
+      'रीसेट तय किया गया है। इसे पूरा करने के लिए AsterTune बंद करके फिर खोलें।';
 
   @override
   String backupPreviewCounts(int playlists, int tracks) {
@@ -3072,7 +3072,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get backupRefreshFailed =>
-      'डेटा आयात हो गया है। सभी सेटिंग अपडेट करने के लिए Bloomee बंद करके फिर खोलें।';
+      'डेटा आयात हो गया है। सभी सेटिंग अपडेट करने के लिए AsterTune बंद करके फिर खोलें।';
 
   @override
   String get backupRecoveryCopies => 'रिकवरी कॉपी';
@@ -3131,7 +3131,7 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
-  String get backupStartupFailed => 'Bloomee शुरू नहीं हो सका';
+  String get backupStartupFailed => 'AsterTune शुरू नहीं हो सका';
 
   @override
   String get backupStartupFailedDetails =>
@@ -3242,7 +3242,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get pluginBootstrapInternetBody =>
-      'देश का पता लगाने और प्लगइन इंजन सेट करने के लिए Bloomee को एक बार इंटरनेट कनेक्शन चाहिए।';
+      'देश का पता लगाने और प्लगइन इंजन सेट करने के लिए AsterTune को एक बार इंटरनेट कनेक्शन चाहिए।';
 
   @override
   String get buttonExit => 'बाहर निकलें';
@@ -3527,7 +3527,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get discordPreviewEmpty => 'अपना कार्ड देखने के लिए कोई गाना चलाएँ।';
 
   @override
-  String get discordKindListening => 'Bloomee सुन रहे हैं';
+  String get discordKindListening => 'AsterTune सुन रहे हैं';
 
   @override
   String get discordWhenPaused => 'रोकने पर';
@@ -3663,7 +3663,7 @@ class AppLocalizationsHi extends AppLocalizations {
       'विंडो डॉक में छोटी रहती है और संगीत चलता रहता है।';
 
   @override
-  String get windowCloseQuit => 'Bloomee बंद करें';
+  String get windowCloseQuit => 'AsterTune बंद करें';
 
   @override
   String get windowCloseQuitSubtitle =>
@@ -3678,11 +3678,11 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get windowTrayFootnote =>
-      'Bloomee वापस लाने के लिए ट्रे आइकन पर क्लिक करें, या प्लेबैक कंट्रोल के लिए राइट-क्लिक करें।';
+      'AsterTune वापस लाने के लिए ट्रे आइकन पर क्लिक करें, या प्लेबैक कंट्रोल के लिए राइट-क्लिक करें।';
 
   @override
   String get windowTrayFootnoteMac =>
-      'प्लेबैक कंट्रोल या Bloomee वापस लाने के लिए मेन्यू बार आइकन पर क्लिक करें।';
+      'प्लेबैक कंट्रोल या AsterTune वापस लाने के लिए मेन्यू बार आइकन पर क्लिक करें।';
 
   @override
   String get windowTrayFootnoteLinux =>
@@ -3704,13 +3704,13 @@ class AppLocalizationsHi extends AppLocalizations {
   String get trayPrevious => 'पिछला';
 
   @override
-  String get trayShowWindow => 'Bloomee दिखाएँ';
+  String get trayShowWindow => 'AsterTune दिखाएँ';
 
   @override
-  String get trayHideWindow => 'Bloomee छिपाएँ';
+  String get trayHideWindow => 'AsterTune छिपाएँ';
 
   @override
-  String get trayQuit => 'Bloomee बंद करें';
+  String get trayQuit => 'AsterTune बंद करें';
 
   @override
   String get feedKindAnnouncement => 'समाचार';
@@ -3729,7 +3729,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String feedUpdateTitle(String version) {
-    return 'Bloomee $version उपलब्ध है';
+    return 'AsterTune $version उपलब्ध है';
   }
 
   @override

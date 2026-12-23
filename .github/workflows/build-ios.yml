@@ -187,7 +187,7 @@ jobs:
         if: ${{ failure() && steps.unsigned-build.outcome == 'failure' && steps.unsigned-build.outputs.log != '' }}
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: Bloomee-iOS-build-log-${{ github.run_attempt }}
+          name: AsterTune-iOS-build-log-${{ github.run_attempt }}
           path: ${{ steps.unsigned-build.outputs.log }}
           if-no-files-found: error
           retention-days: 7
@@ -203,12 +203,12 @@ jobs:
           ditto build/ios/iphoneos/Runner.app "$app"
           # --no-codesign does not remove Flutter's embedded framework signatures.
           python3 .github/scripts/ios-unsigned.py strip "$app"
-          ipa="$stage/Bloomee-iOS-unsigned.ipa"
+          ipa="$stage/AsterTune-iOS-unsigned.ipa"
           ditto -c -k --norsrc --keepParent "$stage/Payload" "$ipa"
           python3 .github/scripts/ios-unsigned.py verify "$ipa"
           python3 packages/bloomee_mpv/verify_runtime.py ipa "$ipa"
           python3 .github/scripts/verify-stem-assets.py ipa "$ipa"
-          mv -f -- "$ipa" "$GITHUB_WORKSPACE/Bloomee-iOS-unsigned.ipa"
+          mv -f -- "$ipa" "$GITHUB_WORKSPACE/AsterTune-iOS-unsigned.ipa"
       - name: Prepare IPA signing
         if: env.IOS_EXPORT_METHOD != 'none'
         env:
@@ -241,7 +241,7 @@ jobs:
           codesign --verify --deep --strict "${apps[0]}"
           python3 packages/bloomee_mpv/verify_runtime.py ipa "${packages[0]}"
           python3 .github/scripts/verify-stem-assets.py ipa "${packages[0]}"
-          mv -f -- "${packages[0]}" "$GITHUB_WORKSPACE/Bloomee-iOS-${IOS_EXPORT_METHOD}.ipa"
+          mv -f -- "${packages[0]}" "$GITHUB_WORKSPACE/AsterTune-iOS-${IOS_EXPORT_METHOD}.ipa"
       - name: Clean up signing credentials
         if: ${{ always() && env.IOS_EXPORT_METHOD != 'none' }}
         run: bash .github/scripts/ios-signing.sh cleanup
@@ -249,7 +249,7 @@ jobs:
         id: ipa
         shell: bash
         env:
-          IPA_NAME: Bloomee-iOS-${{ env.IOS_EXPORT_METHOD == 'none' && 'unsigned' || env.IOS_EXPORT_METHOD }}.ipa
+          IPA_NAME: AsterTune-iOS-${{ env.IOS_EXPORT_METHOD == 'none' && 'unsigned' || env.IOS_EXPORT_METHOD }}.ipa
         run: |
           if [[ ! -s "$IPA_NAME" ]]; then
             echo "::error::Expected a nonempty IPA at $IPA_NAME."

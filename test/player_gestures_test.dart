@@ -501,6 +501,31 @@ void main() {
         }
         expect(tester.takeException(), isNull);
       }
+      for (final flow in [PlayerFlowMode.classic, PlayerFlowMode.aurora]) {
+        await settings.setPlayerTheme(theme.copyWith(flowMode: flow));
+        for (final mode in PlayerVisualMode.values) {
+          visualizer.update(
+              VisualSurface.player,
+              visualizer.state[VisualSurface.player]
+                  .copyWith(playerMode: mode));
+          await tester.pumpAndSettle();
+          final shadows = find.descendant(
+            of: find.byType(PlayerCoverShadow),
+            matching: find.byWidgetPredicate((widget) {
+              if (widget is! DecoratedBox) return false;
+              final decoration = widget.decoration;
+              return decoration is BoxDecoration &&
+                  (decoration.boxShadow?.any((s) => s.offset.dy > 0) ?? false);
+            }),
+          );
+          expect(
+              shadows,
+              mode == PlayerVisualMode.visualizer
+                  ? findsNothing
+                  : findsOneWidget);
+          expect(tester.takeException(), isNull);
+        }
+      }
       await settings
           .setPlayerTheme(theme.copyWith(flowMode: PlayerFlowMode.obsidian));
       await tester.pumpAndSettle();

@@ -472,11 +472,8 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
       ];
     }
 
-    // Play the same tracks that are currently visible, including search results.
-    final displayedTracks =
-        _isSearch && _searchController.text.trim().isNotEmpty
-            ? _filteredTracks
-            : state.tracks;
+    final hasSearch = _isSearch && _searchController.text.trim().isNotEmpty;
+    final displayedTracks = hasSearch ? _filteredTracks : state.tracks;
 
     final widgets = <Widget>[
       SliverToBoxAdapter(
@@ -556,11 +553,16 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
                 showOptions: true,
                 growToFitText: true,
                 onTap: () {
-                  context.read<BloomeePlayerCubit>().bloomeePlayer.loadPlaylist(
-                        Playlist(tracks: displayedTracks, title: l10n.navLocal),
-                        idx: index,
-                        doPlay: true,
-                      );
+                  final player = context.read<BloomeePlayerCubit>().bloomeePlayer;
+                  if (hasSearch) {
+                    player.playTrackWithoutReplacingQueue(track);
+                  } else {
+                    player.loadPlaylist(
+                      Playlist(tracks: displayedTracks, title: l10n.navLocal),
+                      idx: index,
+                      doPlay: true,
+                    );
+                  }
                 },
                 onOptionsTap: () {
                   final referenceOnly = _isIos &&

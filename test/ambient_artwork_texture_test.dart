@@ -1,3 +1,4 @@
+import 'package:Bloomee/core/constants/app_brand.dart';
 import 'package:Bloomee/screens/widgets/ambient_artwork_texture.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,7 +9,7 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: SizedBox()));
     await tester.runAsync(() => precacheImage(
           ResizeImage.resizeIfNeeded(256, 256,
-              const AssetImage('assets/icons/bloomee_new_logo_c.png')),
+              const AssetImage(AppBrand.artwork)),
           tester.element(find.byType(SizedBox).first),
         ));
     Widget view(String url) => MaterialApp(

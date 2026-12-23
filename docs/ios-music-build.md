@@ -2,14 +2,15 @@
 
 ## Cloud build
 
-**Build Android & iOS** runs on eligible pushes to `main` and pushes of `v*`
-tags. Both builds must pass before the workflow publishes the signed Android
-APK and unsigned iOS IPA to the same GitHub Release. Both release filenames
-include the app version and build number, for example
-`bloomee_tunes_android_v4.2.0-build-123_arm64-v8a.apk` and
-`bloomee_tunes_ios_v4.2.0-build-123_unsigned.ipa`. The unsigned iOS build
+**Build Android, iOS & Windows** runs on eligible pushes to `main` and pushes
+of `v*` tags. It publishes the signed Android APK, unsigned iOS IPA and
+portable Windows x64 ZIP from successful platform jobs to the same GitHub
+Release. Failed platforms are omitted; if all fail, no release is created.
+Release filenames include the app version and build number, for example
+`astertune_android_v4.2.0-build-123_arm64-v8a.apk` and
+`astertune_ios_v4.2.0-build-123_unsigned.ipa`. The unsigned iOS build
 needs no Apple signing secrets. For a manual build without a release, run
-**Build Android & iOS** with `publish_release` off.
+**Build Android, iOS & Windows** with `publish_release` off.
 
 The mobile cloud builds package the Rust DSP and Steam Audio 360 by default.
 The finished APK and IPA must contain both before they can be uploaded. Reverb
@@ -36,7 +37,7 @@ incoming deck during a stem switch or crossfade.
 
 If the artifact service is temporarily unreachable, the job waits 30 seconds
 and retries the verified IPA upload without rebuilding. A second upload
-failure still blocks the release. For repeated `ENOTFOUND` errors, check DNS
+failure leaves the IPA out of the release. For repeated `ENOTFOUND` errors, check DNS
 and HTTPS access from the macOS runner to the GitHub Actions artifact endpoints
 listed in [GitHub's self-hosted runner networking documentation](https://docs.github.com/en/actions/hosting-your-own-runners/managing-self-hosted-runners/about-self-hosted-runners#communication-between-self-hosted-runners-and-github).
 
@@ -44,7 +45,7 @@ listed in [GitHub's self-hosted runner networking documentation](https://docs.gi
 
 Leave `ipa_export: none` (the default). No Apple signing secrets are needed
 in GitHub Actions, and `bundle_id` applies only to signed exports. Download
-the versioned `*_unsigned.ipa` from the release, or `Bloomee-iOS-unsigned.ipa`
+the versioned `*_unsigned.ipa` from the release, or `AsterTune-iOS-unsigned.ipa`
 from the run's **Artifacts**, and import it into SideStore or LiveContainer
 without extracting it. The IPA
 contains the device app at `Payload/Runner.app`. The workflow strips embedded
@@ -90,7 +91,7 @@ the explicit iOS App ID in the provisioning profile. The app defaults to
 | `debugging` | Apple Development + iOS App Development | Install for development on devices registered in the selected profile |
 | `app-store-connect` | Apple Distribution + App Store Connect | Upload separately to App Store Connect for TestFlight or App Store distribution |
 
-Download `Bloomee-iOS-<mode>.ipa` directly from the run's **Artifacts**. The workflow
+Download `AsterTune-iOS-<mode>.ipa` directly from the run's **Artifacts**. The workflow
 verifies the exported signature and Bundle ID, and removes the temporary
 signing materials. It does not publish to GitHub Releases or upload to Apple.
 
@@ -102,7 +103,7 @@ signing materials. It does not publish to GitHub Releases or upload to Apple.
   matched by content hash; files with the same name but different content are
   kept separately. Deleting a managed copy from Local Music requires confirmation.
 - In **Local**, tap **Add Music Folder**, open the music folder in the iOS Files
-  picker, then tap **Open** to authorize the folder itself. Bloomee scans it and
+  picker, then tap **Open** to authorize the folder itself. AsterTune scans it and
   its subfolders immediately without copying the originals. **Scan Now** checks
   the app's imports and the folders you have linked; it cannot scan other folders
   on the iPhone. To read cloud placeholders, download them in Files first.
@@ -123,29 +124,29 @@ without embedded artwork, use `cover.jpg`, `folder.png`, `front.jpg` or another
 supported album image name in the same directory. Put `Song.lrc` beside
 `Song.flac` to use local timed or plain lyrics; a valid sidecar takes priority
 over embedded lyrics. LRC text can use UTF-8 or BOM-marked UTF-16. Manually
-saved lyrics in Bloomee still take priority.
+saved lyrics in AsterTune still take priority.
 
 On iOS, run **Scan Now** to refresh tracks already linked to a folder without
 reimporting them. **Import Folder Copy** also preserves accessible companion
 files; to add companions to an older managed copy, select its source folder
 again. iCloud placeholders must be available offline. On Android, select the
-music folder in Bloomee to grant read access to accompanying non-audio files;
+music folder in AsterTune to grant read access to accompanying non-audio files;
 select it again if it was added before this permission was stored. These
 folder rules do not apply to tracks from the separate iPhone Music Library.
 
 ### Importing inside LiveContainer
 
-If tapping **Open** in the Files picker has no effect, open Bloomee's app
+If tapping **Open** in the Files picker has no effect, open AsterTune's app
 settings inside LiveContainer, enable **Fix File Picker**, then relaunch
-Bloomee. This setting is per app. Bloomee's **Add Songs** requests a copy
+AsterTune. This setting is per app. AsterTune's **Add Songs** requests a copy
 from the picker; it does not require a bookmark to the originals.
 
 If the picker still does not return selections, use the app's data folder:
 
-1. Open **Local** in Bloomee once to create `Documents/Bloomee Imports`.
-2. In LiveContainer, open the data folder for the container used by Bloomee.
+1. Open **Local** in AsterTune once to create `Documents/Bloomee Imports`.
+2. In LiveContainer, open the data folder for the container used by AsterTune.
    In Files, copy the audio files into `Documents/Bloomee Imports`.
-3. Return to Bloomee and choose **Local > More Options > Import from Inbox**.
+3. Return to AsterTune and choose **Local > More Options > Import from Inbox**.
    This imports without displaying the system picker and reports imported,
    duplicate, and failed files. It does not delete the files you staged.
    Once the songs are in the library, you can clear the staged copies in Files.
@@ -164,7 +165,7 @@ and output settings unchanged. Switching restarts haptic analysis without
 stopping playback. The setting is saved locally. If Rust cannot analyze a
 track, the sheet shows that Kotlin was used instead; do not count that result
 as a Rust comparison. To build artifacts without publishing a release, run
-**Build Android & iOS** manually with `publish_release` off.
+**Build Android, iOS & Windows** manually with `publish_release` off.
 
 Rust runs through JNI, with MediaCodec PCM fallback and the same Android
 renderer and MiHaptic strategy as Kotlin. The two analyzers use separate

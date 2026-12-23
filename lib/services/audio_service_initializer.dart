@@ -1,4 +1,5 @@
 import 'package:Bloomee/services/bloomee_player.dart';
+import 'package:Bloomee/core/constants/app_brand.dart';
 import 'package:Bloomee/core/di/service_locator.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:audio_service/audio_service.dart';
@@ -80,8 +81,8 @@ class PlayerInitializer {
           BloomeeMusicPlayer(stemService: ServiceLocator.stemService),
       config: const AudioServiceConfig(
         androidNotificationChannelId: 'com.BloomeePlayer.notification.status',
-        androidNotificationChannelName: 'BloomeTunes',
-        androidNotificationIcon: 'mipmap/ic_launcher',
+        androidNotificationChannelName: AppBrand.name,
+        androidNotificationIcon: 'drawable/ic_astertune_notification',
         androidResumeOnClick: true,
         androidShowNotificationBadge: true,
         // Keep foreground service alive while paused — reduces OEM process kills.

@@ -1,6 +1,6 @@
-# BloomeeTunes
+# AsterTune
 
-BloomeeTunes plays library tracks and can create alternative audio for a
+AsterTune plays library tracks and can create alternative audio for a
 supported local track without changing the song or its place in the library.
 
 ## Language

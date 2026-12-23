@@ -389,7 +389,7 @@
   "audioReset": "恢复默认音效",
   "audioEffectsUnavailable": "当前播放路径不支持 DSP 音效。",
   "audioApplyFailed": "无法应用或保存音效设置。",
-  "onboardingTitle": "欢迎使用 Bloomee",
+  "onboardingTitle": "欢迎使用 AsterTune",
   "onboardingSubtitle": "让我们开始设置您的语言和地区。",
   "continueButton": "继续",
   "navHome": "首页",
@@ -422,7 +422,7 @@
   "iosMusicSkipped": "已跳过：云端 {cloud} 首，受保护 {protectedCount} 首，不可读 {unreadable} 首",
   "iosMusicRemoveReference": "从本地音乐移除",
   "iosMusicReferenceRemoved": "已从本地音乐移除，未修改原文件。",
-  "iosMusicHapticsForeground": "音乐震感仅在 Bloomee 位于前台时运行；锁屏后音乐继续播放。",
+  "iosMusicHapticsForeground": "音乐震感仅在 AsterTune 位于前台时运行；锁屏后音乐继续播放。",
   "localMusicScanNow": "立即扫描",
   "localMusicScanFailed": "扫描失败: {message}",
   "@localMusicScanFailed": {
@@ -766,7 +766,7 @@
   "storageAutoBackup": "自动备份",
   "storageAutoLyrics": "自动保存歌词",
   "storageAutoLyricsSubtitle": "播放歌曲时自动保存歌词。",
-  "storageResetApp": "重置 Bloomee 应用",
+  "storageResetApp": "重置 AsterTune 应用",
   "storageResetConfirmTitle": "确认重置",
   "storageResetButton": "重置",
   "storageRestoreOptionsTitle": "恢复选项",
@@ -777,11 +777,11 @@
   "storageRestoreFailedTitle": "恢复失败",
   "updateSettingTitle": "更新",
   "updateCheckForUpdates": "检查更新",
-  "updateCheckSubtitle": "查看是否有新版本的 Bloomee 可用。",
+  "updateCheckSubtitle": "查看是否有新版本的 AsterTune 可用。",
   "updateAutoNotify": "自动更新通知",
   "updateAutoNotifySubtitle": "应用启动时如有新版本将收到通知。",
   "updateCheckTitle": "检查更新",
-  "updateUpToDate": "Bloomee🌸 已经是最新版本！",
+  "updateUpToDate": "AsterTune 已经是最新版本！",
   "updateViewPreRelease": "查看最新预发布版",
   "updateCurrentVersion": "当前版本: {curr} + {build}",
   "@updateCurrentVersion": {
@@ -794,7 +794,7 @@
       }
     }
   },
-  "updateNewVersionAvailable": "Bloomee🌸 新版本现已可用！",
+  "updateNewVersionAvailable": "AsterTune 新版本现已可用！",
   "updateVersion": "版本: {ver}+{build}",
   "@updateVersion": {
     "placeholders": {
@@ -957,9 +957,9 @@
   "aboutFollowGitHub": "在 GitHub 上关注他",
   "aboutSendInquiry": "发送商务咨询",
   "aboutCreativeHighlights": "更新与创作亮点",
-  "aboutTipQuote": "喜欢 Bloomee 吗？小小的打赏能让它持续绽放。🌸",
+  "aboutTipQuote": "喜欢 AsterTune 吗？小小的打赏能让它持续绽放。🌸",
   "aboutTipButton": "我要赞赏",
-  "aboutTipDesc": "我希望 Bloomee 越来越好。",
+  "aboutTipDesc": "我希望 AsterTune 越来越好。",
   "aboutGitHub": "GitHub",
   "songInfoSectionDetails": "歌曲详情",
   "songInfoSectionTechnical": "技术信息",
@@ -995,9 +995,9 @@
   "songInfoMetadataUpdated": "元数据已更新",
   "songInfoMetadataUpdateFailed": "无法更新元数据",
   "songInfoMetadataUnavailable": "此来源不支持刷新元数据",
-  "songInfoSearchTitle": "在 Bloomee 中搜索此歌曲",
-  "songInfoSearchArtist": "在 Bloomee 中搜索此艺人",
-  "songInfoSearchAlbum": "在 Bloomee 中搜索此专辑",
+  "songInfoSearchTitle": "在 AsterTune 中搜索此歌曲",
+  "songInfoSearchArtist": "在 AsterTune 中搜索此艺人",
+  "songInfoSearchAlbum": "在 AsterTune 中搜索此专辑",
   "eqTitle": "均衡器",
   "chartNoItems": "此榜单中没有项目",
   "chartLoadFailed": "加载榜单失败",
@@ -1037,13 +1037,13 @@
   },
   "importSongsTitle": "导入歌曲",
   "importNoPluginsLoaded": "未加载内容导入插件。\n请安装导入插件以从外部服务导入歌单。",
-  "importBloomeeFiles": "导入 Bloomee 文件",
+  "importBloomeeFiles": "导入 AsterTune 文件",
   "importM3UFiles": "导入 M3U 歌单",
   "importM3UNameDialogTitle": "歌单名称",
   "importM3UNameHint": "为此歌单输入名称",
   "importM3UNoTracks": "M3U 文件中未找到有效音轨。",
   "importNoteTitle": "注",
-  "importNoteMessage": "您只能导入由 Bloomee 创建的文件。\n如果文件来自其他来源，将无法工作。是否仍要继续？",
+  "importNoteMessage": "您只能导入由 AsterTune / Bloomee 创建的文件。\n如果文件来自其他来源，将无法工作。是否仍要继续？",
   "importTitle": "导入",
   "importCheckingUrl": "正在检查 URL...",
   "importFetchingTracks": "正在获取音轨...",
@@ -1244,7 +1244,7 @@
   "playerLoopOne": "单曲循环",
   "playerLoopAll": "全部循环",
   "snackbarOpeningAlbumPage": "正在打开原始专辑页面。",
-  "updateAvailableBody": "Bloomee🌸 新版本现已可用！\n\n版本：{ver}+{build}",
+  "updateAvailableBody": "AsterTune 新版本现已可用！\n\n版本：{ver}+{build}",
   "@updateAvailableBody": {
     "placeholders": {
       "ver": {
@@ -1271,7 +1271,7 @@
       }
     }
   },
-  "pluginBootstrapTitle": "正在设置 Bloomee",
+  "pluginBootstrapTitle": "正在设置 AsterTune",
   "pluginBootstrapProgress": "正在设置新插件引擎... {percent}%",
   "@pluginBootstrapProgress": {
     "placeholders": {
@@ -1294,7 +1294,7 @@
   "backupAutoDetails": "保留七份私有恢复副本。打开应用时检查，每 24 小时最多创建一次。卸载应用时会删除这些副本。",
   "backupLocationDetails": "通过“保存备份”选择保存位置。私有恢复副本保存在应用内部。",
   "backupResetDetails": "下次启动应用时重置数据库中的所有数据。已下载的音频文件和已安装的插件文件仍会保留在设备上。操作前会创建一份私有恢复副本。",
-  "backupResetPending": "已安排重置。请关闭并重新打开 Bloomee 以完成重置。",
+  "backupResetPending": "已安排重置。请关闭并重新打开 AsterTune 以完成重置。",
   "backupPreviewCounts": "播放列表：{playlists} 个 · 歌曲：{tracks} 首",
   "@backupPreviewCounts": {
     "placeholders": {
@@ -1323,7 +1323,7 @@
       }
     }
   },
-  "backupRefreshFailed": "数据已导入。请关闭并重新打开 Bloomee 以刷新所有偏好设置。",
+  "backupRefreshFailed": "数据已导入。请关闭并重新打开 AsterTune 以刷新所有偏好设置。",
   "backupRecoveryCopies": "恢复副本",
   "backupNoRecoveryCopies": "暂无恢复副本。",
   "backupRecoveryAutomatic": "自动备份",
@@ -1372,7 +1372,7 @@
       }
     }
   },
-  "backupStartupFailed": "Bloomee 无法启动",
+  "backupStartupFailed": "AsterTune 无法启动",
   "backupStartupFailedDetails": "启动已停止，未自动修复或替换数据库。请关闭应用后重试。报告此错误时，请保留应用数据。",
   "lyricsTitle": "歌词",
   "lyricsEnterFullscreen": "全屏歌词",
@@ -1413,7 +1413,7 @@
   "pluginBootstrapIncomplete": "设置未完成",
   "pluginBootstrapRetryBody": "部分插件暂时无法安装，请重试以完成设置。",
   "pluginBootstrapInternetTitle": "需要网络连接",
-  "pluginBootstrapInternetBody": "Bloomee 首次设置时需要联网以检测所在国家或地区并配置插件引擎。",
+  "pluginBootstrapInternetBody": "AsterTune 首次设置时需要联网以检测所在国家或地区并配置插件引擎。",
   "buttonExit": "退出",
   "eqSource": "均衡器来源",
   "eqBuiltin": "应用内均衡器",
@@ -1504,7 +1504,7 @@
   "discordSectionCard": "外观",
   "discordSectionPrivacy": "隐私",
   "discordPreviewEmpty": "播放一首歌即可预览你的卡片。",
-  "discordKindListening": "正在收听 Bloomee",
+  "discordKindListening": "正在收听 AsterTune",
   "discordWhenPaused": "暂停时",
   "discordPausedKeep": "继续显示",
   "discordPausedHideLater": "5 分钟后隐藏",
@@ -1545,27 +1545,27 @@
   "windowCloseMinimize": "最小化窗口",
   "windowCloseMinimizeSubtitle": "窗口最小化到任务栏，继续播放。",
   "windowCloseMinimizeSubtitleMac": "窗口最小化到程序坞，继续播放。",
-  "windowCloseQuit": "退出 Bloomee",
+  "windowCloseQuit": "退出 AsterTune",
   "windowCloseQuitSubtitle": "停止播放并完全关闭应用。",
   "windowTrayUnavailable": "没有可用的系统托盘，关闭时将改为最小化窗口。",
   "windowTrayMenuSection": "托盘菜单",
-  "windowTrayFootnote": "单击托盘图标返回 Bloomee，右键单击可控制播放。",
-  "windowTrayFootnoteMac": "单击菜单栏图标可控制播放或返回 Bloomee。",
+  "windowTrayFootnote": "单击托盘图标返回 AsterTune，右键单击可控制播放。",
+  "windowTrayFootnoteMac": "单击菜单栏图标可控制播放或返回 AsterTune。",
   "windowTrayFootnoteLinux": "打开托盘图标菜单可控制播放。在 GNOME 中，托盘图标需要 AppIndicator 扩展。",
   "trayNothingPlaying": "未在播放",
   "trayPlay": "播放",
   "trayPause": "暂停",
   "trayNext": "下一首",
   "trayPrevious": "上一首",
-  "trayShowWindow": "显示 Bloomee",
-  "trayHideWindow": "隐藏 Bloomee",
-  "trayQuit": "退出 Bloomee",
+  "trayShowWindow": "显示 AsterTune",
+  "trayHideWindow": "隐藏 AsterTune",
+  "trayQuit": "退出 AsterTune",
   "feedKindAnnouncement": "动态",
   "feedKindApp": "新应用",
   "feedKindForm": "报名",
   "feedKindNotice": "重要",
   "feedKindUpdate": "更新",
-  "feedUpdateTitle": "Bloomee {version} 已发布",
+  "feedUpdateTitle": "AsterTune {version} 已发布",
   "@feedUpdateTitle": {
     "placeholders": {
       "version": {

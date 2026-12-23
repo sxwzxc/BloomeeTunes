@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:developer';
 import 'dart:io';
 
+import 'package:Bloomee/core/constants/app_brand.dart';
 import 'package:Bloomee/core/models/playback_audio_settings.dart';
 import 'package:Bloomee/core/models/steam_audio_settings.dart';
 import 'package:Bloomee/core/models/visualizer_frame.dart';
@@ -377,11 +378,11 @@ class PlayerEngine {
     _playerA = playerA ??
         Player(
             configuration: const PlayerConfiguration(
-                title: 'BloomeeTunes', bufferSize: 4 * 1024 * 1024));
+                title: AppBrand.name, bufferSize: 4 * 1024 * 1024));
     _playerB = playerB ??
         Player(
             configuration: const PlayerConfiguration(
-                title: 'BloomeeTunes', bufferSize: 4 * 1024 * 1024));
+                title: AppBrand.name, bufferSize: 4 * 1024 * 1024));
 
     _mixer = DeckMixer(_playerA, _playerB);
     audioOutput = AudioOutput(_playerA, _playerB,

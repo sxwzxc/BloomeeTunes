@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="./assets/docs/bloomeetunes_new_banner.png" alt="BloomeeTunes Banner" width="100%">
+<img src="./assets/icons/astertune_icon.png" alt="AsterTune app icon" width="112" height="112">
 
-# 🌸 Bloomee 
+# AsterTune
 
 **A local music player built with Flutter & Rust.**
 
@@ -15,9 +15,9 @@
 
 <a href="https://trendshift.io/repositories/11533" target="_blank"><img src="https://trendshift.io/api/badge/repositories/11533" alt="Bloomee on Trendshift" width="250" height="55"/></a>
 
- **Bloomee** is an open-source player for the music on your device. Browse your files, organize playlists, and play without an account or internet connection.
+ **AsterTune** is an open-source player for the music on your device, based on BloomeeTunes. Browse your files, organize playlists, and play without an account or internet connection.
 
-**[🌐 Website](https://tunes.bloomeex.org)** · **[📥 Download](https://github.com/HemantKArya/BloomeeTunes/releases/latest)** · **[🌸 More from Bloomeex](https://bloomeex.org)**
+**[Original project website](https://tunes.bloomeex.org)** · **[Upstream releases](https://github.com/HemantKArya/BloomeeTunes/releases/latest)** · **[More from Bloomeex](https://bloomeex.org)**
 
 </div>
 
@@ -45,7 +45,7 @@
 
 ## Local playback build
 
-Bloomee opens Local Music. Playback requires an audio file on this device,
+AsterTune opens Local Music. Playback requires an audio file on this device,
 including previously downloaded tracks that are still available. Online
 discovery, streaming, and new music downloads are not available. Existing
 files and playlists are not deleted during an upgrade.
@@ -53,6 +53,7 @@ files and playlists are not deleted during an upgrade.
 Grant audio access on Android, select a music folder on desktop, or import
 files and link folders on iPhone. Use the scan button in Local Music to
 refresh the library manually. App updates can still be checked from Settings.
+See [Branding](docs/branding.md) for the artwork source and icon regeneration.
 
 Local lyrics also work without plugins. Put a UTF-8 `Song.lrc` next to
 `Song.mp3` in a readable music folder, or store lyrics in the audio file's
@@ -98,7 +99,7 @@ or press `H` to hide the controls. No microphone permission is needed.
 > 🟢 All translations are fully completed and maintained, Still if you feel any language needs more thought then please feel free to open the issue.
 ---
 
-<h2 align="center">📥 Download & Install</h2>
+<h2 align="center">Upstream Downloads</h2>
 
 <h4 align="center">Available for Android, Windows & Linux (Dev) 😍</h4>
 
@@ -108,7 +109,7 @@ or press `H` to hide the controls. No microphone permission is needed.
   </a>
   &nbsp;
   <a href="https://sourceforge.net/projects/bloomee/files/latest/download">
-    <img alt="Download BloomeeTunes" src="https://a.fsdn.com/con/app/sf-download-button" height="40">
+    <img alt="Download the original BloomeeTunes" src="https://a.fsdn.com/con/app/sf-download-button" height="40">
   </a>
 </p>
 <p align="center">

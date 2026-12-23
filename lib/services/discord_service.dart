@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:developer';
 import 'dart:io';
 
+import 'package:Bloomee/core/constants/app_brand.dart';
 import 'package:Bloomee/core/constants/sentinel_values.dart';
 import 'package:Bloomee/core/constants/setting_keys.dart';
 import 'package:Bloomee/core/models/exported.dart';
@@ -209,7 +210,7 @@ class DiscordService {
     final cover = s.showArtwork ? _cover(track) : null;
     final songUrl = _web(track.url);
     return DiscordActivity(
-      // Always "Listening to Bloomee".
+      // Use the app name in the listening status.
       kind: DiscordActivityKind.listening,
       statusDisplay: s.statusDisplay,
       details: title,
@@ -238,7 +239,7 @@ class DiscordService {
     );
   }
 
-  static const getBloomeeLabel = 'Get Bloomee 🌸';
+  static const getBloomeeLabel = 'Get ${AppBrand.name}';
 
   /// Artist names for the second line. Some sources pad the artist list
   /// with the album or release year ("Artist, Album, 2025"); those, blanks

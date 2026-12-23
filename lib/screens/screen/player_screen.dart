@@ -563,29 +563,27 @@ class _PlayerArtworkState extends State<PlayerArtwork> {
         child: cover,
       );
     }
+    final radius = bloom ? 18.0 : 20.0;
     final sleeve = ClipRRect(
-      borderRadius: BorderRadius.circular(bloom ? 18 : 20),
+      borderRadius: BorderRadius.circular(radius),
       child: cover,
     );
     final squareCover = AspectRatio(
       aspectRatio: 1,
-      child: bloom && !enabled
-          ? Stack(clipBehavior: Clip.none, fit: StackFit.expand, children: [
-              const PlayerBloom(),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(18),
-                  boxShadow: const [
-                    BoxShadow(
-                        color: Color(0x59000000),
-                        blurRadius: 20,
-                        offset: Offset(0, 8))
-                  ],
-                ),
-                child: sleeve,
-              ),
-            ])
-          : sleeve,
+      child: enabled
+          ? sleeve
+          : PlayerCoverShadow(
+              radius: radius,
+              child: bloom
+                  ? Stack(
+                      clipBehavior: Clip.none,
+                      fit: StackFit.expand,
+                      children: [
+                          PlayerBloom(rimRadius: radius),
+                          sleeve,
+                        ])
+                  : sleeve,
+            ),
     );
     final lightBehindVisualizer =
         bloom && composition == PlayerVisualMode.visualizer;

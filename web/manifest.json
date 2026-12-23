@@ -1,11 +1,11 @@
 {
-    "name": "bloomee",
-    "short_name": "bloomee",
+    "name": "AsterTune",
+    "short_name": "AsterTune",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#171831",
+    "theme_color": "#171831",
+    "description": "AsterTune is an open-source local music player.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

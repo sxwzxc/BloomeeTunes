@@ -7,7 +7,8 @@
 
 namespace {
 
-constexpr wchar_t kWindowTitle[] = L"Bloomee";
+constexpr wchar_t kWindowTitle[] = L"AsterTune";
+constexpr wchar_t kLegacyWindowTitle[] = L"Bloomee";
 constexpr wchar_t kWindowClass[] = L"FLUTTER_RUNNER_WIN32_WINDOW";
 constexpr wchar_t kInstanceMutex[] = L"Local\\BloomeeX.BloomeeTunes";
 
@@ -44,6 +45,7 @@ bool ActivateRunningInstance() {
   HWND existing = nullptr;
   for (int attempt = 0; attempt < 40 && !existing; ++attempt) {
     existing = ::FindWindowW(kWindowClass, kWindowTitle);
+    if (!existing) existing = ::FindWindowW(kWindowClass, kLegacyWindowTitle);
     if (!existing) ::Sleep(50);
   }
   if (!existing) return false;

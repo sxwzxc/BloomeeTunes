@@ -213,6 +213,80 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('cover bloom changes shape and settles when playback pauses',
+      (tester) async {
+    final url = (await _sampleCovers(tester, const [
+      [Color(0xff1683ed), Color(0xffee4d9d)],
+    ]))
+        .single;
+    final key = GlobalKey();
+    Future<void> mount({bool playing = true, bool reduce = false}) async {
+      await tester.pumpWidget(MediaQuery(
+        data: MediaQueryData(disableAnimations: reduce),
+        child: Center(
+          child: RepaintBoundary(
+            key: key,
+            child: SizedBox.square(
+              dimension: 400,
+              child: PlayerFlow(
+                theme: PlayerTheme.defaults.copyWith(
+                    flowMode: PlayerFlowMode.bloom, tone: PlayerTone.dark),
+                imageUrl: url,
+                playing: playing,
+                bloomAtCover: true,
+                child: const Center(
+                  child: SizedBox.square(
+                    dimension: 200,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      clipBehavior: Clip.none,
+                      fit: StackFit.expand,
+                      children: [
+                        PlayerBloom(rimRadius: 18),
+                        ClipRRect(
+                            borderRadius: BorderRadius.all(Radius.circular(18)),
+                            child: ColoredBox(color: Colors.black)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ));
+    }
+
+    await mount();
+    final initial = await _flowPixels(tester, key);
+    await _frames(tester, 165);
+    final moved = await _flowPixels(tester, key);
+    expect(_meanRgbDelta(initial, moved), greaterThan(1));
+    // Away from the cover the light must both recede and grow over the cycle.
+    var brighter = 0, dimmer = 0;
+    for (var i = 0; i < initial.length; i += 4) {
+      final delta = moved[i] +
+          moved[i + 1] +
+          moved[i + 2] -
+          initial[i] -
+          initial[i + 1] -
+          initial[i + 2];
+      if (delta > 35) brighter++;
+      if (delta < -35) dimmer++;
+    }
+    expect(brighter, greaterThan(100));
+    expect(dimmer, greaterThan(100));
+    await mount(playing: false);
+    await _frames(tester, 54);
+    final paused = await _flowPixels(tester, key);
+    await _frames(tester, 45);
+    expect(await _flowPixels(tester, key), paused);
+    expect(tester.binding.transientCallbackCount, 0);
+    await mount(reduce: true);
+    expect(await _flowPixels(tester, key), initial);
+    expect(tester.binding.transientCallbackCount, 0);
+  });
+
   testWidgets(
       'only visible moving glass reacts to low bands and releases the feed',
       (tester) async {
@@ -363,6 +437,24 @@ void main() {
         ArtworkGlowColor.palette(_artworkSample([rgba(357, .5), rgba(3, .5)]))!;
     final redHue = HSVColor.fromColor(reds.$1).hue;
     expect(((redHue + 180) % 360 - 180).abs(), lessThan(3));
+  });
+
+  test('a supported accent outranks nearby hues without admitting noise', () {
+    final palette = ArtworkGlowColor.palette(_artworkSample([
+      ...List.filled(480, 0x1669d5ff),
+      ...List.filled(70, 0x6123cfff),
+      ...List.filled(24, 0xf44c9dff),
+      ...List.filled(2, 0x44ec47ff),
+    ]))!;
+    expect(HSVColor.fromColor(palette.$1).hue, inInclusiveRange(207, 230));
+    expect(HSVColor.fromColor(palette.$2).hue, inInclusiveRange(320, 340));
+    expect(HSVColor.fromColor(palette.$3).hue, inInclusiveRange(250, 275));
+
+    final blue = List.filled(574, 0x1669d5ff);
+    expect(
+        ArtworkGlowColor.palette(
+            _artworkSample([...blue, 0x44ec47ff, 0x44ec47ff])),
+        ArtworkGlowColor.palette(_artworkSample(blue)));
   });
 
   test('bounded artwork decode, wallpaper import and failures', () async {
@@ -785,6 +877,56 @@ void main() {
     expect(lightBlue.value, greaterThan(bottom.value));
   });
 
+  testWidgets('classic gives a small pink accent its own visible region',
+      (tester) async {
+    final url = (await _sampleCovers(tester, [
+      [
+        ...List.filled(20, const Color(0xff1669d5)),
+        ...List.filled(3, const Color(0xff6123cf)),
+        const Color(0xfff44c9d),
+      ]
+    ]))
+        .single;
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 800);
+    addTearDown(tester.view.reset);
+    final key = GlobalKey();
+    for (final light in [false, true]) {
+      await tester.pumpWidget(MediaQuery(
+        data: MediaQueryData.fromView(tester.view),
+        child: RepaintBoundary(
+          key: key,
+          child: PlayerFlow(
+            theme: PlayerTheme.defaults.copyWith(
+                animated: false,
+                tone: light ? PlayerTone.light : PlayerTone.dark),
+            imageUrl: url,
+            playing: false,
+          ),
+        ),
+      ));
+      final pixels = await _flowPixels(tester, key);
+      final ink = PlayerColors(light).secondary;
+      var pink = 0, blue = 0;
+      var minContrast = double.infinity;
+      for (var i = 0; i < pixels.length; i += 4) {
+        final c = Color.fromARGB(255, pixels[i], pixels[i + 1], pixels[i + 2]);
+        final hsv = HSVColor.fromColor(c);
+        if (hsv.hue >= 300 && hsv.hue <= 352 && hsv.saturation >= .25) pink++;
+        if (hsv.hue >= 198 && hsv.hue <= 239 && hsv.saturation >= .30) blue++;
+        final bgL = c.computeLuminance() + .05;
+        final inkL = Color.alphaBlend(ink, c).computeLuminance() + .05;
+        final contrast = light ? bgL / inkL : inkL / bgL;
+        if (contrast < minContrast) minContrast = contrast;
+      }
+      expect(pink / (pixels.length ~/ 4), greaterThan(.08),
+          reason: 'light=$light');
+      expect(blue / (pixels.length ~/ 4), greaterThan(.40),
+          reason: 'light=$light');
+      expect(minContrast, greaterThanOrEqualTo(4.5));
+    }
+  });
+
   Future<TestSettingsCubit> mountSettings(WidgetTester tester, Size size,
       {bool large = false}) async {
     final player = TestMusicPlayer();
@@ -836,7 +978,7 @@ void main() {
     await tester.tap(find.text('壁纸'));
     await tester.pumpAndSettle();
     expect(settings.state.playerTheme.source, PlayerBackgroundSource.artwork);
-    final source = File('assets/icons/BloomeeLogo4.png').absolute;
+    final source = File('assets/icons/astertune_icon.png').absolute;
     picker.result = FilePickerResult([
       PlatformFile(
           name: 'wall.png', path: source.path, size: source.lengthSync())

@@ -17,7 +17,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
     <application
-        android:label="Bloomee"
+        android:label="AsterTune"
         android:name="${applicationName}"
         android:fullBackupContent="@xml/stem_backup_rules"
         android:dataExtractionRules="@xml/stem_data_extraction_rules"

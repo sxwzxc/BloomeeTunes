@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 
+import 'package:Bloomee/core/constants/app_brand.dart';
 import 'package:Bloomee/utils/load_image.dart';
 import 'package:flutter/material.dart';
 
@@ -61,7 +62,7 @@ class _AmbientArtworkTextureState extends State<AmbientArtworkTexture> {
       getImageProviderSync(widget.imageUrl, fallbackUrl: widget.fallbackUrl),
       if (widget.fallbackUrl != null && widget.fallbackUrl != widget.imageUrl)
         getImageProviderSync(widget.fallbackUrl),
-      const AssetImage('assets/icons/bloomee_new_logo_c.png'),
+      const AssetImage(AppBrand.artwork),
     ];
     _resolve(providers, 0, generation);
   }

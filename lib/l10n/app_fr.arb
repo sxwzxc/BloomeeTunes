@@ -355,7 +355,7 @@
   "audioReset": "Réinitialiser les réglages audio",
   "audioEffectsUnavailable": "Les effets DSP sont indisponibles sur le chemin de lecture actuel.",
   "audioApplyFailed": "Impossible d’appliquer ou d’enregistrer les réglages audio.",
-  "onboardingTitle": "Bienvenue sur Bloomee",
+  "onboardingTitle": "Bienvenue sur AsterTune",
   "onboardingSubtitle": "Choisissez votre langue et votre région.",
   "continueButton": "Continuer",
   "navHome": "Accueil",
@@ -388,7 +388,7 @@
   "iosMusicSkipped": "Ignorés : {cloud} uniquement dans le cloud, {protectedCount} protégés, {unreadable} illisibles",
   "iosMusicRemoveReference": "Retirer de la musique locale",
   "iosMusicReferenceRemoved": "Retiré de la musique locale. Le fichier d’origine n’a pas été modifié.",
-  "iosMusicHapticsForeground": "Les vibrations musicales fonctionnent quand Bloomee est au premier plan. La lecture continue quand l’écran est verrouillé.",
+  "iosMusicHapticsForeground": "Les vibrations musicales fonctionnent quand AsterTune est au premier plan. La lecture continue quand l’écran est verrouillé.",
   "localMusicScanNow": "Analyser maintenant",
   "localMusicScanFailed": "Échec de l'analyse : {message}",
   "@localMusicScanFailed": {
@@ -732,7 +732,7 @@
   "storageAutoBackup": "Sauvegarde automatique",
   "storageAutoLyrics": "Enregistrer les paroles automatiquement",
   "storageAutoLyricsSubtitle": "Enregistrer automatiquement les paroles pendant la lecture.",
-  "storageResetApp": "Réinitialiser Bloomee",
+  "storageResetApp": "Réinitialiser AsterTune",
   "storageResetConfirmTitle": "Confirmer la réinitialisation",
   "storageResetButton": "Réinitialiser",
   "storageRestoreOptionsTitle": "Options de restauration",
@@ -743,11 +743,11 @@
   "storageRestoreFailedTitle": "Échec de la restauration",
   "updateSettingTitle": "Mises à jour",
   "updateCheckForUpdates": "Rechercher des mises à jour",
-  "updateCheckSubtitle": "Vérifier si une nouvelle version de Bloomee est disponible.",
+  "updateCheckSubtitle": "Vérifier si une nouvelle version de AsterTune est disponible.",
   "updateAutoNotify": "Signaler les mises à jour",
   "updateAutoNotifySubtitle": "Recevoir une notification des mises à jour disponibles au démarrage.",
   "updateCheckTitle": "Rechercher des mises à jour",
-  "updateUpToDate": "Bloomee est à jour",
+  "updateUpToDate": "AsterTune est à jour",
   "updateViewPreRelease": "Voir la dernière préversion",
   "updateCurrentVersion": "Version actuelle : {curr} + {build}",
   "@updateCurrentVersion": {
@@ -760,7 +760,7 @@
       }
     }
   },
-  "updateNewVersionAvailable": "Une nouvelle version de Bloomee est disponible",
+  "updateNewVersionAvailable": "Une nouvelle version de AsterTune est disponible",
   "updateVersion": "Version : {ver}+{build}",
   "@updateVersion": {
     "placeholders": {
@@ -923,9 +923,9 @@
   "aboutFollowGitHub": "Suivre sur GitHub",
   "aboutSendInquiry": "Envoyer une demande professionnelle",
   "aboutCreativeHighlights": "Actualités et projets",
-  "aboutTipQuote": "Vous appréciez Bloomee ? Vous pouvez soutenir son développement.",
+  "aboutTipQuote": "Vous appréciez AsterTune ? Vous pouvez soutenir son développement.",
   "aboutTipButton": "Soutenir le projet",
-  "aboutTipDesc": "Votre contribution aide à améliorer Bloomee.",
+  "aboutTipDesc": "Votre contribution aide à améliorer AsterTune.",
   "aboutGitHub": "GitHub",
   "songInfoSectionDetails": "Détails du morceau",
   "songInfoSectionTechnical": "Informations techniques",
@@ -961,9 +961,9 @@
   "songInfoMetadataUpdated": "Métadonnées actualisées",
   "songInfoMetadataUpdateFailed": "Impossible d'actualiser les métadonnées",
   "songInfoMetadataUnavailable": "L'actualisation des métadonnées n'est pas disponible pour cette source",
-  "songInfoSearchTitle": "Rechercher ce morceau dans Bloomee",
-  "songInfoSearchArtist": "Rechercher cet artiste dans Bloomee",
-  "songInfoSearchAlbum": "Rechercher cet album dans Bloomee",
+  "songInfoSearchTitle": "Rechercher ce morceau dans AsterTune",
+  "songInfoSearchArtist": "Rechercher cet artiste dans AsterTune",
+  "songInfoSearchAlbum": "Rechercher cet album dans AsterTune",
   "eqTitle": "Égaliseur",
   "chartNoItems": "Ce classement est vide",
   "chartLoadFailed": "Impossible de charger le classement",
@@ -1003,13 +1003,13 @@
   },
   "importSongsTitle": "Importer des morceaux",
   "importNoPluginsLoaded": "Aucune extension d'importation de contenu active.\nInstallez-en une pour importer des playlists d'autres services.",
-  "importBloomeeFiles": "Importer des fichiers Bloomee",
+  "importBloomeeFiles": "Importer des fichiers AsterTune",
   "importM3UFiles": "Importer une playlist M3U",
   "importM3UNameDialogTitle": "Nom de la playlist",
   "importM3UNameHint": "Saisissez un nom pour cette playlist",
   "importM3UNoTracks": "Aucun titre valide trouvé dans le fichier M3U.",
   "importNoteTitle": "Remarque",
-  "importNoteMessage": "Seuls les fichiers créés par Bloomee peuvent être importés.\nLes fichiers d'autres sources ne fonctionneront pas. Continuer quand même ?",
+  "importNoteMessage": "Seuls les fichiers créés par AsterTune / Bloomee peuvent être importés.\nLes fichiers d'autres sources ne fonctionneront pas. Continuer quand même ?",
   "importTitle": "Importer",
   "importCheckingUrl": "Vérification du lien…",
   "importFetchingTracks": "Récupération des titres…",
@@ -1210,7 +1210,7 @@
   "playerLoopOne": "Répéter le titre",
   "playerLoopAll": "Tout répéter",
   "snackbarOpeningAlbumPage": "Ouverture de la page d'origine de l'album.",
-  "updateAvailableBody": "Une nouvelle version de Bloomee est disponible.\n\nVersion : {ver}+{build}",
+  "updateAvailableBody": "Une nouvelle version de AsterTune est disponible.\n\nVersion : {ver}+{build}",
   "@updateAvailableBody": {
     "placeholders": {
       "ver": {
@@ -1237,7 +1237,7 @@
       }
     }
   },
-  "pluginBootstrapTitle": "Configuration de Bloomee",
+  "pluginBootstrapTitle": "Configuration de AsterTune",
   "pluginBootstrapProgress": "Configuration du nouveau moteur d'extensions… {percent} %",
   "@pluginBootstrapProgress": {
     "placeholders": {
@@ -1260,7 +1260,7 @@
   "backupAutoDetails": "Conserve sept copies de récupération privées. La vérification a lieu à l'ouverture de l'application, avec au maximum une copie par période de 24 heures. Ces copies sont supprimées lors de la désinstallation.",
   "backupLocationDetails": "Choisissez un emplacement lors de l'enregistrement de la sauvegarde. Les copies de récupération privées restent dans l'application.",
   "backupResetDetails": "Réinitialise toutes les données de la base au prochain démarrage. Les fichiers audio téléchargés et les fichiers des extensions installées restent sur l'appareil. Une copie de récupération privée est d'abord créée.",
-  "backupResetPending": "Réinitialisation programmée. Fermez puis rouvrez Bloomee pour la terminer.",
+  "backupResetPending": "Réinitialisation programmée. Fermez puis rouvrez AsterTune pour la terminer.",
   "backupPreviewCounts": "Playlists : {playlists} · Titres : {tracks}",
   "@backupPreviewCounts": {
     "placeholders": {
@@ -1289,7 +1289,7 @@
       }
     }
   },
-  "backupRefreshFailed": "Les données ont été importées. Fermez puis rouvrez Bloomee pour actualiser toutes les préférences.",
+  "backupRefreshFailed": "Les données ont été importées. Fermez puis rouvrez AsterTune pour actualiser toutes les préférences.",
   "backupRecoveryCopies": "Copies de récupération",
   "backupNoRecoveryCopies": "Aucune copie de récupération pour le moment.",
   "backupRecoveryAutomatic": "Sauvegarde automatique",
@@ -1338,7 +1338,7 @@
       }
     }
   },
-  "backupStartupFailed": "Impossible de démarrer Bloomee",
+  "backupStartupFailed": "Impossible de démarrer AsterTune",
   "backupStartupFailedDetails": "Le démarrage a été interrompu sans réparer ni remplacer automatiquement votre base de données. Fermez l'application et réessayez. Conservez les données de l'application lorsque vous signalez cette erreur.",
   "lyricsTitle": "Paroles",
   "lyricsEnterFullscreen": "Paroles en plein écran",
@@ -1379,7 +1379,7 @@
   "pluginBootstrapIncomplete": "Configuration incomplète",
   "pluginBootstrapRetryBody": "Certaines extensions n'ont pas pu être installées. Réessayez pour terminer la configuration.",
   "pluginBootstrapInternetTitle": "Connexion Internet requise",
-  "pluginBootstrapInternetBody": "Bloomee a besoin d'une connexion Internet lors de la configuration initiale pour détecter votre pays et configurer le moteur d'extensions.",
+  "pluginBootstrapInternetBody": "AsterTune a besoin d'une connexion Internet lors de la configuration initiale pour détecter votre pays et configurer le moteur d'extensions.",
   "buttonExit": "Quitter",
   "eqSource": "Source de l'égaliseur",
   "eqBuiltin": "Égaliseur de l'application",
@@ -1470,7 +1470,7 @@
   "discordSectionCard": "Apparence",
   "discordSectionPrivacy": "Confidentialité",
   "discordPreviewEmpty": "Lancez un titre pour voir votre carte.",
-  "discordKindListening": "Écoute Bloomee",
+  "discordKindListening": "Écoute AsterTune",
   "discordWhenPaused": "En pause",
   "discordPausedKeep": "Continuer à afficher",
   "discordPausedHideLater": "Masquer après 5 minutes",
@@ -1511,27 +1511,27 @@
   "windowCloseMinimize": "Réduire la fenêtre",
   "windowCloseMinimizeSubtitle": "La lecture continue, fenêtre réduite dans la barre des tâches.",
   "windowCloseMinimizeSubtitleMac": "La lecture continue, fenêtre réduite dans le Dock.",
-  "windowCloseQuit": "Quitter Bloomee",
+  "windowCloseQuit": "Quitter AsterTune",
   "windowCloseQuitSubtitle": "Arrête la lecture et ferme complètement l'application.",
   "windowTrayUnavailable": "Aucune zone de notification n'est disponible : la fenêtre est réduite à la place.",
   "windowTrayMenuSection": "Menu de la zone de notification",
-  "windowTrayFootnote": "Cliquez sur l'icône pour rouvrir Bloomee, ou faites un clic droit pour les commandes de lecture.",
-  "windowTrayFootnoteMac": "Cliquez sur l'icône de la barre des menus pour les commandes ou pour rouvrir Bloomee.",
+  "windowTrayFootnote": "Cliquez sur l'icône pour rouvrir AsterTune, ou faites un clic droit pour les commandes de lecture.",
+  "windowTrayFootnoteMac": "Cliquez sur l'icône de la barre des menus pour les commandes ou pour rouvrir AsterTune.",
   "windowTrayFootnoteLinux": "Ouvrez le menu de l'icône pour les commandes de lecture. Sous GNOME, l'extension AppIndicator est nécessaire.",
   "trayNothingPlaying": "Aucune lecture",
   "trayPlay": "Lecture",
   "trayPause": "Pause",
   "trayNext": "Suivant",
   "trayPrevious": "Précédent",
-  "trayShowWindow": "Afficher Bloomee",
-  "trayHideWindow": "Masquer Bloomee",
-  "trayQuit": "Quitter Bloomee",
+  "trayShowWindow": "Afficher AsterTune",
+  "trayHideWindow": "Masquer AsterTune",
+  "trayQuit": "Quitter AsterTune",
   "feedKindAnnouncement": "Actualités",
   "feedKindApp": "Nouvelle app",
   "feedKindForm": "S'inscrire",
   "feedKindNotice": "Important",
   "feedKindUpdate": "Mise à jour",
-  "feedUpdateTitle": "Bloomee {version} est disponible",
+  "feedUpdateTitle": "AsterTune {version} est disponible",
   "@feedUpdateTitle": {
     "placeholders": {
       "version": {

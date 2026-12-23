@@ -51,10 +51,15 @@ per-user Open With and single-file Explorer verbs with `-Executable`. Use
 
 ## Release Configuration
 
+- The automatic **Build Android, iOS & Windows** workflow publishes a
+  portable Windows x64 ZIP when the Windows job passes. Extract the ZIP
+  and run `bloomee.exe`. The manual **Build & Release** workflow also
+  produces an unsigned Microsoft Store MSIX as an Actions artifact, not a
+  release attachment.
 - The Windows job stages the UCRT64 DSP/ViPER/catalog/spectrum and Steam Audio
-  runtime, then checks x64 PE headers and hashes. Both ZIP and MSIX are made
-  from the same Release folder and compared with the staged libraries before
-  upload. The build recipe and dependency list are in the
+  runtime, then checks x64 PE headers and hashes. It checks the ZIP against the
+  staged libraries and verifies that the MSIX matches the ZIP when requested.
+  The build recipe and dependency list are in the
   [native runtime guide](../packages/bloomee_mpv/README.md).
 - Set repository variable `BLOOMEE_WINDOWS_ORT_VERSION` to a verified
   `Microsoft.ML.OnnxRuntime.DirectML` 1.24.x NuGet version. When the signed

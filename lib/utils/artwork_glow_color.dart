@@ -129,20 +129,34 @@ class ArtworkGlowColor {
         saturations[i] / pigmentWeights[i],
         values[i] / pigmentWeights[i]);
     final primary = sampled(order.first);
-    final threshold = masses[order.first] * .12;
+    // A small accent still needs several supporting pixels on a real sleeve,
+    // but it does not need to occupy a fixed fraction of the dominant hue.
+    final threshold = math.max(.56, opaque * .012);
     final candidates = order
         .skip(1)
         .where((i) => masses[i] >= threshold)
-        .toList()
-      ..sort((a, b) => scores[b].compareTo(scores[a]));
+        .map((i) => (color: sampled(i), index: i))
+        .toList();
     final selected = [primary];
-    for (final i in candidates) {
-      final color = sampled(i);
-      if (selected.every(
-          (other) => ((other.hue - color.hue + 180) % 360 - 180).abs() >= 29)) {
-        selected.add(color);
-        if (selected.length == 3) break;
+    while (selected.length < 3) {
+      HSVColor? best;
+      var bestScore = 0.0;
+      for (final (:color, :index) in candidates) {
+        final distance = selected
+            .map((other) => ((other.hue - color.hue + 180) % 360 - 180).abs())
+            .reduce(math.min);
+        if (distance < 29) continue;
+        final vividness = scores[index] / masses[index];
+        final score = math.pow(masses[index], .30) *
+            (.44 + .56 * vividness) *
+            (.27 + .73 * (distance / 100).clamp(0.0, 1.0));
+        if (score > bestScore) {
+          best = color;
+          bestScore = score;
+        }
       }
+      if (best == null) break;
+      selected.add(best);
     }
 
     Color tone(HSVColor color, double level, [double hueOffset = 0]) => color
@@ -154,7 +168,7 @@ class ArtworkGlowColor {
     return (
       tone(primary, .76),
       selected.length > 1 ? tone(selected[1], .73) : tone(primary, .76, 10),
-      selected.length > 2 ? tone(selected[2], .63) : tone(primary, .60, -12),
+      selected.length > 2 ? tone(selected[2], .73) : tone(primary, .60, -12),
       Color.lerp(tone(primary, .40), tone(shadow, .40), .30)!,
     );
   }

@@ -9,6 +9,7 @@ import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icons_plus/icons_plus.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import 'support/player_test_fixture.dart';
@@ -112,6 +113,44 @@ void main() {
     expect(find.text('v3.1.0+0').hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('desktop queue highlights a temporary song only at its real slot',
+      (tester) async {
+    final player = _Player();
+    final cubit = BloomeePlayerCubit(player);
+    addTearDown(() async {
+      await cubit.close();
+      await player.closeStreams();
+    });
+    const tracks = [
+      MediaItem(id: 'first', title: 'First'),
+      MediaItem(id: 'second', title: 'Second'),
+    ];
+    player.queue.add(tracks);
+    player.mediaItem.add(tracks.first);
+    await tester.pumpWidget(BlocProvider.value(
+      value: cubit,
+      child: _app(const Scaffold(
+        body: UpNextPanel(peekHeight: 60, parentHeight: 500, isDesktopMode: true),
+      )),
+    ));
+    await tester.pumpAndSettle();
+    final playingIcon = find.byIcon(FontAwesome.chart_simple_solid);
+    expect(playingIcon, findsOneWidget);
+
+    player.temporaryQueueAnchorIndex = 0;
+    player.mediaItem.add(tracks.last);
+    await tester.pumpAndSettle();
+    expect(playingIcon, findsNothing);
+    expect(find.text('First'), findsOneWidget);
+    expect(find.text('Second'), findsOneWidget);
+
+    player.temporaryQueueAnchorIndex = null;
+    player.mediaItem.add(tracks.last);
+    await tester.pumpAndSettle();
+    expect(playingIcon, findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets(

@@ -1,3 +1,4 @@
+import 'package:Bloomee/core/constants/app_brand.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
@@ -8,6 +9,7 @@ class StartupFailureApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
+        title: AppBrand.name,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         theme: ThemeData.dark(),

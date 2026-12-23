@@ -1,4 +1,4 @@
-name: Build Android & iOS
+name: Build Android, iOS & Windows
 
 on:
   push:
@@ -17,7 +17,7 @@ on:
         type: boolean
         default: false
       publish_release:
-        description: Publish the signed Android APK and unsigned iOS IPA from main or a v* tag
+        description: Publish successful platform packages from main or a v* tag
         type: boolean
         default: true
 
@@ -37,11 +37,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     outputs:
-      version: ${{ steps.version.outputs.version }}
       apk-name: ${{ env.ANDROID_ARTIFACT }}.apk
     env:
       GRADLE_OPTS: ${{ inputs.clean_build == true && '-Dorg.gradle.caching=false' || '-Dorg.gradle.caching=true' }}
-      ANDROID_ARTIFACT: BloomeeTunes-arm64-release
+      ANDROID_ARTIFACT: AsterTune-arm64-release
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -94,14 +93,6 @@ jobs:
 
       - name: Static analysis
         run: flutter analyze --no-fatal-infos
-
-      - name: Extract version from pubspec.yaml
-        id: version
-        run: |
-          VERSION=$(awk '/^version:/ { split($2, parts, "+"); print parts[1]; exit }' pubspec.yaml)
-          test -n "$VERSION"
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Configure Release signing
         env:
@@ -176,12 +167,20 @@ jobs:
     with:
       clean_build: ${{ inputs.clean_build == true }}
 
+  build-windows:
+    if: github.event.deleted != true
+    uses: ./.github/workflows/build-windows.yml
+    with:
+      clean_build: ${{ inputs.clean_build == true }}
+
   release:
     if: >-
-      github.event.deleted != true &&
-      (github.event_name == 'push' || inputs.publish_release) &&
-      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
-    needs: [build, build-ios]
+      ${{ !cancelled() && github.event.deleted != true &&
+          (github.event_name == 'push' || inputs.publish_release) &&
+          (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) &&
+          (needs.build.result == 'success' || needs.build-ios.result == 'success' ||
+           needs.build-windows.result == 'success') }}
+    needs: [build, build-ios, build-windows]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -189,39 +188,70 @@ jobs:
     concurrency:
       group: apk-release-${{ github.ref }}
     steps:
+      - name: Check out release source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
       - name: Download signed Release APK
+        if: needs.build.result == 'success'
         uses: actions/download-artifact@v4
         with:
-          name: BloomeeTunes-arm64-release
+          name: AsterTune-arm64-release
           path: ${{ runner.temp }}/release
 
       - name: Download unsigned iOS IPA without extracting it
+        if: needs.build-ios.result == 'success'
         uses: actions/download-artifact@v8.0.2
         with:
-          name: Bloomee-iOS-unsigned.ipa
+          name: AsterTune-iOS-unsigned.ipa
           path: ${{ runner.temp }}/release
           skip-decompress: true
 
-      - name: Publish Android APK and unsigned iOS IPA to GitHub Releases
+      - name: Download Windows x64 ZIP
+        if: needs.build-windows.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: Release-Windows
+          path: ${{ runner.temp }}/release
+
+      - name: Publish successful packages to GitHub Releases
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          VERSION: ${{ needs.build.outputs.version }}
+          ANDROID_RESULT: ${{ needs.build.result }}
+          IOS_RESULT: ${{ needs.build-ios.result }}
+          WINDOWS_RESULT: ${{ needs.build-windows.result }}
           APK_ARTIFACT_FILE: ${{ needs.build.outputs.apk-name }}
-          IPA_ARTIFACT_FILE: Bloomee-iOS-unsigned.ipa
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
         run: |
-          cd "$RUNNER_TEMP/release"
+          VERSION=$(awk '/^version:/ { split($2, parts, "+"); print parts[1]; exit }' pubspec.yaml)
           test -n "$VERSION"
-          test -s "$APK_ARTIFACT_FILE"
-          test -s "$IPA_ARTIFACT_FILE"
+          cd "$RUNNER_TEMP/release"
           RELEASE_VERSION="v${VERSION}-build-${GITHUB_RUN_NUMBER}"
-          APK_NAME="bloomee_tunes_android_${RELEASE_VERSION}_arm64-v8a.apk"
-          IPA_NAME="bloomee_tunes_ios_${RELEASE_VERSION}_unsigned.ipa"
-          mv -- "$APK_ARTIFACT_FILE" "$APK_NAME"
-          mv -- "$IPA_ARTIFACT_FILE" "$IPA_NAME"
+          packages=()
+          stage_package() {
+            local source=$1 name=$2
+            if [[ ! -s "$source" ]]; then
+              echo "::error::Missing or empty release package: $name"
+              exit 1
+            fi
+            if [[ "$source" != "$name" ]]; then mv -- "$source" "$name"; fi
+            packages+=("$name")
+          }
+          if [[ "$ANDROID_RESULT" == success ]]; then
+            stage_package "$APK_ARTIFACT_FILE" "astertune_android_${RELEASE_VERSION}_arm64-v8a.apk"
+          fi
+          if [[ "$IOS_RESULT" == success ]]; then
+            stage_package AsterTune-iOS-unsigned.ipa "astertune_ios_${RELEASE_VERSION}_unsigned.ipa"
+          fi
+          if [[ "$WINDOWS_RESULT" == success ]]; then
+            ZIP_NAME="astertune_windows_x64_v${VERSION}+${GITHUB_RUN_NUMBER}.zip"
+            stage_package "$ZIP_NAME" "$ZIP_NAME"
+          fi
+          test "${#packages[@]}" -gt 0
 
           if [[ "$REF_TYPE" == "tag" ]]; then
             RELEASE_TAG="$REF_NAME"
@@ -240,33 +270,39 @@ jobs:
             fi
           fi
 
-          TITLE="BloomeeTunes v${VERSION} (#${GITHUB_RUN_NUMBER})"
+          TITLE="AsterTune v${VERSION} (#${GITHUB_RUN_NUMBER})"
           if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release create "$RELEASE_TAG" "$APK_NAME" "$IPA_NAME" \
+            gh release create "$RELEASE_TAG" "${packages[@]}" \
               --verify-tag \
               --latest \
               --title "$TITLE" \
               --generate-notes
           else
-            gh release upload "$RELEASE_TAG" "$APK_NAME" "$IPA_NAME" --clobber
+            gh release upload "$RELEASE_TAG" "${packages[@]}" --clobber
           fi
 
-          assets=
           for attempt in 1 2 3 4 5 6; do
+            urls=()
             if assets=$(gh release view "$RELEASE_TAG" --json isDraft,assets --jq \
-              'select(.isDraft | not) | .assets[] | select(.state == "uploaded" and .size > 0) | [.name, .url] | @tsv') \
-              && apk_url=$(awk -F '\t' -v name="$APK_NAME" '$1 == name {print $2}' <<< "$assets") \
-              && ipa_url=$(awk -F '\t' -v name="$IPA_NAME" '$1 == name {print $2}' <<< "$assets") \
-              && [[ -n "$apk_url" && -n "$ipa_url" ]]; then
-              break
+              'select(.isDraft | not) | .assets[] | select(.state == "uploaded" and .size > 0) | [.name, .url] | @tsv'); then
+              for name in "${packages[@]}"; do
+                url=$(awk -F '\t' -v name="$name" '$1 == name {print $2}' <<< "$assets")
+                [[ -n "$url" ]] || break
+                urls+=("$url")
+              done
+              if [[ ${#urls[@]} -eq ${#packages[@]} ]]; then break; fi
             fi
-            apk_url=
-            ipa_url=
             if (( attempt < 6 )); then sleep 5; fi
           done
-          if [[ -z "$apk_url" || -z "$ipa_url" ]]; then
-            echo "::error::Release $RELEASE_TAG is missing a published APK or IPA."
+          if [[ ${#urls[@]} -ne ${#packages[@]} ]]; then
+            echo "::error::Release $RELEASE_TAG is missing one or more expected packages."
             exit 1
           fi
-          printf 'Published Release `%s`:\n- [Signed APK: %s](%s)\n- [Unsigned IPA: %s](%s)\n' \
-            "$RELEASE_TAG" "$APK_NAME" "$apk_url" "$IPA_NAME" "$ipa_url" >> "$GITHUB_STEP_SUMMARY"
+          {
+            printf 'Build results: Android `%s`, iOS `%s`, Windows `%s`.\n\n' \
+              "$ANDROID_RESULT" "$IOS_RESULT" "$WINDOWS_RESULT"
+            printf 'Published Release `%s`:\n' "$RELEASE_TAG"
+            for index in "${!packages[@]}"; do
+              printf -- '- [%s](%s)\n' "${packages[index]}" "${urls[index]}"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"

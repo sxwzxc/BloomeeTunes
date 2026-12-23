@@ -355,7 +355,7 @@
   "audioReset": "오디오 설정 초기화",
   "audioEffectsUnavailable": "현재 재생 경로에서는 DSP 효과를 사용할 수 없습니다.",
   "audioApplyFailed": "오디오 설정을 적용하거나 저장할 수 없습니다.",
-  "onboardingTitle": "Bloomee에 오신 것을 환영합니다",
+  "onboardingTitle": "AsterTune에 오신 것을 환영합니다",
   "onboardingSubtitle": "언어와 지역 설정을 시작합니다.",
   "continueButton": "계속하기",
   "navHome": "홈",
@@ -388,7 +388,7 @@
   "iosMusicSkipped": "건너뜀: 클라우드에만 있음 {cloud}곡, 보호됨 {protectedCount}곡, 읽을 수 없음 {unreadable}곡",
   "iosMusicRemoveReference": "로컬 음악에서 제거",
   "iosMusicReferenceRemoved": "로컬 음악에서 제거했습니다. 원본 파일은 변경되지 않았습니다.",
-  "iosMusicHapticsForeground": "음악에 맞춘 진동은 Bloomee가 화면에 표시될 때만 작동합니다. 화면을 잠가도 재생은 계속됩니다.",
+  "iosMusicHapticsForeground": "음악에 맞춘 진동은 AsterTune이 화면에 표시될 때만 작동합니다. 화면을 잠가도 재생은 계속됩니다.",
   "localMusicScanNow": "지금 스캔",
   "localMusicScanFailed": "스캔 실패: {message}",
   "@localMusicScanFailed": {
@@ -760,7 +760,7 @@
       }
     }
   },
-  "updateNewVersionAvailable": "새로운 버전의 Bloomee🌸가 출시되었습니다!",
+  "updateNewVersionAvailable": "새로운 버전의 AsterTune이 출시되었습니다!",
   "updateVersion": "버전: {ver}+{build}",
   "@updateVersion": {
     "placeholders": {
@@ -923,7 +923,7 @@
   "aboutFollowGitHub": "GitHub 팔로우",
   "aboutSendInquiry": "비즈니스 문의",
   "aboutCreativeHighlights": "업데이트 및 주요 소식",
-  "aboutTipQuote": "Bloomee가 마음에 드시나요? 소중한 후원이 더 멋진 발전을 만듭니다. 🌸",
+  "aboutTipQuote": "AsterTune이 마음에 드시나요? 소중한 후원이 더 멋진 발전을 만듭니다. 🌸",
   "aboutTipButton": "후원하기",
   "aboutTipDesc": "지속적인 앱 개선에 힘을 보태주세요.",
   "aboutGitHub": "GitHub",
@@ -1003,13 +1003,13 @@
   },
   "importSongsTitle": "곡 가져오기",
   "importNoPluginsLoaded": "가져오기 플러그인이 없습니다. 외부 플레이리스트를 가져오려면 플러그인을 설치하세요.",
-  "importBloomeeFiles": "Bloomee 파일 가져오기",
+  "importBloomeeFiles": "AsterTune 파일 가져오기",
   "importM3UFiles": "M3U 플레이리스트 가져오기",
   "importM3UNameDialogTitle": "플레이리스트 이름",
   "importM3UNameHint": "이름을 입력하세요",
   "importM3UNoTracks": "M3U 파일에서 유효한 곡을 찾지 못했습니다.",
   "importNoteTitle": "주의",
-  "importNoteMessage": "Bloomee에서 생성한 파일만 정상적으로 가져올 수 있습니다. 계속하시겠습니까?",
+  "importNoteMessage": "AsterTune / Bloomee에서 생성한 파일만 정상적으로 가져올 수 있습니다. 계속하시겠습니까?",
   "importTitle": "가져오기",
   "importCheckingUrl": "URL 확인 중...",
   "importFetchingTracks": "곡 목록 가져오는 중...",
@@ -1210,7 +1210,7 @@
   "playerLoopOne": "한 곡 반복",
   "playerLoopAll": "전체 반복",
   "snackbarOpeningAlbumPage": "원본 앨범 페이지를 엽니다.",
-  "updateAvailableBody": "새로운 버전의 Bloomee🌸가 출시되었습니다!\n\n버전: {ver}+{build}",
+  "updateAvailableBody": "새로운 버전의 AsterTune이 출시되었습니다!\n\n버전: {ver}+{build}",
   "@updateAvailableBody": {
     "placeholders": {
       "ver": {
@@ -1237,7 +1237,7 @@
       }
     }
   },
-  "pluginBootstrapTitle": "Bloomee 설정 중",
+  "pluginBootstrapTitle": "AsterTune 설정 중",
   "pluginBootstrapProgress": "플러그인 엔진 설정 중... {percent}%",
   "@pluginBootstrapProgress": {
     "placeholders": {
@@ -1260,7 +1260,7 @@
   "backupAutoDetails": "비공개 복구 사본 7개를 보관합니다. 앱을 열 때 확인하며, 24시간에 최대 한 번 생성합니다. 앱을 삭제하면 이 사본도 삭제됩니다.",
   "backupLocationDetails": "‘백업 저장’으로 저장 위치를 선택하세요. 비공개 복구 사본은 앱 내부에 보관됩니다.",
   "backupResetDetails": "다음 앱 시작 시 데이터베이스의 모든 데이터를 초기화합니다. 다운로드한 오디오 파일과 설치된 플러그인 파일은 기기에 남습니다. 먼저 비공개 복구 사본이 생성됩니다.",
-  "backupResetPending": "초기화가 예약되었습니다. Bloomee를 닫았다가 다시 열면 완료됩니다.",
+  "backupResetPending": "초기화가 예약되었습니다. AsterTune을 닫았다가 다시 열면 완료됩니다.",
   "backupPreviewCounts": "재생목록: {playlists}개 · 트랙: {tracks}개",
   "@backupPreviewCounts": {
     "placeholders": {
@@ -1289,7 +1289,7 @@
       }
     }
   },
-  "backupRefreshFailed": "데이터를 가져왔습니다. 모든 설정을 새로 적용하려면 Bloomee를 닫았다가 다시 여세요.",
+  "backupRefreshFailed": "데이터를 가져왔습니다. 모든 설정을 새로 적용하려면 AsterTune을 닫았다가 다시 여세요.",
   "backupRecoveryCopies": "복구 사본",
   "backupNoRecoveryCopies": "아직 복구 사본이 없습니다.",
   "backupRecoveryAutomatic": "자동 백업",
@@ -1338,7 +1338,7 @@
       }
     }
   },
-  "backupStartupFailed": "Bloomee를 시작할 수 없습니다",
+  "backupStartupFailed": "AsterTune을 시작할 수 없습니다",
   "backupStartupFailedDetails": "데이터베이스를 자동으로 복구하거나 바꾸지 않고 시작을 중단했습니다. 앱을 닫고 다시 시도하세요. 이 오류를 보고할 때 앱 데이터를 보관해 주세요.",
   "lyricsTitle": "가사",
   "lyricsEnterFullscreen": "가사 전체 화면",
@@ -1379,7 +1379,7 @@
   "pluginBootstrapIncomplete": "설정이 완료되지 않았습니다",
   "pluginBootstrapRetryBody": "일부 플러그인을 설치하지 못했습니다. 다시 시도하여 설정을 완료하세요.",
   "pluginBootstrapInternetTitle": "인터넷 연결 필요",
-  "pluginBootstrapInternetBody": "국가를 감지하고 플러그인 엔진을 설정하려면 Bloomee에 한 번 인터넷 연결이 필요합니다.",
+  "pluginBootstrapInternetBody": "국가를 감지하고 플러그인 엔진을 설정하려면 AsterTune에 한 번 인터넷 연결이 필요합니다.",
   "buttonExit": "종료",
   "eqSource": "이퀄라이저 소스",
   "eqBuiltin": "앱 내 이퀄라이저",
@@ -1470,7 +1470,7 @@
   "discordSectionCard": "모양",
   "discordSectionPrivacy": "개인정보",
   "discordPreviewEmpty": "곡을 재생하면 카드를 미리 볼 수 있습니다.",
-  "discordKindListening": "Bloomee 듣는 중",
+  "discordKindListening": "AsterTune으로 듣는 중",
   "discordWhenPaused": "일시정지 시",
   "discordPausedKeep": "계속 표시",
   "discordPausedHideLater": "5분 후 숨기기",
@@ -1511,27 +1511,27 @@
   "windowCloseMinimize": "창 최소화",
   "windowCloseMinimizeSubtitle": "창을 작업 표시줄로 최소화한 채 계속 재생합니다.",
   "windowCloseMinimizeSubtitleMac": "창을 Dock으로 최소화한 채 계속 재생합니다.",
-  "windowCloseQuit": "Bloomee 종료",
+  "windowCloseQuit": "AsterTune 종료",
   "windowCloseQuitSubtitle": "재생을 멈추고 앱을 완전히 종료합니다.",
   "windowTrayUnavailable": "시스템 트레이를 사용할 수 없어 닫으면 창이 최소화됩니다.",
   "windowTrayMenuSection": "트레이 메뉴",
-  "windowTrayFootnote": "트레이 아이콘을 클릭하면 Bloomee로 돌아가고, 마우스 오른쪽 버튼으로 재생을 제어할 수 있습니다.",
-  "windowTrayFootnoteMac": "메뉴 막대 아이콘을 클릭해 재생을 제어하거나 Bloomee로 돌아갈 수 있습니다.",
+  "windowTrayFootnote": "트레이 아이콘을 클릭하면 AsterTune로 돌아가고, 마우스 오른쪽 버튼으로 재생을 제어할 수 있습니다.",
+  "windowTrayFootnoteMac": "메뉴 막대 아이콘을 클릭해 재생을 제어하거나 AsterTune로 돌아갈 수 있습니다.",
   "windowTrayFootnoteLinux": "트레이 아이콘 메뉴에서 재생을 제어할 수 있습니다. GNOME에서는 AppIndicator 확장이 필요합니다.",
   "trayNothingPlaying": "재생 중인 항목 없음",
   "trayPlay": "재생",
   "trayPause": "일시정지",
   "trayNext": "다음",
   "trayPrevious": "이전",
-  "trayShowWindow": "Bloomee 표시",
-  "trayHideWindow": "Bloomee 숨기기",
-  "trayQuit": "Bloomee 종료",
+  "trayShowWindow": "AsterTune 표시",
+  "trayHideWindow": "AsterTune 숨기기",
+  "trayQuit": "AsterTune 종료",
   "feedKindAnnouncement": "소식",
   "feedKindApp": "새 앱",
   "feedKindForm": "가입하기",
   "feedKindNotice": "중요",
   "feedKindUpdate": "업데이트",
-  "feedUpdateTitle": "Bloomee {version} 버전을 사용할 수 있습니다",
+  "feedUpdateTitle": "AsterTune {version} 버전을 사용할 수 있습니다",
   "@feedUpdateTitle": {
     "placeholders": {
       "version": {

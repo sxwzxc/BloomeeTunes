@@ -12,6 +12,8 @@ struct _MyApplication {
   char** dart_entrypoint_arguments;
 };
 
+constexpr char kAppName[] = "AsterTune";
+
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 
 // Called when first Flutter frame received.
@@ -55,11 +57,11 @@ static void my_application_activate(GApplication* application) {
   if (use_header_bar) {
     GtkHeaderBar* header_bar = GTK_HEADER_BAR(gtk_header_bar_new());
     gtk_widget_show(GTK_WIDGET(header_bar));
-    gtk_header_bar_set_title(header_bar, "Bloomee");
+    gtk_header_bar_set_title(header_bar, kAppName);
     gtk_header_bar_set_show_close_button(header_bar, TRUE);
     gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
   } else {
-    gtk_window_set_title(window, "Bloomee");
+    gtk_window_set_title(window, kAppName);
   }
 
   gtk_window_set_default_size(window, 1280, 720);
@@ -106,11 +108,16 @@ static gboolean my_application_local_command_line(GApplication* application, gch
 
 // Implements GApplication::startup.
 static void my_application_startup(GApplication* application) {
-  //MyApplication* self = MY_APPLICATION(object);
-
-  // Perform any actions required at application startup.
-
   G_APPLICATION_CLASS(my_application_parent_class)->startup(application);
+
+  g_autofree gchar* executable = g_file_read_link("/proc/self/exe", nullptr);
+  if (executable != nullptr) {
+    g_autofree gchar* bundle_dir = g_path_get_dirname(executable);
+    g_autofree gchar* icon_path = g_build_filename(
+        bundle_dir, "data", "flutter_assets", "assets", "icons",
+        "astertune_icon.png", nullptr);
+    gtk_window_set_default_icon_from_file(icon_path, nullptr);
+  }
 }
 
 // Implements GApplication::shutdown.
@@ -145,6 +152,7 @@ MyApplication* my_application_new() {
   // corresponding .desktop file. This ensures better integration by allowing
   // the application to be recognized beyond its binary name.
   g_set_prgname(APPLICATION_ID);
+  g_set_application_name(kAppName);
 
   return MY_APPLICATION(g_object_new(my_application_get_type(),
                                      "application-id", APPLICATION_ID,

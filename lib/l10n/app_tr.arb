@@ -355,7 +355,7 @@
   "audioReset": "Ses ayarlarını sıfırla",
   "audioEffectsUnavailable": "Geçerli oynatma yolunda DSP efektleri kullanılamıyor.",
   "audioApplyFailed": "Ses ayarları uygulanamadı veya kaydedilemedi.",
-  "onboardingTitle": "Bloomee'ye hoş geldiniz",
+  "onboardingTitle": "AsterTune'ye hoş geldiniz",
   "onboardingSubtitle": "Dilinizi ve bölgenizi seçin.",
   "continueButton": "Devam",
   "navHome": "Ana sayfa",
@@ -388,7 +388,7 @@
   "iosMusicSkipped": "Atlananlar: yalnızca bulutta {cloud}, korumalı {protectedCount}, okunamayan {unreadable}",
   "iosMusicRemoveReference": "Cihazdaki müziklerden kaldır",
   "iosMusicReferenceRemoved": "Cihazdaki müziklerden kaldırıldı. Özgün dosya değiştirilmedi.",
-  "iosMusicHapticsForeground": "Müzikle eşzamanlı titreşim, Bloomee ekrandayken çalışır. Ekran kilitlendiğinde müzik çalmaya devam eder.",
+  "iosMusicHapticsForeground": "Müzikle eşzamanlı titreşim, AsterTune ekrandayken çalışır. Ekran kilitlendiğinde müzik çalmaya devam eder.",
   "localMusicScanNow": "Şimdi tara",
   "localMusicScanFailed": "Tarama başarısız: {message}",
   "@localMusicScanFailed": {
@@ -732,7 +732,7 @@
   "storageAutoBackup": "Otomatik yedekleme",
   "storageAutoLyrics": "Şarkı sözlerini otomatik kaydet",
   "storageAutoLyricsSubtitle": "Şarkı çalarken sözlerini otomatik kaydet.",
-  "storageResetApp": "Bloomee'yi sıfırla",
+  "storageResetApp": "AsterTune'yi sıfırla",
   "storageResetConfirmTitle": "Sıfırlamayı onayla",
   "storageResetButton": "Sıfırla",
   "storageRestoreOptionsTitle": "Geri yükleme seçenekleri",
@@ -743,11 +743,11 @@
   "storageRestoreFailedTitle": "Geri yükleme başarısız",
   "updateSettingTitle": "Güncellemeler",
   "updateCheckForUpdates": "Güncellemeleri denetle",
-  "updateCheckSubtitle": "Yeni bir Bloomee sürümü olup olmadığını denetleyin.",
+  "updateCheckSubtitle": "Yeni bir AsterTune sürümü olup olmadığını denetleyin.",
   "updateAutoNotify": "Güncellemeleri bildir",
   "updateAutoNotifySubtitle": "Uygulama açıldığında yeni güncellemelerden haberdar ol.",
   "updateCheckTitle": "Güncellemeleri denetle",
-  "updateUpToDate": "Bloomee güncel",
+  "updateUpToDate": "AsterTune güncel",
   "updateViewPreRelease": "En son ön sürümü görüntüle",
   "updateCurrentVersion": "Geçerli sürüm: {curr} + {build}",
   "@updateCurrentVersion": {
@@ -760,7 +760,7 @@
       }
     }
   },
-  "updateNewVersionAvailable": "Yeni bir Bloomee sürümü mevcut",
+  "updateNewVersionAvailable": "Yeni bir AsterTune sürümü mevcut",
   "updateVersion": "Sürüm: {ver}+{build}",
   "@updateVersion": {
     "placeholders": {
@@ -923,9 +923,9 @@
   "aboutFollowGitHub": "GitHub'da takip et",
   "aboutSendInquiry": "İş için iletişime geç",
   "aboutCreativeHighlights": "Güncellemeler ve projeler",
-  "aboutTipQuote": "Bloomee'yi beğeniyor musunuz? Geliştirmeye destek olabilirsiniz.",
+  "aboutTipQuote": "AsterTune'yi beğeniyor musunuz? Geliştirmeye destek olabilirsiniz.",
   "aboutTipButton": "Destek ol",
-  "aboutTipDesc": "Katkınız Bloomee'nin geliştirilmesine yardımcı olur.",
+  "aboutTipDesc": "Katkınız AsterTune'nin geliştirilmesine yardımcı olur.",
   "aboutGitHub": "GitHub",
   "songInfoSectionDetails": "Şarkı bilgileri",
   "songInfoSectionTechnical": "Teknik bilgiler",
@@ -961,9 +961,9 @@
   "songInfoMetadataUpdated": "Parça bilgileri güncellendi",
   "songInfoMetadataUpdateFailed": "Parça bilgileri güncellenemedi",
   "songInfoMetadataUnavailable": "Bu kaynak için parça bilgileri güncellenemiyor",
-  "songInfoSearchTitle": "Bu şarkıyı Bloomee'de ara",
-  "songInfoSearchArtist": "Bu sanatçıyı Bloomee'de ara",
-  "songInfoSearchAlbum": "Bu albümü Bloomee'de ara",
+  "songInfoSearchTitle": "Bu şarkıyı AsterTune'de ara",
+  "songInfoSearchArtist": "Bu sanatçıyı AsterTune'de ara",
+  "songInfoSearchAlbum": "Bu albümü AsterTune'de ara",
   "eqTitle": "Ekolayzır",
   "chartNoItems": "Bu listede öğe yok",
   "chartLoadFailed": "Liste yüklenemedi",
@@ -1003,13 +1003,13 @@
   },
   "importSongsTitle": "Şarkı içe aktar",
   "importNoPluginsLoaded": "Etkin içerik içe aktarıcısı yok.\nDiğer hizmetlerden çalma listesi almak için bir içe aktarma eklentisi yükleyin.",
-  "importBloomeeFiles": "Bloomee dosyalarını içe aktar",
+  "importBloomeeFiles": "AsterTune dosyalarını içe aktar",
   "importM3UFiles": "M3U çalma listesini içe aktar",
   "importM3UNameDialogTitle": "Çalma listesi adı",
   "importM3UNameHint": "Bu çalma listesi için bir ad girin",
   "importM3UNoTracks": "M3U dosyasında geçerli parça bulunamadı.",
   "importNoteTitle": "Bilgi",
-  "importNoteMessage": "Yalnızca Bloomee'nin oluşturduğu dosyalar içe aktarılabilir.\nBaşka bir kaynaktan alınan dosyalar çalışmaz. Yine de devam edilsin mi?",
+  "importNoteMessage": "Yalnızca AsterTune / Bloomee'nin oluşturduğu dosyalar içe aktarılabilir.\nBaşka bir kaynaktan alınan dosyalar çalışmaz. Yine de devam edilsin mi?",
   "importTitle": "İçe aktar",
   "importCheckingUrl": "Bağlantı denetleniyor…",
   "importFetchingTracks": "Parçalar alınıyor…",
@@ -1210,7 +1210,7 @@
   "playerLoopOne": "Birini tekrarla",
   "playerLoopAll": "Tümünü tekrarla",
   "snackbarOpeningAlbumPage": "Orijinal albüm sayfası açılıyor.",
-  "updateAvailableBody": "Yeni bir Bloomee sürümü mevcut.\n\nSürüm: {ver}+{build}",
+  "updateAvailableBody": "Yeni bir AsterTune sürümü mevcut.\n\nSürüm: {ver}+{build}",
   "@updateAvailableBody": {
     "placeholders": {
       "ver": {
@@ -1237,7 +1237,7 @@
       }
     }
   },
-  "pluginBootstrapTitle": "Bloomee hazırlanıyor",
+  "pluginBootstrapTitle": "AsterTune hazırlanıyor",
   "pluginBootstrapProgress": "Yeni eklenti altyapısı hazırlanıyor… %{percent}",
   "@pluginBootstrapProgress": {
     "placeholders": {
@@ -1260,7 +1260,7 @@
   "backupAutoDetails": "Uygulamaya özel yedi kurtarma kopyası tutulur. Uygulama açıldığında denetlenir; en fazla 24 saatte bir kopya oluşturulur. Uygulama kaldırıldığında bu kopyalar silinir.",
   "backupLocationDetails": "“Yedeği kaydet” seçeneğiyle bir konum belirleyin. Uygulamaya özel kurtarma kopyaları uygulamanın içinde tutulur.",
   "backupResetDetails": "Uygulama bir sonraki açılışta tüm veritabanı verilerini sıfırlar. İndirilen ses dosyaları ve yüklü eklenti dosyaları cihazda kalır. Önce uygulamaya özel bir kurtarma kopyası oluşturulur.",
-  "backupResetPending": "Sıfırlama planlandı. Tamamlamak için Bloomee'yi kapatıp yeniden açın.",
+  "backupResetPending": "Sıfırlama planlandı. Tamamlamak için AsterTune'yi kapatıp yeniden açın.",
   "backupPreviewCounts": "Çalma listeleri: {playlists} · Parçalar: {tracks}",
   "@backupPreviewCounts": {
     "placeholders": {
@@ -1289,7 +1289,7 @@
       }
     }
   },
-  "backupRefreshFailed": "Veriler içe aktarıldı. Tüm tercihleri yenilemek için Bloomee'yi kapatıp yeniden açın.",
+  "backupRefreshFailed": "Veriler içe aktarıldı. Tüm tercihleri yenilemek için AsterTune'yi kapatıp yeniden açın.",
   "backupRecoveryCopies": "Kurtarma kopyaları",
   "backupNoRecoveryCopies": "Henüz kurtarma kopyası yok.",
   "backupRecoveryAutomatic": "Otomatik yedek",
@@ -1338,7 +1338,7 @@
       }
     }
   },
-  "backupStartupFailed": "Bloomee başlatılamadı",
+  "backupStartupFailed": "AsterTune başlatılamadı",
   "backupStartupFailedDetails": "Veritabanınız otomatik onarılmadan veya değiştirilmeden başlatma durduruldu. Uygulamayı kapatıp yeniden deneyin. Bu hatayı bildirirken uygulama verilerini koruyun.",
   "lyricsTitle": "Şarkı sözleri",
   "lyricsEnterFullscreen": "Şarkı sözlerini tam ekranda göster",
@@ -1379,7 +1379,7 @@
   "pluginBootstrapIncomplete": "Kurulum tamamlanmadı",
   "pluginBootstrapRetryBody": "Bazı eklentiler şu anda yüklenemedi. Kurulumu tamamlamak için yeniden deneyin.",
   "pluginBootstrapInternetTitle": "İnternet bağlantısı gerekli",
-  "pluginBootstrapInternetBody": "Bloomee, ülkenizi algılamak ve eklenti altyapısını hazırlamak için ilk kurulumda internet bağlantısına ihtiyaç duyar.",
+  "pluginBootstrapInternetBody": "AsterTune, ülkenizi algılamak ve eklenti altyapısını hazırlamak için ilk kurulumda internet bağlantısına ihtiyaç duyar.",
   "buttonExit": "Çıkış",
   "eqSource": "Ekolayzır kaynağı",
   "eqBuiltin": "Uygulama ekolayzırı",
@@ -1470,7 +1470,7 @@
   "discordSectionCard": "Görünüm",
   "discordSectionPrivacy": "Gizlilik",
   "discordPreviewEmpty": "Kartını görmek için bir şarkı çal.",
-  "discordKindListening": "Bloomee dinliyor",
+  "discordKindListening": "AsterTune dinliyor",
   "discordWhenPaused": "Duraklatınca",
   "discordPausedKeep": "Göstermeye devam et",
   "discordPausedHideLater": "5 dakika sonra gizle",
@@ -1511,27 +1511,27 @@
   "windowCloseMinimize": "Pencereyi simge durumuna küçült",
   "windowCloseMinimizeSubtitle": "Pencere görev çubuğuna küçültülür, çalmaya devam eder.",
   "windowCloseMinimizeSubtitleMac": "Pencere Dock'a küçültülür, çalmaya devam eder.",
-  "windowCloseQuit": "Bloomee'den çık",
+  "windowCloseQuit": "AsterTune'den çık",
   "windowCloseQuitSubtitle": "Çalmayı durdurur ve uygulamayı tamamen kapatır.",
   "windowTrayUnavailable": "Sistem tepsisi yok, bu yüzden kapatınca pencere küçültülür.",
   "windowTrayMenuSection": "Tepsi menüsü",
-  "windowTrayFootnote": "Bloomee'ye dönmek için tepsi simgesine tıklayın, çalma kontrolleri için sağ tıklayın.",
-  "windowTrayFootnoteMac": "Çalma kontrolleri veya Bloomee'ye dönmek için menü çubuğu simgesine tıklayın.",
+  "windowTrayFootnote": "AsterTune'ye dönmek için tepsi simgesine tıklayın, çalma kontrolleri için sağ tıklayın.",
+  "windowTrayFootnoteMac": "Çalma kontrolleri veya AsterTune'ye dönmek için menü çubuğu simgesine tıklayın.",
   "windowTrayFootnoteLinux": "Çalma kontrolleri için tepsi simgesinin menüsünü açın. GNOME'da AppIndicator uzantısı gerekir.",
   "trayNothingPlaying": "Çalan bir şey yok",
   "trayPlay": "Çal",
   "trayPause": "Duraklat",
   "trayNext": "Sonraki",
   "trayPrevious": "Önceki",
-  "trayShowWindow": "Bloomee'yi göster",
-  "trayHideWindow": "Bloomee'yi gizle",
-  "trayQuit": "Bloomee'den çık",
+  "trayShowWindow": "AsterTune'yi göster",
+  "trayHideWindow": "AsterTune'yi gizle",
+  "trayQuit": "AsterTune'den çık",
   "feedKindAnnouncement": "Haberler",
   "feedKindApp": "Yeni uygulama",
   "feedKindForm": "Kaydol",
   "feedKindNotice": "Önemli",
   "feedKindUpdate": "Güncelleme",
-  "feedUpdateTitle": "Bloomee {version} kullanılabilir",
+  "feedUpdateTitle": "AsterTune {version} kullanılabilir",
   "@feedUpdateTitle": {
     "placeholders": {
       "version": {

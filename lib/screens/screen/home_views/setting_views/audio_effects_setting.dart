@@ -242,7 +242,14 @@ class _AudioEffectsSettingsState extends State<AudioEffectsSettings> {
                       child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      _searchField(l10n),
                       if (library == null) ...[
+                        const SizedBox(height: 8),
+                        SettingNavTile(
+                            icon: Icons.bookmarks_outlined,
+                            title: l10n.desktopAudioPresets,
+                            onTap: () => _open(const AudioPresetsSetting())),
+                        const SizedBox(height: 8),
                         FilledButton.icon(
                           key: const ValueKey('audio-effects-export'),
                           style: FilledButton.styleFrom(
@@ -261,14 +268,7 @@ class _AudioEffectsSettingsState extends State<AudioEffectsSettings> {
                           onPressed: () => _open(
                               AudioEffectsExportView(player: widget.player)),
                         ),
-                        const SizedBox(height: 8),
-                        SettingNavTile(
-                            icon: Icons.bookmarks_outlined,
-                            title: l10n.desktopAudioPresets,
-                            onTap: () => _open(const AudioPresetsSetting())),
-                        const SizedBox(height: 16),
                       ],
-                      _searchField(l10n),
                       const SizedBox(height: 16),
                       if (library != null) ...[
                         SettingCard(children: [

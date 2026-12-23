@@ -230,5 +230,52 @@ class IosRuntimeTest(unittest.TestCase):
         self.assertEqual(complete.returncode, 0, complete.stderr)
 
 
+class WindowsPackagesTest(unittest.TestCase):
+    def setUp(self):
+        instance = tempfile.TemporaryDirectory()
+        self.addCleanup(instance.cleanup)
+        self.root = Path(instance.name)
+        self.runtime = self.root / 'runtime'
+        self.runtime.mkdir()
+        self.payload = {name: self.pe() for name in (
+            'bloomee.exe', 'rust_lib_bloomee.dll', 'flutter_windows.dll', 'libmpv-2.dll')}
+        (self.runtime / 'libmpv-2.dll').write_bytes(self.payload['libmpv-2.dll'])
+
+    @staticmethod
+    def pe(machine=0x8664):
+        image = bytearray(90)
+        image[:2] = b'MZ'
+        struct.pack_into('<I', image, 0x3c, 64)
+        struct.pack_into('<4sH', image, 64, b'PE\0\0', machine)
+        struct.pack_into('<H', image, 88, 0x20b)
+        return bytes(image)
+
+    def package(self, name, payload):
+        path = self.root / name
+        with zipfile.ZipFile(path, 'w') as archive:
+            for entry, data in payload.items():
+                archive.writestr(entry, data)
+        return path
+
+    def test_accepts_portable_zip_without_msix(self):
+        portable = self.package('app.zip', self.payload)
+        result = subprocess.run([sys.executable, verify_runtime.__file__, 'windows-packages',
+                                 str(portable), str(self.runtime)], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_rejects_portable_zip_with_non_x64_executable(self):
+        portable = self.package('app.zip', self.payload | {'bloomee.exe': self.pe(0xaa64)})
+        with self.assertRaisesRegex(SystemExit, 'expected an x64 PE image'):
+            verify_runtime.verify_windows_packages(portable, self.runtime)
+
+    def test_compares_msix_with_portable_when_requested(self):
+        portable = self.package('app.zip', self.payload)
+        msix = self.package('app.msix', self.payload)
+        verify_runtime.verify_windows_packages(portable, self.runtime, msix_path=msix)
+        msix = self.package('app.msix', self.payload | {'bloomee.exe': self.pe() + b'different'})
+        with self.assertRaisesRegex(SystemExit, 'ZIP/MSIX runtime payloads differ'):
+            verify_runtime.verify_windows_packages(portable, self.runtime, msix_path=msix)
+
+
 if __name__ == '__main__':
     unittest.main()

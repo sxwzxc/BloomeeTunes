@@ -1,5 +1,6 @@
 <script>
 	import { base } from '$app/paths';
+	import appIcon from '$lib/assets/astertune.png';
 	import Background from '$lib/components/Background.svelte';
 	import AssetFigure from '$lib/components/AssetFigure.svelte';
 	import ProgressDots from '$lib/components/ProgressDots.svelte';
@@ -158,7 +159,7 @@
 </script>
 
 <svelte:head>
-	<title>Bloomee</title>
+	<title>AsterTune</title>
 </svelte:head>
 
 <Background />
@@ -169,11 +170,12 @@
 
 	<div class="content-wrapper" bind:this={contentWrapper}>
 		<section id="section-0" class="content-section {active === 0 ? 'active' : ''}" aria-hidden={active !== 0}>
-			<h1 class="home-title">BloomeeTunes</h1>
-			<p class="home-subtitle">Multi-source and open music app for free.</p>
-			<div class="support-message" role="region" aria-label="Support Bloomee">
-<span class="lead">Keep bloomee alive!</span>
-<span class="msg">Your support today fuels every <span class="highlight">future update</span>, keeps Bloomee <span class="highlight">ad-free</span>, and ensures the tunes <span class="highlight">never stop</span>. ✨</span>
+			<img src={appIcon} width="64" height="64" alt="" />
+			<h1 class="home-title">AsterTune</h1>
+			<p class="home-subtitle">An open-source player for your local music.</p>
+			<div class="support-message" role="region" aria-label="Support the original project">
+<span class="lead">Support BloomeeTunes</span>
+<span class="msg">Support the <span class="highlight">original open-source project</span> behind AsterTune.</span>
 </div>
 
 
@@ -188,13 +190,12 @@
 		</section>
 
 		<section id="section-2" class="content-section {active === 2 ? 'active' : ''}" aria-hidden={active !== 1}>
-			<!-- <h2>🌟 Why Choose Bloomee?</h2> -->
 			<FeaturesCarousel />
 		</section>
 
 
 		<section id="section-3" class="content-section {active === 3 ? 'active' : ''}" aria-hidden={active !== 3}>
-			<h2>Download Now</h2>
+			<h2>Upstream Downloads</h2>
 			<DownloadButtons />
 		</section>
 

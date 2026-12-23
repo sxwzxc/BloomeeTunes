@@ -61,39 +61,11 @@ class GlobalFooter extends StatelessWidget {
 
     return PlayerOverlayWrapper(
       child: BackButtonListener(
-        // FIX H-04: Back button priority order:
-        // ① Navigator routes (FullscreenLyricsView, PlayerSettings, TimerView, etc.)
-        // ② UpNext panel collapse
-        // ③ Player overlay hide
-        // ④ GoRouter shell navigation
-        // ⑤ System exit
-        //
-        // Previously the handler short-circuited at step ③ whenever the player
-        // was visible, swallowing Navigator pops and causing sub-screens to
-        // appear orphaned over a hidden/collapsed player.
+        // Player pages pushed onto the shell's navigator are above the
+        // overlay. Branch routes (such as Settings subpages) are below it.
         onBackButtonPressed: () async {
-          final overlayC = context.read<PlayerOverlayCubit>();
-          final router = GoRouter.of(context);
-
-          // ① Navigator MUST have first priority — always.
-          if (router.canPop()) {
-            router.pop();
-            return true;
-          }
-
-          // ② Collapse UpNext panel if expanded (player must be visible).
-          if (overlayC.state && overlayC.collapseUpNextPanel()) {
-            return true;
-          }
-
-          // ③ Hide the player overlay.
-          if (overlayC.state) {
-            overlayC.hidePlayer();
-            return true;
-          }
-
-          // ④ Let PopScope handle tab/exit navigation below.
-          return false;
+          if (ModalRoute.isCurrentOf(context) != true) return false;
+          return _dismissPlayer(context);
         },
         child: PopScope(
           canPop: false,
@@ -156,34 +128,20 @@ class GlobalFooter extends StatelessWidget {
     );
   }
 
-  /// Handles PopScope back presses using the same priority order as
-  /// BackButtonListener above.
-  Future<void> _handleHardwareBackPress(BuildContext context) async {
+  bool _dismissPlayer(BuildContext context) {
     final overlayC = context.read<PlayerOverlayCubit>();
-    final router = GoRouter.of(context);
+    if (!overlayC.state) return false;
+    if (!overlayC.collapseUpNextPanel()) overlayC.hidePlayer();
+    return true;
+  }
 
-    // ① Navigator routes first
-    if (router.canPop()) {
-      router.pop();
-      return;
-    }
-
-    // ② Collapse UpNext panel
-    if (overlayC.state && overlayC.collapseUpNextPanel()) return;
-
-    // ③ Hide player
-    if (overlayC.state) {
-      overlayC.hidePlayer();
-      return;
-    }
-
-    // ④ Navigate to home tab
+  Future<void> _handleHardwareBackPress(BuildContext context) async {
+    if (_dismissPlayer(context)) return;
     if (navigationShell.currentIndex != 0) {
       navigationShell.goBranch(0);
       return;
     }
 
-    // ⑤ Exit app
     if (context.mounted) {
       await SystemNavigator.pop();
     }

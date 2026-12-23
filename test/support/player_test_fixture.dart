@@ -167,6 +167,9 @@ class TestMusicPlayer implements BloomeeMusicPlayer {
   @override
   Track get currentMedia => currentTrackInfo;
 
+  @override
+  int? temporaryQueueAnchorIndex;
+
   TestMusicPlayer({this.stemService}) {
     final current = trackToMediaItem(currentTrackInfo).copyWith(
       artUri: Uri.parse('asset:preview-artwork'),

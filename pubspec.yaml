@@ -1,9 +1,9 @@
 name: Bloomee
-description: A Cross-Platform Music Player. Bloomee is a music player that supports local music playback, online music streaming, and more. It is designed to be fast, lightweight, and easy to use.
+description: AsterTune is an open-source, cross-platform player for local music.
 
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 
-version: 5.6.3+0
+version: 5.7.0+0
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -88,28 +88,11 @@ dev_dependencies:
     version: ^3.4.1
     
   build_runner: ^2.7.1
-  flutter_launcher_icons: ^0.14.4
   integration_test:
     sdk: flutter
   freezed: ^3.2.3
   msix: ^3.18.0
   
-
-flutter_launcher_icons:
-  android: true
-  ios: true
-  adaptive_icon_background: "assets/icons/bloomee_light_gradient.png"
-  adaptive_icon_foreground: "assets/icons/BloomeeTunes4ZoomedOut2.png"
-  image_path: "assets/icons/BloomeeLogoFG.png"
-  min_sdk_android: 21 # android min sdk min:16, default 21
-
-  macos:
-    generate: true
-    image_path: "assets/icons/BloomeeLogo4.png"
-  windows:
-    generate: true
-    image_path: "assets/icons/BloomeeLogo4.png"
-    
 
 # The following section is specific to Flutter packages.
 flutter:
@@ -131,10 +114,9 @@ flutter:
     - assets/models/mdx/THIRD_PARTY.md
     - assets/models/mdx/ONNXRUNTIME-LICENSE.txt
     - assets/models/mdx/ONNXRUNTIME-THIRD-PARTY.txt
-    - assets/icons/bloomee_new_logo_c.png
+    - assets/icons/astertune.png
+    - assets/icons/astertune_icon.png
     - assets/icons/lazy_loading.png
-    - assets/icons/BloomeeLogoFG.png
-    - assets/icons/BloomeeLogo4.png
     - assets/tray/
     
   fonts:
@@ -205,11 +187,11 @@ flutter:
 # taken from `version:` above as MAJOR.MINOR.PATCH.0 (the Store requires the
 # fourth part to be 0).
 msix_config:
-  display_name: Bloomee
+  display_name: AsterTune
   publisher_display_name: BloomeeX
   identity_name: BloomeeX.BloomeeTunes
   publisher: CN=D8C27799-3849-4699-88A1-CF0F0D632062
-  logo_path: assets/icons/bloomee_new_logo_c.png
+  logo_path: assets/icons/astertune.png
   file_extension: .mp3, .flac, .m4a, .ogg, .opus, .wav, .aac, .aiff, .wv, .ape, .mpc, .oga, .spx, .wma, .m3u, .m3u8, .cue
   capabilities: internetClient
   languages: en-us, de-de, es-es, fr-fr, hi-in, ja-jp, ko-kr, pt-br, tr-tr, zh-cn

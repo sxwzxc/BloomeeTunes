@@ -355,21 +355,12 @@ class _LibraryScreenViewState extends State<_LibraryScreenView> {
               song: result.song,
               showOptions: true,
               subtitleOverride: labels.libraryIn(name),
-              onTap: () async {
+              onTap: () {
                 _dismissKeyboard();
-                final playlist = await context
-                    .read<LibraryItemsCubit>()
-                    .getPlaylistByName(result.playlistName);
-                if (playlist != null && context.mounted) {
-                  final songIdx =
-                      playlist.tracks.indexWhere((s) => s.id == result.song.id);
-                  if (songIdx < 0) return;
-                  context.read<BloomeePlayerCubit>().bloomeePlayer.loadPlaylist(
-                        playlist,
-                        idx: songIdx,
-                        doPlay: true,
-                      );
-                }
+                context
+                    .read<BloomeePlayerCubit>()
+                    .bloomeePlayer
+                    .playTrackWithoutReplacingQueue(result.song);
               },
               onOptionsTap: () {
                 showMoreBottomSheet(context, result.song);

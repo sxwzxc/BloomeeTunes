@@ -1,0 +1,115 @@
+name: Build Windows
+
+on:
+  workflow_call:
+    inputs:
+      clean_build:
+        description: Rebuild without restoring or saving workflow caches
+        type: boolean
+        default: false
+      package_store:
+        description: Also build the unsigned Microsoft Store MSIX artifact
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: '3.47.7'
+
+jobs:
+  build-windows:
+    # These plugins use legacy coroutines that MSVC in VS 2026 rejects.
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: ${{ inputs.clean_build != true }}
+
+      - name: Setup Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Prepare Windows audio and inference runtimes
+        uses: ./.github/actions/prepare-windows-runtime
+        with:
+          clean_build: ${{ inputs.clean_build }}
+          ort_version: ${{ vars.BLOOMEE_WINDOWS_ORT_VERSION }}
+          directml_version: ${{ vars.BLOOMEE_WINDOWS_DIRECTML_VERSION }}
+
+      - name: Cache Rust Dependencies
+        if: inputs.clean_build != true
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust -> ../build/windows/x64/plugins/rust_lib_Bloomee/cargokit_build
+          key: windows-2022-vs2022-flutter-${{ env.FLUTTER_VERSION }}
+          cache-workspace-crates: true
+
+      - name: Install Dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Extract version from pubspec.yaml
+        shell: pwsh
+        run: |
+          $vLine = Select-String -Path pubspec.yaml -Pattern '^version:\s*(\S+)' | Select-Object -First 1
+          if (-not $vLine) { throw 'version not found in pubspec.yaml' }
+          $version = $vLine.Matches[0].Groups[1].Value.Split('+')[0]
+          "VERSION=$version" >> $env:GITHUB_ENV
+
+      - name: Build Windows x64 App
+        run: >-
+          flutter build windows --release --build-number $env:GITHUB_RUN_NUMBER
+          --dart-define="BLOOMEE_RELEASE_REPOSITORY=$env:GITHUB_REPOSITORY"
+          --dart-define=BLOOMEE_RELEASE_CHANNEL=preview
+
+      - name: Package Windows x64 ZIP
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path dist -Force | Out-Null
+          $archive = "dist/astertune_windows_x64_v$env:VERSION+$env:GITHUB_RUN_NUMBER.zip"
+          Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath $archive
+
+      # Unsigned Store package; Partner Center signs it.
+      - name: Package Microsoft Store MSIX
+        if: inputs.package_store
+        run: dart run msix:create --build-windows false --output-path dist --output-name "astertune_store_v$env:VERSION"
+
+      - name: Verify Windows package payloads without launching the application
+        shell: pwsh
+        env:
+          PACKAGE_STORE: ${{ inputs.package_store }}
+        run: |
+          $zip = "dist/astertune_windows_x64_v$env:VERSION+$env:GITHUB_RUN_NUMBER.zip"
+          $options = @()
+          if ($env:PACKAGE_STORE -eq 'true') { $options += @('--msix', "dist/astertune_store_v$env:VERSION.msix") }
+          if ($env:BLOOMEE_ORT_RUNTIME_DIR) { $options += @('--ort', $env:BLOOMEE_ORT_RUNTIME_DIR) }
+          python packages/bloomee_mpv/verify_runtime.py windows-packages $zip $env:BLOOMEE_MPV_RUNTIME_DIR @options
+          if ($LASTEXITCODE -ne 0) { throw 'Windows package verification failed' }
+
+      - name: Upload Microsoft Store MSIX
+        if: inputs.package_store
+        uses: actions/upload-artifact@v4
+        with:
+          name: Store-Windows
+          path: dist/*.msix
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+
+      - name: Upload Windows Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Release-Windows
+          path: dist/*.zip
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true

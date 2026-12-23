@@ -150,6 +150,10 @@ class BloomeeMusicPlayer extends BaseAudioHandler
   List<Track> get queueTracks => _queueManager.tracks;
   int get currentQueueIndex => _queueManager.currentIndex;
 
+  /// The interrupted queue position while a one-off track is playing.
+  int? get temporaryQueueAnchorIndex =>
+      _queueManager.isPlayingTemporaryTrack ? currentQueueIndex : null;
+
   // ─── Constructor ───────────────────────────────────────────────────────────
 
   BloomeeMusicPlayer({this.stemService, QueueManager? queueManager,
@@ -522,7 +526,10 @@ class BloomeeMusicPlayer extends BaseAudioHandler
   }
 
   PlaybackCheckpoint _checkpoint() {
-    final id = _queueManager.currentTrack?.id;
+    // Do not persist the position of a track absent from the restored cursor.
+    final id = _queueManager.isPlayingTemporaryTrack
+        ? null
+        : _queueManager.currentTrack?.id;
     final position = id == null || id != _currentTrack.id
         ? Duration.zero
         : _isLoadingTrack || engine.state == EngineState.idle || engine.state == EngineState.error
@@ -1378,6 +1385,17 @@ class BloomeeMusicPlayer extends BaseAudioHandler
 
   // ─── Queue Operations ─────────────────────────────────────────────────────
 
+  /// Plays one track now, then continues from the remaining queue as before.
+  Future<void> playTrackWithoutReplacingQueue(Track track) async {
+    if (_isDisposed || track.id.trim().isEmpty || track.title.trim().isEmpty) {
+      return;
+    }
+    _errorHandler.resetCircuitBreaker();
+    _shouldResumeAfterInterruption = false;
+    final selected = _queueManager.selectTemporaryTrack(track);
+    await _enqueuePlayTrack(selected);
+  }
+
   @override
   Future<void> playMediaItem(MediaItem mi,
       {bool doPlay = true, Duration? initialPosition}) async {
@@ -1516,7 +1534,8 @@ class BloomeeMusicPlayer extends BaseAudioHandler
     final current = _queueManager.currentTrack;
     switch (decidePlaylistPlay(
       queueTitle: _queueManager.queueTitle.value,
-      currentTrackId: current?.id,
+      currentTrackId:
+          _queueManager.isPlayingTemporaryTrack ? null : current?.id,
       queuedTrackIds: _queueManager.tracks.map((t) => t.id),
       playlist: playlist,
     )) {

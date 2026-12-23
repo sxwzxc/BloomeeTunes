@@ -32,6 +32,9 @@ class QueueManager {
 
   int _currentIndex = 0;
 
+  // A one-off selection leaves the cursor at the interrupted queue track.
+  Track? _temporaryTrack;
+
   /// The order to restore when shuffle is turned off; null while unshuffled.
   List<Track>? _unshuffled;
 
@@ -43,11 +46,10 @@ class QueueManager {
   int get currentIndex => _currentIndex;
   int get length => _queue.value.length;
   bool get isEmpty => _queue.value.isEmpty;
+  bool get isPlayingTemporaryTrack => _temporaryTrack != null;
 
-  Track? get currentTrack {
-    final queue = _queue.value;
-    return _currentIndex < queue.length ? queue[_currentIndex] : null;
-  }
+  Track? get currentTrack =>
+      _temporaryTrack ?? (isEmpty ? null : tracks[_currentIndex]);
 
   /// Tracks after the current one.
   int get remaining =>
@@ -61,16 +63,21 @@ class QueueManager {
 
   // ─── Navigation ────────────────────────────────────────────────────────────
 
-  /// Moves to the next track. Returns true if the index changed.
+  /// Selects the next queue track, including after a one-off selection.
   bool advanceToNext({LoopMode loopMode = LoopMode.off}) {
     final next = _nextIndex(loopMode);
     if (next == null) return false;
+    _temporaryTrack = null;
     _currentIndex = next;
     return true;
   }
 
-  /// Moves to the previous track. Returns true if the index changed.
+  /// Selects the previous track, or the interrupted track after a one-off.
   bool advanceToPrevious({LoopMode loopMode = LoopMode.off}) {
+    if (_temporaryTrack != null) {
+      _temporaryTrack = null;
+      return true;
+    }
     final length = _queue.value.length;
     if (length == 0) return false;
     if (_currentIndex > 0) {
@@ -90,6 +97,7 @@ class QueueManager {
           name: 'QueueManager');
       return;
     }
+    _temporaryTrack = null;
     _currentIndex = index;
   }
 
@@ -101,6 +109,17 @@ class QueueManager {
   }
 
   // ─── Loading ───────────────────────────────────────────────────────────────
+
+  /// Selects a track now without moving or consuming any queued copy of it.
+  Track selectTemporaryTrack(Track track) {
+    if (isEmpty) {
+      loadTracks([track]);
+      return track;
+    }
+    final queued = tracks[_currentIndex];
+    _temporaryTrack = queued.id == track.id ? null : track;
+    return _temporaryTrack ?? queued;
+  }
 
   /// Replaces the queue with [tracks] (duplicates dropped), current at
   /// [index].
@@ -114,6 +133,7 @@ class QueueManager {
     int index = 0,
     bool shuffle = false,
   }) {
+    _temporaryTrack = null;
     final start = index >= 0 && index < tracks.length ? tracks[index] : null;
     final unique = _unique(tracks);
     queueTitle.add(title);
@@ -201,6 +221,7 @@ class QueueManager {
   /// if it is already queued. The latest play-next plays first. Returns
   /// false when [track] is the current track.
   bool addPlayNext(Track track) {
+    if (_temporaryTrack?.id == track.id) return false;
     final queue = _queue.value;
     if (queue.isEmpty) {
       _set([track], 0);
@@ -286,11 +307,13 @@ class QueueManager {
   /// Replaces the track [oldId] with [replacement] in place (a smart replace
   /// or a metadata refresh). If [replacement] was already queued elsewhere,
   /// that copy is dropped so ids stay unique. Returns true if [oldId] was
-  /// queued.
+  /// queued or playing temporarily.
   bool replaceTrack(String oldId, Track replacement) {
+    final replacesTemporary = _temporaryTrack?.id == oldId;
+    if (replacesTemporary) _temporaryTrack = replacement;
     final queue = _queue.value;
     final at = queue.indexWhere((t) => t.id == oldId);
-    if (at == -1) return false;
+    if (at == -1) return replacesTemporary;
     final dup = oldId == replacement.id
         ? -1
         : queue.indexWhere((t) => t.id == replacement.id);
@@ -320,6 +343,7 @@ class QueueManager {
   /// Clears the queue except the current track, so playback continues.
   void clearQueue() {
     final current = currentTrack;
+    _temporaryTrack = null;
     queueTitle.add('Queue');
     final list = current == null ? const <Track>[] : [current];
     _unshuffled = shuffleMode.value ? list : null;
@@ -366,6 +390,7 @@ class QueueManager {
     try {
       final restored = await _storage.read();
       if (restored == null) return null;
+      _temporaryTrack = null;
       _unshuffled = restored.original;
       shuffleMode.add(restored.shuffle);
       queueTitle.add(restored.title);

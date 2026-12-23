@@ -863,15 +863,16 @@ class _DesktopSongList extends StatefulWidget {
 
 class _DesktopSongListState extends State<_DesktopSongList> {
   final ScrollController _scrollController = ScrollController();
-  String? _lastPlayingId;
+  String? _lastAnchorId;
   bool _hasPositionedCurrentSong = false;
   static const double _itemHeight = 70.0;
 
-  /// Only the playing id matters to the list; metadata refreshes of the same
-  /// song (duration, artwork) must not rebuild every visible row.
-  late final Stream<String?> _currentId = widget
-      .playerCubit.bloomeePlayer.mediaItem
-      .map((item) => item?.id)
+  late final _player = widget.playerCubit.bloomeePlayer;
+
+  // Ignore metadata refreshes, but rebuild when a temporary song becomes
+  // the actual queue entry with the same id.
+  late final _selection = _player.mediaItem
+      .map((item) => (item?.id, _player.temporaryQueueAnchorIndex != null))
       .distinct();
 
   @override
@@ -880,12 +881,7 @@ class _DesktopSongListState extends State<_DesktopSongList> {
     super.dispose();
   }
 
-  void _scrollToCurrentSong(List<MediaItem> queue, String currentId) {
-    final index = queue.indexWhere((item) => item.id == currentId);
-    if (index == -1) {
-      return;
-    }
-
+  void _scrollToCurrentSong(int index) {
     // FIX: Subtract 1.5 item heights so the current song sits cleanly
     // in view with the previous song above it, instead of jamming into the top header.
     final targetOffset =
@@ -918,24 +914,28 @@ class _DesktopSongListState extends State<_DesktopSongList> {
         }
         final queue = queueSnapshot.data!;
 
-        return StreamBuilder<String?>(
-          stream: _currentId,
-          initialData:
-              widget.playerCubit.bloomeePlayer.mediaItem.valueOrNull?.id,
-          builder: (context, idSnapshot) {
-            final currentId = idSnapshot.data;
-            if (currentId != null && currentId != _lastPlayingId) {
-              _lastPlayingId = currentId;
+        return StreamBuilder<(String?, bool)>(
+          stream: _selection,
+          initialData: (
+            _player.mediaItem.valueOrNull?.id,
+            _player.temporaryQueueAnchorIndex != null,
+          ),
+          builder: (context, selection) {
+            final temporaryIndex = _player.temporaryQueueAnchorIndex;
+            final currentId = temporaryIndex == null ? selection.data?.$1 : null;
+            final anchor = temporaryIndex ??
+                queue.indexWhere((item) => item.id == currentId);
+            final anchorId = _queueAnchorId(queue, anchor);
+            if (anchorId != null && anchorId != _lastAnchorId) {
+              _lastAnchorId = anchorId;
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 if (_scrollController.hasClients) {
-                  _scrollToCurrentSong(queue, currentId);
+                  _scrollToCurrentSong(anchor);
                 }
               });
             }
 
             final keys = _queueKeys(queue);
-            final nextIndex =
-                queue.indexWhere((item) => item.id == currentId) + 1;
             return ReorderableListView.builder(
               scrollController: _scrollController,
               padding: const EdgeInsets.fromLTRB(6, 6, 6, 12),
@@ -950,7 +950,7 @@ class _DesktopSongListState extends State<_DesktopSongList> {
                   mediaItem: queue[index],
                   index: index,
                   queueLength: queue.length,
-                  nextIndex: nextIndex,
+                  nextIndex: anchor + 1,
                   playerCubit: widget.playerCubit,
                   isDesktop: true,
                   isPlaying: queue[index].id == currentId,
@@ -975,20 +975,15 @@ class _SongListSliver extends StatefulWidget {
 }
 
 class _SongListSliverState extends State<_SongListSliver> {
-  String? _lastPlayingId;
+  String? _lastAnchorId;
   bool _hasPositionedCurrentSong = false;
   static const double _itemHeight = 70.0;
   static const double _headerOffset = 60.0;
 
-  void _scrollToCurrentSong(List<MediaItem> queue, String currentId) {
+  void _scrollToCurrentSong(int index) {
     if (!widget.scrollController.hasClients) {
       return;
     }
-    final index = queue.indexWhere((item) => item.id == currentId);
-    if (index == -1) {
-      return;
-    }
-
     // FIX: Subtract 1.5 item heights so the current song sits cleanly
     // in view with the previous song above it, instead of jamming into the top header.
     final targetOffset = math.max(
@@ -1023,17 +1018,21 @@ class _SongListSliverState extends State<_SongListSliver> {
           stream: widget.playerCubit.bloomeePlayer.mediaItem,
           initialData: widget.playerCubit.bloomeePlayer.mediaItem.valueOrNull,
           builder: (context, mediaSnapshot) {
-            final currentId = mediaSnapshot.data?.id;
-            if (currentId != null && currentId != _lastPlayingId) {
-              _lastPlayingId = currentId;
+            final temporaryIndex =
+                widget.playerCubit.bloomeePlayer.temporaryQueueAnchorIndex;
+            final currentId =
+                temporaryIndex == null ? mediaSnapshot.data?.id : null;
+            final anchor = temporaryIndex ??
+                queue.indexWhere((item) => item.id == currentId);
+            final anchorId = _queueAnchorId(queue, anchor);
+            if (anchorId != null && anchorId != _lastAnchorId) {
+              _lastAnchorId = anchorId;
               WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted) _scrollToCurrentSong(queue, currentId);
+                if (mounted) _scrollToCurrentSong(anchor);
               });
             }
 
             final keys = _queueKeys(queue);
-            final nextIndex =
-                queue.indexWhere((item) => item.id == currentId) + 1;
             return SliverReorderableList(
               itemCount: queue.length,
               itemExtent: _itemHeight,
@@ -1045,7 +1044,7 @@ class _SongListSliverState extends State<_SongListSliver> {
                   mediaItem: queue[index],
                   index: index,
                   queueLength: queue.length,
-                  nextIndex: nextIndex,
+                  nextIndex: anchor + 1,
                   playerCubit: widget.playerCubit,
                   isDesktop: false,
                   isPlaying: queue[index].id == currentId,
@@ -1058,6 +1057,9 @@ class _SongListSliverState extends State<_SongListSliver> {
     );
   }
 }
+
+String? _queueAnchorId(List<MediaItem> queue, int index) =>
+    index >= 0 && index < queue.length ? queue[index].id : null;
 
 /// Keys that survive reorders and removals: the track id plus which copy of
 /// it this is. Index-based keys remounted every row (and re-decoded every
@@ -1157,7 +1159,8 @@ class _QueueItemState extends State<_QueueItem> {
     if (queue == null) return;
     final index = _liveIndex(queue);
     final currentId = player.mediaItem.valueOrNull?.id;
-    final current = queue.indexWhere((item) => item.id == currentId);
+    final current = player.temporaryQueueAnchorIndex ??
+        queue.indexWhere((item) => item.id == currentId);
     if (index < 0 || index == current || index == current + 1) return;
     // Queue moves take an insertion slot before removing the original row.
     unawaited(player.moveQueueItem(index, current + 1));
@@ -1178,6 +1181,8 @@ class _QueueItemState extends State<_QueueItem> {
     final l10n = AppLocalizations.of(context)!;
     final track = mediaItemToTrack(widget.mediaItem);
     final playing = widget.isPlaying;
+    final isAnchor = widget.index == widget.nextIndex - 1;
+    final canRemove = !playing && !isAnchor;
     final desktop = widget.isDesktop;
     final colors = AppTheme.colorsOf(context);
     final duration = MediaQuery.disableAnimationsOf(context)
@@ -1218,9 +1223,9 @@ class _QueueItemState extends State<_QueueItem> {
                 if (desktop)
                   AnimatedOpacity(
                     duration: duration,
-                    opacity: _hovered && !playing ? 1 : 0,
+                    opacity: _hovered && canRemove ? 1 : 0,
                     child: IgnorePointer(
-                      ignoring: !_hovered || playing,
+                      ignoring: !_hovered || !canRemove,
                       child: _QueueAction(
                         icon: Icons.close_rounded,
                         tooltip: l10n.tooltipRemoveFromQueue,
@@ -1238,7 +1243,7 @@ class _QueueItemState extends State<_QueueItem> {
                   child: IconButton(
                     tooltip: l10n.playerPlayNext,
                     color: colors.onSurfaceVariant,
-                    onPressed: playing || widget.index == widget.nextIndex
+                    onPressed: !canRemove || widget.index == widget.nextIndex
                         ? null
                         : _moveNext,
                     icon:
@@ -1289,8 +1294,7 @@ class _QueueItemState extends State<_QueueItem> {
 
     return Dismissible(
       key: ValueKey('dismiss_${widget.key}'),
-      // The playing track cannot be removed (skip it instead).
-      direction: playing ? DismissDirection.none : DismissDirection.startToEnd,
+      direction: canRemove ? DismissDirection.startToEnd : DismissDirection.none,
       onDismissed: (_) => _remove(),
       background: Padding(
         padding: const EdgeInsets.symmetric(vertical: 2),

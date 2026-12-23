@@ -26,6 +26,17 @@ class _FlowPainter extends CustomPainter {
   ]);
   final _pixels = Int32List(_side * _side);
   final _paint = Paint();
+  static const _transferSteps = 2048;
+  static final _srgb = Uint8List.fromList([
+    for (var i = 0; i <= _transferSteps; i++)
+      (_encode(i / _transferSteps) * 255).round(),
+  ]);
+  static double _encode(double c) =>
+      c <= .0031308 ? c * 12.92 : 1.055 * math.pow(c, 1 / 2.4) - .055;
+  static double _linear(double c) =>
+      c <= .04045 ? c / 12.92 : math.pow((c + .055) / 1.055, 2.4).toDouble();
+  static (double, double, double) _linearRgb(Color color) =>
+      (_linear(color.r), _linear(color.g), _linear(color.b));
   late final _grainPaint = Paint()
     ..shader = ui.ImageShader(
       _grainTile,
@@ -63,15 +74,16 @@ class _FlowPainter extends CustomPainter {
     if (size.isEmpty) return;
     final PlayerLightFrame(palette: (a, b, c, d), time: t, :artworkMix) =
         frame.value;
-    // Carry the sleeve's dominant pigment to the edges and under the
-    // controls. The warm accent blends back into it instead of going pastel.
+    final (ar, ag, ab) = _linearRgb(a);
+    final (br, bg, bb) = _linearRgb(b);
+    final (cr, cg, cb) = _linearRgb(c);
+    final (dr, dg, db) = _linearRgb(d);
     final bed = Color.lerp(base, a, artworkMix)!;
-    final upperTint = Color.lerp(b, c, .26 * artworkMix)!;
-    final highlight = Color.lerp(upperTint, a, .12 * artworkMix)!;
+    final (vr, vg, vb) = _linearRgb(bed);
     final primaryGain = 1 + .36 * artworkMix;
-    final primaryWash = .18 * artworkMix;
-    final accentGain = .93 + .62 * artworkMix;
-    final washGain = .88 - .33 * artworkMix;
+    final primaryWash = .23 * artworkMix;
+    final accentGain = .93 + 1.05 * artworkMix;
+    final washGain = .88 + .04 * artworkMix;
     final shadowGain = .74 - .40 * artworkMix;
     final aspect = math.sqrt((size.width / size.height).clamp(.4, 2.5));
     final sx = math.max(1.0, aspect);
@@ -84,15 +96,15 @@ class _FlowPainter extends CustomPainter {
         .64 + t * .16);
     final accent = _FlowLobe(
         .29 - .76 * artworkMix + .17 * math.sin(t * .39 + 1.8),
-        .06 - .52 * artworkMix + .29 * math.cos(t * .46 + 1.7),
-        .35 + .19 * artworkMix,
-        .23 + .21 * artworkMix + .04 * math.cos(t * .37),
+        .06 - .55 * artworkMix + .29 * math.cos(t * .46 + 1.7),
+        .35 + .20 * artworkMix,
+        .23 + .18 * artworkMix + .04 * math.cos(t * .37),
         -.59 - t * .13);
     final wash = _FlowLobe(
         -.15 + .58 * artworkMix + .29 * math.sin(t * .44 - .4),
-        .33 - .31 * artworkMix + .19 * math.cos(t * .31 + 2.9),
-        .44 + .04 * math.cos(t * .29),
-        .26,
+        .33 - .38 * artworkMix + .19 * math.cos(t * .31 + 2.9),
+        .44 + .08 * artworkMix + .04 * math.cos(t * .29),
+        .26 + .08 * artworkMix,
         -.11 + t * .11);
     final shadow = _FlowLobe(.24 + .20 * math.sin(t * .34 + 2.1),
         -.30 + .23 * math.cos(t * .41 + .5), .44, .33, .84 - t * .10);
@@ -111,20 +123,33 @@ class _FlowPainter extends CustomPainter {
                 .11 * math.cos(4.6 * x - 2.7 * y + t * .32) +
                 .05 * math.sin(6.2 * x + 5.1 * y - t * .27)) *
             sy;
-        final wa = primary.weight(u, v) * primaryGain + primaryWash;
-        final wb = accent.weight(u, v) * accentGain;
-        final wc = wash.weight(u, v) * washGain;
+        // Nonlinear weights give each pigment a recognizable core without
+        // hard boundaries. Mix in linear light to avoid a muddy overlap.
+        double shape(double weight) => weight * (1 - artworkMix * (1 - weight));
+        final wa = shape(primary.weight(u, v)) * primaryGain + primaryWash;
+        final wb = shape(accent.weight(u, v)) * accentGain;
+        final wc = shape(wash.weight(u, v)) * washGain;
         final wd = shadow.weight(u, v) * shadowGain + .12 - .09 * artworkMix;
         final veil = (.11 + .62 * x * x + .42 * y * y + .07 * y) *
             (1 - .58 * artworkMix);
         final blend = (1 - veil) / (wa + wb + wc + wd);
-        int channel(double a, double b, double c, double d, double bed) =>
-            ((blend * (wa * a + wb * b + wc * c + wd * d) + veil * bed) * 255)
-                .round();
+        double mix(double a, double b, double c, double d, double bed) =>
+            blend * (wa * a + wb * b + wc * c + wd * d) + veil * bed;
+        int channel(double a, double b, double c, double d, double bed,
+            double la, double lb, double lc, double ld, double lbed) {
+          if (artworkMix == 0) return (mix(a, b, c, d, bed) * 255).round();
+          final pigment =
+              _srgb[(mix(la, lb, lc, ld, lbed) * _transferSteps).round()];
+          if (artworkMix == 1) return pigment;
+          return ui
+              .lerpDouble(mix(a, b, c, d, bed) * 255, pigment, artworkMix)!
+              .round();
+        }
+
         _pixels[i] = 0xff000000 |
-            (channel(a.r, highlight.r, c.r, d.r, bed.r) << 16) |
-            (channel(a.g, highlight.g, c.g, d.g, bed.g) << 8) |
-            channel(a.b, highlight.b, c.b, d.b, bed.b);
+            (channel(a.r, b.r, c.r, d.r, bed.r, ar, br, cr, dr, vr) << 16) |
+            (channel(a.g, b.g, c.g, d.g, bed.g, ag, bg, cg, dg, vg) << 8) |
+            channel(a.b, b.b, c.b, d.b, bed.b, ab, bb, cb, db, vb);
       }
     }
     final mesh = ui.Vertices.raw(ui.VertexMode.triangles, _positions,

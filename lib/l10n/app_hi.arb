@@ -355,7 +355,7 @@
   "audioReset": "ऑडियो सेटिंग रीसेट करें",
   "audioEffectsUnavailable": "मौजूदा प्लेबैक पथ पर DSP इफ़ेक्ट उपलब्ध नहीं हैं।",
   "audioApplyFailed": "ऑडियो सेटिंग लागू या सेव नहीं हो सकीं।",
-  "onboardingTitle": "Bloomee में आपका स्वागत है",
+  "onboardingTitle": "AsterTune में आपका स्वागत है",
   "onboardingSubtitle": "आइए आपकी भाषा और क्षेत्र सेट करें।",
   "continueButton": "आगे बढ़ें",
   "navHome": "होम",
@@ -388,7 +388,7 @@
   "iosMusicSkipped": "छोड़ी गईं: सिर्फ़ क्लाउड में {cloud}, सुरक्षित {protectedCount}, पढ़ी नहीं जा सकीं {unreadable}",
   "iosMusicRemoveReference": "लोकल म्यूज़िक से हटाएँ",
   "iosMusicReferenceRemoved": "लोकल म्यूज़िक से हटा दिया गया। मूल फ़ाइल में कोई बदलाव नहीं हुआ।",
-  "iosMusicHapticsForeground": "म्यूज़िक के साथ वाइब्रेशन तभी चलता है जब Bloomee स्क्रीन पर हो। स्क्रीन लॉक होने पर भी ऑडियो चलता रहता है।",
+  "iosMusicHapticsForeground": "म्यूज़िक के साथ वाइब्रेशन तभी चलता है जब AsterTune स्क्रीन पर हो। स्क्रीन लॉक होने पर भी ऑडियो चलता रहता है।",
   "localMusicScanNow": "अभी स्कैन करें",
   "localMusicScanFailed": "स्कैन विफल: {message}",
   "@localMusicScanFailed": {
@@ -732,7 +732,7 @@
   "storageAutoBackup": "ऑटो बैकअप",
   "storageAutoLyrics": "लिरिक्स अपने-आप सेव करें",
   "storageAutoLyricsSubtitle": "गाना बजते समय उसके लिरिक्स अपने-आप डिवाइस में सेव कर लें।",
-  "storageResetApp": "Bloomee ऐप को रीसेट करें",
+  "storageResetApp": "AsterTune ऐप को रीसेट करें",
   "storageResetConfirmTitle": "रीसेट की पुष्टि करें",
   "storageResetButton": "रीसेट करें",
   "storageRestoreOptionsTitle": "रीस्टोर विकल्प",
@@ -743,11 +743,11 @@
   "storageRestoreFailedTitle": "रीस्टोर विफल",
   "updateSettingTitle": "अपडेट्स",
   "updateCheckForUpdates": "अपडेट्स चेक करें",
-  "updateCheckSubtitle": "देखें कि Bloomee का कोई नया वर्शन मौजूद है या नहीं।",
+  "updateCheckSubtitle": "देखें कि AsterTune का कोई नया वर्शन मौजूद है या नहीं।",
   "updateAutoNotify": "ऑटो अपडेट सूचना",
   "updateAutoNotifySubtitle": "ऐप खोलते ही नया अपडेट उपलब्ध होने पर जानकारी पाएँ।",
   "updateCheckTitle": "अपडेट्स चेक करें",
-  "updateUpToDate": "Bloomee🌸 पूरी तरह से अपडेटेड है!",
+  "updateUpToDate": "AsterTune पूरी तरह से अपडेटेड है!",
   "updateViewPreRelease": "नया प्री-रिलीज़ वर्शन देखें",
   "updateCurrentVersion": "वर्तमान वर्शन: {curr} + {build}",
   "@updateCurrentVersion": {
@@ -760,7 +760,7 @@
       }
     }
   },
-  "updateNewVersionAvailable": "Bloomee🌸 का एक नया वर्शन उपलब्ध है!",
+  "updateNewVersionAvailable": "AsterTune का एक नया वर्शन उपलब्ध है!",
   "updateVersion": "वर्शन: {ver}+{build}",
   "@updateVersion": {
     "placeholders": {
@@ -923,9 +923,9 @@
   "aboutFollowGitHub": "GitHub पर फ़ॉलो करें",
   "aboutSendInquiry": "बिज़नेस के लिए संपर्क करें",
   "aboutCreativeHighlights": "अपडेट्स और रचनात्मक बातें",
-  "aboutTipQuote": "Bloomee पसंद आ रहा है? आपका छोटा-सा सहयोग इसे और बेहतर बनाने में मदद करेगा। 🌸",
+  "aboutTipQuote": "AsterTune पसंद आ रहा है? आपका छोटा-सा सहयोग इसे और बेहतर बनाने में मदद करेगा। 🌸",
   "aboutTipButton": "मैं सहायता करना चाहता/चाहती हूँ",
-  "aboutTipDesc": "Bloomee को और बेहतर बनाने में अपना योगदान दें।",
+  "aboutTipDesc": "AsterTune को और बेहतर बनाने में अपना योगदान दें।",
   "aboutGitHub": "GitHub",
   "songInfoSectionDetails": "गाने का विवरण",
   "songInfoSectionTechnical": "तकनीकी जानकारी",
@@ -961,9 +961,9 @@
   "songInfoMetadataUpdated": "मेटाडेटा अपडेट कर दिया गया है",
   "songInfoMetadataUpdateFailed": "मेटाडेटा अपडेट नहीं हो सका",
   "songInfoMetadataUnavailable": "इस सोर्स के लिए नया डेटा लाना उपलब्ध नहीं है",
-  "songInfoSearchTitle": "Bloomee में यह गाना खोजें",
-  "songInfoSearchArtist": "Bloomee में इस कलाकार को खोजें",
-  "songInfoSearchAlbum": "Bloomee में इस एल्बम को खोजें",
+  "songInfoSearchTitle": "AsterTune में यह गाना खोजें",
+  "songInfoSearchArtist": "AsterTune में इस कलाकार को खोजें",
+  "songInfoSearchAlbum": "AsterTune में इस एल्बम को खोजें",
   "eqTitle": "इक्वलाइज़र",
   "chartNoItems": "इस चार्ट में कोई गाना नहीं है",
   "chartLoadFailed": "चार्ट लोड करने में समस्या आई",
@@ -1003,13 +1003,13 @@
   },
   "importSongsTitle": "गाने इम्पोर्ट करें",
   "importNoPluginsLoaded": "कोई इम्पोर्टर प्लगइन मौजूद नहीं है।\nबाहरी जगहों से प्लेलिस्ट लाने के लिए पहले कोई इम्पोर्टर प्लगइन इंस्टॉल करें।",
-  "importBloomeeFiles": "Bloomee फ़ाइलें इम्पोर्ट करें",
+  "importBloomeeFiles": "AsterTune फ़ाइलें इम्पोर्ट करें",
   "importM3UFiles": "M3U प्लेलिस्ट इम्पोर्ट करें",
   "importM3UNameDialogTitle": "प्लेलिस्ट का नाम",
   "importM3UNameHint": "इस प्लेलिस्ट का कोई नाम रखें",
   "importM3UNoTracks": "इस M3U फ़ाइल में कोई भी सही ट्रैक नहीं मिला।",
   "importNoteTitle": "नोट",
-  "importNoteMessage": "आप केवल Bloomee द्वारा बनाई गई फ़ाइलें ही इम्पोर्ट कर सकते हैं।\nयदि आपकी फ़ाइल किसी और जगह की है, तो वह काम नहीं करेगी। क्या आप फिर भी आगे बढ़ना चाहते हैं?",
+  "importNoteMessage": "आप केवल AsterTune / Bloomee द्वारा बनाई गई फ़ाइलें ही इम्पोर्ट कर सकते हैं।\nयदि आपकी फ़ाइल किसी और जगह की है, तो वह काम नहीं करेगी। क्या आप फिर भी आगे बढ़ना चाहते हैं?",
   "importTitle": "इम्पोर्ट करें",
   "importCheckingUrl": "URL की जाँच हो रही है...",
   "importFetchingTracks": "गाने लाए जा रहे हैं...",
@@ -1210,7 +1210,7 @@
   "playerLoopOne": "यही गाना दोहराएँ",
   "playerLoopAll": "सभी दोहराएँ",
   "snackbarOpeningAlbumPage": "मूल एल्बम का पेज खोला जा रहा है।",
-  "updateAvailableBody": "Bloomee🌸 का नया वर्शन आ गया है!\n\nवर्शन: {ver}+{build}",
+  "updateAvailableBody": "AsterTune का नया वर्शन आ गया है!\n\nवर्शन: {ver}+{build}",
   "@updateAvailableBody": {
     "placeholders": {
       "ver": {
@@ -1237,7 +1237,7 @@
       }
     }
   },
-  "pluginBootstrapTitle": "Bloomee को तैयार किया जा रहा है",
+  "pluginBootstrapTitle": "AsterTune को तैयार किया जा रहा है",
   "pluginBootstrapProgress": "नया प्लगइन इंजन सेट हो रहा है... {percent}%",
   "@pluginBootstrapProgress": {
     "placeholders": {
@@ -1260,7 +1260,7 @@
   "backupAutoDetails": "सात निजी रिकवरी कॉपी रखता है। ऐप खुलने पर जाँच होती है, 24 घंटे में अधिकतम एक बार। ऐप अनइंस्टॉल करने पर ये कॉपी हट जाती हैं।",
   "backupLocationDetails": "«बैकअप सहेजें» से स्थान चुनें। निजी रिकवरी कॉपी ऐप के भीतर रखी जाती हैं।",
   "backupResetDetails": "ऐप अगली बार शुरू होने पर डेटाबेस का सारा डेटा रीसेट करें। डाउनलोड की गई ऑडियो फ़ाइलें और इंस्टॉल किए गए प्लगइन की फ़ाइलें डिवाइस पर रहेंगी। पहले एक निजी रिकवरी कॉपी बनाई जाएगी।",
-  "backupResetPending": "रीसेट तय किया गया है। इसे पूरा करने के लिए Bloomee बंद करके फिर खोलें।",
+  "backupResetPending": "रीसेट तय किया गया है। इसे पूरा करने के लिए AsterTune बंद करके फिर खोलें।",
   "backupPreviewCounts": "प्लेलिस्ट: {playlists} · गाने: {tracks}",
   "@backupPreviewCounts": {
     "placeholders": {
@@ -1289,7 +1289,7 @@
       }
     }
   },
-  "backupRefreshFailed": "डेटा आयात हो गया है। सभी सेटिंग अपडेट करने के लिए Bloomee बंद करके फिर खोलें।",
+  "backupRefreshFailed": "डेटा आयात हो गया है। सभी सेटिंग अपडेट करने के लिए AsterTune बंद करके फिर खोलें।",
   "backupRecoveryCopies": "रिकवरी कॉपी",
   "backupNoRecoveryCopies": "अभी कोई रिकवरी कॉपी नहीं है।",
   "backupRecoveryAutomatic": "अपने आप लिया गया बैकअप",
@@ -1338,7 +1338,7 @@
       }
     }
   },
-  "backupStartupFailed": "Bloomee शुरू नहीं हो सका",
+  "backupStartupFailed": "AsterTune शुरू नहीं हो सका",
   "backupStartupFailedDetails": "आपके डेटाबेस को अपने आप सुधारे या बदले बिना ऐप का शुरू होना रोक दिया गया। ऐप बंद करके फिर कोशिश करें। इस त्रुटि की रिपोर्ट करते समय ऐप का डेटा सुरक्षित रखें।",
   "lyricsTitle": "गाने के बोल",
   "lyricsEnterFullscreen": "बोल पूरी स्क्रीन पर दिखाएँ",
@@ -1379,7 +1379,7 @@
   "pluginBootstrapIncomplete": "सेटअप अधूरा है",
   "pluginBootstrapRetryBody": "कुछ प्लगइन अभी इंस्टॉल नहीं हो सके। सेटअप पूरा करने के लिए फिर कोशिश करें।",
   "pluginBootstrapInternetTitle": "इंटरनेट आवश्यक है",
-  "pluginBootstrapInternetBody": "देश का पता लगाने और प्लगइन इंजन सेट करने के लिए Bloomee को एक बार इंटरनेट कनेक्शन चाहिए।",
+  "pluginBootstrapInternetBody": "देश का पता लगाने और प्लगइन इंजन सेट करने के लिए AsterTune को एक बार इंटरनेट कनेक्शन चाहिए।",
   "buttonExit": "बाहर निकलें",
   "eqSource": "इक्वलाइज़र स्रोत",
   "eqBuiltin": "ऐप का इक्वलाइज़र",
@@ -1470,7 +1470,7 @@
   "discordSectionCard": "रूप",
   "discordSectionPrivacy": "गोपनीयता",
   "discordPreviewEmpty": "अपना कार्ड देखने के लिए कोई गाना चलाएँ।",
-  "discordKindListening": "Bloomee सुन रहे हैं",
+  "discordKindListening": "AsterTune सुन रहे हैं",
   "discordWhenPaused": "रोकने पर",
   "discordPausedKeep": "दिखाते रहें",
   "discordPausedHideLater": "5 मिनट बाद छिपाएँ",
@@ -1511,27 +1511,27 @@
   "windowCloseMinimize": "विंडो छोटी करें",
   "windowCloseMinimizeSubtitle": "विंडो टास्कबार में छोटी रहती है और संगीत चलता रहता है।",
   "windowCloseMinimizeSubtitleMac": "विंडो डॉक में छोटी रहती है और संगीत चलता रहता है।",
-  "windowCloseQuit": "Bloomee बंद करें",
+  "windowCloseQuit": "AsterTune बंद करें",
   "windowCloseQuitSubtitle": "प्लेबैक रोककर ऐप को पूरी तरह बंद कर देता है।",
   "windowTrayUnavailable": "कोई सिस्टम ट्रे उपलब्ध नहीं है, इसलिए बंद करने पर विंडो छोटी हो जाएगी।",
   "windowTrayMenuSection": "ट्रे मेन्यू",
-  "windowTrayFootnote": "Bloomee वापस लाने के लिए ट्रे आइकन पर क्लिक करें, या प्लेबैक कंट्रोल के लिए राइट-क्लिक करें।",
-  "windowTrayFootnoteMac": "प्लेबैक कंट्रोल या Bloomee वापस लाने के लिए मेन्यू बार आइकन पर क्लिक करें।",
+  "windowTrayFootnote": "AsterTune वापस लाने के लिए ट्रे आइकन पर क्लिक करें, या प्लेबैक कंट्रोल के लिए राइट-क्लिक करें।",
+  "windowTrayFootnoteMac": "प्लेबैक कंट्रोल या AsterTune वापस लाने के लिए मेन्यू बार आइकन पर क्लिक करें।",
   "windowTrayFootnoteLinux": "प्लेबैक कंट्रोल के लिए ट्रे आइकन का मेन्यू खोलें। GNOME पर ट्रे आइकन के लिए AppIndicator एक्सटेंशन चाहिए।",
   "trayNothingPlaying": "कुछ नहीं चल रहा",
   "trayPlay": "चलाएँ",
   "trayPause": "रोकें",
   "trayNext": "अगला",
   "trayPrevious": "पिछला",
-  "trayShowWindow": "Bloomee दिखाएँ",
-  "trayHideWindow": "Bloomee छिपाएँ",
-  "trayQuit": "Bloomee बंद करें",
+  "trayShowWindow": "AsterTune दिखाएँ",
+  "trayHideWindow": "AsterTune छिपाएँ",
+  "trayQuit": "AsterTune बंद करें",
   "feedKindAnnouncement": "समाचार",
   "feedKindApp": "नया ऐप",
   "feedKindForm": "साइन अप",
   "feedKindNotice": "ज़रूरी",
   "feedKindUpdate": "अपडेट",
-  "feedUpdateTitle": "Bloomee {version} उपलब्ध है",
+  "feedUpdateTitle": "AsterTune {version} उपलब्ध है",
   "@feedUpdateTitle": {
     "placeholders": {
       "version": {

@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:Bloomee/core/models/media_playlist_model.dart';
 import 'package:Bloomee/routes/app_router.dart';
 import 'package:Bloomee/services/bloomee_player.dart';
 import 'package:Bloomee/services/db/dao/download_dao.dart';
@@ -31,6 +32,16 @@ class _Downloads implements DownloadDAO {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _LocalResolver extends MediaResolverService {
+  _LocalResolver(this.uri) : super(downloadDao: _Downloads());
+
+  final Uri uri;
+
+  @override
+  Future<ResolvedMediaSource> resolve(Track track) async =>
+      ResolvedMediaSource(uri);
 }
 
 Track _song(String id) => Track(
@@ -239,6 +250,48 @@ void main() {
     expect(await play(StemMode.original), isA<EngineFailure>());
     expect(player.stemMode, StemMode.original);
   }, skip: !canRun);
+
+  test('a temporary song finishes into the original queue and keeps its slot',
+      () async {
+    MediaKit.ensureInitialized(libmpv: library);
+    await initializeTestIsar();
+    final directory = await Directory.systemTemp.createTemp('one_off_playback_');
+    addTearDown(() => directory.delete(recursive: true));
+    final audio = await _wav(directory);
+    final db = await Isar.open(DBProvider.schemas,
+        directory: directory.path, name: 'one_off_playback', inspector: false);
+    DBProvider.db = Future.value(db);
+    addTearDown(db.close);
+    final player = BloomeeMusicPlayer(
+      resolver: _LocalResolver(audio.uri),
+      recordPlay: (_) async {},
+    );
+    addTearDown(() async {
+      await player.stop();
+      await player.onTaskRemoved();
+    });
+    await player.sessionReady;
+    await player.engine.setVolume(0);
+    player.setCrossfadeDuration(Duration.zero);
+
+    final tracks = ['first', 'next', 'last'].map(_song).toList();
+    await player.loadPlaylist(Playlist(tracks: tracks, title: 'Mix'));
+    await player.playTrackWithoutReplacingQueue(tracks.last);
+    expect(player.currentTrackInfo.id, 'last');
+    expect(player.engine.playing, isTrue);
+    expect(player.queueTitle.value, 'Mix');
+    expect(player.queueTracks, orderedEquals(tracks));
+
+    await player.mediaItem
+        .firstWhere((item) => item?.id == 'next')
+        .timeout(const Duration(seconds: 10));
+    expect(player.currentQueueIndex, 1);
+    await player.mediaItem
+        .firstWhere((item) => item?.id == 'last')
+        .timeout(const Duration(seconds: 10));
+    expect(player.currentQueueIndex, 2);
+    expect(player.temporaryQueueAnchorIndex, isNull);
+  }, skip: canRun ? false : 'Native libmpv unavailable.');
 
   test('native player rejects remote sources and still plays local WAVs',
       () async {

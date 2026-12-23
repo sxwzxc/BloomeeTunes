@@ -1,6 +1,6 @@
-# BloomeeTunes Github Page
+# AsterTune GitHub Page
 
-A small, fast Svelte site used to host BloomeeTunes on GitHub Pages. This file shows just what you need to run, build, and deploy.
+A small Svelte site for AsterTune. The existing GitHub Pages base path is kept for compatibility with published URLs.
 
 ---
 

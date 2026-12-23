@@ -2451,7 +2451,7 @@ abstract class AppLocalizations {
   /// No description provided for @onboardingTitle.
   ///
   /// In en, this message translates to:
-  /// **'Welcome to Bloomee'**
+  /// **'Welcome to AsterTune'**
   String get onboardingTitle;
 
   /// No description provided for @onboardingSubtitle.
@@ -2649,7 +2649,7 @@ abstract class AppLocalizations {
   /// No description provided for @iosMusicHapticsForeground.
   ///
   /// In en, this message translates to:
-  /// **'Music haptics work while Bloomee is onscreen. Audio continues when the screen is locked.'**
+  /// **'Music haptics work while AsterTune is onscreen. Audio continues when the screen is locked.'**
   String get iosMusicHapticsForeground;
 
   /// No description provided for @localMusicScanNow.
@@ -3963,7 +3963,7 @@ abstract class AppLocalizations {
   /// No description provided for @storageResetApp.
   ///
   /// In en, this message translates to:
-  /// **'Reset Bloomee App'**
+  /// **'Reset AsterTune App'**
   String get storageResetApp;
 
   /// No description provided for @storageResetConfirmTitle.
@@ -4029,7 +4029,7 @@ abstract class AppLocalizations {
   /// No description provided for @updateCheckSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'See if a newer version of Bloomee is available.'**
+  /// **'See if a newer version of AsterTune is available.'**
   String get updateCheckSubtitle;
 
   /// No description provided for @updateAutoNotify.
@@ -4053,7 +4053,7 @@ abstract class AppLocalizations {
   /// No description provided for @updateUpToDate.
   ///
   /// In en, this message translates to:
-  /// **'Bloomee is up to date'**
+  /// **'AsterTune is up to date'**
   String get updateUpToDate;
 
   /// No description provided for @updateViewPreRelease.
@@ -4071,7 +4071,7 @@ abstract class AppLocalizations {
   /// No description provided for @updateNewVersionAvailable.
   ///
   /// In en, this message translates to:
-  /// **'A new version of Bloomee is available'**
+  /// **'A new version of AsterTune is available'**
   String get updateNewVersionAvailable;
 
   /// No description provided for @updateVersion.
@@ -4569,7 +4569,7 @@ abstract class AppLocalizations {
   /// No description provided for @aboutTipQuote.
   ///
   /// In en, this message translates to:
-  /// **'Enjoying Bloomee? You can support its development.'**
+  /// **'Enjoying AsterTune? You can support its development.'**
   String get aboutTipQuote;
 
   /// No description provided for @aboutTipButton.
@@ -4581,7 +4581,7 @@ abstract class AppLocalizations {
   /// No description provided for @aboutTipDesc.
   ///
   /// In en, this message translates to:
-  /// **'Your contribution helps improve Bloomee.'**
+  /// **'Your contribution helps improve AsterTune.'**
   String get aboutTipDesc;
 
   /// No description provided for @aboutGitHub.
@@ -4797,19 +4797,19 @@ abstract class AppLocalizations {
   /// No description provided for @songInfoSearchTitle.
   ///
   /// In en, this message translates to:
-  /// **'Search for this song in Bloomee'**
+  /// **'Search for this song in AsterTune'**
   String get songInfoSearchTitle;
 
   /// No description provided for @songInfoSearchArtist.
   ///
   /// In en, this message translates to:
-  /// **'Search for this artist in Bloomee'**
+  /// **'Search for this artist in AsterTune'**
   String get songInfoSearchArtist;
 
   /// No description provided for @songInfoSearchAlbum.
   ///
   /// In en, this message translates to:
-  /// **'Search for this album in Bloomee'**
+  /// **'Search for this album in AsterTune'**
   String get songInfoSearchAlbum;
 
   /// No description provided for @eqTitle.
@@ -4965,7 +4965,7 @@ abstract class AppLocalizations {
   /// No description provided for @importBloomeeFiles.
   ///
   /// In en, this message translates to:
-  /// **'Import Bloomee Files'**
+  /// **'Import AsterTune Files'**
   String get importBloomeeFiles;
 
   /// No description provided for @importM3UFiles.
@@ -5001,7 +5001,7 @@ abstract class AppLocalizations {
   /// No description provided for @importNoteMessage.
   ///
   /// In en, this message translates to:
-  /// **'You can only import files created by Bloomee.\nIf your file is from another source, it will not work. Continue anyway?'**
+  /// **'You can only import files created by AsterTune / Bloomee.\nIf your file is from another source, it will not work. Continue anyway?'**
   String get importNoteMessage;
 
   /// No description provided for @importTitle.
@@ -5541,7 +5541,7 @@ abstract class AppLocalizations {
   /// No description provided for @updateAvailableBody.
   ///
   /// In en, this message translates to:
-  /// **'A new version of Bloomee is available.\n\nVersion: {ver}+{build}'**
+  /// **'A new version of AsterTune is available.\n\nVersion: {ver}+{build}'**
   String updateAvailableBody(String ver, String build);
 
   /// No description provided for @pluginSnackbarInstalled.
@@ -5559,7 +5559,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginBootstrapTitle.
   ///
   /// In en, this message translates to:
-  /// **'Setting up Bloomee'**
+  /// **'Setting up AsterTune'**
   String get pluginBootstrapTitle;
 
   /// No description provided for @pluginBootstrapProgress.
@@ -5655,7 +5655,7 @@ abstract class AppLocalizations {
   /// No description provided for @backupResetPending.
   ///
   /// In en, this message translates to:
-  /// **'Reset scheduled. Close and reopen Bloomee to complete it.'**
+  /// **'Reset scheduled. Close and reopen AsterTune to complete it.'**
   String get backupResetPending;
 
   /// No description provided for @backupPreviewCounts.
@@ -5674,7 +5674,7 @@ abstract class AppLocalizations {
   /// No description provided for @backupRefreshFailed.
   ///
   /// In en, this message translates to:
-  /// **'Data was imported. Close and reopen Bloomee to refresh all preferences.'**
+  /// **'Data was imported. Close and reopen AsterTune to refresh all preferences.'**
   String get backupRefreshFailed;
 
   /// No description provided for @backupRecoveryCopies.
@@ -5771,7 +5771,7 @@ abstract class AppLocalizations {
   /// No description provided for @backupStartupFailed.
   ///
   /// In en, this message translates to:
-  /// **'Bloomee could not start'**
+  /// **'AsterTune could not start'**
   String get backupStartupFailed;
 
   /// No description provided for @backupStartupFailedDetails.
@@ -5975,7 +5975,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginBootstrapInternetBody.
   ///
   /// In en, this message translates to:
-  /// **'Bloomee needs an internet connection once to detect your country and set up the plugin engine.'**
+  /// **'AsterTune needs an internet connection once to detect your country and set up the plugin engine.'**
   String get pluginBootstrapInternetBody;
 
   /// No description provided for @buttonExit.
@@ -6479,7 +6479,7 @@ abstract class AppLocalizations {
   /// No description provided for @discordKindListening.
   ///
   /// In en, this message translates to:
-  /// **'Listening to Bloomee'**
+  /// **'Listening to AsterTune'**
   String get discordKindListening;
 
   /// No description provided for @discordWhenPaused.
@@ -6725,7 +6725,7 @@ abstract class AppLocalizations {
   /// No description provided for @windowCloseQuit.
   ///
   /// In en, this message translates to:
-  /// **'Quit Bloomee'**
+  /// **'Quit AsterTune'**
   String get windowCloseQuit;
 
   /// No description provided for @windowCloseQuitSubtitle.
@@ -6749,13 +6749,13 @@ abstract class AppLocalizations {
   /// No description provided for @windowTrayFootnote.
   ///
   /// In en, this message translates to:
-  /// **'Click the tray icon to bring Bloomee back, or right-click it for playback controls.'**
+  /// **'Click the tray icon to bring AsterTune back, or right-click it for playback controls.'**
   String get windowTrayFootnote;
 
   /// No description provided for @windowTrayFootnoteMac.
   ///
   /// In en, this message translates to:
-  /// **'Click the menu bar icon for playback controls or to bring Bloomee back.'**
+  /// **'Click the menu bar icon for playback controls or to bring AsterTune back.'**
   String get windowTrayFootnoteMac;
 
   /// No description provided for @windowTrayFootnoteLinux.
@@ -6797,19 +6797,19 @@ abstract class AppLocalizations {
   /// No description provided for @trayShowWindow.
   ///
   /// In en, this message translates to:
-  /// **'Show Bloomee'**
+  /// **'Show AsterTune'**
   String get trayShowWindow;
 
   /// No description provided for @trayHideWindow.
   ///
   /// In en, this message translates to:
-  /// **'Hide Bloomee'**
+  /// **'Hide AsterTune'**
   String get trayHideWindow;
 
   /// No description provided for @trayQuit.
   ///
   /// In en, this message translates to:
-  /// **'Quit Bloomee'**
+  /// **'Quit AsterTune'**
   String get trayQuit;
 
   /// No description provided for @feedKindAnnouncement.
@@ -6845,7 +6845,7 @@ abstract class AppLocalizations {
   /// No description provided for @feedUpdateTitle.
   ///
   /// In en, this message translates to:
-  /// **'Bloomee {version} is available'**
+  /// **'AsterTune {version} is available'**
   String feedUpdateTitle(String version);
 
   /// No description provided for @feedUpdateBody.

@@ -302,7 +302,7 @@ class BackupDocument {
       playlist('Imported')['entries'] = [track(input)];
     } else {
       throw const FormatException(
-          'This JSON is not a Bloomee backup, playlist, or track.');
+          'This JSON is not an AsterTune backup, playlist, or track.');
     }
     // Device-managed collections are never recreated using foreign device paths.
     playlists.removeWhere((name, _) =>
