@@ -21,7 +21,7 @@ A new Flutter FFI plugin project.
   s.source_files = 'Classes/**/*'
   s.dependency 'Flutter'
   s.dependency 'BloomeeOrt', '1.24.3'
-  s.platform = :ios, '27.0'
+  s.platform = :ios, '26.0'
 
   s.swift_version = '5.0'
 

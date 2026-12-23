@@ -1,3 +1,4 @@
+import 'package:Bloomee/core/theme/astertune_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -30,53 +31,79 @@ class AppTheme {
   static ColorScheme colorsOf(BuildContext context) =>
       Theme.of(context).colorScheme;
 
-  ThemeData get lightThemeData => _materialTheme(const ColorScheme.light(
-        primary: Color(0xFFA41646),
-        onPrimary: Colors.white,
-        secondary: Color(0xFF00647C),
-        onSecondary: Colors.white,
-        surface: Color(0xFFFCFAFD),
-        surfaceContainerLowest: Colors.white,
-        surfaceContainerLow: Color(0xFFF4EFF5),
-        surfaceContainer: Color(0xFFF1EBF2),
-        surfaceContainerHigh: Color(0xFFEEE7F0),
-        surfaceContainerHighest: Color(0xFFEAE3EC),
-        onSurface: Color(0xFF211A25),
-        onSurfaceVariant: Color(0xFF4D4251),
-        outline: Color(0xFF77697C),
-        outlineVariant: Color(0xFFD5CBD9),
-        error: Color(0xFFB42332),
-        inverseSurface: Color(0xFF342A37),
-        onInverseSurface: Color(0xFFF8F0F8),
-      ));
+  static final _light = _materialTheme(AsterTuneTheme.liquidFrost.colors,
+      appearance: AsterTuneTheme.liquidFrost);
+  static final _dark = _materialTheme(AsterTuneTheme.twilightNebula.colors,
+      appearance: AsterTuneTheme.twilightNebula);
 
-  // ── Theme Data ───────────────────────────────────────────────────────────────
-  ThemeData get defaultThemeData => _materialTheme(const ColorScheme.dark(
-        primary: Color(0xFFFF7999),
-        secondary: Color(0xFF7CC9E3),
-        surface: themeColor,
-        surfaceContainerLowest: Color(0xFF08040A),
-        surfaceContainerLow: Color(0xFF171219),
-        surfaceContainer: Color(0xFF1D1720),
-        surfaceContainerHigh: Color(0xFF251D28),
-        surfaceContainerHighest: Color(0xFF2D2430),
-        onPrimary: Color(0xFF300C19),
-        onSecondary: Color(0xFF061923),
-        onSurface: primaryColor1,
-        onSurfaceVariant: Color(0xFFC9C1CF),
-        outline: Color(0xFF95899B),
-        outlineVariant: Color(0xFF514657),
-        error: Color(0xFFFFA2AE),
-        onError: Color(0xFF390B18),
-        inverseSurface: Color(0xFFF1E8F2),
-        onInverseSurface: Color(0xFF342A37),
-      ));
+  ThemeData get lightThemeData => _light;
+  ThemeData get defaultThemeData => _dark;
 
-  ThemeData _materialTheme(ColorScheme scheme) {
+  /// Keep the original Material colors for artwork-led playback surfaces.
+  static ThemeData playbackThemeOf(BuildContext context) {
+    final inherited = Theme.of(context);
+    if (inherited.extension<AsterTuneTheme>() == null) return inherited;
+    final playback = inherited.brightness == Brightness.light
+        ? _playbackLight
+        : playbackDarkTheme;
+    return playback.platform == inherited.platform
+        ? playback
+        : playback.copyWith(platform: inherited.platform);
+  }
+
+  static final _playbackLight = _materialTheme(const ColorScheme.light(
+    primary: Color(0xFFA41646),
+    onPrimary: Colors.white,
+    secondary: Color(0xFF00647C),
+    onSecondary: Colors.white,
+    surface: Color(0xFFFCFAFD),
+    surfaceContainerLowest: Colors.white,
+    surfaceContainerLow: Color(0xFFF4EFF5),
+    surfaceContainer: Color(0xFFF1EBF2),
+    surfaceContainerHigh: Color(0xFFEEE7F0),
+    surfaceContainerHighest: Color(0xFFEAE3EC),
+    onSurface: Color(0xFF211A25),
+    onSurfaceVariant: Color(0xFF4D4251),
+    outline: Color(0xFF77697C),
+    outlineVariant: Color(0xFFD5CBD9),
+    error: Color(0xFFB42332),
+    inverseSurface: Color(0xFF342A37),
+    onInverseSurface: Color(0xFFF8F0F8),
+  ));
+
+  static final playbackDarkTheme = _materialTheme(const ColorScheme.dark(
+    primary: Color(0xFFFF7999),
+    secondary: Color(0xFF7CC9E3),
+    surface: themeColor,
+    surfaceContainerLowest: Color(0xFF08040A),
+    surfaceContainerLow: Color(0xFF171219),
+    surfaceContainer: Color(0xFF1D1720),
+    surfaceContainerHigh: Color(0xFF251D28),
+    surfaceContainerHighest: Color(0xFF2D2430),
+    onPrimary: Color(0xFF300C19),
+    onSecondary: Color(0xFF061923),
+    onSurface: primaryColor1,
+    onSurfaceVariant: Color(0xFFC9C1CF),
+    outline: Color(0xFF95899B),
+    outlineVariant: Color(0xFF514657),
+    error: Color(0xFFFFA2AE),
+    onError: Color(0xFF390B18),
+    inverseSurface: Color(0xFFF1E8F2),
+    onInverseSurface: Color(0xFF342A37),
+  ));
+
+  static ThemeData _materialTheme(ColorScheme scheme,
+      {AsterTuneTheme? appearance}) {
     final dark = scheme.brightness == Brightness.dark;
+    final appChrome = appearance != null;
+    final dialogShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AsterTuneTheme.dialogRadius),
+      side: BorderSide(color: scheme.outlineVariant),
+    );
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
+      extensions: [if (appearance != null) appearance],
       scaffoldBackgroundColor: scheme.surface,
       fontFamily: 'Gilroy',
       scrollbarTheme: ScrollbarThemeData(
@@ -89,6 +116,7 @@ class AppTheme {
         backgroundColor: scheme.surface,
         foregroundColor: scheme.onSurface,
         surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: appChrome ? 0 : null,
         systemOverlayStyle:
             (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
                 .copyWith(
@@ -100,11 +128,24 @@ class AppTheme {
       dialogTheme: DialogThemeData(
         backgroundColor: scheme.surfaceContainerHigh,
         surfaceTintColor: Colors.transparent,
+        shape: appChrome ? dialogShape : null,
+        elevation: appChrome ? 8 : null,
+        shadowColor: appearance?.floatingShadow.color,
+        barrierColor: appearance?.modalBarrier,
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: scheme.surfaceContainerLow,
         modalBackgroundColor: scheme.surfaceContainerLow,
         surfaceTintColor: Colors.transparent,
+        modalBarrierColor: appearance?.modalBarrier,
+        shadowColor: appearance?.floatingShadow.color,
+        shape: appChrome
+            ? const RoundedRectangleBorder(
+                borderRadius: BorderRadius.vertical(
+                  top: Radius.circular(AsterTuneTheme.dialogRadius),
+                ),
+              )
+            : null,
       ),
       dividerTheme: DividerThemeData(color: scheme.outlineVariant),
       snackBarTheme: SnackBarThemeData(
@@ -136,6 +177,13 @@ class AppTheme {
       cardTheme: CardThemeData(
         color: scheme.surfaceContainerLow,
         surfaceTintColor: Colors.transparent,
+        shadowColor: appearance?.cardShadow.color,
+        shape: appChrome
+            ? RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AsterTuneTheme.cardRadius),
+                side: BorderSide(color: scheme.outlineVariant),
+              )
+            : null,
       ),
     );
   }

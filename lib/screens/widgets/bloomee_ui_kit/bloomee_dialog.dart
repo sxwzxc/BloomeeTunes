@@ -1,4 +1,5 @@
 import 'package:Bloomee/core/theme/app_theme.dart';
+import 'package:Bloomee/core/theme/astertune_theme.dart';
 import 'package:Bloomee/utils/load_image.dart';
 import 'package:flutter/material.dart';
 
@@ -51,7 +52,7 @@ Future<T?> showBloomeeDialog<T>({
   return showDialog<T>(
     context: context,
     barrierDismissible: barrierDismissible,
-    barrierColor: Colors.black54,
+    barrierColor: Theme.of(context).dialogTheme.barrierColor ?? Colors.black54,
     builder: (_) => BloomeeDialogSurface(
       title: title,
       subtitle: subtitle,
@@ -87,38 +88,29 @@ class BloomeeDialogSurface extends StatelessWidget {
     final maxW = mq.width > 560 ? 480.0 : mq.width * 0.9;
 
     return Dialog(
-      backgroundColor: Colors.transparent,
+      backgroundColor: colors.surfaceContainerHigh,
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
-        child: Container(
-          constraints: BoxConstraints(maxWidth: maxW),
-          decoration: BoxDecoration(
-            color: colors.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: colors.outlineVariant),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.4),
-                blurRadius: 32,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _header(colors),
-              if (body != null)
-                Flexible(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                    child: body!,
-                  ),
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AsterTuneTheme.dialogRadius),
+        side: BorderSide(color: colors.outlineVariant),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxW),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _header(colors),
+            if (body != null)
+              Flexible(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                  child: body!,
                 ),
-              if (actions != null && actions!.isNotEmpty) _actionBar(context),
-            ],
-          ),
+              ),
+            if (actions != null && actions!.isNotEmpty) _actionBar(context),
+          ],
         ),
       ),
     );
@@ -195,24 +187,42 @@ class BloomeeDialogSurface extends StatelessWidget {
     final color = action.isDestructive ? colors.error : colors.primary;
 
     if (action.isFilled) {
-      return TextButton(
+      final theme = Theme.of(context).extension<AsterTuneTheme>();
+      final gradient = theme != null &&
+          theme.isDark &&
+          !action.isDestructive &&
+          !MediaQuery.highContrastOf(context);
+      final radius = BorderRadius.circular(12);
+      final button = TextButton(
         onPressed: () {
           Navigator.of(context).pop();
           action.onPressed?.call();
         },
         style: TextButton.styleFrom(
-          backgroundColor: color,
+          backgroundColor: gradient ? Colors.transparent : color,
+          minimumSize: const Size(48, 48),
           foregroundColor:
               action.isDestructive ? colors.onError : colors.onPrimary,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(borderRadius: radius),
           textStyle: const TextStyle(
             fontWeight: FontWeight.w700,
             fontSize: 14,
           ),
         ),
         child: Text(action.label),
+      );
+      if (!gradient) return button;
+      return Material(
+        type: MaterialType.transparency,
+        child: Ink(
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            gradient: theme.accent,
+            boxShadow: [theme.accentGlow],
+          ),
+          child: button,
+        ),
       );
     }
 
@@ -222,6 +232,7 @@ class BloomeeDialogSurface extends StatelessWidget {
         action.onPressed?.call();
       },
       style: TextButton.styleFrom(
+        minimumSize: const Size(48, 48),
         foregroundColor:
             action.isDestructive ? colors.error : colors.onSurfaceVariant,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -262,6 +273,7 @@ class BloomeeDialogTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppTheme.colorsOf(context);
+    final theme = Theme.of(context).extension<AsterTuneTheme>();
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -271,16 +283,19 @@ class BloomeeDialogTile extends StatelessWidget {
         highlightColor:
             AppTheme.colorsOf(context).primary.withValues(alpha: 0.04),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 150),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
             color: selected
-                ? AppTheme.colorsOf(context).primary.withValues(alpha: 0.08)
+                ? theme?.selectionFill ?? colors.primary.withValues(alpha: .08)
                 : colors.surfaceContainerHighest,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: selected
-                  ? AppTheme.colorsOf(context).primary.withValues(alpha: 0.35)
+                  ? theme?.selectionEdge ??
+                      colors.primary.withValues(alpha: .35)
                   : colors.outlineVariant,
             ),
           ),

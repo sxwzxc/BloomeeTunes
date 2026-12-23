@@ -13,6 +13,7 @@ import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/core/constants/route_paths.dart';
 import 'package:Bloomee/core/models/exported.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
+import 'package:Bloomee/core/theme/astertune_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/l10n/desktop_labels.dart';
 import 'package:Bloomee/plugins/utils/media_id.dart';
@@ -73,10 +74,13 @@ Future<void> showMoreBottomSheet(
     isDismissible: true,
     enableDrag: true,
     backgroundColor: Colors.transparent,
-    barrierColor: Colors.black.withValues(alpha: edgeToEdgeGlass ? .30 : .72),
+    barrierColor: edgeToEdgeGlass
+        ? Colors.black.withValues(alpha: .30)
+        : Theme.of(context).bottomSheetTheme.modalBarrierColor ??
+            Colors.black.withValues(alpha: .72),
     elevation: 0,
     sheetAnimationStyle:
-        edgeToEdgeGlass && MediaQuery.disableAnimationsOf(context)
+        MediaQuery.disableAnimationsOf(context)
             ? AnimationStyle.noAnimation
             : null,
     // FIX: Apply max width constraint directly to the bottom sheet
@@ -135,8 +139,9 @@ Future<void> showMoreBottomSheet(
               type: FileType.custom,
               allowedExtensions: LocalMusicService.desktopAudioExtensions);
           final path = pick?.files.single.path;
-          if (path != null && context.mounted)
+          if (path != null && context.mounted) {
             await local.relinkDesktopTrack(song, path);
+          }
         case _TrackMenuAction.hide:
           await local.hideDesktopTrack(song);
         default:
@@ -144,8 +149,9 @@ Future<void> showMoreBottomSheet(
       }
     } catch (error) {
       debugPrint('Local track operation failed: $error');
-      if (context.mounted)
+      if (context.mounted) {
         SnackbarService.showMessage(labels.desktopFileFailed);
+      }
     }
     return;
   }
@@ -228,7 +234,6 @@ class _TrackOptionsBottomSheet extends StatelessWidget {
             children: [
               _Header(
                 onClose: () => Navigator.pop(context),
-                fullTouchTarget: edgeToEdgeGlass,
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
@@ -446,10 +451,13 @@ class _TrackMenuSurface extends StatelessWidget {
     const corner = Radius.circular(24);
     final colors = AppTheme.colorsOf(context);
     if (!edgeToEdgeGlass) {
+      final appearance = Theme.of(context).extension<AsterTuneTheme>();
       return Material(
         key: surfaceKey,
         color: colors.surfaceContainerLow,
         clipBehavior: Clip.antiAlias,
+        elevation: appearance == null ? 0 : 8,
+        shadowColor: appearance?.floatingShadow.color,
         shape: RoundedRectangleBorder(
           borderRadius: const BorderRadius.all(corner),
           side: BorderSide(color: colors.outlineVariant),
@@ -493,9 +501,8 @@ class _TrackMenuSurface extends StatelessWidget {
 
 class _Header extends StatelessWidget {
   final VoidCallback onClose;
-  final bool fullTouchTarget;
 
-  const _Header({required this.onClose, required this.fullTouchTarget});
+  const _Header({required this.onClose});
 
   @override
   Widget build(BuildContext context) {
@@ -522,13 +529,9 @@ class _Header extends StatelessWidget {
             icon: Icon(Icons.close_rounded,
                 color: cs.onSurface.withValues(alpha: 0.72)),
             tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-            visualDensity: fullTouchTarget
-                ? VisualDensity.standard
-                : VisualDensity.compact,
+            visualDensity: VisualDensity.standard,
             padding: EdgeInsets.zero,
-            constraints: fullTouchTarget
-                ? const BoxConstraints.tightFor(width: 48, height: 48)
-                : const BoxConstraints(minWidth: 36, minHeight: 36),
+            constraints: const BoxConstraints.tightFor(width: 48, height: 48),
           ),
         ],
       ),

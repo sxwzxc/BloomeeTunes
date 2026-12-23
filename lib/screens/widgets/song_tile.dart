@@ -12,6 +12,7 @@ import 'package:Bloomee/blocs/downloader/cubit/downloader_cubit.dart';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/core/models/exported.dart' hide MediaItem;
 import 'package:Bloomee/core/theme/app_theme.dart';
+import 'package:Bloomee/core/theme/astertune_theme.dart';
 import 'package:Bloomee/screens/widgets/media_metadata_links.dart';
 import 'package:Bloomee/utils/load_image.dart';
 
@@ -75,19 +76,31 @@ class SongCardWidget extends StatelessWidget {
   Widget _buildCard(
       BuildContext context, BloomeePlayerCubit playerCubit, bool isPlaying) {
     final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context).extension<AsterTuneTheme>();
+    final colors = AppTheme.colorsOf(context);
+    final supportingInk = theme == null
+        ? colors.onSurfaceVariant.withValues(alpha: .65)
+        : colors.onSurfaceVariant;
+    final reducedMotion = theme != null && MediaQuery.disableAnimationsOf(context);
 
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 350),
+      duration: reducedMotion ? Duration.zero : const Duration(milliseconds: 350),
       curve: Curves.easeOutCubic,
       height: growToFitText ? null : 66,
       constraints: const BoxConstraints(minHeight: 66),
       margin: const EdgeInsets.symmetric(vertical: 2),
       decoration: BoxDecoration(
         color: isPlaying
-            ? AppTheme.colorsOf(context).primary.withValues(alpha: 0.08)
+            ? theme?.selectionFill ?? colors.primary.withValues(alpha: .08)
             : Colors.transparent,
         borderRadius: BorderRadius.circular(14),
       ),
+      foregroundDecoration: isPlaying && theme != null
+          ? BoxDecoration(
+              border: Border.all(color: theme.selectionEdge),
+              borderRadius: BorderRadius.circular(14),
+            )
+          : null,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -108,7 +121,7 @@ class SongCardWidget extends StatelessWidget {
                     width: 36,
                     child: Center(
                       child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 300),
+                        duration: reducedMotion ? Duration.zero : const Duration(milliseconds: 300),
                         switchInCurve: Curves.easeOutBack,
                         switchOutCurve: Curves.easeIn,
                         transitionBuilder: (child, animation) => FadeTransition(
@@ -127,9 +140,9 @@ class SongCardWidget extends StatelessWidget {
                                 index.toString(),
                                 key: const ValueKey('index_text'),
                                 style: TextStyle(
-                                  color: AppTheme.colorsOf(context)
-                                      .onSurfaceVariant
-                                      .withValues(alpha: 0.5),
+                                  color: theme == null
+                                      ? colors.onSurfaceVariant.withValues(alpha: .5)
+                                      : colors.onSurfaceVariant,
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -162,7 +175,7 @@ class SongCardWidget extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       AnimatedDefaultTextStyle(
-                        duration: const Duration(milliseconds: 300),
+                        duration: reducedMotion ? Duration.zero : const Duration(milliseconds: 300),
                         curve: Curves.easeOutCubic,
                         style: TextStyle(
                           color: isPlaying
@@ -170,7 +183,7 @@ class SongCardWidget extends StatelessWidget {
                               : AppTheme.colorsOf(context).onSurfaceVariant,
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
-                          letterSpacing: -0.2,
+                          letterSpacing: theme == null ? -.2 : 0,
                           fontFamily:
                               Default_Theme.secondoryTextStyle.fontFamily,
                         ),
@@ -185,9 +198,7 @@ class SongCardWidget extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            color: AppTheme.colorsOf(context)
-                                .onSurfaceVariant
-                                .withValues(alpha: 0.65),
+                            color: supportingInk,
                             fontSize: 13,
                             fontWeight: FontWeight.w400,
                           ),
@@ -196,9 +207,7 @@ class SongCardWidget extends StatelessWidget {
                         TrackMetadataLinks(
                           track: song,
                           style: TextStyle(
-                            color: AppTheme.colorsOf(context)
-                                .onSurfaceVariant
-                                .withValues(alpha: 0.65),
+                            color: supportingInk,
                             fontSize: 13,
                             fontWeight: FontWeight.w400,
                           ),

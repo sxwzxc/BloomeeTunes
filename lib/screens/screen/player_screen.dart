@@ -58,7 +58,10 @@ const _playButtonSize = 70.0;
 void _openLyrics(BuildContext context) {
   if (ModalRoute.of(context)?.isCurrent == false) return;
   Navigator.of(context).push(MaterialPageRoute<void>(
-    builder: (_) => const FullscreenLyricsView(),
+    builder: (context) => Theme(
+      data: AppTheme.playbackThemeOf(context),
+      child: const FullscreenLyricsView(),
+    ),
   ));
 }
 

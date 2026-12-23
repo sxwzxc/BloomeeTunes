@@ -19,10 +19,13 @@ FLAC in linked iPhone folders. The surround effect is still off until selected
 in the app. Tracks played through the separate iPhone Music Library backend
 remain outside this processing path.
 
-For an iOS-only artifact, run **Build iOS** manually in GitHub Actions.
-The workflow defaults to the `xcode-27` runner label. For a different cloud
-runner, override `runner` and, if needed, `developer_dir`. The job refuses to
-build with a different Xcode or iOS SDK major version.
+Automatic builds use `macos-26` with Xcode 26. For a manual multi-platform
+build with Xcode 27, choose `xcode-27` in `ios_runner`. For an iOS-only
+artifact, run **Build iOS** manually and choose `xcode-27` in `runner`;
+`macos-26` is the default in both menus. The iOS-only workflow also accepts
+`developer_dir` to select a specific Xcode installation on the runner.
+The job checks that both Xcode and the device SDK match the selected major
+version. Both toolchains target iOS 26.0 or later.
 
 This development workflow builds and uploads only the device IPA. It tests
 the native build rules without running the full app test suites or building

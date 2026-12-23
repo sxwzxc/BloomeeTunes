@@ -20,6 +20,13 @@ on:
         description: Publish successful platform packages from main or a v* tag
         type: boolean
         default: true
+      ios_runner:
+        description: iOS runner and Xcode version
+        type: choice
+        options:
+          - macos-26
+          - xcode-27
+        default: macos-26
 
 permissions:
   contents: read
@@ -166,6 +173,7 @@ jobs:
     uses: ./.github/workflows/build-ios.yml
     with:
       clean_build: ${{ inputs.clean_build == true }}
+      runner: ${{ inputs.ios_runner || 'macos-26' }}
 
   build-windows:
     if: github.event.deleted != true

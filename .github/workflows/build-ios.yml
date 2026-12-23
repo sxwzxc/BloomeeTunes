@@ -7,6 +7,10 @@ on:
         description: Rebuild without restoring or saving workflow caches
         type: boolean
         default: false
+      runner:
+        description: macos-26 for Xcode 26 or xcode-27 for Xcode 27
+        type: string
+        default: macos-26
   workflow_dispatch:
     inputs:
       clean_build:
@@ -14,9 +18,12 @@ on:
         type: boolean
         default: false
       runner:
-        description: macOS runner label with Xcode 27 installed
-        type: string
-        default: xcode-27
+        description: macOS runner and Xcode version
+        type: choice
+        options:
+          - macos-26
+          - xcode-27
+        default: macos-26
       developer_dir:
         description: Optional path to Xcode's Contents/Developer directory
         type: string
@@ -43,7 +50,7 @@ env:
 
 jobs:
   build-ios:
-    runs-on: ${{ inputs.runner || 'xcode-27' }}
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 120
     env:
       IOS_EXPORT_METHOD: ${{ inputs.ipa_export || 'none' }}
@@ -52,26 +59,30 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Select Xcode 27 and verify device SDK
+      - name: Select Xcode and verify device SDK
         env:
           REQUESTED_XCODE: ${{ inputs.developer_dir }}
+          XCODE_MAJOR: ${{ inputs.runner == 'xcode-27' && '27' || '26' }}
         run: |
           set -euo pipefail
           export DEVELOPER_DIR="${REQUESTED_XCODE:-$(xcode-select -p)}"
-          if [[ -z "$REQUESTED_XCODE" ]] && ! xcodebuild -version | grep -q '^Xcode 27\.'; then
+          version=$(xcodebuild -version)
+          if [[ -z "$REQUESTED_XCODE" && "$version" != "Xcode ${XCODE_MAJOR}."* ]]; then
             for app in /Applications/Xcode*.app; do
               [[ -d "$app/Contents/Developer" ]] || continue
-              if DEVELOPER_DIR="$app/Contents/Developer" xcodebuild -version | grep -q '^Xcode 27\.'; then
+              if candidate=$(DEVELOPER_DIR="$app/Contents/Developer" xcodebuild -version) &&
+                [[ "$candidate" == "Xcode ${XCODE_MAJOR}."* ]]; then
                 export DEVELOPER_DIR="$app/Contents/Developer"
+                version=$candidate
                 break
               fi
             done
           fi
-          version=$(xcodebuild -version)
           printf '%s\n' "$version"
-          [[ "$version" == 'Xcode 27.'* ]] || { echo 'Select a macOS runner with Xcode 27.'; exit 1; }
-          version=$(xcrun --sdk iphoneos --show-sdk-version)
-          [[ "$version" == '27.'* ]] || { echo "Unexpected iphoneos SDK: $version"; exit 1; }
+          [[ "$version" == "Xcode ${XCODE_MAJOR}."* ]] || { echo "Expected Xcode ${XCODE_MAJOR}.x at $DEVELOPER_DIR"; exit 1; }
+          sdk=$(xcrun --sdk iphoneos --show-sdk-version)
+          printf 'iPhoneOS SDK: %s\n' "$sdk"
+          [[ "$sdk" == "${XCODE_MAJOR}."* ]] || { echo "Expected iPhoneOS SDK ${XCODE_MAJOR}.x, found $sdk"; exit 1; }
           printf 'DEVELOPER_DIR=%s\n' "$DEVELOPER_DIR" >> "$GITHUB_ENV"
           pod --version
       - uses: actions/setup-python@v5

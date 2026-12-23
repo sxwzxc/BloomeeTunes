@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:Bloomee/blocs/library/cubit/library_items_cubit.dart';
@@ -6,14 +7,17 @@ import 'package:Bloomee/blocs/mini_player/mini_player_cubit.dart';
 import 'package:Bloomee/blocs/player_overlay/player_overlay_cubit.dart';
 import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
 import 'package:Bloomee/blocs/visualizer/visualizer_cubit.dart';
+import 'package:Bloomee/core/models/exported.dart';
+import 'package:Bloomee/core/theme/app_theme.dart';
+import 'package:Bloomee/core/theme/astertune_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/routes/shell_branch_container.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_view.dart';
 import 'package:Bloomee/screens/widgets/global_footer.dart';
-import 'package:Bloomee/screens/widgets/liquid_glass.dart';
 import 'package:Bloomee/screens/widgets/mini_player_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -25,7 +29,14 @@ class _Mini extends Cubit<MiniPlayerState> implements MiniPlayerCubit {
   _Mini() : super(const MiniPlayerState.hidden());
 
   void show(TestMusicPlayer player) =>
-      emit(MiniPlayerState(track: player.currentTrackInfo));
+      emit(MiniPlayerState(track: player.currentTrackInfo, isPlaying: true));
+}
+
+class _RecordingPlayer extends TestMusicPlayer {
+  int nextCalls = 0;
+
+  @override
+  Future<void> skipToNext() async => nextCalls++;
 }
 
 class _BackdropProbe extends StatelessWidget {
@@ -41,20 +52,61 @@ class _BackdropProbe extends StatelessWidget {
       );
 }
 
+Future<void> _loadPreviewFonts() async {
+  Future<void> load(String family, List<String> paths) async {
+    final loader = FontLoader(family);
+    for (final path in paths) {
+      loader.addFont(rootBundle.load(path));
+    }
+    await loader.load();
+  }
+
+  await Future.wait([
+    load('Gilroy', [
+      'assets/fonts/Gilroy/Gilroy-Regular.ttf',
+      'assets/fonts/Gilroy/Gilroy-Medium.ttf',
+      'assets/fonts/Gilroy/Gilroy-Bold.ttf',
+    ]),
+    load('Unageo', [
+      'assets/fonts/Unageo/Unageo-Semibold.ttf',
+      'assets/fonts/Unageo/Unageo-Bold.ttf',
+    ]),
+    load('MaterialIcons', ['fonts/MaterialIcons-Regular.otf']),
+    load('packages/icons_plus/MingCute',
+        ['packages/icons_plus/assets/fonts/MingCute.ttf']),
+    load('packages/icons_plus/FontAwesome',
+        ['packages/icons_plus/assets/fonts/FontAwesome.ttf']),
+  ]);
+}
+
 void main() {
-  for (final size in [
-    const Size(375, 812),
-    const Size(740, 375),
-    const Size(1280, 760),
+  const previewDir = String.fromEnvironment('ASTERTUNE_PREVIEWS');
+  if (previewDir.isNotEmpty) setUpAll(_loadPreviewFonts);
+  for (final (size, mode) in [
+    (const Size(375, 812), ThemeMode.light),
+    (const Size(375, 812), ThemeMode.dark),
+    (const Size(740, 375), ThemeMode.dark),
+    (const Size(1280, 760), ThemeMode.light),
   ]) {
-    testWidgets('the mini player blurs the page only inside its shape at $size',
+    testWidgets('$mode footer materials preserve controls and content at $size',
         (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = size;
       const bottomInset = 22.0;
       tester.view.padding = const FakeViewPadding(bottom: bottomInset);
+      tester.binding.platformDispatcher.platformBrightnessTestValue =
+          mode == ThemeMode.light ? Brightness.dark : Brightness.light;
+      addTearDown(
+          tester.binding.platformDispatcher.clearPlatformBrightnessTestValue);
       addTearDown(tester.view.reset);
-      final player = TestMusicPlayer();
+      final player = _RecordingPlayer();
+      player.setCurrentTrack(const Track(
+        id: 'preview-track',
+        title: 'Midnight Sky',
+        artists: [ArtistSummary(id: 'demo', name: 'Northern Sky')],
+        thumbnail: Artwork(url: '', layout: ImageLayout.square),
+        isExplicit: false,
+      ));
       final cubit = BloomeePlayerCubit(player);
       final mini = _Mini();
       final overlay = PlayerOverlayCubit();
@@ -90,11 +142,16 @@ void main() {
           BlocProvider.value(value: overlay),
           BlocProvider.value(value: cubit),
           BlocProvider<LibraryItemsCubit>(create: (_) => TestLibraryCubit()),
-          BlocProvider<SettingsCubit>(create: (_) => TestSettingsCubit()),
+          BlocProvider<SettingsCubit>(
+            create: (_) => TestSettingsCubit()..setThemeMode(mode),
+          ),
           BlocProvider(create: (_) => VisualizerCubit(null)),
         ],
         child: MaterialApp.router(
           routerConfig: router,
+          theme: AppTheme().lightThemeData,
+          darkTheme: AppTheme().defaultThemeData,
+          themeMode: mode,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           builder: (context, child) => RepaintBoundary(
@@ -103,7 +160,9 @@ void main() {
               child: MediaQuery(
                 data: MediaQuery.of(context).copyWith(
                     disableAnimations: true,
-                    textScaler: const TextScaler.linear(1.6)),
+                    textScaler: previewDir.isNotEmpty
+                        ? TextScaler.noScaling
+                        : const TextScaler.linear(1.6)),
                 child: child!,
               ),
               breakpoints: const [
@@ -115,14 +174,16 @@ void main() {
         ),
       ));
       await tester.pumpAndSettle();
+      final nav = find.byType(HorizontalNavBar);
       if (size.shortestSide < 600) {
-        final nav = find.byType(HorizontalNavBar);
-        expect(tester.getRect(nav).bottom, size.height - bottomInset,
-            reason: 'the tabs sit directly above the system safe area');
+        expect(tester.getRect(nav).bottom, size.height);
+        expect(tester.getSize(nav).width, size.width);
+        expect(tester.getRect(find.byTooltip('Songs')).bottom,
+            size.height - bottomInset);
         expect(
           find.descendant(
             of: nav,
-            matching: find.byType(LiquidGlassSurface),
+            matching: find.byType(BackdropFilter),
           ),
           findsOneWidget,
         );
@@ -143,6 +204,14 @@ void main() {
             };
           }))!;
       final page = await capture();
+      final seam = tester.getCenter(find.byType(_BackdropProbe)).dx;
+      if (nav.evaluate().isNotEmpty) {
+        final y = tester.getTopLeft(nav).dy + 3;
+        expect(
+            page(Offset(seam, y)).g,
+            inExclusiveRange(
+                page(Offset(seam - 40, y)).g, page(Offset(seam + 40, y)).g));
+      }
 
       mini.show(player);
       await tester.pumpAndSettle();
@@ -152,16 +221,18 @@ void main() {
           find.descendant(of: card, matching: find.byType(BackdropFilter));
       expect(glass, findsOneWidget);
       final rect = tester.getRect(glass);
-      final composited = await capture();
-      for (final corner in [
-        rect.topLeft + const Offset(2, 2),
-        rect.topRight + const Offset(-3, 2),
-        rect.bottomLeft + const Offset(2, -3),
-        rect.bottomRight + const Offset(-3, -3),
-      ]) {
-        expect(composited(corner), page(corner));
+      if (nav.evaluate().isNotEmpty) {
+        expect(tester.getTopLeft(nav).dy - rect.bottom, 8);
       }
-      final seam = tester.getCenter(find.byType(_BackdropProbe)).dx;
+      expect(rect.left, 14);
+      final composited = await capture();
+      final clip = tester.widget<ClipRRect>(
+          find.ancestor(of: glass, matching: find.byType(ClipRRect)).first);
+      expect(
+          clip.borderRadius, BorderRadius.circular(AsterTuneTheme.miniRadius));
+      expect(
+          composited(Offset(1, rect.top + 24)), page(Offset(1, rect.top + 24)),
+          reason: 'the backdrop outside the panel is not tinted');
       final left = composited(Offset(seam - 34, rect.top + 6));
       final right = composited(Offset(seam + 34, rect.top + 6));
       final blend = composited(Offset(seam - 2, rect.top + 6));
@@ -170,8 +241,51 @@ void main() {
       expect(blend.g, allOf(greaterThan(left.g), lessThan(right.g)),
           reason: 'the hard edge behind the card is blurred');
 
+      final progress = find.byKey(const ValueKey('mini-player-progress'));
+      final progressBounds = tester.getRect(progress);
+      final engine = player.engine as TestPlayerEngine;
+      engine.positions.add(const Duration(seconds: 90));
+      await tester.pumpAndSettle();
+      final progressed = await capture();
+      expect(tester.getRect(glass), rect);
+      expect(tester.getRect(progress), progressBounds);
+      final tokens = AsterTuneTheme.of(tester.element(card));
+      expect(progressed(progressBounds.center), tokens.accent.colors.last,
+          reason: 'halfway playback paints the pink endpoint at the midpoint');
+
+      final next = find.descendant(of: card, matching: find.byTooltip('Next'));
+      expect(tester.getSize(next).shortestSide, greaterThanOrEqualTo(48));
+      await tester.tap(next);
+      expect(player.nextCalls, 1);
+      expect(overlay.state, isFalse);
+
       router.go('/settings');
       await tester.pumpAndSettle();
+      if (previewDir.isNotEmpty) {
+        final previous = debugDisableShadows;
+        try {
+          debugDisableShadows = false;
+          for (final view in tester.binding.renderViews) {
+            view.reassemble();
+          }
+          await tester.pumpAndSettle();
+          await tester.runAsync(() async {
+            final boundary = captureKey.currentContext!.findRenderObject()!
+                as RenderRepaintBoundary;
+            final image = await boundary.toImage();
+            final png =
+                (await image.toByteData(format: ui.ImageByteFormat.png))!;
+            image.dispose();
+            final output = await Directory(previewDir).create(recursive: true);
+            await File(
+                    '${output.path}/${mode.name}-${size.width.toInt()}x${size.height.toInt()}.png')
+                .writeAsBytes(png.buffer
+                    .asUint8List(png.offsetInBytes, png.lengthInBytes));
+          });
+        } finally {
+          debugDisableShadows = previous;
+        }
+      }
       final settings = find.byType(SettingsView);
       final settingsScroll = find.descendant(
         of: settings,

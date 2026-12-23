@@ -1,28 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:Bloomee/core/constants/app_brand.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
+import 'package:Bloomee/core/theme/astertune_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
+import 'package:Bloomee/screens/widgets/astertune_surface.dart';
 import 'package:icons_plus/icons_plus.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'dart:math';
-
-// Gradients
-const Gradient kTitleGradient = LinearGradient(
-  colors: [Color(0xFFFEBD88), Color(0xFFF17C98)],
-  begin: Alignment.topLeft,
-  end: Alignment.bottomRight,
-);
-const Gradient kHandleGradient = LinearGradient(
-  colors: [Color(0xFFFFB88C), Color(0xFFF88A6B)],
-  begin: Alignment.topLeft,
-  end: Alignment.bottomRight,
-);
-const Gradient kWaveformGradient = LinearGradient(
-  colors: [Color(0xFFE3729A), Color(0xFFF88A6B)],
-  begin: Alignment.centerLeft,
-  end: Alignment.centerRight,
-);
 
 class About extends StatefulWidget {
   const About({super.key});
@@ -94,18 +79,17 @@ class _AboutState extends State<About> {
 
   Widget _buildInfoCard(BuildContext context, AppLocalizations l10n) {
     final colors = AppTheme.colorsOf(context);
-    final titleGradient = colors.brightness == Brightness.dark
-        ? kTitleGradient
+    final theme = AsterTuneTheme.of(context);
+    final titleGradient = theme.isDark
+        ? theme.accent
         : LinearGradient(colors: [colors.primary, colors.secondary]);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(28.0),
-      child: Container(
+    return AsterTuneGlassPanel(
+      glass: theme.card,
+      radius: AsterTuneTheme.cardRadius,
+      shadow: theme.cardShadow,
+      blur: false,
+      child: Padding(
         padding: const EdgeInsets.fromLTRB(24, 32, 24, 28),
-        decoration: BoxDecoration(
-          color: colors.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(28.0),
-          border: Border.all(color: colors.outlineVariant),
-        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -149,10 +133,10 @@ class _AboutState extends State<About> {
                   Container(
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      gradient: kHandleGradient,
+                      gradient: titleGradient,
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFFF88A6B).withValues(alpha: 0.5),
+                          color: theme.accentGlow.color,
                           blurRadius: 10,
                         ),
                       ],
@@ -439,16 +423,18 @@ class _AnimatedWaveformState extends State<AnimatedWaveform>
 
   @override
   Widget build(BuildContext context) {
+    final theme = AsterTuneTheme.of(context);
     return CustomPaint(
       size: Size.infinite,
-      painter: WaveformPainter(_controller),
+      painter: WaveformPainter(_controller, theme.accent),
     );
   }
 }
 
 class WaveformPainter extends CustomPainter {
   final Animation<double> animation;
-  WaveformPainter(this.animation) : super(repaint: animation);
+  final LinearGradient accent;
+  WaveformPainter(this.animation, this.accent) : super(repaint: animation);
   @override
   void paint(Canvas canvas, Size size) {
     final time = animation.value;
@@ -458,7 +444,7 @@ class WaveformPainter extends CustomPainter {
       ..style = PaintingStyle.stroke;
 
     final animatedGradient = LinearGradient(
-        colors: kWaveformGradient.colors,
+        colors: [for (final color in accent.colors) color.withValues(alpha: .38)],
         transform: GradientRotation(2 * pi * time));
     paint.shader = animatedGradient
         .createShader(Rect.fromLTWH(0, 0, size.width, size.height));
@@ -481,7 +467,7 @@ class WaveformPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant WaveformPainter oldDelegate) =>
-      animation != oldDelegate.animation;
+      animation != oldDelegate.animation || accent != oldDelegate.accent;
 }
 
 class ParticleBackground extends StatefulWidget {
@@ -577,14 +563,7 @@ class _ParticleBackgroundState extends State<ParticleBackground>
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppTheme.colorsOf(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: RadialGradient(
-          radius: 1.2,
-          colors: [colors.primary.withValues(alpha: .10), colors.surface],
-        ),
-      ),
+    return AsterTuneBackdrop(
       child: RepaintBoundary(
           child: CustomPaint(
         size: Size.infinite,

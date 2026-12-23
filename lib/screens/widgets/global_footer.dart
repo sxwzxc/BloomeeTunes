@@ -1,10 +1,10 @@
 import 'package:Bloomee/blocs/player_overlay/player_overlay_cubit.dart';
 import 'package:Bloomee/screens/widgets/player_overlay_wrapper.dart';
-import 'package:Bloomee/screens/widgets/liquid_glass.dart';
 import 'package:Bloomee/screens/widgets/liquid_tab_bar.dart';
 import 'package:Bloomee/screens/widgets/mini_player_widget.dart';
 import 'package:Bloomee/screens/widgets/player_view_activity.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
+import 'package:Bloomee/core/theme/astertune_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, TargetPlatform;
@@ -15,12 +15,16 @@ import 'package:go_router/go_router.dart';
 import 'package:icons_plus/icons_plus.dart';
 
 const _branchIcons = [
-  MingCute.music_2_fill,
-  MingCute.book_5_fill,
+  MingCute.music_2_line,
+  MingCute.book_5_line,
   MingCute.settings_3_line,
 ];
 
-const _branchSymbols = ['music.note', 'books.vertical.fill', 'gearshape'];
+const _selectedBranchIcons = [
+  MingCute.music_2_fill,
+  MingCute.book_5_fill,
+  MingCute.settings_3_fill,
+];
 
 List<String> _branchLabels(AppLocalizations l10n) => [
       l10n.navLocal,
@@ -97,30 +101,18 @@ class GlobalFooter extends StatelessWidget {
                       ),
                     ],
                   ),
-            bottomNavigationBar: LiquidGlassGroup(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SafeArea(
-                    top: false,
-                    bottom: !isMobile,
-                    child: const MiniPlayerWidget(),
-                  ),
-                  if (isMobile && LiquidGlassSurface.useNativeIosGlass)
-                    HorizontalNavBar(navigationShell: navigationShell)
-                  else if (isMobile)
-                    SafeArea(
-                      top: false,
-                      minimum: const EdgeInsets.only(bottom: 6),
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(10, 4, 10, 0),
-                        child:
-                            HorizontalNavBar(navigationShell: navigationShell),
-                      ),
-                    ),
-                ],
-              ),
+            bottomNavigationBar: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SafeArea(
+                  top: false,
+                  bottom: !isMobile,
+                  child: const MiniPlayerWidget(),
+                ),
+                if (isMobile)
+                  HorizontalNavBar(navigationShell: navigationShell),
+              ],
             ),
           ),
         ),
@@ -155,14 +147,16 @@ class VerticalNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final labels = _branchLabels(AppLocalizations.of(context)!);
+    final theme = AsterTuneTheme.of(context);
+    final colors = theme.colors;
 
     return NavigationRail(
-      backgroundColor:
-          AppTheme.colorsOf(context).surface.withValues(alpha: 0.3),
+      backgroundColor: colors.surfaceContainerLow,
       destinations: [
         for (var branch = 0; branch < labels.length; branch++)
           NavigationRailDestination(
             icon: Icon(_branchIcons[branch]),
+            selectedIcon: Icon(_selectedBranchIcons[branch]),
             label: Text(labels[branch]),
           ),
       ],
@@ -170,11 +164,11 @@ class VerticalNavBar extends StatelessWidget {
       minWidth: 70,
       onDestinationSelected: (index) => navigationShell.goBranch(index),
       groupAlignment: 0.0,
-      unselectedIconTheme:
-          IconThemeData(color: AppTheme.colorsOf(context).onSurfaceVariant),
-      indicatorColor: AppTheme.colorsOf(context).primary,
-      indicatorShape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(15)),
+      unselectedIconTheme: IconThemeData(color: colors.onSurfaceVariant),
+      selectedIconTheme: IconThemeData(color: colors.primary),
+      indicatorColor: theme.selectionFill,
+      indicatorShape: StadiumBorder(
+        side: BorderSide(color: theme.selectionEdge),
       ),
     );
   }
@@ -193,7 +187,7 @@ class HorizontalNavBar extends StatelessWidget {
           (
             title: labels[index],
             icon: _branchIcons[index],
-            symbol: _branchSymbols[index]
+            selectedIcon: _selectedBranchIcons[index],
           ),
       ],
       selectedIndex: navigationShell.currentIndex,

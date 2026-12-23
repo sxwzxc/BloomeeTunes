@@ -6,8 +6,10 @@ import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/blocs/mini_player/mini_player_cubit.dart';
 import 'package:Bloomee/blocs/player_overlay/player_overlay_cubit.dart';
 import 'package:Bloomee/core/constants/route_paths.dart';
-import 'package:Bloomee/core/theme/app_theme.dart';
-import 'package:Bloomee/screens/widgets/liquid_glass.dart';
+import 'package:Bloomee/core/models/exported.dart';
+import 'package:Bloomee/core/theme/astertune_theme.dart';
+import 'package:Bloomee/l10n/app_localizations.dart';
+import 'package:Bloomee/screens/widgets/astertune_surface.dart';
 import 'package:Bloomee/screens/widgets/media_metadata_links.dart';
 import 'package:Bloomee/screens/widgets/player_view_activity.dart';
 import 'package:Bloomee/utils/load_image.dart';
@@ -16,7 +18,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icons_plus/icons_plus.dart';
-import 'package:responsive_framework/responsive_framework.dart';
 
 void _openPlayer(BuildContext context) {
   HapticFeedback.selectionClick();
@@ -24,7 +25,7 @@ void _openPlayer(BuildContext context) {
 }
 
 class MiniPlayerWidget extends StatelessWidget {
-  const MiniPlayerWidget({Key? key}) : super(key: key);
+  const MiniPlayerWidget({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -34,33 +35,36 @@ class MiniPlayerWidget extends StatelessWidget {
         // target stationary even while the card itself slides into place.
         return IgnorePointer(
           ignoring: !state.isVisible,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            excludeFromSemantics: true,
-            onTap: () => _openPlayer(context),
-            child: ClipRect(
-              child: AnimatedSwitcher(
-                duration: MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero
-                    : const Duration(milliseconds: 350),
-                switchInCurve: Curves.easeOutCubic,
-                switchOutCurve: Curves.easeInCubic,
-                transitionBuilder: (child, animation) {
-                  return SlideTransition(
-                    position: Tween<Offset>(
-                      begin: const Offset(0, 1.5),
-                      end: Offset.zero,
-                    ).animate(CurvedAnimation(
-                      parent: animation,
-                      curve: Curves.easeOutCubic,
-                    )),
-                    child: child,
-                  );
-                },
-                child: state.isVisible
-                    ? MiniPlayerCard(
-                        key: const ValueKey('mini_player'), state: state)
-                    : const SizedBox.shrink(key: ValueKey('empty')),
+          child: ExcludeSemantics(
+            excluding: !state.isVisible,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              excludeFromSemantics: true,
+              onTap: () => _openPlayer(context),
+              child: ClipRect(
+                child: AnimatedSwitcher(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 350),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  transitionBuilder: (child, animation) {
+                    return SlideTransition(
+                      position: Tween<Offset>(
+                        begin: const Offset(0, 1.5),
+                        end: Offset.zero,
+                      ).animate(CurvedAnimation(
+                        parent: animation,
+                        curve: Curves.easeOutCubic,
+                      )),
+                      child: child,
+                    );
+                  },
+                  child: state.isVisible
+                      ? MiniPlayerCard(
+                          key: const ValueKey('mini_player'), state: state)
+                      : const SizedBox.shrink(key: ValueKey('empty')),
+                ),
               ),
             ),
           ),
@@ -85,8 +89,6 @@ class _MiniPlayerCardState extends State<MiniPlayerCard>
   late final AnimationController _snapController;
   late final AnimationController _waveController;
 
-  static const double _cardHeight = 72;
-  static const double _artworkSize = 52;
   static const double _swipeThreshold = 80;
 
   @override
@@ -101,7 +103,11 @@ class _MiniPlayerCardState extends State<MiniPlayerCard>
       vsync: this,
       duration: const Duration(milliseconds: 2000),
     );
+  }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
     _syncAnimations();
   }
 
@@ -114,8 +120,10 @@ class _MiniPlayerCardState extends State<MiniPlayerCard>
   }
 
   void _syncAnimations() {
-    if (widget.state.isPlaying) {
-      _waveController.repeat();
+    if (widget.state.isPlaying &&
+        !MediaQuery.disableAnimationsOf(context) &&
+        PlayerViewActivity.isActive(context)) {
+      if (!_waveController.isAnimating) _waveController.repeat();
     } else {
       _waveController.stop();
     }
@@ -159,8 +167,16 @@ class _MiniPlayerCardState extends State<MiniPlayerCard>
       player.skipToPrevious();
     }
 
-    _snapStartOffset = _dragOffset;
-    _snapController.forward(from: 0);
+    _snapBack();
+  }
+
+  void _snapBack() {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      setState(() => _dragOffset = 0);
+    } else {
+      _snapStartOffset = _dragOffset;
+      _snapController.forward(from: 0);
+    }
   }
 
   void _onVerticalDragEnd(DragEndDetails details) {
@@ -173,113 +189,110 @@ class _MiniPlayerCardState extends State<MiniPlayerCard>
   @override
   Widget build(BuildContext context) {
     final song = widget.state.track!;
-    final isDesktop = ResponsiveBreakpoints.of(context).isDesktop;
-    final thumbUrl = song.thumbnail.urlLow ?? song.thumbnail.url;
+    final labels = AppLocalizations.of(context)!;
+    final theme = AsterTuneTheme.of(context);
+    final glass = theme.miniPlayer;
+    final active = PlayerViewActivity.isActive(context);
+    final player = context.read<BloomeePlayerCubit>().bloomeePlayer;
 
     return RepaintBoundary(
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => _openPlayer(context),
+        excludeFromSemantics: true,
         onHorizontalDragUpdate: _onHorizontalDragUpdate,
         onHorizontalDragEnd: _onHorizontalDragEnd,
+        onHorizontalDragCancel: _snapBack,
         onVerticalDragEnd: _onVerticalDragEnd,
         child: Transform.translate(
           offset: Offset(_dragOffset, 0),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            child: _MiniPlayerGlass(
-              child: SizedBox(
-                height: _cardHeight,
-                child: Stack(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      child: Row(
+            padding: const EdgeInsets.fromLTRB(14, 6, 14, 8),
+            child: AsterTuneGlassPanel(
+              key: const ValueKey('mini-player-glass'),
+              glass: glass,
+              radius: AsterTuneTheme.miniRadius,
+              shadow: theme.floatingShadow,
+              edge: widget.state.isPlaying && theme.isDark
+                  ? Color.alphaBlend(
+                      theme.accent.colors.first.withValues(alpha: .30),
+                      glass.edge)
+                  : glass.edge,
+              blur: active,
+              child: Stack(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 7, 6, 12),
+                    child: LayoutBuilder(builder: (context, constraints) {
+                      final desktop = MediaQuery.sizeOf(context).width > 800 &&
+                          constraints.maxWidth >= 420;
+                      final compact = constraints.maxWidth < 290;
+                      return Row(
                         children: [
-                          _Artwork(
-                            imageUrl: thumbUrl,
-                            fallbackUrl: song.thumbnail.url,
-                            size: _artworkSize,
-                          ),
-                          const SizedBox(width: 12),
                           Expanded(
-                            child: _TrackInfo(
-                              song: song,
-                              waveController: _waveController,
-                              isPlaying: widget.state.isPlaying,
+                            child: Tooltip(
+                              message: labels.visualizerPlayer,
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(12),
+                                onTap: () => _openPlayer(context),
+                                child: ConstrainedBox(
+                                  constraints:
+                                      const BoxConstraints(minHeight: 48),
+                                  child: Row(children: [
+                                    if (constraints.maxWidth >= 222) ...[
+                                      _Artwork(
+                                        imageUrl: song.thumbnail.urlLow ??
+                                            song.thumbnail.url,
+                                        fallbackUrl: song.thumbnail.url,
+                                        size: compact ? 38 : 46,
+                                      ),
+                                      SizedBox(width: compact ? 8 : 12),
+                                    ],
+                                    Expanded(
+                                        child: _TrackInfo(
+                                      song: song,
+                                      waveController: _waveController,
+                                      isPlaying: widget.state.isPlaying,
+                                      showWave: !compact,
+                                    )),
+                                  ]),
+                                ),
+                              ),
                             ),
                           ),
-                          if (isDesktop)
+                          if (desktop)
                             _ControlButton(
                               icon: FontAwesome.backward_step_solid,
+                              label: labels.trayPrevious,
                               size: 20,
-                              onPressed: () {
-                                HapticFeedback.lightImpact();
-                                context
-                                    .read<BloomeePlayerCubit>()
-                                    .bloomeePlayer
-                                    .skipToPrevious();
-                              },
+                              onPressed: player.skipToPrevious,
                             ),
                           _PlayPauseButton(state: widget.state),
-                          if (isDesktop)
-                            _ControlButton(
-                              icon: FontAwesome.forward_step_solid,
-                              size: 20,
-                              onPressed: () {
-                                HapticFeedback.lightImpact();
-                                context
-                                    .read<BloomeePlayerCubit>()
-                                    .bloomeePlayer
-                                    .skipToNext();
-                              },
-                            ),
+                          _ControlButton(
+                            icon: FontAwesome.forward_step_solid,
+                            label: labels.trayNext,
+                            size: 20,
+                            onPressed: player.skipToNext,
+                          ),
                           _ControlButton(
                             icon: FontAwesome.plus_solid,
+                            label: labels.menuAddToPlaylist,
                             size: 18,
                             onPressed: () {
-                              HapticFeedback.lightImpact();
                               context.read<AddToPlaylistCubit>().setTrack(song);
                               context.pushNamed(RoutePaths.addToPlaylistScreen);
                             },
                           ),
                         ],
-                      ),
-                    ),
-                    if (!widget.state.isCompleted) const _GlowingProgressBar(),
-                  ],
-                ),
+                      );
+                    }),
+                  ),
+                  if (!widget.state.isCompleted) const _GlowingProgressBar(),
+                ],
               ),
             ),
           ),
         ),
       ),
-    );
-  }
-}
-
-class _MiniPlayerGlass extends StatelessWidget {
-  const _MiniPlayerGlass({required this.child});
-
-  final Widget child;
-
-  static const double _radius = 26;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = AppTheme.colorsOf(context);
-    // Only the rounded liquid glass samples the page; the margins paint nothing.
-    return LiquidGlassSurface(
-      borderRadius: _radius,
-      bezelWidth: 20,
-      refraction: 1.25,
-      fallbackBlurSigma: 12,
-      brightness: colors.brightness,
-      iosStyle: LiquidGlassIosStyle.regular,
-      grouped: true,
-      enabled: PlayerViewActivity.isActive(context),
-      repaintBoundary: false,
-      child: child,
     );
   }
 }
@@ -297,53 +310,43 @@ class _Artwork extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.4),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: LoadImageCached(
-          imageUrl: imageUrl,
-          fallbackUrl: fallbackUrl,
-          fit: BoxFit.cover,
-          width: size,
-          height: size,
-        ),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(10),
+      child: LoadImageCached(
+        imageUrl: imageUrl,
+        fallbackUrl: fallbackUrl,
+        fit: BoxFit.cover,
+        width: size,
+        height: size,
       ),
     );
   }
 }
 
 class _TrackInfo extends StatelessWidget {
-  final dynamic song;
+  final Track song;
   final AnimationController waveController;
   final bool isPlaying;
+  final bool showWave;
 
   const _TrackInfo({
     required this.song,
     required this.waveController,
     required this.isPlaying,
+    required this.showWave,
   });
 
   @override
   Widget build(BuildContext context) {
+    final theme = AsterTuneTheme.of(context);
     return Column(
+      mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            if (isPlaying) ...[
+            if (isPlaying && showWave) ...[
               _NowPlayingWave(controller: waveController),
               const SizedBox(width: 7),
             ],
@@ -354,7 +357,8 @@ class _TrackInfo extends StatelessWidget {
                   fontFamily: 'Unageo',
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
-                  color: AppTheme.colorsOf(context).onSurface,
+                  height: 1.16,
+                  color: isPlaying ? theme.miniTitle : theme.colors.onSurface,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -368,8 +372,9 @@ class _TrackInfo extends StatelessWidget {
           style: TextStyle(
             fontFamily: 'Unageo',
             fontWeight: FontWeight.w600,
-            fontSize: 11.5,
-            color: AppTheme.colorsOf(context).onSurfaceVariant,
+            fontSize: 12,
+            height: 1.16,
+            color: theme.miniSubtitle,
           ),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
@@ -385,11 +390,16 @@ class _NowPlayingWave extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = AsterTuneTheme.of(context);
     return RepaintBoundary(
       child: CustomPaint(
         size: const Size(18, 14),
         painter: _WavePainter(
-            animation: controller, color: AppTheme.colorsOf(context).onSurface),
+          animation: controller,
+          color: theme.isDark
+              ? theme.colors.onSecondaryContainer
+              : theme.colors.secondary,
+        ),
       ),
     );
   }
@@ -433,92 +443,103 @@ class _PlayPauseButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ink = AppTheme.colorsOf(context).onSurface;
+    final labels = AppLocalizations.of(context)!;
+    final theme = AsterTuneTheme.of(context);
     if (state.isLoading || state.isResolving) {
-      return Padding(
-        padding: const EdgeInsets.all(12),
+      return Semantics(
+        button: true,
+        enabled: false,
+        label: labels.trayPlay,
         child: SizedBox.square(
-          dimension: 22,
-          child: CircularProgressIndicator(
-            strokeWidth: 2.5,
-            color: ink,
+          dimension: 48,
+          child: Center(
+            child: MediaQuery.disableAnimationsOf(context)
+                ? Icon(Icons.hourglass_top_rounded,
+                    size: 20, color: theme.miniTitle)
+                : SizedBox.square(
+                    dimension: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: theme.miniTitle,
+                    ),
+                  ),
           ),
         ),
       );
     }
 
-    if (state.isCompleted) {
-      return _ControlButton(
-        icon: FontAwesome.rotate_right_solid,
-        size: 22,
-        onPressed: () {
-          HapticFeedback.mediumImpact();
-          context.read<BloomeePlayerCubit>().bloomeePlayer.rewind();
-        },
-      );
-    }
-
-    return GestureDetector(
-      onTap: () {
-        HapticFeedback.lightImpact();
-        state.isPlaying
-            ? context.read<BloomeePlayerCubit>().bloomeePlayer.pause()
-            : context.read<BloomeePlayerCubit>().bloomeePlayer.play();
-      },
-      child: Container(
-        width: 42,
-        height: 42,
-        margin: const EdgeInsets.symmetric(horizontal: 2),
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: ink.withValues(alpha: 0.12),
-          border: Border.all(color: ink.withValues(alpha: 0.15), width: 0.5),
-        ),
-        child: Center(
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 200),
-            transitionBuilder: (child, anim) =>
-                ScaleTransition(scale: anim, child: child),
-            child: Icon(
-              state.isPlaying
-                  ? FontAwesome.pause_solid
-                  : FontAwesome.play_solid,
-              key: ValueKey(state.isPlaying),
-              size: 18,
-              color: ink,
-            ),
-          ),
-        ),
-      ),
+    final player = context.read<BloomeePlayerCubit>().bloomeePlayer;
+    return _ControlButton(
+      icon: state.isCompleted
+          ? FontAwesome.rotate_right_solid
+          : state.isPlaying
+              ? FontAwesome.pause_solid
+              : FontAwesome.play_solid,
+      label: state.isPlaying && !state.isCompleted
+          ? labels.trayPause
+          : labels.trayPlay,
+      size: 17,
+      primary: true,
+      onPressed: state.isCompleted
+          ? player.rewind
+          : state.isPlaying
+              ? player.pause
+              : player.play,
     );
   }
 }
 
 class _ControlButton extends StatelessWidget {
   final IconData icon;
+  final String label;
   final double size;
+  final bool primary;
   final VoidCallback onPressed;
 
   const _ControlButton({
     required this.icon,
+    required this.label,
     required this.size,
     required this.onPressed,
+    this.primary = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: onPressed,
-        child: Padding(
-          padding: const EdgeInsets.all(10),
-          child: Icon(icon,
-              size: size,
-              color:
-                  AppTheme.colorsOf(context).onSurface.withValues(alpha: .85)),
+    final theme = AsterTuneTheme.of(context);
+    final colors = theme.colors;
+    final highContrast = MediaQuery.highContrastOf(context);
+    final glyph = Icon(
+      icon,
+      size: size,
+      color: primary ? colors.onPrimary : colors.onSurface,
+    );
+    return SizedBox.square(
+      dimension: 48,
+      child: IconButton(
+        tooltip: label,
+        style: IconButton.styleFrom(
+          minimumSize: const Size.square(48),
+          padding: EdgeInsets.zero,
+          visualDensity: VisualDensity.standard,
         ),
+        onPressed: () {
+          HapticFeedback.lightImpact();
+          onPressed();
+        },
+        icon: primary
+            ? Ink(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: theme.isDark && !highContrast ? null : colors.primary,
+                  gradient: theme.isDark && !highContrast ? theme.accent : null,
+                  boxShadow: highContrast ? null : [theme.accentGlow],
+                ),
+                child: Center(child: glyph),
+              )
+            : glyph,
       ),
     );
   }
@@ -529,74 +550,105 @@ class _GlowingProgressBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Positioned(
-      bottom: 0,
-      left: 16,
-      right: 16,
-      height: 3,
-      child: StreamBuilder<ProgressBarStreams>(
-        stream: PlayerViewActivity.isActive(context)
-            ? context.read<BloomeePlayerCubit>().progressStreams
-            : null,
+    final theme = AsterTuneTheme.of(context);
+    final stream = PlayerViewActivity.isActive(context)
+        ? context.read<BloomeePlayerCubit>().progressStreams
+        : null;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final highContrast = MediaQuery.highContrastOf(context);
+    return PositionedDirectional(
+      bottom: 3,
+      start: 18,
+      end: 18,
+      height: 8,
+      child: IgnorePointer(
+          child: StreamBuilder<ProgressBarStreams>(
+        stream: stream,
+        initialData: stream?.valueOrNull,
         builder: (context, snapshot) {
-          double fraction = 0;
-          if (snapshot.hasData && snapshot.data!.duration != Duration.zero) {
-            fraction = (snapshot.data!.position.inMilliseconds /
-                    snapshot.data!.duration.inMilliseconds)
-                .clamp(0.0, 1.0);
-          }
-          return LayoutBuilder(
-            builder: (context, constraints) {
-              final width = constraints.maxWidth * fraction;
-              return Stack(
-                children: [
-                  Positioned(
-                    bottom: 0,
-                    left: 0,
-                    width: width,
-                    height: 6,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppTheme.colorsOf(context)
-                                .primary
-                                .withValues(alpha: 0.6),
-                            blurRadius: 8,
-                            spreadRadius: 1,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    bottom: 0,
-                    left: 0,
-                    height: 3,
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      width: width,
-                      decoration: BoxDecoration(
-                        borderRadius: const BorderRadius.horizontal(
-                          right: Radius.circular(2),
-                        ),
-                        gradient: LinearGradient(colors: [
-                          AppTheme.colorsOf(context)
-                              .primary
-                              .withValues(alpha: 0.85),
-                          AppTheme.colorsOf(context)
-                              .primary
-                              .withValues(alpha: 0.65),
-                        ]),
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            },
+          final data = snapshot.data;
+          final duration = data?.duration.inMicroseconds ?? 0;
+          if (duration <= 0) return const SizedBox.shrink();
+          final fraction =
+              (data!.position.inMicroseconds / duration).clamp(0.0, 1.0);
+          return RepaintBoundary(
+            child: CustomPaint(
+              key: const ValueKey('mini-player-progress'),
+              painter: _ProgressPainter(
+                fraction: fraction,
+                track: theme.miniSubtitle
+                    .withValues(alpha: highContrast ? .45 : .18),
+                accent: highContrast
+                    ? LinearGradient(
+                        colors: [theme.colors.primary, theme.colors.primary])
+                    : theme.accent,
+                glow: theme.isDark && !highContrast,
+                rtl: rtl,
+              ),
+            ),
           );
         },
-      ),
+      )),
     );
   }
+}
+
+class _ProgressPainter extends CustomPainter {
+  const _ProgressPainter({
+    required this.fraction,
+    required this.track,
+    required this.accent,
+    required this.glow,
+    required this.rtl,
+  });
+
+  final double fraction;
+  final Color track;
+  final LinearGradient accent;
+  final bool glow;
+  final bool rtl;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.width <= 6) return;
+    final y = size.height / 2;
+    final paint = Paint()
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round;
+    if (rtl) {
+      canvas.translate(size.width, 0);
+      canvas.scale(-1, 1);
+    }
+    const start = 3.0;
+    final end = size.width - start;
+    canvas.drawLine(Offset(start, y), Offset(end, y), paint..color = track);
+    if (fraction == 0) return;
+
+    final x = start + (end - start) * fraction;
+    final tip = Offset(x, y);
+    canvas.drawLine(
+        Offset(start, y),
+        tip,
+        paint
+          ..shader =
+              accent.createShader(Rect.fromLTRB(start, 0, x, size.height)));
+    final endpoint = accent.colors.last;
+    if (glow) {
+      canvas.drawCircle(
+          tip,
+          3.5,
+          Paint()
+            ..color = endpoint.withValues(alpha: .65)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2));
+    }
+    canvas.drawCircle(tip, 2.5, Paint()..color = endpoint);
+  }
+
+  @override
+  bool shouldRepaint(_ProgressPainter oldDelegate) =>
+      fraction != oldDelegate.fraction ||
+      track != oldDelegate.track ||
+      accent != oldDelegate.accent ||
+      glow != oldDelegate.glow ||
+      rtl != oldDelegate.rtl;
 }

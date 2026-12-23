@@ -13,6 +13,7 @@ import 'package:Bloomee/services/desktop_window.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/window_setting.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/player_setting.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/check_update_view.dart';
+import 'package:Bloomee/screens/screen/home_views/setting_views/setting_shared_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
@@ -40,11 +41,12 @@ class SettingsView extends StatelessWidget {
             color: colors.onSurface,
             fontSize: 22,
             fontWeight: FontWeight.w700,
-            letterSpacing: -0.5,
+            letterSpacing: 0,
           ),
         ),
       ),
       body: ScrollEdgeBody(
+          ambientBackground: true,
           builder: (context) => Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(
@@ -244,52 +246,23 @@ class _AppearanceTile extends StatelessWidget {
 
 // ── Custom Widgets for Modern Settings UI ───────────────────────────────────
 
-/// Wraps a list of settings tiles in a beautifully rounded, borderless card.
 class _SettingsSection extends StatelessWidget {
   final List<Widget> children;
   const _SettingsSection({required this.children});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 24),
-      decoration: BoxDecoration(
-        color: AppTheme.colorsOf(context).surfaceContainerLow,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
-        child: Material(
-          color: Colors
-              .transparent, // Required to let the InkWell splash render correctly inside
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: _buildChildrenWithDividers(context),
-          ),
-        ),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 24),
+      child: SettingCard(
+        children: [
+          for (final (index, child) in children.indexed) ...[
+            if (index != 0) const Divider(height: 1, indent: 66, endIndent: 16),
+            child,
+          ],
+        ],
       ),
     );
-  }
-
-  List<Widget> _buildChildrenWithDividers(BuildContext context) {
-    final List<Widget> result = [];
-    for (int i = 0; i < children.length; i++) {
-      result.add(children[i]);
-      // Add a very subtle divider after every item except the last one
-      if (i < children.length - 1) {
-        result.add(
-          Divider(
-            height: 1,
-            color: AppTheme.colorsOf(context)
-                .onSurface
-                .withValues(alpha: 0.04), // Very faint line
-            indent: 66, // Aligns perfectly with the text start
-            endIndent: 16,
-          ),
-        );
-      }
-    }
-    return result;
   }
 }
 
@@ -311,32 +284,16 @@ class _SettingsTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppTheme.colorsOf(context);
     return InkWell(
       onTap: onTap,
-      // Overriding the default harsh white/blue splash with a subtle, cohesive dark tint
-      splashColor: AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.06),
-      highlightColor:
-          AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.04),
+      splashColor: colors.primary.withValues(alpha: .12),
+      highlightColor: colors.primary.withValues(alpha: .07),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         child: Row(
           children: [
-            // Icon wrapped in a soft, rounded square
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: AppTheme.colorsOf(context)
-                    .onSurface
-                    .withValues(alpha: 0.06),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(
-                icon,
-                size: 20,
-                color: iconColor.withValues(alpha: 0.85),
-              ),
-            ),
+            SettingIconBox(icon: icon, color: iconColor),
             const SizedBox(width: 14),
             // Main text content
             Expanded(
@@ -347,24 +304,20 @@ class _SettingsTile extends StatelessWidget {
                   Text(
                     title,
                     style: TextStyle(
-                      color: AppTheme.colorsOf(context).onSurface,
+                      color: colors.onSurface,
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                   ),
                   if (subtitle.isNotEmpty) const SizedBox(height: 3),
                   if (subtitle.isNotEmpty)
                     Text(
                       subtitle,
                       style: TextStyle(
-                        color: AppTheme.colorsOf(context).onSurfaceVariant,
+                        color: colors.onSurfaceVariant,
                         fontSize: 12,
                         fontWeight: FontWeight.w400,
                       ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
                     ),
                 ],
               ),
@@ -373,9 +326,7 @@ class _SettingsTile extends StatelessWidget {
             // Dimmed right chevron hint
             Icon(
               Icons.chevron_right_rounded,
-              color: AppTheme.colorsOf(context)
-                  .onSurfaceVariant
-                  .withValues(alpha: 0.3),
+              color: colors.outline,
               size: 22,
             ),
           ],

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:Bloomee/blocs/mini_player/mini_player_cubit.dart';
 import 'package:Bloomee/blocs/player_overlay/player_overlay_cubit.dart';
+import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/screens/screen/player_screen.dart';
 import 'package:Bloomee/screens/widgets/player_view_activity.dart';
 import 'package:Bloomee/screens/widgets/window_frame.dart';
@@ -146,11 +147,14 @@ class _PlayerOverlayWrapperState extends State<PlayerOverlayWrapper>
             ignoring: _rendered,
             child: ExcludeFocus(
               excluding: _rendered,
-              child: TickerMode(
-                enabled: !_rendered,
-                child: PlayerViewActivity(
-                  active: !_rendered,
-                  child: RepaintBoundary(child: widget.child),
+              child: ExcludeSemantics(
+                excluding: _rendered,
+                child: TickerMode(
+                  enabled: !_rendered,
+                  child: PlayerViewActivity(
+                    active: !_rendered,
+                    child: RepaintBoundary(child: widget.child),
+                  ),
                 ),
               ),
             ),
@@ -177,8 +181,12 @@ class _PlayerOverlayWrapperState extends State<PlayerOverlayWrapper>
                             controller: _transitionSnapshot,
                             mode: SnapshotMode.permissive,
                             autoresize: true,
-                            child:
-                                const RepaintBoundary(child: AudioPlayerView()),
+                            child: RepaintBoundary(
+                              child: Theme(
+                                data: AppTheme.playbackThemeOf(context),
+                                child: const AudioPlayerView(),
+                              ),
+                            ),
                           ),
                         ),
                       ),

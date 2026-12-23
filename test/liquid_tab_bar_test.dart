@@ -1,24 +1,34 @@
 import 'package:Bloomee/core/theme/app_theme.dart';
+import 'package:Bloomee/core/theme/astertune_theme.dart';
 import 'package:Bloomee/screens/widgets/liquid_tab_bar.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   const destinations = [
-    (title: 'Titel', icon: Icons.music_note_rounded, symbol: 'music.note'),
+    (
+      title: 'Titel',
+      icon: Icons.music_note_outlined,
+      selectedIcon: Icons.music_note_rounded
+    ),
     (
       title: 'Playlists',
-      icon: Icons.playlist_play_rounded,
-      symbol: 'music.note.list'
+      icon: Icons.library_music_outlined,
+      selectedIcon: Icons.library_music_rounded,
     ),
-    (title: 'Einstellungen', icon: Icons.settings_rounded, symbol: 'gearshape'),
+    (
+      title: 'Einstellungen',
+      icon: Icons.settings_outlined,
+      selectedIcon: Icons.settings_rounded
+    ),
   ];
 
   for (final (size, direction, reducedMotion) in [
     (const Size(320, 680), TextDirection.ltr, false),
     (const Size(740, 375), TextDirection.rtl, true),
   ]) {
-    testWidgets('Android keeps labels and moves the glass selection at $size',
+    testWidgets('Tabs keep stable targets and identify the selection at $size',
         (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = size;
@@ -51,36 +61,74 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      final slider = find.byKey(const ValueKey('glass-tab-selection'));
+      final dot = find.byKey(const ValueKey('navigation-selection-dot'));
       List<Offset> checkDestinations() => [
             for (final destination in destinations)
               (() {
                 final label = find.text(destination.title);
                 final target = find.byTooltip(destination.title);
                 expect(label.hitTestable(), findsOneWidget);
-                expect(find.byIcon(destination.icon), findsOneWidget);
+                final selected = destinations[index] == destination;
+                expect(
+                    find.byIcon(
+                        selected ? destination.selectedIcon : destination.icon),
+                    findsOneWidget);
                 expect(tester.getSize(target).shortestSide,
                     greaterThanOrEqualTo(48));
                 return tester.getCenter(label);
               })(),
           ];
       final labelCenters = checkDestinations();
-      final start = tester.getCenter(slider).dx;
-      final end = labelCenters.last.dx;
-      expect(start, closeTo(labelCenters.first.dx, .5));
-      await tester.tap(find.text(destinations.last.title));
-      await tester.pump();
       if (reducedMotion) {
-        expect(tester.getCenter(slider).dx, closeTo(end, .5));
+        expect(tester.getSize(dot), const Size.square(4));
+        expect(tester.getCenter(dot).dx, closeTo(labelCenters.first.dx, .5));
       } else {
-        await tester.pump(const Duration(milliseconds: 90));
-        expect(tester.getCenter(slider).dx, inExclusiveRange(start, end));
+        expect(dot, findsNothing);
+        final icon =
+            tester.widget<Icon>(find.byIcon(destinations.first.selectedIcon));
+        expect(icon.color, AsterTuneTheme.twilightNebula.colors.primary);
+        expect(icon.shadows, isNotEmpty);
       }
+      await tester.tap(find.text(destinations.last.title));
       await tester.pumpAndSettle();
       expect(index, 2);
-      expect(tester.getCenter(slider).dx, closeTo(end, .5));
-      expect(checkDestinations(), labelCenters, reason: 'only the lens moves');
+      if (reducedMotion) {
+        expect(tester.getCenter(dot).dx, closeTo(labelCenters.last.dx, .5));
+      }
+      expect(checkDestinations(), labelCenters,
+          reason: 'selection must not move the labels');
       expect(tester.takeException(), isNull);
     }, variant: const TargetPlatformVariant({TargetPlatform.android}));
   }
+
+  testWidgets('Keyboard navigation works with an opaque high-contrast bar',
+      (tester) async {
+    final theme = AppTheme().defaultThemeData;
+    int? selected;
+    await tester.pumpWidget(MaterialApp(
+      theme: theme,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(highContrast: true),
+        child: child!,
+      ),
+      home: Scaffold(
+        bottomNavigationBar: LiquidTabBar(
+          destinations: destinations,
+          selectedIndex: 0,
+          onSelected: (index) => selected = index,
+          enabled: true,
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byType(BackdropFilter), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(selected, 1);
+    final button = tester.widget<TextButton>(
+        find.widgetWithText(TextButton, destinations[1].title));
+    expect(button.style!.side!.resolve({WidgetState.focused}),
+        BorderSide(color: theme.colorScheme.primary, width: 2));
+  });
 }

@@ -1,3 +1,11 @@
+## [6.0.0] - 2026-12-23
+
+### Changed
+- **App appearance**: Light mode uses Liquid Frost with an indigo accent. Dark mode uses Twilight Nebula with a violet-to-pink accent. The player and lyrics keep the artwork-led palette.
+- **Navigation**: Phone tabs span the full width with a frosted bar. Selected tabs use a filled icon. iOS uses the same bar as other platforms.
+- **Mini player**: The mini player is a floating frosted card with a gradient play button and a progress line.
+- **iOS**: The app now supports iOS 26 and later.
+
 ## [5.7.0] - 2026-12-23
 
 ### Changed

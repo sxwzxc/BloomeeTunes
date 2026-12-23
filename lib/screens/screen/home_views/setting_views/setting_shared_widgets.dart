@@ -1,5 +1,7 @@
 import 'package:Bloomee/core/theme/app_theme.dart';
+import 'package:Bloomee/core/theme/astertune_theme.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/custom_switch.dart';
+import 'package:Bloomee/screens/widgets/astertune_surface.dart';
 import 'package:Bloomee/screens/widgets/scroll_edge.dart';
 import 'package:flutter/material.dart';
 
@@ -30,6 +32,23 @@ class SettingCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: children,
+    );
+    final appearance = Theme.of(context).extension<AsterTuneTheme>();
+    if (appearance != null) {
+      return AsterTuneGlassPanel(
+        glass: appearance.card,
+        radius: AsterTuneTheme.cardRadius,
+        shadow: appearance.cardShadow,
+        // The background wash is static; filtering each scrolling card adds
+        // work without revealing any moving content behind it.
+        blur: false,
+        child: content,
+      );
+    }
     return Container(
       decoration: BoxDecoration(
         color: AppTheme.colorsOf(context).surfaceContainerLow,
@@ -39,11 +58,7 @@ class SettingCard extends StatelessWidget {
           width: 1,
         ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min, // Performance Fix
-        children: children,
-      ),
+      child: Material(type: MaterialType.transparency, child: content),
     );
   }
 }
@@ -66,27 +81,25 @@ class SettingIconBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppTheme.colorsOf(context);
+    final appearance = Theme.of(context).extension<AsterTuneTheme>();
     return Container(
       width: 40,
       height: 40,
       decoration: BoxDecoration(
-        color:
-            AppTheme.colorsOf(context).onSurfaceVariant.withValues(alpha: 0.05),
+        color: appearance?.selectionFill ??
+            colors.onSurfaceVariant.withValues(alpha: .05),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: AppTheme.colorsOf(context)
-              .onSurfaceVariant
-              .withValues(alpha: 0.05),
+          color: appearance?.selectionEdge ??
+              colors.onSurfaceVariant.withValues(alpha: .05),
         ),
       ),
       child: Center(
         child: Icon(
           icon,
           size: 20,
-          color: color ??
-              AppTheme.colorsOf(context)
-                  .onSurfaceVariant
-                  .withValues(alpha: 0.7),
+          color: color ?? colors.onSurfaceVariant,
         ),
       ),
     );
@@ -127,9 +140,7 @@ class SettingControlHeader extends StatelessWidget {
                 style: Default_Theme.secondoryTextStyleMedium.copyWith(
                   fontSize: compact ? 14 : 16,
                   fontWeight: FontWeight.w600,
-                  color: compact
-                      ? AppTheme.colorsOf(context).onSurfaceVariant
-                      : AppTheme.colorsOf(context).onSurfaceVariant,
+                  color: AppTheme.colorsOf(context).onSurface,
                 ),
               ),
               if (subtitle != null && subtitle!.isNotEmpty) ...[
@@ -655,10 +666,7 @@ class SettingInfoText extends StatelessWidget {
       child: Text(
         text,
         style: Default_Theme.secondoryTextStyle.copyWith(
-          color: color ??
-              AppTheme.colorsOf(context)
-                  .onSurfaceVariant
-                  .withValues(alpha: 0.5),
+          color: color ?? AppTheme.colorsOf(context).onSurfaceVariant,
           fontSize: 13,
           height: 1.5,
         ),
@@ -893,22 +901,18 @@ class _DropdownBottomSheet<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = AsterTuneTheme.of(context);
     return Container(
-      margin: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+      margin: EdgeInsets.fromLTRB(12, 0, 12,
+          MediaQuery.paddingOf(context).bottom + 12),
       decoration: BoxDecoration(
         color: AppTheme.colorsOf(context).surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(AsterTuneTheme.dialogRadius),
         border: Border.all(
           color: AppTheme.colorsOf(context).outlineVariant,
           width: 1,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.4),
-            blurRadius: 30,
-            offset: const Offset(0, -8),
-          ),
-        ],
+        boxShadow: [theme.floatingShadow],
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min, // Layout Performance Fix
@@ -977,6 +981,9 @@ class _DropdownOption<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = AsterTuneTheme.of(context);
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero : const Duration(milliseconds: 160);
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -986,17 +993,17 @@ class _DropdownOption<T> extends StatelessWidget {
             AppTheme.colorsOf(context).primary.withValues(alpha: 0.06),
         splashColor: AppTheme.colorsOf(context).primary.withValues(alpha: 0.08),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
+          duration: duration,
           curve: Curves.easeInOut,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           decoration: BoxDecoration(
             color: isSelected
-                ? AppTheme.colorsOf(context).primary.withValues(alpha: 0.10)
+                ? theme.selectionFill
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: isSelected
-                  ? AppTheme.colorsOf(context).primary.withValues(alpha: 0.30)
+                  ? theme.selectionEdge
                   : AppTheme.colorsOf(context)
                       .onSurfaceVariant
                       .withValues(alpha: 0.04),
@@ -1065,7 +1072,7 @@ class _DropdownOption<T> extends StatelessWidget {
                 ),
               ),
               AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
+                duration: duration,
                 curve: Curves.easeInOut,
                 width: 22,
                 height: 22,

@@ -1262,6 +1262,10 @@ void main() {
           reduceMotion: true);
       final playerContext = tester.element(playerScreen);
       final scheme = Theme.of(playerContext).colorScheme;
+      final settingsScheme = (light
+              ? AppTheme().lightThemeData
+              : AppTheme().defaultThemeData)
+          .colorScheme;
       expect(PlayerColors.of(tester.element(find.byType(PlayerFlow))).light,
           isFalse);
       final queueSurface =
@@ -1342,7 +1346,7 @@ void main() {
       final playerSettingsScaffold = find.descendant(
           of: find.byType(PlayerSettings), matching: find.byType(Scaffold));
       expect(tester.widget<Scaffold>(playerSettingsScaffold).backgroundColor,
-          scheme.surface);
+          settingsScheme.surface);
       expect(find.text(l10n.playerSettingNoOptions), findsNothing);
       await tester.tap(find.text('主题设置'));
       await tester.pumpAndSettle();

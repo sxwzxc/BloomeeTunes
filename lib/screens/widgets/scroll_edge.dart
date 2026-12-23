@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:Bloomee/screens/widgets/astertune_surface.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -38,12 +39,14 @@ class ScrollEdgeBody extends StatelessWidget {
   const ScrollEdgeBody({
     super.key,
     required this.builder,
+    this.ambientBackground = false,
     this.tint,
     this.fadeLength = 24,
     this.overlayStyle,
   });
 
   final WidgetBuilder builder;
+  final bool ambientBackground;
   final Color? tint;
   final double fadeLength;
   final SystemUiOverlayStyle? overlayStyle;
@@ -71,6 +74,8 @@ class ScrollEdgeBody extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
+          if (ambientBackground)
+            const AsterTuneBackdrop(child: SizedBox.expand()),
           Builder(builder: builder),
           if (inset > 0)
             Positioned(

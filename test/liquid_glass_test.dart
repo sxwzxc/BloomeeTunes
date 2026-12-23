@@ -8,13 +8,13 @@ import 'package:Bloomee/blocs/visualizer/visualizer_cubit.dart';
 import 'package:Bloomee/core/models/lyrics_models.dart';
 import 'package:Bloomee/core/models/player_theme.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
+import 'package:Bloomee/core/theme/astertune_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/routes/shell_branch_container.dart';
 import 'package:Bloomee/screens/screen/player_views/fullscreen_lyrics_view.dart';
 import 'package:Bloomee/screens/screen/player_screen.dart';
 import 'package:Bloomee/screens/widgets/global_footer.dart';
 import 'package:Bloomee/screens/widgets/liquid_glass.dart';
-import 'package:Bloomee/screens/widgets/liquid_tab_bar.dart';
 import 'package:Bloomee/screens/widgets/mini_player_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -153,7 +153,7 @@ void main() {
   });
 
   testWidgets(
-      'iOS footer glass composites only when the full player is not covering it',
+      'iOS uses flutter footer glass and keeps native glass on the lyrics page',
       (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(375, 812);
@@ -226,60 +226,34 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    final miniView = find.descendant(
-      of: find.byType(MiniPlayerCard),
-      matching: find.byType(UiKitView),
+    final footerFilters = find.descendant(
+      of: find.byType(GlobalFooter),
+      matching: find.byType(BackdropFilter),
     );
-    final navView = find.descendant(
-      of: find.byType(HorizontalNavBar),
-      matching: find.byType(UiKitView),
-    );
-    expect(miniView, findsOneWidget);
-    expect(navView, findsOneWidget);
-
-    final nativeTabs = tester.widget<UiKitView>(navView);
-    expect(nativeTabs.viewType, LiquidTabBar.iosViewType);
-    expect(nativeTabs.gestureBlockingPolicy,
-        UiKitViewGestureBlockingPolicy.doNotBlockGesture);
-    final navParams = nativeTabs.creationParams as Map<String, Object?>;
-    expect(navParams['labels'], ['Songs', 'Playlists', 'Settings']);
-    expect(navParams['symbols'],
-        ['music.note', 'books.vertical.fill', 'gearshape']);
-    expect(navParams['index'], 0);
-    final miniParams = tester.widget<UiKitView>(miniView).creationParams
-        as Map<String, Object?>;
-    expect(miniParams['capsule'], isFalse);
-    expect(miniParams['cornerRadius'], 26.0);
+    expect(footerFilters, findsNWidgets(2));
+    expect(created, isEmpty);
     Set<int> glassLayers() => tester.layers
         .whereType<PlatformViewLayer>()
         .map((layer) => layer.viewId)
         .toSet();
-    final footerLayers = glassLayers();
-    expect(footerLayers, hasLength(2));
 
-    final tabViewId = (created
-        .singleWhere((call) =>
-            (call.arguments as Map)['viewType'] == LiquidTabBar.iosViewType)
-        .arguments as Map)['id'] as int;
-    final channel = '${LiquidTabBar.iosViewType}_$tabViewId';
-    await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
-      channel,
-      const StandardMethodCodec()
-          .encodeMethodCall(const MethodCall('select', 1)),
-      (_) {},
-    );
+    await tester.tap(find.text('Playlists'));
     await tester.pumpAndSettle();
     expect(find.text('playlists page'), findsOneWidget);
     router.go('/settings');
     await tester.pumpAndSettle();
-    expect((updates[tabViewId]!.last.arguments as Map)['index'], 2);
-    expect(glassLayers(), footerLayers,
-        reason: 'the native tab bar is retained');
+    expect(find.text('settings page'), findsOneWidget);
+    expect(glassLayers(), isEmpty);
 
     // Tapping mini player still opens the full player overlay through the glass.
     await tester.tap(find.byType(MiniPlayerCard));
     await tester.pumpAndSettle();
     expect(overlay.state, isTrue);
+    expect(footerFilters, findsNothing,
+        reason: 'the covered shell stops sampling the backdrop');
+    final playerPage = tester.element(find.byType(AudioPlayerView));
+    expect(Theme.of(playerPage).extension<AsterTuneTheme>(), isNull);
+    expect(Theme.of(playerPage).colorScheme, AppTheme.playbackDarkTheme.colorScheme);
     expect(glassLayers(), isEmpty,
         reason:
             'covered footer views must not split the player render surface');
@@ -288,8 +262,8 @@ void main() {
     await tester.pumpAndSettle();
     final lyricsPage = find.byType(FullscreenLyricsView);
     expect(lyricsPage, findsOneWidget);
+    expect(Theme.of(tester.element(lyricsPage)).extension<AsterTuneTheme>(), isNull);
     expect(glassLayers(), hasLength(1));
-    expect(glassLayers().intersection(footerLayers), isEmpty);
 
     Navigator.of(tester.element(lyricsPage)).pop();
     await tester.pumpAndSettle();
@@ -297,8 +271,8 @@ void main() {
 
     overlay.hidePlayer();
     await tester.pumpAndSettle();
-    expect(glassLayers(), footerLayers,
-        reason: 'closing the player restores the same native glass views');
+    expect(footerFilters, findsNWidgets(2));
+    expect(glassLayers(), isEmpty);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));

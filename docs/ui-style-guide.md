@@ -1,15 +1,24 @@
 # AsterTune UI Style
 
-AsterTune uses a music-first style. The app shell, main tabs and standard settings
-can be light or dark, with the same typography and rose accent. Playback, lyrics, albums,
-and playlists let the cover art set the mood. Settings, queues, and other tools use the
-same typography and accents on quiet surfaces from the active app theme. The app's
-appearance applies to routes, menus and dialogs even when it overrides the OS. The
-app defaults to light; the player defaults to dark. The player's "Match app"
-option follows the resolved app appearance. Album-art flow samples the same sleeve
-hues in both player tones, then tones down distracting highlights in dark mode
-or lifts shadows in light mode for readable transport controls and lyrics.
-Menus, queues and settings still follow the app theme.
+AsterTune uses a music-first style. The app shell, standard settings and dialogs
+use [AsterTuneTheme](../lib/core/theme/astertune_theme.dart) in the resolved app
+appearance, even when it overrides the OS. The app defaults to Liquid Frost;
+Twilight Nebula is the dark mode. The full player and lyrics keep their original
+artwork-led palette, including when the player's "Match app" setting follows
+app brightness. Settings routes still use the app palette.
+
+| Theme | Canvas | Main accent | Secondary |
+| --- | --- | --- | --- |
+| Liquid Frost | `#F2F5FA` | Indigo `#4F46E5` | Prism pink |
+| Twilight Nebula | `#0E0A1F` | Violet to pink `#A855F7` to `#EC4899` | Sky blue `#60A5FA` |
+
+Use stronger ink colors for small labels over translucent surfaces. Reserve
+the exact saturated gradient for fills, the progress line, and visual detail.
+The mobile footer uses one clipped blur for the full-width navigation (24 px)
+and another for the floating mini player (20 px). High contrast uses opaque
+fills; static settings cards use tint, a hairline and a shadow without backdrop
+filtering. Use opaque raised surfaces for modal content and keep labels and
+controls outside any blur. Desktop keeps the side rail.
 
 | Surface | Reference | Pattern |
 | --- | --- | --- |
@@ -20,7 +29,7 @@ Menus, queues and settings still follow the app theme.
 
 ## Building Blocks
 
-- Use [AppTheme](../lib/core/theme/app_theme.dart) and its `ColorScheme` for standard surfaces: pair `surface` with `onSurface`, use `onSurfaceVariant` for secondary text, and use `primary` for rose actions and selection. Use semantic error colors for destructive actions and failures. Artwork-led surfaces may define their own contrasting foregrounds.
+- Use [AppTheme](../lib/core/theme/app_theme.dart) and its `ColorScheme` for standard surfaces: pair `surface` with `onSurface`, use `onSurfaceVariant` for secondary text, and use `primary` for actions and selection. Use semantic error colors for destructive actions and failures. Artwork-led surfaces keep their own contrasting foregrounds.
 - Use Gilroy on tool surfaces. Follow the settings hierarchy: roughly 22 for page titles, 16 for row titles, 13 for secondary text, and 12 for section labels. Let localized labels wrap or reflow at larger system text sizes.
 - Reuse [settings widgets](../lib/screens/screen/home_views/setting_views/setting_shared_widgets.dart) for grouped controls, small icon tiles and dividers. Use flat rows for long lists and one quiet frame for a compact control group or the active task.
 - Use the existing rounded Material or MingCute icons. Pair a primary action with a clear label; give icon-only actions tooltips. Use tabs for views, segmented controls for modes, switches for binary settings, sliders for ranges, and trailing menus for secondary actions.

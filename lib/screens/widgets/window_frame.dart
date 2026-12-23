@@ -280,7 +280,7 @@ class _WindowFrameState extends State<WindowFrame> with WindowListener {
               height: captionHeight,
               child: Theme(
                 // The overlay over artwork retains its paired dark scrim.
-                data: immersive == null ? theme : _dark,
+                data: immersive == null ? theme : AppTheme.playbackDarkTheme,
                 child: _caption(scrim: immersive?.scrim ?? 0),
               ),
             ),
