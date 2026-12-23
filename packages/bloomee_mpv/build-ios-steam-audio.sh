@@ -6,7 +6,7 @@ mkdir -p -- "${2:?Missing build directory}"
 out=$(cd -- "$2" && pwd)
 output=${3:?Missing output archive}
 vendor="$sdk/lib/ios/libphonon.a"
-xcrun --sdk iphoneos lipo -verify_arch arm64 "$vendor"
+xcrun --sdk iphoneos lipo "$vendor" -verify_arch arm64
 
 # The device SDK archive references, but does not contain, these dependencies.
 # Use the same revisions as Valve's v4.8.1 core/build/dependencies.json.
