@@ -20,7 +20,7 @@ class DesktopPlayerLayout extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, constraints) {
       final gap = compactLandscape
-          ? 20.0
+          ? 16.0
           : constraints.maxWidth >= 900
               ? 48.0
               : 32.0;
@@ -28,11 +28,12 @@ class DesktopPlayerLayout extends StatelessWidget {
         constraints: const BoxConstraints(maxWidth: 420),
         child: controls,
       );
-      if (constraints.maxWidth >= (compactLandscape ? 550 : 680)) {
-        final artSize = math.min(
-          constraints.maxHeight * 0.86,
-          math.min(constraints.maxWidth * 0.48, 640.0),
-        );
+      if (constraints.maxWidth >= (compactLandscape ? 500 : 680)) {
+        // Keep the five transport columns usable before sizing the artwork.
+        final artWidth = math.min(
+            constraints.maxWidth * .48, constraints.maxWidth - gap - 272);
+        final artSize =
+            math.min(constraints.maxHeight * .86, math.min(artWidth, 640.0));
         return Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -65,7 +66,7 @@ class DesktopPlayerLayout extends StatelessWidget {
                 height: artSize,
                 child: artwork,
               ),
-              const SizedBox(height: 28),
+              SizedBox(height: compactLandscape ? 16 : 24),
               controlArea,
             ],
           ),

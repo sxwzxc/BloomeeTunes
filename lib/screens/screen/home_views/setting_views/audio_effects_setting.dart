@@ -169,6 +169,10 @@ class _AudioEffectsSettingsState extends State<AudioEffectsSettings> {
                   l10n.audioSteamSpatialMix,
                   l10n.audioSteamWetGain,
                   l10n.audioSteamAmbisonicOrder,
+                  l10n.audioSteamStereoSources,
+                  l10n.audioSteamStereoAngle,
+                  l10n.audioSteamHrtfProfile,
+                  l10n.audioSteamHrtfImport,
                 ]);
             final showViper = library == null &&
                 _matchesEntry(query, [

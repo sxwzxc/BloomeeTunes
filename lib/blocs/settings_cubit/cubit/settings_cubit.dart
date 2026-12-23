@@ -279,7 +279,7 @@ class SettingsCubit extends Cubit<SettingsState> {
       suggestionPluginId: (results[21] as String?) ?? '',
       playerTheme: PlayerTheme.fromJson(results[22] as String?),
       themeMode: ThemeMode.values.asNameMap()[results[23] as String?] ??
-          ThemeMode.system,
+          SettingsState.defaultThemeMode,
       musicHapticsEnabled: playback?.haptics.enabled ?? state.musicHapticsEnabled,
       musicHapticsConfig: playback?.haptics ?? state.musicHapticsConfig,
     ));

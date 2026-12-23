@@ -102,7 +102,13 @@ void main() {
         BlocProvider(create: (_) => VisualizerCubit(null)),
         BlocProvider<SettingsCubit>(
           create: (_) => TestSettingsCubit(
-            theme: PlayerTheme.defaults.copyWith(tone: tone, animated: false),
+            theme: PlayerTheme.defaults.copyWith(
+              tone: tone,
+              source: tone == PlayerTone.light
+                  ? PlayerBackgroundSource.preset
+                  : PlayerTheme.defaults.source,
+              animated: false,
+            ),
           ),
         ),
         BlocProvider.value(value: cubit),
@@ -156,6 +162,9 @@ void main() {
       addTearDown(tester.view.resetPadding);
       addTearDown(tester.view.resetViewPadding);
       await mount(tester, position: 25, size: size, tone: tone, textScale: 1.5);
+      final edge = find.byType(ScrollEdgeBody);
+      expect(tester.widget<ScrollEdgeBody>(edge).tint, isNull,
+          reason: 'the regular lyrics toolbar must not wash out the background');
 
       final progress = find.byType(PlayerProgressBar);
       final panel = find.ancestor(
@@ -187,6 +196,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(progress, findsNothing);
       expect(find.byType(LiquidGlassSurface), findsNothing);
+      expect(tester.widget<ScrollEdgeBody>(edge).tint, isNull,
+          reason: 'pure lyrics use blur without a color wash');
       expect(tester.getRect(find.byType(ScrollablePositionedList)).bottom,
           size.height - insets.bottom);
       expect(tester.getRect(find.byType(ScrollablePositionedList)).top, 0);

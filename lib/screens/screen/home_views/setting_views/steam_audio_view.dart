@@ -13,6 +13,7 @@ import 'package:intl/intl.dart';
 import 'audio_effects_scaffold.dart';
 import 'setting_shared_widgets.dart';
 import 'setting_slider_tile.dart';
+import 'steam_audio_hrtf_controls.dart';
 
 String? steamAudioUnavailableReason(
         AppLocalizations l10n, SteamAudioAvailability availability) =>
@@ -37,13 +38,13 @@ class _SteamAudioViewState extends State<SteamAudioView> {
   bool _saving = false;
   bool _failed = false;
 
-  Future<void> _apply(
+  Future<bool> _apply(
       SteamAudioSettings Function(SteamAudioSettings) update) async {
     final engine = widget.player.engine;
-    if (_saving || !engine.steamAudioAvailable) return;
+    if (_saving || !engine.steamAudioAvailable) return false;
     final current = engine.playbackAudioSettings;
     final next = update(current.steamAudio);
-    if (next == current.steamAudio) return;
+    if (next == current.steamAudio) return true;
     setState(() {
       _saving = true;
       _failed = false;
@@ -51,10 +52,12 @@ class _SteamAudioViewState extends State<SteamAudioView> {
     try {
       await widget.player
           .setPlaybackAudioSettings(current.copyWith(steamAudio: next));
+      return true;
     } catch (error, stack) {
       log('Could not save Steam Audio settings',
           name: 'SteamAudioView', error: error, stackTrace: stack);
       if (mounted) setState(() => _failed = true);
+      return false;
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -111,17 +114,29 @@ class _SteamAudioViewState extends State<SteamAudioView> {
           settings.requireData.steamAudio,
           availability.requireData,
           engine.steamAudioAdvancedAvailable,
+          engine.steamAudioSourceControlsAvailable,
         ),
       ),
     );
   }
 
   Widget _buildPage(AppLocalizations l10n, SteamAudioSettings steam,
-      SteamAudioAvailability availability, bool advanced) {
+      SteamAudioAvailability availability, bool advanced, bool sourceControls) {
     final reason = steamAudioUnavailableReason(l10n, availability);
     final editable = reason == null && !_saving;
     final proEditable = editable && advanced;
+    final sourcesEditable = editable && sourceControls;
+    final usesAmbisonics =
+        steam.usesAmbisonics(stereoSourcesAvailable: sourceControls);
     final options = steam.rendering;
+    const defaults = SteamAudioRendering.defaults;
+    final reset = sourceControls
+        ? defaults
+        : defaults.copyWith(
+            stereoSources: options.stereoSources,
+            stereoAngle: options.stereoAngle,
+            hrtfProfileId: options.hrtfProfileId,
+          );
     final number = NumberFormat.decimalPattern(l10n.localeName);
     final percent = NumberFormat.percentPattern(l10n.localeName);
     String percentage(double value) => percent.format(value / 100);
@@ -133,8 +148,8 @@ class _SteamAudioViewState extends State<SteamAudioView> {
           tooltip: l10n.audioEffectResetParameters,
           style: IconButton.styleFrom(minimumSize: const Size.square(48)),
           icon: const Icon(Icons.restart_alt_rounded),
-          onPressed: proEditable && options != SteamAudioRendering.defaults
-              ? () => _render((_) => SteamAudioRendering.defaults)
+          onPressed: proEditable && options != reset
+              ? () => _render((_) => reset)
               : null,
         ),
       ],
@@ -169,11 +184,14 @@ class _SteamAudioViewState extends State<SteamAudioView> {
                 ),
               ),
             ]),
-            if (reason != null || !advanced)
+            if (reason != null || !sourceControls)
               Semantics(
                 liveRegion: true,
                 child: SettingInfoText(
-                    text: reason ?? l10n.audioSteamAdvancedUnavailable),
+                    text: reason ??
+                        (advanced
+                            ? l10n.audioSteamSourcesUnavailable
+                            : l10n.audioSteamAdvancedUnavailable)),
               ),
             if (_failed)
               Semantics(
@@ -183,6 +201,19 @@ class _SteamAudioViewState extends State<SteamAudioView> {
                   color: Theme.of(context).colorScheme.error,
                 ),
               ),
+            const SizedBox(height: 24),
+            SettingSectionHeader(label: l10n.audioSteamHrtfGroup),
+            SteamAudioHrtfControls(
+              key: const Key('steam-audio-hrtf-controls'),
+              library: sourceControls
+                  ? widget.player.engine.steamAudioHrtfLibrary
+                  : null,
+              selected: options.hrtfProfileId,
+              onChanged: sourcesEditable
+                  ? (id) => _apply((steam) => steam.copyWith(
+                      rendering: steam.rendering.copyWith(hrtfProfileId: id)))
+                  : null,
+            ),
             const SizedBox(height: 24),
             SettingSectionHeader(label: l10n.audioSteamPropagation),
             SettingCard(children: [
@@ -235,6 +266,35 @@ class _SteamAudioViewState extends State<SteamAudioView> {
             const SizedBox(height: 24),
             SettingSectionHeader(label: l10n.audioSteamRendering),
             SettingCard(children: [
+              SettingToggleTile(
+                key: const Key('steam-audio-stereo-sources'),
+                icon: Icons.surround_sound_rounded,
+                title: l10n.audioSteamStereoSources,
+                value: options.stereoSources,
+                optimistic: false,
+                onChanged: sourcesEditable
+                    ? (value) =>
+                        _render((o) => o.copyWith(stereoSources: value))
+                    : null,
+              ),
+              if (options.stereoSources)
+                SettingSliderTile(
+                  key: const Key('steam-audio-stereo-angle'),
+                  title: l10n.audioSteamStereoAngle,
+                  sliderHeight: 48,
+                  value: options.stereoAngle.toDouble(),
+                  min: SteamAudioRendering.minStereoAngle.toDouble(),
+                  max: SteamAudioRendering.maxStereoAngle.toDouble(),
+                  divisions: (SteamAudioRendering.maxStereoAngle -
+                          SteamAudioRendering.minStereoAngle) ~/
+                      5,
+                  format: (value) => '${number.format(value)}\u00b0',
+                  onChanged: sourcesEditable
+                      ? (value) =>
+                          _render((o) => o.copyWith(stereoAngle: value.round()))
+                      : null,
+                ),
+              const SettingDivider(),
               SettingSliderTile(
                 key: const Key('steam-audio-spread'),
                 title: l10n.audioSteamSpread,
@@ -253,8 +313,7 @@ class _SteamAudioViewState extends State<SteamAudioView> {
                 key: const Key('steam-audio-order'),
                 icon: Icons.multiline_chart_rounded,
                 title: l10n.audioSteamAmbisonicOrder,
-                subtitle:
-                    !steam.usesAmbisonics ? l10n.audioSteamOrderInactive : null,
+                subtitle: !usesAmbisonics ? l10n.audioSteamOrderInactive : null,
                 value: options.ambisonicOrder,
                 items: [
                   for (var order = 1;
@@ -263,7 +322,7 @@ class _SteamAudioViewState extends State<SteamAudioView> {
                     SettingDropdownItem(
                         value: order, label: number.format(order)),
                 ],
-                onChanged: proEditable && steam.usesAmbisonics
+                onChanged: proEditable && usesAmbisonics
                     ? (value) =>
                         _render((o) => o.copyWith(ambisonicOrder: value))
                     : null,

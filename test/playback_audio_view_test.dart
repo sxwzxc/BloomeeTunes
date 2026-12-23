@@ -19,6 +19,8 @@ import 'package:Bloomee/screens/screen/player_views/playback_audio_view.dart';
 import 'package:Bloomee/screens/screen/player_views/steam_audio_editor.dart';
 import 'package:Bloomee/screens/widgets/bloomee_ui_kit/bloomee_dialog.dart';
 import 'package:Bloomee/services/player/player_engine.dart';
+import 'package:Bloomee/services/player/steam_audio_hrtf_library.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -44,6 +46,13 @@ class _Engine extends TestPlayerEngine {
   @override
   bool catalogEffectsAvailable = true;
   bool hasAdvancedSteam = true;
+  bool hasSteamSourceControls = false;
+  @override
+  bool get steamAudioSourceControlsAvailable =>
+      steamAudioAvailable && hasSteamSourceControls;
+  late SteamAudioHrtfLibrary localHrtfLibrary;
+  @override
+  SteamAudioHrtfLibrary get steamAudioHrtfLibrary => localHrtfLibrary;
   @override
   bool get steamAudioAdvancedAvailable =>
       steamAudioAvailable && hasAdvancedSteam;
@@ -89,6 +98,56 @@ class _Player extends TestMusicPlayer {
 
   @override
   void setCrossfadeDuration(Duration duration) => crossfade = duration;
+}
+
+class _Picker extends FilePicker {
+  PlatformFile? next;
+  int calls = 0;
+
+  @override
+  Future<FilePickerResult?> pickFiles({
+    String? dialogTitle,
+    String? initialDirectory,
+    FileType type = FileType.any,
+    List<String>? allowedExtensions,
+    Function(FilePickerStatus)? onFileLoading,
+    bool allowCompression = false,
+    int compressionQuality = 0,
+    bool allowMultiple = false,
+    bool withData = false,
+    bool withReadStream = false,
+    bool lockParentWindow = false,
+    bool readSequential = false,
+  }) async {
+    calls++;
+    expect(withReadStream, isTrue);
+    if (next case final selected?) return FilePickerResult([selected]);
+    return null;
+  }
+}
+
+class _HrtfLibrary extends SteamAudioHrtfLibrary {
+  final _profiles = <SteamAudioHrtfProfile>[];
+
+  @override
+  Future<List<SteamAudioHrtfProfile>> list() async => List.of(_profiles);
+
+  @override
+  Future<SteamAudioHrtfProfile> importSofa(
+      String filename, Stream<List<int>> input) async {
+    final bytes = await input.expand((chunk) => chunk).toList();
+    if (bytes.length < 8) {
+      throw const SteamAudioHrtfImportException(
+          SteamAudioHrtfImportIssue.invalid);
+    }
+    final profile = (id: 'a' * 64, name: filename.replaceFirst('.sofa', ''));
+    _profiles.add(profile);
+    return profile;
+  }
+
+  @override
+  Future<void> remove(String id) async =>
+      _profiles.removeWhere((profile) => profile.id == id);
 }
 
 Future<void> _centerControl(WidgetTester tester, Finder control) async {
@@ -321,21 +380,15 @@ void main() {
 
     final toggle = find.byKey(const Key('steam-audio-toggle'));
     final editor = find.byKey(const Key('steam-audio-editor'));
+    final importer = find.byKey(const Key('steam-audio-hrtf-import'));
     final l10n = await AppLocalizations.delegate.load(const Locale('zh'));
     void expectDisabled(String reason) {
-      expect(find.text(l10n.audioSteamPropagation), findsOneWidget);
+      expect(find.text(l10n.audioSteamHrtfGroup), findsOneWidget);
       expect(tester.widget<SettingToggleTile>(toggle).onChanged, isNull);
       expect(tester.widget<SettingToggleTile>(toggle).value, isFalse);
       expect(tester.widget<ListTile>(editor).enabled, isFalse);
       expect(tester.widget<ListTile>(editor).onTap, isNull);
-      expect(
-          tester
-              .widget<Slider>(find.descendant(
-                of: find.byKey(const Key('steam-audio-distance')),
-                matching: find.byType(Slider),
-              ))
-              .onChanged,
-          isNull);
+      expect(tester.widget<ListTile>(importer).onTap, isNull);
       expect(find.text(reason), findsOneWidget);
       expect(engine.playbackAudioSettings.steamAudio, selected);
     }
@@ -362,12 +415,10 @@ void main() {
     expect(tester.widget<ListTile>(editor).onTap, isNotNull);
     expect(tester.widget<SettingToggleTile>(toggle).value, isTrue);
     expect(find.text(l10n.audioSteamAdvancedUnavailable), findsOneWidget);
-    expect(
-        tester
-            .widget<SettingToggleTile>(
-                find.byKey(const Key('steam-audio-attenuation')))
-            .onChanged,
-        isNull);
+    final attenuation = find.byKey(const Key('steam-audio-attenuation'));
+    await tester.scrollUntilVisible(attenuation, 80,
+        scrollable: find.byType(Scrollable).first);
+    expect(tester.widget<SettingToggleTile>(attenuation).onChanged, isNull);
     expect(tester.takeException(), isNull);
   });
 
@@ -487,6 +538,134 @@ void main() {
     (const Size(375, 667), const Locale('zh'), Brightness.dark),
     (const Size(740, 400), const Locale('de'), Brightness.light),
   ]) {
+    testWidgets('dual source angle and SOFA selection at $size',
+        (tester) async {
+      final player = _Player();
+      final engine = player.audioEngine;
+      addTearDown(player.closeStreams);
+      engine.localHrtfLibrary = _HrtfLibrary();
+      engine.steamAvailability.add(SteamAudioAvailability.available);
+      final picker = _Picker();
+      FilePicker.platform = picker;
+      addTearDown(() => FilePicker.platform = _Picker());
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme().lightThemeData,
+        darkTheme: AppTheme().defaultThemeData,
+        themeMode:
+            brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
+        locale: locale,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+              textScaler: const TextScaler.linear(1.8),
+              disableAnimations: true,
+              platformBrightness: brightness == Brightness.dark
+                  ? Brightness.light
+                  : Brightness.dark),
+          child: child!,
+        ),
+        home: SteamAudioView(player: player),
+      ));
+      await tester.pumpAndSettle();
+      final l10n = await AppLocalizations.delegate.load(locale);
+      final importTile = find.byKey(const Key('steam-audio-hrtf-import'));
+      expect(find.text(l10n.audioSteamSourcesUnavailable), findsOneWidget);
+      await tester.scrollUntilVisible(importTile, 80,
+          scrollable: find.byType(Scrollable).first);
+      expect(tester.widget<ListTile>(importTile).onTap, isNull);
+      engine.hasSteamSourceControls = true;
+      engine.steamAvailability.add(SteamAudioAvailability.available);
+      await tester.pumpAndSettle();
+      tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position
+          .jumpTo(0);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(importTile, 80,
+          scrollable: find.byType(Scrollable).first);
+
+      final bytes = [0x89, 0x48, 0x44, 0x46, 0x0d, 0x0a, 0x1a, 0x0a, 7];
+      const name = 'KEMAR Personal Reference With A Long Filename';
+      picker.next = PlatformFile(
+          name: '$name.sofa',
+          size: bytes.length,
+          readStream: Stream.value(bytes));
+      await _centerControl(tester, importTile);
+      expect(tester.widget<ListTile>(importTile).onTap, isNotNull);
+      await tester.tap(importTile);
+      await tester.pumpAndSettle();
+      expect(picker.calls, 1);
+      expect(find.text(l10n.audioSteamHrtfInvalid), findsNothing);
+      expect(find.text(l10n.audioSteamHrtfStorageError), findsNothing);
+      final importedId =
+          engine.playbackAudioSettings.steamAudio.rendering.hrtfProfileId;
+      expect(importedId, isNotEmpty);
+      expect(find.text(name), findsOneWidget);
+
+      picker.next = PlatformFile(
+          name: 'broken.sofa', size: 1, readStream: Stream.value([1]));
+      await _centerControl(tester, importTile);
+      await tester.tap(importTile);
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.audioSteamHrtfInvalid), findsOneWidget);
+      expect(engine.playbackAudioSettings.steamAudio.rendering.hrtfProfileId,
+          importedId);
+
+      final selector = find.byKey(const Key('steam-audio-hrtf'));
+      Future<void> choose(String label) async {
+        await _centerControl(tester, selector);
+        await tester.tap(selector);
+        await tester.pumpAndSettle();
+        final option = find.descendant(
+            of: find.byType(BottomSheet), matching: find.text(label));
+        await _centerControl(tester, option);
+        await tester.tap(option);
+        await tester.pumpAndSettle();
+      }
+
+      await choose(l10n.audioSteamHrtfDefault);
+      expect(engine.playbackAudioSettings.steamAudio.rendering.hrtfProfileId,
+          isEmpty);
+      await choose(name);
+      expect(engine.playbackAudioSettings.steamAudio.rendering.hrtfProfileId,
+          importedId);
+
+      final toggle = find.descendant(
+          of: find.byKey(const Key('steam-audio-stereo-sources')),
+          matching: find.byType(BloomeeSwitch));
+      final angle = find.descendant(
+          of: find.byKey(const Key('steam-audio-stereo-angle')),
+          matching: find.byType(Slider));
+      await tester.scrollUntilVisible(toggle, 100,
+          scrollable: find.byType(Scrollable).first);
+      await _centerControl(tester, toggle);
+      expect(angle, findsNothing);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      await _centerControl(tester, angle);
+      final track = tester.getRect(angle);
+      expect(track.height, greaterThanOrEqualTo(48));
+      await tester
+          .tapAt(Offset(track.left + track.width * .7, track.center.dy));
+      await tester.pumpAndSettle();
+      expect(engine.playbackAudioSettings.steamAudio.rendering.stereoSources,
+          isTrue);
+      expect(engine.playbackAudioSettings.steamAudio.rendering.stereoAngle,
+          greaterThan(100));
+      expect(engine.playbackAudioSettings.steamAudio.enabled, isFalse);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  for (final (size, locale, brightness) in [
+    (const Size(375, 667), const Locale('zh'), Brightness.dark),
+    (const Size(740, 400), const Locale('de'), Brightness.light),
+  ]) {
     testWidgets('advanced Steam Audio settings and a live radius at $size',
         (tester) async {
       final player = _Player();
@@ -549,7 +728,7 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      expect(find.text(l10n.audioSteamDistanceInactive), findsOneWidget);
+      await reveal(find.text(l10n.audioSteamDistanceInactive));
       await tap(toggle('steam-audio-attenuation'));
       await adjust('steam-audio-distance', .55);
       await adjust('steam-audio-reference', .36);

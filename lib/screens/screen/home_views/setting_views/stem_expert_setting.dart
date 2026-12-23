@@ -1,6 +1,7 @@
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/l10n/stem_inference_labels.dart';
+import 'package:Bloomee/screens/screen/player_views/stem_benchmark_view.dart';
 import 'package:Bloomee/services/stems/stem_inference.dart';
 import 'package:Bloomee/services/stems/stem_service.dart';
 import 'package:flutter/material.dart';
@@ -9,8 +10,10 @@ import 'setting_shared_widgets.dart';
 
 class StemExpertSettings extends StatefulWidget {
   final StemService service;
+  final bool Function() isPlaying;
 
-  const StemExpertSettings({super.key, required this.service});
+  const StemExpertSettings(
+      {super.key, required this.service, required this.isPlaying});
 
   @override
   State<StemExpertSettings> createState() => _StemExpertSettingsState();
@@ -101,6 +104,24 @@ class _StemExpertSettingsState extends State<StemExpertSettings> {
                               style: TextStyle(
                                   color: Theme.of(context).colorScheme.error)),
                         )),
+                  if (data != null && widget.service.supportsBenchmark) ...[
+                    const SizedBox(height: 20),
+                    SettingCard(children: [
+                      SettingNavTile(
+                        icon: Icons.speed_rounded,
+                        title: l10n.stemBenchmarkTitle,
+                        subtitle: l10n.stemBenchmarkReport,
+                        onTap: () => Navigator.push<void>(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => StemBenchmarkView(
+                                service: widget.service,
+                                isPlaying: widget.isPlaying),
+                          ),
+                        ),
+                      ),
+                    ]),
+                  ],
                 ],
               );
             },

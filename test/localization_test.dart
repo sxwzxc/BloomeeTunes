@@ -162,7 +162,7 @@ void main() {
             ),
           ),
           branches: List.generate(
-              5,
+              3,
               (index) => StatefulShellBranch(routes: [
                     GoRoute(
                       path: '/tab$index',
@@ -179,15 +179,25 @@ void main() {
         routerConfig: router,
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context)
-              .copyWith(textScaler: const TextScaler.linear(1.3)),
+              .copyWith(textScaler: const TextScaler.linear(2)),
           child: child!,
         ),
       ));
       for (final width in [320.0, 360.0, 450.0]) {
         tester.view.physicalSize = Size(width, 640);
-        for (var index = 0; index < 5; index++) {
+        for (var index = 0; index < 3; index++) {
           router.go('/tab$index');
           await tester.pumpAndSettle();
+          final nav = find.byType(HorizontalNavBar);
+          final labels = AppLocalizations.of(tester.element(nav))!;
+          for (final label in [
+            labels.navLocal,
+            labels.navLibrary,
+            labels.settingsTitle
+          ]) {
+            expect(find.descendant(of: nav, matching: find.text(label)),
+                findsOneWidget);
+          }
           expect(tester.takeException(), isNull,
               reason: 'Tab $index at width $width');
         }

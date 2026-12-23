@@ -22,7 +22,7 @@ void main() {
       tester.view.physicalSize = size;
       addTearDown(tester.view.reset);
       final platform = tester.binding.platformDispatcher;
-      platform.platformBrightnessTestValue = Brightness.light;
+      platform.platformBrightnessTestValue = Brightness.dark;
       addTearDown(platform.clearPlatformBrightnessTestValue);
       final settings = TestSettingsCubit();
       addTearDown(settings.close);
@@ -56,7 +56,7 @@ void main() {
       Brightness brightness() => Theme.of(tester.element(view)).brightness;
       final initialSurface = surface();
       expect(brightness(), Brightness.light);
-      expect(settings.state.themeMode, ThemeMode.system);
+      expect(settings.state.themeMode, ThemeMode.light);
 
       Future<void> choose(String label) async {
         await tester.tap(find.text(labels.playerThemeTone));

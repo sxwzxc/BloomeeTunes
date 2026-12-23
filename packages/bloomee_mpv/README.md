@@ -72,7 +72,9 @@ In PowerShell, validate the PCM output and package the staged runtime:
 
 ```powershell
 $env:BLOOMEE_MPV_RUNTIME_DIR = (Resolve-Path build/bloomee-steam-audio/runtime).Path
-python packages/bloomee_mpv/test_steam_audio_pcm.py $env:BLOOMEE_MPV_RUNTIME_DIR
+# Optional: set BLOOMEE_TEST_STEAM_SOFA to a compatible .sofa fixture.
+$sofa = if ($env:BLOOMEE_TEST_STEAM_SOFA) { @($env:BLOOMEE_TEST_STEAM_SOFA) } else { @() }
+python packages/bloomee_mpv/test_steam_audio_pcm.py $env:BLOOMEE_MPV_RUNTIME_DIR @sofa
 $env:PATH = "$env:BLOOMEE_MPV_RUNTIME_DIR;$env:PATH"
 $env:BLOOMEE_TEST_LIBMPV = Join-Path $env:BLOOMEE_MPV_RUNTIME_DIR 'libmpv-2.dll'
 $env:BLOOMEE_TEST_STEAM_AUDIO = '1'
@@ -82,7 +84,7 @@ flutter build windows --debug --no-pub
 ```
 
 In the app, open **Audio Effects > Steam Audio 360**. The switch is off by
-default. At 100% spatial mix and zero spread, the entire mix is a single moving
+default. At 100% spatial mix and zero spread, single-source mode uses one moving
 point. The **Sound Position & Path** editor can place it around or above/below
 the listener, select a preset, or order up to 12 custom waypoints. Each leg
 uses an equal part of the loop; the final point connects back to the first.
@@ -107,14 +109,28 @@ At 180 degrees it covers all directions and positional cues disappear. The
 original point source and full spatial mix are the defaults. Zero spatial mix
 bypasses the Steam Audio filter entirely.
 
-Moving paths, live previews and spread-out sources encode the source into an
+**Dual Stereo Sources** positions the incoming left/right channels as separate
+emitters separated by 5 to 180 degrees (default 60). The full angle remains the
+same when the path rises or falls. Both emitters share the path and distance
+processing. Their directional weights are interpolated before a single binaural
+decode, so this is not a mix with stationary dry stereo.
+
+**HRTF Profile** switches between Steam Audio's built-in HRTF and imported
+SOFA assets. Supported files use `SimpleFreeFieldHRIR`, a single sample rate,
+and zero `Data.Delay`; the SDK validates the actual file. The app accepts up
+to 32 MiB, keeps its own local copy, and uses the same profile for playback,
+preview and committed WAV exports. Playback falls back to the built-in HRTF
+if a file disappears; export never silently substitutes it. Settings and
+preset backups carry the asset ID, not the local SOFA itself.
+
+Moving paths, live previews, dual emitters and spread-out sources encode into an
 Ambisonic field, then use Steam Audio's binaural decoder. Order is adjustable
 from 1 to 3 (default); the corresponding 4, 9 or 16 weights are ramped
 per sample: the 4.8.1 encoder uses a single weight per channel for the entire
 block. This avoids both nearest-direction stalls and the cancellation from
 fading between two differently delayed ear signals. A fixed high shelf before
 encoding compensates for high-frequency loss in the order-limited field. Fixed
-positions without spread retain the less expensive point-source renderer.
+positions without spread in single-source mode retain the point-source renderer.
 The stereo downmix uses bounded power compensation, and both ears share a peak
 limiter. Enabling spatial audio does not change the saved player volume.
 The filter runs after the existing effects to keep other stereo effects from

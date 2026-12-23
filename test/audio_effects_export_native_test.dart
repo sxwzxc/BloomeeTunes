@@ -8,6 +8,7 @@ import 'package:Bloomee/core/models/steam_audio_settings.dart';
 import 'package:Bloomee/services/player/mpv_effect_audio_renderer.dart';
 import 'package:Bloomee/services/player/playback_audio_filters.dart';
 import 'package:Bloomee/services/player/player_engine.dart';
+import 'package:Bloomee/services/player/steam_audio_hrtf_library.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart';
 
@@ -21,6 +22,7 @@ void main() {
       : false;
   final steamAdvanced =
       Platform.environment['BLOOMEE_TEST_STEAM_AUDIO_ADVANCED'] == '1';
+  final sofaFixture = Platform.environment['BLOOMEE_TEST_STEAM_SOFA'];
 
   test(
       'render writes the current DSP and tempo to WAV outside the playback decks',
@@ -139,6 +141,97 @@ void main() {
         await renderPeak('tuned.wav', profile) / reference, closeTo(.5, .01));
     expect(engine.playbackAudioSettings.steamAudio, tuned);
   }, skip: library == null || !steamAdvanced);
+
+  test(
+      'imported SOFA drives fixed and moving rendering, preview and WAV export',
+      () async {
+    MediaKit.ensureInitialized(libmpv: library);
+    final work = await Directory.systemTemp.createTemp('bloomee_steam_sofa_');
+    addTearDown(() => work.delete(recursive: true));
+    final root =
+        Directory.fromUri(work.uri.resolve('profiles \u8033\u673a, %/'));
+    final store = SteamAudioHrtfLibrary(directory: root);
+    final profile =
+        await store.importSofa('Imported.sofa', File(sofaFixture!).openRead());
+    final asset = (await store.resolve(profile.id))!;
+    expect(await store.list(), [profile]);
+    final invalid = [
+      0x89,
+      0x48,
+      0x44,
+      0x46,
+      0x0d,
+      0x0a,
+      0x1a,
+      0x0a,
+      ...List.filled(64, 0)
+    ];
+    await expectLater(
+        store.importSofa('Broken.sofa', Stream.value(invalid)),
+        throwsA(isA<SteamAudioHrtfImportException>().having(
+            (error) => error.issue,
+            'issue',
+            SteamAudioHrtfImportIssue.invalid)));
+    expect(await store.list(), [profile]);
+
+    final a = Player();
+    final b = Player();
+    final engine = PlayerEngine(
+        playerA: a,
+        playerB: b,
+        steamAudioHrtfLibrary: SteamAudioHrtfLibrary(directory: root));
+    addTearDown(engine.dispose);
+    final native = a.platform as NativePlayer;
+    await native.setProperty('ao', 'null');
+    await (b.platform as NativePlayer).setProperty('ao', 'null');
+    final song = await File.fromUri(work.uri.resolve('track.wav'))
+        .writeAsBytes(_wave(2));
+    final steam = SteamAudioSettings.defaults.copyWith(
+      enabled: true,
+      mode: SteamAudioMode.fixed,
+      fixedPoint: SteamAudioPoint.right,
+      rendering: SteamAudioRendering.defaults
+          .copyWith(stereoSources: true, stereoAngle: 100),
+    );
+    await engine.setPlaybackAudioSettings(
+        PlaybackAudioSettings.defaults.copyWith(steamAudio: steam));
+    expect(await engine.openDirect(song.uri), isA<EngineSuccess>());
+    expect(engine.steamAudioSourceControlsAvailable, isTrue);
+    await engine.pause();
+    final builtin = (await engine.captureAudioEffects())!;
+    expect(builtin.filterGraph, contains('stereo-angle=100'));
+    final saved = PlaybackAudioSettings.defaults.copyWith(
+        steamAudio: steam.copyWith(
+            rendering: steam.rendering.copyWith(hrtfProfileId: profile.id)));
+    await engine.setPlaybackAudioSettings(
+        PlaybackAudioSettings.fromJson(saved.toJson()));
+    final custom = (await engine.captureAudioEffects())!;
+    expect(await native.getProperty('af'), custom.filterGraph);
+    expect(custom.filterGraph, contains(steamAudioSofaOption(asset.path)));
+    await engine.setSteamAudioPreviewPoint(SteamAudioPoint.left);
+    expect(await native.getProperty('af'),
+        contains('preview=yes:stereo-angle=100:sofa-file='));
+    expect(await engine.captureAudioEffects(), custom);
+
+    final renderer = MpvEffectAudioRenderer(libraryPath: library);
+    Future<Uint8List> render(
+        String name, AudioEffectsRenderProfile settings) async {
+      final output = File.fromUri(work.uri.resolve(name));
+      await renderer(
+          song.uri, output, settings, EffectAudioExportCancellation(), (_) {});
+      return output.readAsBytes();
+    }
+
+    final builtInPcm = await render('default.wav', builtin);
+    final customPcm = await render('sofa.wav', custom);
+    expect(customPcm.length, builtInPcm.length);
+    expect(customPcm, isNot(orderedEquals(builtInPcm)));
+    await store.remove(profile.id);
+    expect(await engine.captureAudioEffects(), isNull);
+    await engine.setSteamAudioPreviewPoint(null);
+    expect(await native.getProperty('af'), builtin.filterGraph);
+    expect(engine.playbackAudioSettings, saved);
+  }, skip: library == null || sofaFixture == null);
 
   test('invalid audio and cancelled native renders cannot return success',
       () async {

@@ -63,9 +63,38 @@ class PlayerColors {
 
   // A common luminance bound keeps even a user-picked white or black behind
   // the text readable. Preserve the original hue as far as possible.
-  Color fit(Color color) {
+  Color fit(Color color) => _fit(color, light ? .52 : .095, light: light);
+
+  Color fitArtwork(Color color) {
+    if (!light) return _fit(color, .122, light: false);
+    // Raise the pigment's value before adding any neutral light. This keeps
+    // vivid greens and blues more colorful than a direct interpolation to white.
+    const floor = .39;
+    if (color.computeLuminance() >= floor) return color;
+    final value = math.max(color.r, math.max(color.g, color.b));
+    if (value == 0) return _fit(color, floor, light: true);
+    Color scale(double gain) => color.withValues(
+        red: color.r * gain, green: color.g * gain, blue: color.b * gain);
+    final ceiling = 1 / value;
+    final bright = scale(ceiling);
+    if (bright.computeLuminance() < floor) {
+      return _fit(bright, floor, light: true);
+    }
+    var lo = 1.0, hi = ceiling;
+    for (var i = 0; i < 8; i++) {
+      final mid = (lo + hi) / 2;
+      if (scale(mid).computeLuminance() >= floor) {
+        hi = mid;
+      } else {
+        lo = mid;
+      }
+    }
+    return scale(hi);
+  }
+
+  static Color _fit(Color color, double limit, {required bool light}) {
     bool fits(Color c) =>
-        light ? c.computeLuminance() >= .52 : c.computeLuminance() <= .095;
+        light ? c.computeLuminance() >= limit : c.computeLuminance() <= limit;
     if (fits(color)) return color;
     final end = light ? Colors.white : Colors.black;
     double lo = 0, hi = 1;
@@ -78,20 +107,6 @@ class PlayerColors {
       }
     }
     return Color.lerp(color, end, hi)!;
-  }
-
-  Color fitArtwork(Color color) {
-    if (!light) return fit(color);
-    // Lift the artwork's value before tinting it towards white so dark hues
-    // retain more chroma under the light mode's contrast constraint.
-    final value = math.max(color.r, math.max(color.g, color.b));
-    if (value == 0) return fit(color);
-    final gain = .76 + .24 / value;
-    return fit(color.withValues(
-      red: color.r * gain,
-      green: color.g * gain,
-      blue: color.b * gain,
-    ));
   }
 }
 

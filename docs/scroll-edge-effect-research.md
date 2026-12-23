@@ -20,6 +20,9 @@ the backdrop first, then a shader fades it into the original without shifting
 any pixels. The previous sparse variable-radius kernel reproduced multiple
 separate copies of a thin stroke at high pixel density. See
 [Android glass rendering](android-glass-rendering.md) for the comparison.
+Lyrics and settings opt for blur only, with no themed color wash. Songs and
+Library explicitly retain their scrim; on backends without shader filters,
+the blur-only variant is transparent instead of painting a color fallback.
 
 [uikit-wwdc]: https://developer.apple.com/videos/play/wwdc2025/284/?time=667
 [uikit-attach]: https://developer.apple.com/documentation/uikit/uiscrolledgeelementcontainerinteraction

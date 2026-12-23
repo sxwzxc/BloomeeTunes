@@ -140,6 +140,7 @@ class _LibraryScreenViewState extends State<_LibraryScreenView> {
     return Scaffold(
       backgroundColor: AppTheme.colorsOf(context).surface,
       body: ScrollEdgeBody(
+        tint: AppTheme.colorsOf(context).surface,
         fadeLength: 12,
         builder: (_) => SafeArea(
           top: false,

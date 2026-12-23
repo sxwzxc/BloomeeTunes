@@ -16,10 +16,25 @@ class AppLocalizationsEn extends AppLocalizations {
       'Color flow and wallpaper for the player and lyrics';
 
   @override
-  String get playerThemeSource => 'Background';
+  String get playerThemeFlowMode => 'Flow style';
 
   @override
-  String get playerThemePreset => 'Default flow';
+  String get playerThemeFlowClassic => 'Classic';
+
+  @override
+  String get playerThemeFlowAurora => 'Fluid aurora';
+
+  @override
+  String get playerThemeFlowObsidian => 'Obsidian glass';
+
+  @override
+  String get playerThemeFlowBloom => 'Cover bloom';
+
+  @override
+  String get playerThemeSource => 'Background source';
+
+  @override
+  String get playerThemePreset => 'Default colors';
 
   @override
   String get playerThemeCustom => 'Custom colors';
@@ -535,6 +550,47 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get audioSteamAmbisonicOrder => 'Ambisonics Order';
+
+  @override
+  String get audioSteamStereoSources => 'Dual Stereo Sources';
+
+  @override
+  String get audioSteamStereoAngle => 'Stereo Source Angle';
+
+  @override
+  String get audioSteamSourcesUnavailable =>
+      'Dual sources and custom HRTFs need a newer Steam Audio component.';
+
+  @override
+  String get audioSteamHrtfGroup => 'Headphone Localization';
+
+  @override
+  String get audioSteamHrtfProfile => 'HRTF Profile';
+
+  @override
+  String get audioSteamHrtfDefault => 'Steam Audio Default';
+
+  @override
+  String get audioSteamHrtfImport => 'Import SOFA';
+
+  @override
+  String get audioSteamHrtfRemove => 'Delete HRTF Profile';
+
+  @override
+  String get audioSteamHrtfMissing =>
+      'File missing. Using the default profile.';
+
+  @override
+  String get audioSteamHrtfInvalid =>
+      'Could not load this SOFA. Choose a compatible SimpleFreeFieldHRIR file.';
+
+  @override
+  String get audioSteamHrtfTooLarge =>
+      'This SOFA file exceeds the 32 MiB limit.';
+
+  @override
+  String get audioSteamHrtfStorageError =>
+      'Could not access the local HRTF profiles.';
 
   @override
   String get audioSteamOrderInactive =>
@@ -4191,7 +4247,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stemRetry => 'Retry separation';
 
   @override
-  String get stemAutoLookahead => 'Separate next song in advance';
+  String get stemAutoSeparate => 'Auto-separate';
+
+  @override
+  String get stemAutoSeparateDescription =>
+      'Automatically separate the instrumental of the song playing now.';
+
+  @override
+  String get stemAutoLookahead => 'Auto-separate next song';
+
+  @override
+  String get stemAutoLookaheadDescription =>
+      'Separate the next song\'s instrumental in advance.';
 
   @override
   String get stemSourceError =>

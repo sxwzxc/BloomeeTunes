@@ -18,6 +18,8 @@ import 'package:Bloomee/l10n/desktop_labels.dart';
 import 'package:Bloomee/plugins/utils/media_id.dart';
 import 'package:Bloomee/screens/screen/player_views/stem_queue_view.dart';
 import 'package:Bloomee/screens/screen/library_views/file_tools.dart';
+import 'package:Bloomee/screens/screen/home_views/setting_views/setting_shared_widgets.dart';
+import 'package:Bloomee/screens/widgets/liquid_glass.dart';
 import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:Bloomee/screens/widgets/song_tile.dart';
 import 'package:Bloomee/screens/widgets/stem_cache_actions.dart';
@@ -40,6 +42,7 @@ enum _TrackMenuAction {
 Future<void> showMoreBottomSheet(
   BuildContext context,
   Track song, {
+  bool edgeToEdgeGlass = false,
   bool showDelete = false,
   bool showSinglePlay = false,
   bool showAddToQueue = true,
@@ -66,15 +69,20 @@ Future<void> showMoreBottomSheet(
   final action = await showModalBottomSheet<_TrackMenuAction>(
     context: context,
     isScrollControlled: true,
-    useSafeArea: true,
+    useSafeArea: !edgeToEdgeGlass,
     isDismissible: true,
     enableDrag: true,
     backgroundColor: Colors.transparent,
-    barrierColor: Colors.black.withValues(alpha: 0.72),
+    barrierColor: Colors.black.withValues(alpha: edgeToEdgeGlass ? .30 : .72),
     elevation: 0,
+    sheetAnimationStyle:
+        edgeToEdgeGlass && MediaQuery.disableAnimationsOf(context)
+            ? AnimationStyle.noAnimation
+            : null,
     // FIX: Apply max width constraint directly to the bottom sheet
     // so outside tap gestures aren't swallowed by an invisible wide container.
-    constraints: const BoxConstraints(maxWidth: 520),
+    constraints:
+        BoxConstraints(maxWidth: edgeToEdgeGlass ? double.infinity : 520),
     builder: (sheetContext) {
       return MultiBlocProvider(
         providers: [
@@ -84,6 +92,7 @@ Future<void> showMoreBottomSheet(
         ],
         child: _TrackOptionsBottomSheet(
           song: song,
+          edgeToEdgeGlass: edgeToEdgeGlass,
           showDelete: showDelete,
           showSinglePlay: showSinglePlay,
           showAddToQueue: showAddToQueue,
@@ -168,6 +177,7 @@ Future<void> showMoreBottomSheet(
 
 class _TrackOptionsBottomSheet extends StatelessWidget {
   final Track song;
+  final bool edgeToEdgeGlass;
   final bool showDelete;
   final bool showSinglePlay;
   final bool showAddToQueue;
@@ -182,6 +192,7 @@ class _TrackOptionsBottomSheet extends StatelessWidget {
 
   const _TrackOptionsBottomSheet({
     required this.song,
+    required this.edgeToEdgeGlass,
     required this.showDelete,
     required this.showSinglePlay,
     required this.showAddToQueue,
@@ -201,33 +212,23 @@ class _TrackOptionsBottomSheet extends StatelessWidget {
     final maxHeight = MediaQuery.of(context).size.height * 0.85;
 
     return Padding(
-      // Keep bottom padding so it floats cleanly above the screen edge
-      padding: EdgeInsets.fromLTRB(
-        10,
-        0,
-        10,
-        MediaQuery.of(context).padding.bottom + 10,
-      ),
+      padding: edgeToEdgeGlass
+          ? EdgeInsets.zero
+          : EdgeInsets.fromLTRB(
+              10, 0, 10, MediaQuery.paddingOf(context).bottom + 10),
       child: ConstrainedBox(
         constraints: BoxConstraints(
           maxHeight: maxHeight,
         ),
-        // An opaque surface instead of a BackdropFilter: the blur was hidden
-        // behind a 96% fill yet re-ran every frame of the open/drag animation.
-        child: Material(
-          key: const ValueKey('track-menu-surface'),
-          color: AppTheme.colorsOf(context).surfaceContainerLow,
-          clipBehavior: Clip.antiAlias,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
-            side: BorderSide(color: AppTheme.colorsOf(context).outlineVariant),
-          ),
+        child: _TrackMenuSurface(
+          edgeToEdgeGlass: edgeToEdgeGlass,
           child: Column(
             // FIX: Ensure it only takes needed height so top taps can dismiss
             mainAxisSize: MainAxisSize.min,
             children: [
               _Header(
                 onClose: () => Navigator.pop(context),
+                fullTouchTarget: edgeToEdgeGlass,
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
@@ -433,10 +434,68 @@ class _TrackOptionsBottomSheet extends StatelessWidget {
   }
 }
 
+class _TrackMenuSurface extends StatelessWidget {
+  const _TrackMenuSurface({required this.edgeToEdgeGlass, required this.child});
+
+  final bool edgeToEdgeGlass;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    const surfaceKey = ValueKey('track-menu-surface');
+    const corner = Radius.circular(24);
+    final colors = AppTheme.colorsOf(context);
+    if (!edgeToEdgeGlass) {
+      return Material(
+        key: surfaceKey,
+        color: colors.surfaceContainerLow,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.all(corner),
+          side: BorderSide(color: colors.outlineVariant),
+        ),
+        child: child,
+      );
+    }
+
+    final light = colors.brightness == Brightness.light;
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(top: corner),
+      child: LiquidGlassSurface(
+        borderRadius: 0,
+        bezelWidth: 16,
+        blurSigma: 12,
+        fallbackBlurSigma: 15,
+        tintColor: colors.surface.withValues(alpha: light ? .73 : .63),
+        iosTintColor: colors.surface.withValues(alpha: light ? .64 : .52),
+        // Keep the shader bounds aligned as the sheet moves during drag.
+        repaintBoundary: false,
+        child: Material(
+          key: surfaceKey,
+          type: MaterialType.transparency,
+          child: SafeArea(
+            top: false,
+            child: Align(
+              alignment: Alignment.topCenter,
+              heightFactor: 1,
+              child: ConstrainedBox(
+                constraints:
+                    const BoxConstraints(maxWidth: kSettingsContentMaxWidth),
+                child: child,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _Header extends StatelessWidget {
   final VoidCallback onClose;
+  final bool fullTouchTarget;
 
-  const _Header({required this.onClose});
+  const _Header({required this.onClose, required this.fullTouchTarget});
 
   @override
   Widget build(BuildContext context) {
@@ -463,9 +522,13 @@ class _Header extends StatelessWidget {
             icon: Icon(Icons.close_rounded,
                 color: cs.onSurface.withValues(alpha: 0.72)),
             tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-            visualDensity: VisualDensity.compact,
+            visualDensity: fullTouchTarget
+                ? VisualDensity.standard
+                : VisualDensity.compact,
             padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+            constraints: fullTouchTarget
+                ? const BoxConstraints.tightFor(width: 48, height: 48)
+                : const BoxConstraints(minWidth: 36, minHeight: 36),
           ),
         ],
       ),

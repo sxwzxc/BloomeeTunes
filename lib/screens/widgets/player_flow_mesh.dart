@@ -61,29 +61,36 @@ class _FlowPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
-    final (palette: (a, b, c, d), time: t, :artworkMix) = frame.value;
-    final bed = Color.lerp(base, d, .78 * artworkMix)!;
-    final primaryGain = 1 + .32 * artworkMix;
-    final primaryWash = .16 * artworkMix;
-    final shadowGain = .74 - .22 * artworkMix;
+    final PlayerLightFrame(palette: (a, b, c, d), time: t, :artworkMix) =
+        frame.value;
+    // Carry the sleeve's dominant pigment to the edges and under the
+    // controls. The warm accent blends back into it instead of going pastel.
+    final bed = Color.lerp(base, a, artworkMix)!;
+    final upperTint = Color.lerp(b, c, .26 * artworkMix)!;
+    final highlight = Color.lerp(upperTint, a, .12 * artworkMix)!;
+    final primaryGain = 1 + .36 * artworkMix;
+    final primaryWash = .18 * artworkMix;
+    final accentGain = .93 + .62 * artworkMix;
+    final washGain = .88 - .33 * artworkMix;
+    final shadowGain = .74 - .40 * artworkMix;
     final aspect = math.sqrt((size.width / size.height).clamp(.4, 2.5));
     final sx = math.max(1.0, aspect);
     final sy = math.max(1.0, 1 / aspect);
     final primary = _FlowLobe(
-        -.30 + .24 * math.sin(t * .51 + .4),
-        -.27 + .18 * math.cos(t * .43 + .8),
-        .38 + .05 * math.sin(t * .33),
-        .27,
+        -.30 + .22 * artworkMix + .24 * math.sin(t * .51 + .4),
+        -.27 + .53 * artworkMix + .18 * math.cos(t * .43 + .8),
+        .38 + .17 * artworkMix + .05 * math.sin(t * .33),
+        .27 + .19 * artworkMix,
         .64 + t * .16);
     final accent = _FlowLobe(
-        .29 + .17 * math.sin(t * .39 + 1.8),
-        .06 + .29 * math.cos(t * .46 + 1.7),
-        .35,
-        .23 + .04 * math.cos(t * .37),
+        .29 - .76 * artworkMix + .17 * math.sin(t * .39 + 1.8),
+        .06 - .52 * artworkMix + .29 * math.cos(t * .46 + 1.7),
+        .35 + .19 * artworkMix,
+        .23 + .21 * artworkMix + .04 * math.cos(t * .37),
         -.59 - t * .13);
     final wash = _FlowLobe(
-        -.15 + .29 * math.sin(t * .44 - .4),
-        .33 + .19 * math.cos(t * .31 + 2.9),
+        -.15 + .58 * artworkMix + .29 * math.sin(t * .44 - .4),
+        .33 - .31 * artworkMix + .19 * math.cos(t * .31 + 2.9),
         .44 + .04 * math.cos(t * .29),
         .26,
         -.11 + t * .11);
@@ -105,18 +112,19 @@ class _FlowPainter extends CustomPainter {
                 .05 * math.sin(6.2 * x + 5.1 * y - t * .27)) *
             sy;
         final wa = primary.weight(u, v) * primaryGain + primaryWash;
-        final wb = accent.weight(u, v) * .93;
-        final wc = wash.weight(u, v) * .88;
-        final wd = shadow.weight(u, v) * shadowGain + .12;
-        final veil = .11 + .62 * x * x + .42 * y * y + .07 * y;
+        final wb = accent.weight(u, v) * accentGain;
+        final wc = wash.weight(u, v) * washGain;
+        final wd = shadow.weight(u, v) * shadowGain + .12 - .09 * artworkMix;
+        final veil = (.11 + .62 * x * x + .42 * y * y + .07 * y) *
+            (1 - .58 * artworkMix);
         final blend = (1 - veil) / (wa + wb + wc + wd);
         int channel(double a, double b, double c, double d, double bed) =>
             ((blend * (wa * a + wb * b + wc * c + wd * d) + veil * bed) * 255)
                 .round();
         _pixels[i] = 0xff000000 |
-            (channel(a.r, b.r, c.r, d.r, bed.r) << 16) |
-            (channel(a.g, b.g, c.g, d.g, bed.g) << 8) |
-            channel(a.b, b.b, c.b, d.b, bed.b);
+            (channel(a.r, highlight.r, c.r, d.r, bed.r) << 16) |
+            (channel(a.g, highlight.g, c.g, d.g, bed.g) << 8) |
+            channel(a.b, highlight.b, c.b, d.b, bed.b);
       }
     }
     final mesh = ui.Vertices.raw(ui.VertexMode.triangles, _positions,

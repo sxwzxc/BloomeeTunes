@@ -2,8 +2,15 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
+import 'package:Bloomee/core/di/service_locator.dart';
 import 'package:Bloomee/core/models/exported.dart';
+import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
+import 'package:Bloomee/screens/screen/home_views/setting_views/custom_switch.dart';
+import 'package:Bloomee/screens/screen/home_views/setting_views/player_setting.dart';
+import 'package:Bloomee/screens/screen/home_views/setting_views/setting_shared_widgets.dart';
+import 'package:Bloomee/screens/screen/home_views/setting_views/stem_expert_setting.dart';
 import 'package:Bloomee/screens/screen/player_views/stem_benchmark_view.dart';
 import 'package:Bloomee/services/stems/stem_benchmark.dart';
 import 'package:Bloomee/services/stems/stem_model.dart';
@@ -12,7 +19,10 @@ import 'package:Bloomee/services/stems/stem_service.dart';
 import 'package:Bloomee/services/stems/stem_store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/player_test_fixture.dart';
 
 final _track = Track(
     id: 'local::bench',
@@ -127,6 +137,104 @@ void main() {
   });
 
   for (final size in [const Size(375, 812), const Size(740, 400)]) {
+    testWidgets('automatic controls and expert benchmark navigation at $size',
+        (tester) async {
+      final fixture = (await tester.runAsync(_Fixture.create))!;
+      addTearDown(fixture.close);
+      final previous = ServiceLocator.stemService;
+      ServiceLocator.stemService = fixture.service;
+      addTearDown(() => ServiceLocator.stemService = previous);
+      final player = TestMusicPlayer(stemService: fixture.service);
+      addTearDown(player.closeStreams);
+      final cubit = BloomeePlayerCubit(player);
+      addTearDown(cubit.close);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final light = size.width < 500;
+      tester.platformDispatcher.platformBrightnessTestValue =
+          light ? Brightness.dark : Brightness.light;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+
+      await tester.pumpWidget(BlocProvider.value(
+        value: cubit,
+        child: MaterialApp(
+          theme: AppTheme().lightThemeData,
+          darkTheme: AppTheme().defaultThemeData,
+          themeMode: light ? ThemeMode.light : ThemeMode.dark,
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                  textScaler: const TextScaler.linear(1.5),
+                  disableAnimations: true),
+              child: child!),
+          home: const PlayerSettings(),
+        ),
+      ));
+      Future<void> finishFrame() async {
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)));
+        await tester.pump(const Duration(milliseconds: 350));
+      }
+
+      await finishFrame();
+      final strings =
+          AppLocalizations.of(tester.element(find.byType(PlayerSettings)))!;
+      final master =
+          find.widgetWithText(SettingToggleTile, strings.stemAutoSeparate);
+      final child =
+          find.widgetWithText(SettingToggleTile, strings.stemAutoLookahead);
+      final benchmark = find.text(strings.stemBenchmarkTitle);
+      await tester.scrollUntilVisible(find.text(strings.stemSeparate), 140);
+      await finishFrame();
+      await tester.scrollUntilVisible(master, 140);
+
+      Future<void> toggle(Finder row) async {
+        final control =
+            find.descendant(of: row, matching: find.byType(BloomeeSwitch));
+        await tester.ensureVisible(control);
+        await tester.pumpAndSettle();
+        await tester.tap(control);
+        await finishFrame();
+      }
+
+      expect(tester.widget<SettingToggleTile>(master).value, isFalse);
+      expect(tester.widget<SettingToggleTile>(master).subtitle,
+          strings.stemAutoSeparateDescription);
+      expect(child, findsNothing);
+      expect(benchmark, findsNothing);
+      await toggle(master);
+      expect(fixture.service.automation.value.enabled, isTrue);
+      expect(child, findsOneWidget);
+      expect(tester.widget<SettingToggleTile>(child).value, isTrue);
+      expect(tester.widget<SettingToggleTile>(child).subtitle,
+          strings.stemAutoLookaheadDescription);
+      await toggle(child);
+      await toggle(master);
+      expect(child, findsNothing);
+      await toggle(master);
+      expect(tester.widget<SettingToggleTile>(child).value, isFalse);
+
+      Future<void> open(Finder row) async {
+        await tester.scrollUntilVisible(row, 140);
+        await tester.pumpAndSettle();
+        await tester.tap(row.hitTestable());
+        await tester.pump();
+        await finishFrame();
+        await finishFrame();
+      }
+
+      await open(find.widgetWithText(SettingNavTile, strings.stemExpertSettings));
+      expect(find.byType(StemExpertSettings), findsOneWidget);
+      await open(find.widgetWithText(SettingNavTile, strings.stemBenchmarkTitle));
+      expect(find.byType(StemBenchmarkView), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+
     testWidgets('chooses a playlist song and copies a report at $size',
         (tester) async {
       final fixture = (await tester.runAsync(_Fixture.create))!;

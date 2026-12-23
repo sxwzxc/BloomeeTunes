@@ -22,6 +22,7 @@ import 'package:Bloomee/services/desktop_window.dart';
 import 'package:Bloomee/services/keyboard_shortcuts_service.dart';
 import 'package:Bloomee/services/shortcut_indicator_service.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -519,6 +520,39 @@ void main() {
     expect(currentLine('New line'), findsOneWidget);
     expect(tester.getSize(visual).height, lessThan(available.height));
     expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('stage effects let the artwork background show through',
+      (tester) async {
+    final (_, _, profiles) = await _mount(tester, size: const Size(375, 812));
+    const surface = VisualSurface.stage;
+    profiles.update(
+        surface, profiles.state[surface].copyWith(style: VisualStyle.warp));
+    await tester.pumpAndSettle();
+
+    Future<void> checkCanvasAlpha() async {
+      final canvas = find
+          .descendant(of: visual, matching: find.byType(RepaintBoundary))
+          .first;
+      final boundary = tester.renderObject<RenderRepaintBoundary>(canvas);
+      final alpha = await tester.runAsync(() async {
+        final image = await boundary.toImage();
+        try {
+          final pixels = (await image.toByteData())!;
+          return pixels.getUint8((4 * image.width + 4) * 4 + 3);
+        } finally {
+          image.dispose();
+        }
+      });
+      expect(alpha, lessThan(64),
+          reason: 'the canvas must not cover its backdrop');
+    }
+
+    await checkCanvasAlpha();
+    await tester.tap(find.byTooltip('Hide controls'));
+    await tester.pumpAndSettle();
+    await checkCanvasAlpha();
     await tester.pumpWidget(const SizedBox());
   });
 

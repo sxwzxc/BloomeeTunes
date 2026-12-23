@@ -602,8 +602,9 @@ class _GradientProgressBarPainter extends CustomPainter {
     final double bufferedX =
         trackStartX + (trackWidth * bufferedRatio.clamp(0.0, 1.0));
     final frame = lighting?.value;
-    final thumb =
-        frame == null ? thumbInnerColor : transportTint(frame.palette.$2, tone);
+    final thumb = frame == null
+        ? thumbInnerColor
+        : frame.railAccent ?? transportTint(frame.palette.$2, tone);
 
     // 1. Draw inactive (background) track - full width
     final inactivePaint = Paint()
@@ -652,7 +653,8 @@ class _GradientProgressBarPainter extends CustomPainter {
     // 4. Feather the track light around the thumb without painting over labels.
     if (frame != null && progressRatio > 0) {
       final center = Offset(thumbX, centerY);
-      final radius = math.min(centerY, thumbRadius * (isDragging ? 1.95 : 1.82));
+      final radius =
+          math.min(centerY, thumbRadius * (isDragging ? 1.95 : 1.82));
       final intensity = (tone.light ? .36 : .48) * (isDragging ? 1.2 : 1.0);
       canvas.drawRect(
         Rect.fromCircle(center: center, radius: radius)
@@ -662,7 +664,11 @@ class _GradientProgressBarPainter extends CustomPainter {
             thumb.withValues(alpha: intensity),
             thumb.withValues(alpha: intensity * .64),
             thumb.withValues(alpha: 0),
-          ], const [0, .56, 1]),
+          ], const [
+            0,
+            .56,
+            1
+          ]),
       );
     } else if (isDragging && frame == null) {
       final glowPaint = Paint()
@@ -701,7 +707,7 @@ class _GradientProgressBarPainter extends CustomPainter {
 
   void _paintLiquid(Canvas canvas, RRect played, double width,
       PlayerLightFrame frame, Color accent) {
-    final base = transportTint(frame.palette.$1, tone);
+    final base = frame.railAccent ?? transportTint(frame.palette.$1, tone);
     final boost = isDragging ? 1.3 : 1.0;
     final paint = Paint();
     final rect = played.outerRect;

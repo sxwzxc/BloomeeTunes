@@ -1,5 +1,6 @@
 #include <math.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -12,6 +13,7 @@
 #include "filters/filter_internal.h"
 #include "filters/user_filters.h"
 #include "options/m_option.h"
+#include "osdep/io.h"
 #include "osdep/threads.h"
 #include "phonon.h"
 
@@ -25,6 +27,7 @@
 #define SPATIAL_MAKEUP 1.15f
 #define MIN_DISTANCE_CM 25
 #define MAX_DISTANCE_CM 4000
+#define MAX_SOFA_BYTES (32 * 1024 * 1024)
 
 struct position {
     float azimuth;
@@ -44,6 +47,8 @@ struct steam_options {
     int mix;
     int gain_db;
     int order;
+    int stereo_angle;
+    char *sofa_file;
 };
 
 struct priv {
@@ -64,12 +69,14 @@ struct priv {
     float release_step;
     float downmix_gain;
     float shelf_pole;
-    float shelf_state;
+    float shelf_state[2];
     float wet_mix;
     float wet_gain;
+    float stereo_sin;
+    float stereo_cos;
     float spread_weights[AMBISONIC_ORDER + 1];
-    float mono[BLOCK_SIZE];
-    float weights[FIELD_CHANNELS];
+    float sources[2][BLOCK_SIZE];
+    float weights[2][FIELD_CHANNELS];
     float field[FIELD_CHANNELS][BLOCK_SIZE];
     float wet[2][BLOCK_SIZE];
 };
@@ -233,6 +240,32 @@ static void field_weights(struct priv *p, IPLVector3 dir, float w[FIELD_CHANNELS
     }
 }
 
+static int source_count(struct priv *p)
+{
+    return p->decoder && p->options->stereo_angle ? 2 : 1;
+}
+
+static void source_weights(struct priv *p, struct position point,
+                           float weights[2][FIELD_CHANNELS])
+{
+    IPLVector3 center = direction(point);
+    if (source_count(p) == 1) {
+        field_weights(p, center, weights[0]);
+        return;
+    }
+
+    // Separate the emitters along the local horizontal tangent, so the full
+    // angle between them stays constant even as the center approaches a pole.
+    float az = point.azimuth * DEG_TO_RAD;
+    float dx = cosf(az) * p->stereo_sin;
+    float dz = sinf(az) * p->stereo_sin;
+    center.x *= p->stereo_cos;
+    center.y *= p->stereo_cos;
+    center.z *= p->stereo_cos;
+    field_weights(p, (IPLVector3){center.x - dx, center.y, center.z - dz}, weights[0]);
+    field_weights(p, (IPLVector3){center.x + dx, center.y, center.z + dz}, weights[1]);
+}
+
 static void release_effect(struct priv *p)
 {
     if (p->direct)
@@ -251,7 +284,7 @@ static void reset(struct mp_filter *filter)
     p->phase = 0;
     p->preview = p->points[0];
     p->preview_remaining = 0;
-    p->shelf_state = 0;
+    p->shelf_state[0] = p->shelf_state[1] = 0;
     p->output_gain = 1;
     p->downmix_gain = 0;
     if (p->direct)
@@ -260,7 +293,7 @@ static void reset(struct mp_filter *filter)
         iplBinauralEffectReset(p->effect);
     if (p->decoder) {
         iplAmbisonicsBinauralEffectReset(p->decoder);
-        field_weights(p, direction(p->points[0]), p->weights);
+        source_weights(p, p->points[0], p->weights);
     }
 }
 
@@ -272,11 +305,43 @@ static void destroy(struct mp_filter *filter)
         iplContextRelease(&p->context);
 }
 
+static uint8_t *load_sofa(const char *path, int *length)
+{
+    // mpv's fopen wrapper accepts UTF-8 paths on Windows as well as POSIX.
+    FILE *file = fopen(path, "rb");
+    if (!file)
+        return NULL;
+    uint8_t *data = NULL;
+    if (fseek(file, 0, SEEK_END) == 0) {
+        long bytes = ftell(file);
+        if (bytes > 0 && bytes <= MAX_SOFA_BYTES && fseek(file, 0, SEEK_SET) == 0) {
+            data = malloc(bytes);
+            if (data && fread(data, 1, bytes, file) == (size_t)bytes) {
+                *length = bytes;
+            } else {
+                free(data);
+                data = NULL;
+            }
+        }
+    }
+    fclose(file);
+    return data;
+}
+
 // The SDK forbids concurrent HRTF creation (e.g. two decks and a WAV export).
 // Only initialization is serialized; rendering never acquires this lock.
-static bool create_hrtf(struct priv *p, IPLAudioSettings *audio)
+static bool create_hrtf(struct priv *p, IPLAudioSettings *audio, const char *sofa)
 {
     IPLHRTFSettings settings = {.type = IPL_HRTFTYPE_DEFAULT, .volume = 1};
+    uint8_t *data = NULL;
+    if (sofa) {
+        data = load_sofa(sofa, &settings.sofaDataSize);
+        if (!data)
+            return false;
+        settings.type = IPL_HRTFTYPE_SOFA;
+        settings.sofaData = data;
+        settings.normType = IPL_HRTFNORMTYPE_RMS;
+    }
 #ifdef MP_STATIC_MUTEX_INITIALIZER
     static mp_static_mutex lock = MP_STATIC_MUTEX_INITIALIZER;
     mp_mutex_lock(&lock);
@@ -291,6 +356,7 @@ static bool create_hrtf(struct priv *p, IPLAudioSettings *audio)
 #else
     pthread_mutex_unlock(&lock);
 #endif
+    free(data);
     return status == IPL_STATUS_SUCCESS;
 }
 
@@ -305,59 +371,83 @@ static void update_rate(struct mp_filter *filter, int rate)
     p->release_step = 1.0f - expf(-1.0f / (0.06f * rate));
     p->shelf_pole = expf(-2.0f * M_PI * 1500.0f / rate);
     IPLAudioSettings audio = {.samplingRate = rate, .frameSize = BLOCK_SIZE};
-    if (p->options->distance_attenuation || p->options->air_absorption) {
-        IPLDirectEffectSettings direct = {.numChannels = 1};
-        if (iplDirectEffectCreate(p->context, &audio, &direct, &p->direct) != IPL_STATUS_SUCCESS)
-            MP_WARN(filter, "Could not initialise Steam Audio distance processing.\n");
+    const char *sofa = p->options->sofa_file;
+    bool loaded = false;
+    if (sofa && *sofa) {
+        loaded = create_hrtf(p, &audio, sofa);
+        if (!loaded) {
+            // Playback may fall back, but WAV export and the import probe
+            // must not silently report success with a different HRTF.
+            MP_ERR(filter, "Could not load the selected Steam Audio SOFA; using the built-in HRTF.\n");
+        }
     }
-    if (create_hrtf(p, &audio)) {
-        if (p->count > 1 || p->options->preview || p->options->spread) {
+    if (loaded || create_hrtf(p, &audio, NULL)) {
+        if (p->count > 1 || p->options->preview || p->options->spread ||
+            p->options->stereo_angle) {
             IPLAmbisonicsBinauralEffectSettings settings = {
                 .hrtf = p->hrtf, .maxOrder = p->options->order,
             };
             if (iplAmbisonicsBinauralEffectCreate(p->context, &audio, &settings,
-                                                 &p->decoder) == IPL_STATUS_SUCCESS) {
-                reset(filter);
-                return;
+                                                 &p->decoder) != IPL_STATUS_SUCCESS) {
+                if (loaded || p->options->stereo_angle)
+                    MP_ERR(filter, "Could not initialise Steam Audio Ambisonics; using point rendering.\n");
+                else
+                    MP_WARN(filter, "Could not initialise Steam Audio Ambisonics; using point rendering.\n");
             }
-            MP_WARN(filter, "Could not initialise Steam Audio Ambisonics; using point rendering.\n");
         }
-        IPLBinauralEffectSettings binaural = {.hrtf = p->hrtf};
-        if (iplBinauralEffectCreate(p->context, &audio, &binaural,
-                                   &p->effect) == IPL_STATUS_SUCCESS) {
+        if (!p->decoder) {
+            IPLBinauralEffectSettings binaural = {.hrtf = p->hrtf};
+            iplBinauralEffectCreate(p->context, &audio, &binaural, &p->effect);
+        }
+        if (p->decoder || p->effect) {
+            if (p->options->distance_attenuation || p->options->air_absorption) {
+                IPLDirectEffectSettings direct = {.numChannels = source_count(p)};
+                if (iplDirectEffectCreate(p->context, &audio, &direct, &p->direct) != IPL_STATUS_SUCCESS)
+                    MP_WARN(filter, "Could not initialise Steam Audio distance processing.\n");
+            }
             reset(filter);
             return;
         }
     }
-    MP_WARN(filter, "Could not initialise Steam Audio at %d Hz; bypassing.\n", rate);
+    MP_ERR(filter, "Could not initialise Steam Audio at %d Hz; bypassing.\n", rate);
     release_effect(p);
 }
 
-static void render_motion(struct priv *p, IPLVector3 position, int frames, IPLAudioBuffer *out)
+static void render_field(struct priv *p, struct position point, int frames, IPLAudioBuffer *out)
 {
     // The order-limited decoder rolls off the upper mids and treble. A fixed
     // shelf compensates before spatialization without changing either ear cue.
     float pole = p->shelf_pole;
-    for (int i = 0; i < frames; i++) {
-        float high = p->mono[i] - p->shelf_state;
-        p->shelf_state += (1 - pole) * high;
-        p->mono[i] += 0.7f * 0.5f * (1 + pole) * high;
+    int emitters = source_count(p);
+    for (int source = 0; source < emitters; source++) {
+        for (int i = 0; i < frames; i++) {
+            float high = p->sources[source][i] - p->shelf_state[source];
+            p->shelf_state[source] += (1 - pole) * high;
+            p->sources[source][i] += 0.7f * 0.5f * (1 + pole) * high;
+        }
     }
 
     // Interpolate the source before convolution. Mixing two already delayed
     // ear signals instead produces moving comb notches and audible level dips.
-    float target[FIELD_CHANNELS];
-    field_weights(p, position, target);
+    float target[2][FIELD_CHANNELS];
+    source_weights(p, point, target);
     int order = p->options->order;
     int count = (order + 1) * (order + 1);
     float *channels[FIELD_CHANNELS];
     for (int ch = 0; ch < count; ch++) {
         channels[ch] = p->field[ch];
-        float start = p->weights[ch];
-        float step = (target[ch] - start) / frames;
+        float start = p->weights[0][ch];
+        float step = (target[0][ch] - start) / frames;
         for (int i = 0; i < BLOCK_SIZE; i++)
-            channels[ch][i] = p->mono[i] * (start + step * i);
-        p->weights[ch] = target[ch];
+            channels[ch][i] = p->sources[0][i] * (start + step * i);
+        p->weights[0][ch] = target[0][ch];
+        if (emitters == 2) {
+            start = p->weights[1][ch];
+            step = (target[1][ch] - start) / frames;
+            for (int i = 0; i < BLOCK_SIZE; i++)
+                channels[ch][i] += p->sources[1][i] * (start + step * i);
+            p->weights[1][ch] = target[1][ch];
+        }
     }
     IPLAudioBuffer in = {.numChannels = count, .numSamples = BLOCK_SIZE, .data = channels};
     IPLAmbisonicsBinauralEffectParams params = {.hrtf = p->hrtf, .order = order};
@@ -366,7 +456,7 @@ static void render_motion(struct priv *p, IPLVector3 position, int frames, IPLAu
 
 static void render_point(struct priv *p, IPLVector3 position, IPLAudioBuffer *out)
 {
-    float *channels[] = {p->mono};
+    float *channels[] = {p->sources[0]};
     IPLAudioBuffer in = {.numChannels = 1, .numSamples = BLOCK_SIZE, .data = channels};
     IPLBinauralEffectParams params = {
         .direction = position,
@@ -382,15 +472,18 @@ static void render_point(struct priv *p, IPLVector3 position, IPLAudioBuffer *ou
     iplBinauralEffectApply(p->effect, &params, &in, out);
 }
 
-static void downmix(struct priv *p, const float *pcm, int frames)
+static void prepare_sources(struct priv *p, const float *pcm, int frames)
 {
+    int emitters = source_count(p);
     float stereo_power = 0;
     float mono_power = 0;
     for (int i = 0; i < frames; i++) {
         float l = isfinite(pcm[2 * i]) ? pcm[2 * i] : 0;
         float r = isfinite(pcm[2 * i + 1]) ? pcm[2 * i + 1] : 0;
         float mono = 0.5f * l + 0.5f * r;
-        p->mono[i] = mono;
+        p->sources[0][i] = emitters == 2 ? 0.5f * l : mono;
+        if (emitters == 2)
+            p->sources[1][i] = 0.5f * r;
         stereo_power += 0.5f * (l * l + r * r);
         mono_power += mono * mono;
     }
@@ -406,8 +499,11 @@ static void downmix(struct priv *p, const float *pcm, int frames)
     float smoothing = -expm1f(-(float)frames / (0.25f * p->rate));
     p->downmix_gain += (target - start) * smoothing;
     float step = (p->downmix_gain - start) / frames;
-    for (int i = 0; i < frames; i++) {
-        p->mono[i] *= SPATIAL_MAKEUP * (start + step * i);
+    for (int source = 0; source < emitters; source++) {
+        for (int i = 0; i < frames; i++)
+            p->sources[source][i] *= SPATIAL_MAKEUP * (start + step * i);
+        // Pad the last SDK block without adding samples to the timeline.
+        memset(p->sources[source] + frames, 0, (BLOCK_SIZE - frames) * sizeof(float));
     }
 }
 
@@ -427,26 +523,23 @@ static void apply_distance(struct priv *p, float metres)
         iplAirAbsorptionCalculate(p->context, source, (IPLVector3){0}, &model,
                                   params.airAbsorption);
     }
-    float *channels[] = {p->mono};
-    IPLAudioBuffer mono = {.numChannels = 1, .numSamples = BLOCK_SIZE, .data = channels};
-    iplDirectEffectApply(p->direct, &params, &mono, &mono);
+    float *channels[] = {p->sources[0], p->sources[1]};
+    IPLAudioBuffer input = {.numChannels = source_count(p), .numSamples = BLOCK_SIZE, .data = channels};
+    iplDirectEffectApply(p->direct, &params, &input, &input);
 }
 
 static void spatialize(struct priv *p, float *pcm, int frames)
 {
-    downmix(p, pcm, frames);
-    // Pad the last SDK block without adding samples to the playback timeline.
-    memset(p->mono + frames, 0, (BLOCK_SIZE - frames) * sizeof(float));
+    prepare_sources(p, pcm, frames);
     float *channels[] = {p->wet[0], p->wet[1]};
     IPLAudioBuffer out = {.numChannels = 2, .numSamples = BLOCK_SIZE, .data = channels};
     struct position point = advance_position(p, frames);
     if (p->direct)
         apply_distance(p, point.distance);
-    IPLVector3 position = direction(point);
     if (p->decoder)
-        render_motion(p, position, frames, &out);
+        render_field(p, point, frames, &out);
     else
-        render_point(p, position, &out);
+        render_point(p, direction(point), &out);
 
     // Keep both ears at the same gain when a directional filter boosts peaks.
     float dry_mix = 1 - p->wet_mix;
@@ -514,6 +607,9 @@ static struct mp_filter *create(struct mp_filter *parent, void *options)
     p->options = talloc_steal(filter, options);
     p->wet_mix = p->options->mix / 100.0f;
     p->wet_gain = p->wet_mix * powf(10, p->options->gain_db / 20.0f);
+    float half_angle = 0.5f * p->options->stereo_angle * DEG_TO_RAD;
+    p->stereo_sin = sinf(half_angle);
+    p->stereo_cos = cosf(half_angle);
     // Average each harmonic over a spherical cap around the source. This
     // widens the image without convolving a second set of ear signals.
     float c = cosf(p->options->spread * DEG_TO_RAD);
@@ -560,7 +656,7 @@ const struct mp_user_filter_entry af_bloomee_steam_audio = {
     .create = create,
     .desc = {
         .name = "bloomee-steam-audio",
-        .description = "Steam Audio binaural point source",
+        .description = "Steam Audio binaural spatialization",
         .priv_size = sizeof(struct steam_options),
         .priv_defaults = &(const struct steam_options){
             .period = 8, .points = "0/0;90/0;180/0;-90/0",
@@ -579,6 +675,8 @@ const struct mp_user_filter_entry af_bloomee_steam_audio = {
             {"mix", OPT_INT(mix), M_RANGE(0, 100)},
             {"gain-db", OPT_INT(gain_db), M_RANGE(-24, 12)},
             {"order", OPT_INT(order), M_RANGE(1, AMBISONIC_ORDER)},
+            {"stereo-angle", OPT_INT(stereo_angle), M_RANGE(0, 180)},
+            {"sofa-file", OPT_STRING(sofa_file)},
             {0},
         },
     },

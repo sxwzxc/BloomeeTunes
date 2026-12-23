@@ -88,6 +88,8 @@ class TestPlayerEngine implements PlayerEngine {
       steamAudioAvailability == SteamAudioAvailability.available;
   @override
   bool get steamAudioAdvancedAvailable => false;
+  @override
+  bool get steamAudioSourceControlsAvailable => false;
 
   final positions =
       BehaviorSubject<Duration>.seeded(const Duration(seconds: 31));
@@ -196,7 +198,14 @@ class TestMusicPlayer implements BloomeeMusicPlayer {
   @override
   Future<void> skipToNext() async {}
   @override
-  Future<void> moveQueueItem(int oldIndex, int newIndex) async {}
+  Future<void> moveQueueItem(int oldIndex, int newIndex) async {
+    final items = [...queue.value];
+    final target = (oldIndex < newIndex ? newIndex - 1 : newIndex)
+        .clamp(0, items.length - 1);
+    items.insert(target, items.removeAt(oldIndex));
+    queue.add(items);
+  }
+
   @override
   Future<void> seek(Duration position) async {
     lastSeek = position;

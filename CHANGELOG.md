@@ -1,3 +1,18 @@
+## [5.6.3] - 2026-12-23
+
+### Added
+- **Player flow styles**: Theme settings can choose Classic, Fluid aurora, Obsidian glass, or Cover bloom. Wallpaper keeps the classic flow.
+- **Steam Audio dual sources and HRTF**: Dual Stereo Sources places left and right as separate emitters, 5° to 180° apart. You can import a SimpleFreeFieldHRIR SOFA profile up to 32 MiB, or keep Steam Audio's default HRTF.
+- **Auto-separate**: Vocal separation settings can automatically separate the instrumental of the song playing now. Auto-separate next song appears only while this switch is on.
+- **Queue actions**: Queue rows have Play next, drag, and move up or down. Dragging starts from the handle.
+
+### Changed
+- **Bottom tabs**: The phone tab bar uses a liquid glass surface with a sliding selection. On iOS it uses the system tab bar.
+- **Default appearance**: The app starts in light appearance. The player starts dark.
+- **Player layout**: Portrait cover and controls are sized for the screen. Obsidian glass puts the transport on a glass panel. The player overflow menu uses a full-width glass sheet.
+- **Visualizer**: In Both mode, the cover stays under the effects while styles crossfade. The full-window stage also shows the page background.
+- **Languages**: The new labels are translated.
+
 ## [5.6.2] - 2026-12-22
 
 ### Added

@@ -6,12 +6,15 @@ enum PlayerBackgroundSource { artwork, preset, custom, wallpaper }
 
 enum PlayerTone { system, dark, light }
 
+enum PlayerFlowMode { classic, aurora, obsidian, bloom }
+
 class PlayerTheme extends Equatable {
   static const defaults = PlayerTheme._();
 
   const PlayerTheme._({
     this.source = PlayerBackgroundSource.artwork,
-    this.tone = PlayerTone.system,
+    this.tone = PlayerTone.dark,
+    this.flowMode = PlayerFlowMode.classic,
     this.colors = const [0x306CFF, 0x08D1B9, 0xEC4779],
     this.animated = true,
     this.speed = 100,
@@ -20,14 +23,20 @@ class PlayerTheme extends Equatable {
 
   final PlayerBackgroundSource source;
   final PlayerTone tone;
+  final PlayerFlowMode flowMode;
   final List<int> colors;
   final bool animated;
   final int speed;
   final int wallpaperId;
 
+  PlayerFlowMode get activeMode => source == PlayerBackgroundSource.wallpaper
+      ? PlayerFlowMode.classic
+      : flowMode;
+
   PlayerTheme copyWith({
     PlayerBackgroundSource? source,
     PlayerTone? tone,
+    PlayerFlowMode? flowMode,
     List<int>? colors,
     bool? animated,
     int? speed,
@@ -36,6 +45,7 @@ class PlayerTheme extends Equatable {
       PlayerTheme._(
         source: source ?? this.source,
         tone: tone ?? this.tone,
+        flowMode: flowMode ?? this.flowMode,
         colors: colors != null &&
                 colors.length == 3 &&
                 colors.every((rgb) => rgb >= 0 && rgb <= 0xffffff)
@@ -49,6 +59,7 @@ class PlayerTheme extends Equatable {
   String toJson() => jsonEncode({
         'source': source.name,
         'tone': tone.name,
+        'flowMode': flowMode.name,
         'colors': colors,
         'animated': animated,
         'speed': speed,
@@ -65,6 +76,7 @@ class PlayerTheme extends Equatable {
       return defaults.copyWith(
         source: PlayerBackgroundSource.values.asNameMap()[data['source']],
         tone: PlayerTone.values.asNameMap()[data['tone']],
+        flowMode: PlayerFlowMode.values.asNameMap()[data['flowMode']],
         colors: colors is List && colors.length == 3
             ? colors.whereType<int>().toList()
             : null,
@@ -79,5 +91,5 @@ class PlayerTheme extends Equatable {
 
   @override
   List<Object> get props =>
-      [source, tone, colors, animated, speed, wallpaperId];
+      [source, tone, flowMode, colors, animated, speed, wallpaperId];
 }

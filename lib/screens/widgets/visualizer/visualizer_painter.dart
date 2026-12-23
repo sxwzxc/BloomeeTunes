@@ -211,9 +211,11 @@ class VisualizerPainter extends CustomPainter {
   }
 
   void _halo(Canvas canvas, Rect r) {
-    final radius = r.shortestSide * .48;
+    final blend = profile.blendCover;
+    final radius = r.shortestSide * (blend ? .52 : .48);
     final center = r.center;
-    final inner = radius * (.42 + bass * .082);
+    final inner = radius * (blend ? .58 + bass * .054 : .42 + bass * .082);
+    final rayReach = blend ? .30 : .46;
     final colors = [...ink.colors, ink.mid, ink.base];
     final sweep =
         SweepGradient(colors: colors, transform: GradientRotation(phase * .4))
@@ -242,7 +244,8 @@ class VisualizerPainter extends CustomPainter {
           Offset.fromDirection(t * _tau + math.pi / 2 + phase * .12);
       final level = _sample(motion.bars, 1 - (2 * t - 1).abs());
       final a = center + direction * inner;
-      final b = center + direction * (inner + radius * (.015 + .46 * level));
+      final b =
+          center + direction * (inner + radius * (.015 + rayReach * level));
       rays[i * 4] = a.dx;
       rays[i * 4 + 1] = a.dy;
       rays[i * 4 + 2] = b.dx;

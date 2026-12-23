@@ -8,6 +8,7 @@ import 'package:Bloomee/blocs/visualizer/visualizer_cubit.dart';
 import 'package:Bloomee/core/models/visualizer_settings.dart';
 import 'package:Bloomee/core/models/player_theme.dart';
 import 'package:Bloomee/core/theme/player_colors.dart';
+import 'package:Bloomee/screens/widgets/obsidian_glass.dart';
 import 'package:Bloomee/screens/widgets/player_flow.dart';
 import 'package:Bloomee/screens/widgets/visualizer/music_visualizer.dart';
 import 'package:Bloomee/screens/screen/player_views/visualizer_stage.dart';
@@ -34,6 +35,7 @@ import 'package:Bloomee/screens/screen/player_views/haptic_monitor_view.dart';
 import 'package:Bloomee/screens/screen/player_views/music_haptics_view.dart';
 import 'package:Bloomee/screens/screen/player_views/stem_queue_view.dart';
 import 'package:Bloomee/screens/widgets/desktop_player_layout.dart';
+import 'package:Bloomee/screens/widgets/liquid_glass.dart';
 import 'package:Bloomee/screens/widgets/more_bottom_sheet.dart';
 import 'package:Bloomee/screens/widgets/gradient_progress_bar.dart';
 import 'package:Bloomee/screens/widgets/media_metadata_links.dart';
@@ -473,12 +475,96 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  for (final size in [
+    const Size(375, 812),
+    const Size(700, 340),
+    const Size(1440, 860)
+  ]) {
+    testWidgets('flow modes preserve cover and transport interactions at $size',
+        (tester) async {
+      await mount(tester, size,
+          reduceMotion: true, textScale: size.width == 700 ? 2 : 1);
+      final context = tester.element(playerScreen);
+      final settings = context.read<SettingsCubit>();
+      final visualizer = context.read<VisualizerCubit>();
+      final theme = settings.state.playerTheme;
+      await settings
+          .setPlayerTheme(theme.copyWith(flowMode: PlayerFlowMode.bloom));
+      for (final mode in PlayerVisualMode.values) {
+        visualizer.update(VisualSurface.player,
+            visualizer.state[VisualSurface.player].copyWith(playerMode: mode));
+        await tester.pumpAndSettle();
+        expect(find.byType(PlayerBloom), findsOneWidget);
+        if (mode != PlayerVisualMode.visualizer) {
+          expect(tester.getRect(find.byType(PlayerBloom)),
+              tester.getRect(find.byType(PlayerCover)));
+        }
+        expect(tester.takeException(), isNull);
+      }
+      await settings
+          .setPlayerTheme(theme.copyWith(flowMode: PlayerFlowMode.obsidian));
+      await tester.pumpAndSettle();
+      expect(find.byType(PlayerBloom), findsNothing);
+      final glass = find.byType(ObsidianGlass);
+      final rail = find.byType(GradientProgressBar);
+      expect(find.ancestor(of: rail, matching: glass), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.tap(artwork);
+      await tester.pumpAndSettle();
+      expect(lyricsPage, findsOneWidget);
+      expect(find.ancestor(of: rail, matching: glass), findsOneWidget);
+      expect(tester.widget<PlayerFlow>(find.byType(PlayerFlow)).theme.flowMode,
+          PlayerFlowMode.obsidian);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  testWidgets(
+      'glass shares the spectrum with the visualizer and disconnects when covered',
+      (tester) async {
+    final player = await mount(tester, const Size(390, 844));
+    final context = tester.element(playerScreen);
+    final settings = context.read<SettingsCubit>();
+    final visualizer = context.read<VisualizerCubit>();
+    final engine = player.engine as TestPlayerEngine;
+    await settings.setPlayerTheme(
+        PlayerTheme.defaults.copyWith(flowMode: PlayerFlowMode.obsidian));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(find.byType(MusicVisualizer), findsOneWidget);
+    expect(engine.signals.hasListener, isTrue);
+    visualizer.update(VisualSurface.player,
+        visualizer.state[VisualSurface.player].copyWith(enabled: false));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(find.byType(MusicVisualizer), findsNothing);
+    expect(engine.signals.hasListener, isTrue);
+    final navigator = Navigator.of(context);
+    unawaited(navigator
+        .push(MaterialPageRoute<void>(builder: (_) => const Scaffold())));
+    await tester.pumpAndSettle();
+    expect(engine.signals.hasListener, isFalse);
+    navigator.pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    expect(engine.signals.hasListener, isTrue);
+    await settings
+        .setPlayerTheme(settings.state.playerTheme.copyWith(animated: false));
+    await tester.pumpAndSettle();
+    expect(engine.signals.hasListener, isFalse);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('the player and lyrics share custom colors and follow brightness',
       (tester) async {
     await mount(tester, const Size(390, 844), themeMode: ThemeMode.system);
     final settings = tester.element(playerScreen).read<SettingsCubit>();
     final theme = PlayerTheme.defaults.copyWith(
         animated: false,
+        tone: PlayerTone.system,
         source: PlayerBackgroundSource.custom,
         colors: [0xffbc0a, 0x1188cc, 0x375522]);
     await settings.setPlayerTheme(theme);
@@ -545,6 +631,43 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
+
+  for (final (size, textScale) in [
+    (const Size(390, 844), 1.0),
+    (const Size(375, 667), 2.0),
+  ]) {
+    testWidgets('portrait keeps the cover close to the toolbar at $size',
+        (tester) async {
+      const insets = FakeViewPadding(top: 47, bottom: 34);
+      tester.view.padding = insets;
+      tester.view.viewPadding = insets;
+      addTearDown(tester.view.resetPadding);
+      addTearDown(tester.view.resetViewPadding);
+      await mount(tester, size, textScale: textScale, reduceMotion: true);
+      final prefs = tester.element(playerScreen).read<VisualizerCubit>();
+      prefs.update(VisualSurface.player,
+          const VisualizerProfile(VisualStyle.retro, enabled: false));
+      await tester.pumpAndSettle();
+
+      final cover = tester.getRect(artwork);
+      final toolbar = tester.getRect(find.byType(AppBar));
+      final controls = tester.getRect(find.byType(PlayerCtrlWidgets));
+      final toolbarGap = cover.top - toolbar.bottom;
+      expect(toolbarGap, inInclusiveRange(8, 52));
+      expect(cover.width, cover.height);
+      expect(cover.width, greaterThan(140));
+      if (textScale == 1) {
+        expect(controls.top - cover.bottom, inInclusiveRange(12, 76));
+        expect(cover.left, controls.left);
+      }
+      expect(controls.bottom, size.height - insets.bottom - 16);
+      final queue = find.byTooltip('Playback queue');
+      expect(queue.hitTestable(), findsOneWidget);
+      expect(tester.getSize(queue), const Size.square(48));
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
 
   testWidgets(
       'combined cover leaves gesture targets, transport and volume edges in place',
@@ -1094,6 +1217,15 @@ void main() {
     testWidgets('player settings shortcuts and menu are distinct at $size',
         (tester) async {
       final light = size.width != 740;
+      final insets = size.width == 740
+          ? const FakeViewPadding(left: 44, right: 44, bottom: 21)
+          : size.width < 800
+              ? const FakeViewPadding(bottom: 34)
+              : const FakeViewPadding();
+      tester.view.padding = insets;
+      tester.view.viewPadding = insets;
+      addTearDown(tester.view.resetPadding);
+      addTearDown(tester.view.resetViewPadding);
       final platform = tester.binding.platformDispatcher;
       platform.platformBrightnessTestValue =
           light ? Brightness.dark : Brightness.light;
@@ -1106,7 +1238,7 @@ void main() {
       final playerContext = tester.element(playerScreen);
       final scheme = Theme.of(playerContext).colorScheme;
       expect(PlayerColors.of(tester.element(find.byType(PlayerFlow))).light,
-          light);
+          isFalse);
       final queueSurface =
           tester.widget(find.byKey(const ValueKey('up-next-surface')));
       if (queueSurface is ColoredBox) {
@@ -1144,8 +1276,8 @@ void main() {
       await tester.tap(audioShortcut);
       await tester.pumpAndSettle();
       expect(find.byType(AudioEffectsSettings), findsOneWidget);
-      expect(find.text(l10n.playerSettingCrossfade), findsOneWidget);
       expect(find.byType(PlayerSettings), findsNothing);
+      expect(find.text(l10n.audioGeneralSettings), findsOneWidget);
       await backFrom(find.byType(AudioEffectsSettings));
 
       final sheet = find.byType(BottomSheet);
@@ -1153,17 +1285,30 @@ void main() {
           find.descendant(of: sheet, matching: find.text(label));
       await tester.tap(more);
       await tester.pumpAndSettle();
-      expect(
-          tester
-              .widget<Material>(
-                  find.byKey(const ValueKey('track-menu-surface')))
-              .color,
-          scheme.surfaceContainerLow);
+      final surface = find.byKey(const ValueKey('track-menu-surface'));
+      final glass =
+          find.ancestor(of: surface, matching: find.byType(LiquidGlassSurface));
+      expect(glass, findsOneWidget);
+      final bounds = tester.getRect(glass);
+      expect(bounds.left, 0);
+      expect(bounds.right, size.width);
+      expect(bounds.bottom, size.height);
+      final tint = tester.widget<LiquidGlassSurface>(glass).tintColor!;
+      expect(tint.withValues(alpha: 1), scheme.surface);
+      final close = find.descendant(
+          of: sheet, matching: find.byTooltip(material.closeButtonTooltip));
+      expect(tester.getSize(close).shortestSide, greaterThanOrEqualTo(48));
+      expect(tester.getRect(close).right,
+          lessThanOrEqualTo(size.width - insets.right));
       expect(action(l10n.playerPlayNext), findsNothing);
       expect(action(l10n.playerAddToQueue), findsNothing);
       expect(action(l10n.playerAddToFavorites), findsNothing);
       expect(action(l10n.timerTitle), findsOneWidget);
       expect(action(l10n.menuAddToPlaylist), findsOneWidget);
+      final lastOption = action(l10n.menuAddToPlaylist);
+      await tester.ensureVisible(lastOption);
+      expect(tester.getRect(lastOption).bottom,
+          lessThanOrEqualTo(size.height - insets.bottom));
       final playerSettings = action(l10n.playerSettingTitle);
       await tester.ensureVisible(playerSettings);
       await tester.tap(playerSettings);
@@ -1177,7 +1322,6 @@ void main() {
       await tester.tap(find.text('主题设置'));
       await tester.pumpAndSettle();
       expect(find.text(l10n.playerThemeTone), findsOneWidget);
-      expect(find.text(l10n.playerThemeFollowApp), findsOneWidget);
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
       expect(sheet, findsNothing);
@@ -1187,6 +1331,10 @@ void main() {
 
       unawaited(showMoreBottomSheet(playerContext, player.currentTrackInfo));
       await tester.pumpAndSettle();
+      expect(glass, findsNothing);
+      expect(
+          tester.widget<Material>(surface).color, scheme.surfaceContainerLow);
+      expect(tester.getRect(surface).bottom, lessThan(size.height));
       expect(action(l10n.playerPlayNext), findsOneWidget);
       expect(action(l10n.playerAddToQueue), findsOneWidget);
       expect(action(l10n.playerAddToFavorites), findsOneWidget);
@@ -1364,12 +1512,13 @@ void main() {
   });
 
   testWidgets(
-      'queue hides completely and opens from its button or the bottom edge',
+      'compact bottom spacing keeps both transport and queue gestures usable',
       (tester) async {
     const size = Size(360, 700);
     const inset = 24.0;
-    tester.view.viewPadding = const FakeViewPadding(bottom: inset);
-    tester.view.padding = const FakeViewPadding(bottom: inset);
+    const insets = FakeViewPadding(top: 47, bottom: inset);
+    tester.view.viewPadding = insets;
+    tester.view.padding = insets;
     addTearDown(tester.view.resetPadding);
     addTearDown(tester.view.resetViewPadding);
     await mount(tester, size);
@@ -1377,13 +1526,31 @@ void main() {
     final queue = find.byType(UpNextPanel);
     final panel = tester.widget<UpNextPanel>(queue).controller!;
     final button = find.byTooltip('Playback queue');
-    final bottom = Offset(size.width / 2, size.height - inset - 8);
+    final visualizer = find.byTooltip('Music visualizer');
+    final safeBottom = size.height - inset;
+    final bottom = Offset(size.width / 2, safeBottom - 8);
     expect(panel.isExpanded, isFalse);
     expect(header.hitTestable(), findsNothing);
+    expect(tester.getBottomLeft(find.byType(PlayerCtrlWidgets)).dy,
+        safeBottom - 16);
     expect(tester.getSize(button), const Size.square(48));
+
+    // Even in the overlap with the edge shortcut, a transport tap wins.
+    final lyricsButton = tester.getRect(find.byTooltip('Lyrics'));
+    await tester.tapAt(Offset(lyricsButton.center.dx, lyricsButton.bottom - 4));
+    await tester.pumpAndSettle();
+    expect(lyricsPage, findsOneWidget);
+    expect(panel.isExpanded, isFalse);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
     await tester.tap(button);
     await tester.pumpAndSettle();
     expect(panel.isExpanded, isTrue);
+    final surface = find.byKey(const ValueKey('up-next-surface'));
+    expect(tester.getRect(surface).top, insets.top);
+    expect(tester.getRect(surface).bottom, size.height);
+    expect(visualizer.hitTestable(), findsNothing);
 
     final list = find.descendant(
       of: queue,
@@ -1403,6 +1570,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(panel.isExpanded, isFalse);
     expect(header.hitTestable(), findsNothing);
+    expect(visualizer.hitTestable(), findsOneWidget);
     expect(playerScreen, findsOneWidget);
     expect(previousPage, findsNothing);
 
@@ -1427,10 +1595,83 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  for (final size in [const Size(390, 844), const Size(1280, 800)]) {
+    testWidgets('queue drag handle and play-next actions work at $size',
+        (tester) async {
+      final player = await mount(tester, size, reduceMotion: true);
+      final entries = player.queue.value;
+      final playing = entries[2];
+      player.mediaItem.add(playing);
+      await tester.pumpAndSettle();
+      if (size.width < 800) {
+        await tester.tap(find.byTooltip('Playback queue'));
+        await tester.pumpAndSettle();
+      }
+
+      Finder action(int entry, Finder control) => find.descendant(
+            of: find.byKey(ValueKey('${entries[entry].id}#0')),
+            matching: control,
+          );
+      Finder pin(int entry) => action(
+            entry,
+            find.byWidgetPredicate((widget) =>
+                widget is IconButton && widget.tooltip == 'Play Next'),
+          );
+      Finder handle(int entry) =>
+          action(entry, find.byType(ReorderableDragStartListener));
+      int indexOf(int entry) =>
+          player.queue.value.indexWhere((item) => item.id == entries[entry].id);
+      void expectNext(int entry) {
+        expect(indexOf(entry), indexOf(2) + 1);
+        expect(player.mediaItem.valueOrNull?.id, playing.id);
+      }
+
+      expect(tester.widget<IconButton>(pin(2)).onPressed, isNull);
+      expect(tester.widget<IconButton>(pin(3)).onPressed, isNull);
+      expect(tester.getSize(handle(4)), const Size.square(48));
+      expect(tester.getCenter(pin(4)).dx,
+          lessThan(tester.getCenter(handle(4)).dx));
+      await tester.tap(pin(4));
+      await tester.pumpAndSettle();
+      expectNext(4);
+      await tester.tap(pin(1));
+      await tester.pumpAndSettle();
+      expectNext(1);
+
+      final oldIndex = indexOf(3);
+      final drag = await tester.startGesture(tester.getCenter(handle(3)));
+      await tester.pump(const Duration(milliseconds: 650));
+      await drag.moveBy(const Offset(0, -24));
+      await tester.pump(const Duration(milliseconds: 200));
+      await drag.moveBy(const Offset(0, -100));
+      await tester.pump(const Duration(milliseconds: 250));
+      await drag.up();
+      await tester.pumpAndSettle();
+      expect(indexOf(3), lessThan(oldIndex));
+      expect(player.mediaItem.valueOrNull?.id, playing.id);
+
+      final beforeMenu = indexOf(3);
+      await tester.tap(handle(3));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Move down'));
+      await tester.pumpAndSettle();
+      expect(indexOf(3), beforeMenu + 1);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
   testWidgets('a cover swipe opens the queue in short landscape',
       (tester) async {
-    await mount(tester, const Size(568, 320),
-        textScale: 1.4, reduceMotion: true);
+    const size = Size(568, 320);
+    const inset = FakeViewPadding(bottom: 20);
+    tester.view.viewPadding = inset;
+    tester.view.padding = inset;
+    addTearDown(tester.view.resetPadding);
+    addTearDown(tester.view.resetViewPadding);
+    await mount(tester, size, textScale: 1.4, reduceMotion: true);
+    expect(tester.getBottomLeft(find.byType(DesktopPlayerLayout)).dy,
+        size.height - inset.bottom - 16);
     await tester.ensureVisible(artwork);
     await tester.pumpAndSettle();
     final header = find.text('Up Next');
@@ -1439,6 +1680,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(header.hitTestable(), findsOneWidget);
     expect(lyricsPage, findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('short landscape fits artwork, song title and main controls',
+      (tester) async {
+    const inset = FakeViewPadding(bottom: 20);
+    tester.view.viewPadding = inset;
+    tester.view.padding = inset;
+    addTearDown(tester.view.resetPadding);
+    addTearDown(tester.view.resetViewPadding);
+    final player =
+        await mount(tester, const Size(568, 320), reduceMotion: true);
+    final title = find.text(player.currentTrackInfo.title);
+    final toolbar = tester.getRect(find.byType(AppBar));
+    final progress = find.byType(GradientProgressBar);
+    expect(tester.getTopLeft(title).dy, greaterThanOrEqualTo(toolbar.bottom));
+    expect(tester.getTopLeft(title).dx,
+        greaterThan(tester.getRect(artwork).right));
+    expect(tester.widget<GradientProgressBar>(progress).timeLabelLocation,
+        TimeLabelLocation.sides);
+    expect(find.byTooltip('Playback queue').hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });

@@ -16,10 +16,25 @@ class AppLocalizationsEs extends AppLocalizations {
       'Degradados y fondo para el reproductor y las letras';
 
   @override
-  String get playerThemeSource => 'Fondo';
+  String get playerThemeFlowMode => 'Estilo de luz';
 
   @override
-  String get playerThemePreset => 'Predeterminado';
+  String get playerThemeFlowClassic => 'Clásico';
+
+  @override
+  String get playerThemeFlowAurora => 'Aurora fluida';
+
+  @override
+  String get playerThemeFlowObsidian => 'Cristal de obsidiana';
+
+  @override
+  String get playerThemeFlowBloom => 'Halo de portada';
+
+  @override
+  String get playerThemeSource => 'Origen del fondo';
+
+  @override
+  String get playerThemePreset => 'Colores predeterminados';
 
   @override
   String get playerThemeCustom => 'Colores propios';
@@ -542,6 +557,47 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get audioSteamAmbisonicOrder => 'Orden de Ambisonics';
+
+  @override
+  String get audioSteamStereoSources => 'Dos fuentes estéreo';
+
+  @override
+  String get audioSteamStereoAngle => 'Ángulo entre fuentes estéreo';
+
+  @override
+  String get audioSteamSourcesUnavailable =>
+      'Las dos fuentes y los HRTF personalizados requieren un componente Steam Audio más reciente.';
+
+  @override
+  String get audioSteamHrtfGroup => 'Localización con auriculares';
+
+  @override
+  String get audioSteamHrtfProfile => 'Perfil HRTF';
+
+  @override
+  String get audioSteamHrtfDefault => 'Predeterminado de Steam Audio';
+
+  @override
+  String get audioSteamHrtfImport => 'Importar SOFA';
+
+  @override
+  String get audioSteamHrtfRemove => 'Eliminar perfil HRTF';
+
+  @override
+  String get audioSteamHrtfMissing =>
+      'Falta el archivo. Se usa el perfil predeterminado.';
+
+  @override
+  String get audioSteamHrtfInvalid =>
+      'No se pudo cargar el archivo SOFA. Elige un archivo SimpleFreeFieldHRIR compatible.';
+
+  @override
+  String get audioSteamHrtfTooLarge =>
+      'El archivo SOFA supera el límite de 32 MiB.';
+
+  @override
+  String get audioSteamHrtfStorageError =>
+      'No se pudo acceder a los perfiles HRTF locales.';
 
   @override
   String get audioSteamOrderInactive =>
@@ -4235,7 +4291,19 @@ class AppLocalizationsEs extends AppLocalizations {
   String get stemRetry => 'Reintentar la separación';
 
   @override
-  String get stemAutoLookahead => 'Separar la siguiente canción con antelación';
+  String get stemAutoSeparate => 'Separar automáticamente';
+
+  @override
+  String get stemAutoSeparateDescription =>
+      'Separa automáticamente el acompañamiento de la canción que se está reproduciendo.';
+
+  @override
+  String get stemAutoLookahead =>
+      'Separar la siguiente canción automáticamente';
+
+  @override
+  String get stemAutoLookaheadDescription =>
+      'Separa con antelación el acompañamiento de la siguiente canción.';
 
   @override
   String get stemSourceError =>

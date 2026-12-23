@@ -90,12 +90,10 @@ void main() {
       int pixel(int y) =>
           pixels.getUint32((y * size.width.toInt() + left.toInt() + 4) * 4);
       final topColor = pixel(8);
-      expect(topColor, isNot(pixel(toolbarBottom.toInt() + 30)),
-          reason: 'the edge tints the scrolled list only near the toolbar');
-      final expected = Color.alphaBlend(
-          theme.colorScheme.surface.withValues(alpha: .7), rowColor);
-      expect(topColor >> 24, closeTo((expected.r * 255).round(), 2),
-          reason: 'the row is visible but tinted behind the status bar');
+      expect(topColor, pixel(toolbarBottom.toInt() + 30),
+          reason: 'a uniform backdrop keeps its color across the blur');
+      expect(topColor >> 24, closeTo((rowColor.r * 255).round(), 2),
+          reason: 'the row is visible without a color wash');
       expect(
           pixel(toolbarBottom.toInt() + 25), pixel(toolbarBottom.toInt() + 30),
           reason: 'the tint fades all the way to zero');

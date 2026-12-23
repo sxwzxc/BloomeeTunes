@@ -16,6 +16,8 @@ import 'stem_models.dart';
 import 'stem_platform_policy.dart';
 import 'stem_store.dart';
 
+typedef StemAutomationSettings = ({bool enabled, bool next});
+
 /// The only owner of the job queue. Neither the player nor a widget owns a
 /// Rust job. Song preload and lookahead may be unavailable independently.
 final class StemService with WidgetsBindingObserver implements StemScheduler {
@@ -38,17 +40,20 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
   final _retryable = <String, StemQueueItem>{};
   final _queueState = BehaviorSubject.seeded(const StemQueueState());
   final _autoBlocked = <String>{};
+  // Retain requests while their tracks are still current or next.
+  final _autoRequested = <String>{};
   final _updates = StreamController<StemJob>.broadcast();
   final _bundles = StreamController<String?>.broadcast();
-  final _auto = BehaviorSubject.seeded(true);
+  final _automation = BehaviorSubject<StemAutomationSettings>.seeded(
+      (enabled: false, next: true));
   Future<void>? _initializing;
   Timer? _sessionTimer;
   _Job? _active;
   StemBenchmarkSession? _benchmark;
   StemBenchmarkReport? _lastBenchmarkReport;
   String? _currentTrackId;
-  String? _desiredLookahead;
-  Track? _desiredTrack;
+  Track? _automaticCurrent;
+  Track? _automaticNext;
   StreamSubscription<String>? _expirySub;
   int _clearing = 0;
   bool _foreground = true;
@@ -97,7 +102,7 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
   Stream<StemJob> get updates => _updates.stream;
   Stream<String?> get bundleChanges => _bundles.stream;
   Stream<void> get cacheChanges => _store.changes;
-  ValueStream<bool> get lookahead => _auto.stream;
+  ValueStream<StemAutomationSettings> get automation => _automation.stream;
   ValueStream<StemQueueState> get queueState => _queueState.stream;
   bool get _canProcess =>
       _foreground && _nativeBackgroundEpoch != _foregroundEpoch;
@@ -115,13 +120,9 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
     final settings = _settings;
     if (_disposed || settings == null) return;
     final value = await settings.getSettingStr(SettingKeys.stemInference);
-    final enabled = await settings.getSettingBool(SettingKeys.stemAutoLookahead);
     if (_disposed) return;
     _inference = StoredStemInference.decode(value, modes, _inference);
-    if (enabled != null) {
-      _auto.add(enabled);
-      if (!enabled) setLookahead(null);
-    }
+    await _loadAutomation(settings);
   }
 
   Future<void> setInferenceSettings(StemInferenceSettings value) async {
@@ -177,9 +178,7 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
       log('Could not load separation modes', name: 'StemService', error: error);
     }
     try {
-      final enabled =
-          await _settings?.getSettingBool(SettingKeys.stemAutoLookahead);
-      if (!_disposed && enabled != null) _auto.add(enabled);
+      if (_settings case final settings?) await _loadAutomation(settings);
       for (final job in await _store.recover()) {
         if (!_disposed) _record(job);
       }
@@ -307,35 +306,86 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
   String _jobId() => List.generate(
       16, (_) => _random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
 
+  Future<void> _loadAutomation(SettingsDAO settings) async {
+    final enabled = await settings.getSettingBool(SettingKeys.stemAutoSeparate);
+    final next = await settings.getSettingBool(SettingKeys.stemAutoLookahead);
+    if (!_disposed) {
+      _setAutomation((enabled: enabled ?? false, next: next ?? true));
+    }
+  }
+
+  Future<void> setAutoSeparateEnabled(bool enabled) async {
+    await initialize();
+    if (_disposed || enabled == _automation.value.enabled) return;
+    _setAutomation((enabled: enabled, next: _automation.value.next));
+    await _settings?.putSettingBool(SettingKeys.stemAutoSeparate, enabled);
+  }
+
   Future<void> setLookaheadEnabled(bool enabled) async {
     await initialize();
-    if (_disposed || enabled == _auto.value) return;
-    _auto.add(enabled);
-    if (!enabled) setLookahead(null);
+    if (_disposed || enabled == _automation.value.next) return;
+    _setAutomation((enabled: _automation.value.enabled, next: enabled));
     await _settings?.putSettingBool(SettingKeys.stemAutoLookahead, enabled);
   }
 
-  void setLookahead(Track? next, {String? currentTrackId}) {
+  void _setAutomation(StemAutomationSettings settings) {
+    if (_automation.value == settings) return;
+    _automation.add(settings);
+    _syncAutomaticJobs();
+  }
+
+  void setAutomaticTracks(Track? current, {Track? next}) {
     if (_disposed) return;
-    final desired = _auto.value && next != null && supports(next) ? next : null;
-    final previous = _desiredLookahead;
-    _desiredLookahead = desired?.id;
-    _desiredTrack = desired;
-    final keepCurrent = _auto.value ? currentTrackId : null;
-    bool obsolete(_Job job) =>
-        job.priority == StemPriority.lookahead &&
-        job.track.id != _desiredLookahead &&
-        job.track.id != keepCurrent;
-    for (final job in _queue.values.toList()) {
-      if (obsolete(job)) unawaited(_stop(job, reason: StemIssue.background));
+    if (_automaticCurrent?.id == current?.id && _automaticNext?.id == next?.id) {
+      return;
     }
-    final active = _active;
-    if (active != null && obsolete(active)) {
-      unawaited(_stop(active, reason: StemIssue.background));
+    _automaticCurrent = current;
+    _automaticNext = next;
+    _syncAutomaticJobs();
+  }
+
+  List<Track> get _automaticTracks {
+    final current = _automaticCurrent;
+    final next = _automaticNext;
+    final settings = _automation.value;
+    if (!settings.enabled || current == null) return const [];
+    return [
+      if (supports(current)) current,
+      if (settings.next &&
+          next != null &&
+          next.id != current.id &&
+          supports(next))
+        next,
+    ];
+  }
+
+  void _syncAutomaticJobs() {
+    final desired = _automaticTracks.map((track) => track.id).toSet();
+    _autoRequested.retainAll(desired);
+    for (final job in [..._queue.values, if (_active case final job?) job]) {
+      if (job.priority == StemPriority.lookahead &&
+          !desired.contains(job.track.id)) {
+        unawaited(_stop(job, reason: StemIssue.background));
+      }
     }
-    if (desired != null && desired.id != previous) {
-      unawaited(request(desired, StemPriority.lookahead));
+    if (desired.isNotEmpty) unawaited(_requestAutomaticJobs());
+  }
+
+  Future<void> _requestAutomaticJobs() async {
+    await initialize();
+    if (_disposed || !_canProcess) return;
+    var added = false;
+    for (final track in _automaticTracks) {
+      if (_autoRequested.contains(track.id)) continue;
+      final existing = _running(track.id) ?? _queue[track.id];
+      if (existing != null && !existing.token.cancelled) {
+        _autoRequested.add(track.id);
+      } else if (_enqueue(track, StemPriority.lookahead, null)) {
+        _autoRequested.add(track.id);
+        added = true;
+      }
     }
+    if (added) _startWaiting();
   }
 
   @override
@@ -360,10 +410,9 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
   bool _enqueue(Track track, StemPriority priority, StemNotice? notice) {
     if (_disposed || !_runtimeAvailable || _clearing > 0 || !supports(track)) return false;
     if (priority == StemPriority.lookahead &&
-        (!_auto.value ||
-            !_canProcess ||
+        (!_canProcess ||
             _autoBlocked.contains(track.id) ||
-            track.id != _desiredLookahead)) {
+            !_automaticTracks.any((target) => target.id == track.id))) {
       return false;
     }
 
@@ -395,7 +444,9 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
     final active = _active;
     if (active?.priority == StemPriority.lookahead &&
         active!.track.id != _currentTrackId &&
-        _queue.values.any((job) => job.priority == StemPriority.manual)) {
+        _queue.values.any((job) =>
+            job.priority == StemPriority.manual ||
+            job.track.id == _currentTrackId)) {
       unawaited(_stop(active, reason: StemIssue.background));
     } else {
       _drain();
@@ -620,6 +671,7 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
             () => unawaited(_ignore(_runner.releaseIdleSession)));
         _drain();
         _publishQueue();
+        if (_automaticTracks.isNotEmpty) unawaited(_requestAutomaticJobs());
       }
     }
   }
@@ -855,8 +907,8 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
           .where((j) => trackId == null || j.track.id == trackId)
           .toList();
       if (trackId != null) _autoBlocked.add(trackId);
-      if (_desiredLookahead != null && trackId == null) {
-        _autoBlocked.add(_desiredLookahead!);
+      if (trackId == null) {
+        _autoBlocked.addAll(_automaticTracks.map((track) => track.id));
       }
       await Future.wait(jobs.map(_stop));
       return await _clearResults(trackId);
@@ -886,11 +938,10 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
     unawaited(_syncScreenAwake());
     if (_foreground) {
       _drain();
-      final desired = _desiredTrack;
-      if (desired != null &&
-          (jobFor(desired.id) == null ||
-              jobFor(desired.id)?.phase == StemPhase.interrupted)) {
-        unawaited(request(desired, StemPriority.lookahead));
+      if (_automaticTracks.isNotEmpty) {
+        _autoRequested.removeWhere(
+            (id) => jobFor(id)?.phase == StemPhase.interrupted);
+        unawaited(_requestAutomaticJobs());
       }
     } else {
       unawaited(_cancelBenchmark(StemIssue.background));
@@ -951,7 +1002,7 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
     await _updates.close();
     await _bundles.close();
     await _queueState.close();
-    await _auto.close();
+    await _automation.close();
   }
 }
 

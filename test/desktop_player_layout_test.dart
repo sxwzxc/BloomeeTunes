@@ -7,7 +7,7 @@ void main() {
   const controlsKey = ValueKey('controls');
 
   Future<void> showLayout(WidgetTester tester, Size size,
-      {double textScale = 1}) async {
+      {double textScale = 1, bool compactLandscape = false}) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
     await tester.pumpWidget(MaterialApp(
@@ -15,6 +15,7 @@ void main() {
         data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
         child: Scaffold(
           body: DesktopPlayerLayout(
+            compactLandscape: compactLandscape,
             artwork: const Center(
               child: AspectRatio(
                 aspectRatio: 1,
@@ -60,6 +61,17 @@ void main() {
     await showLayout(tester, const Size(1360, 760));
     expect(tester.getSize(find.byKey(artworkKey)).width,
         greaterThan(initialWidth));
+  });
+
+  testWidgets('short landscape keeps the cover beside the transport',
+      (tester) async {
+    await showLayout(tester, const Size(520, 236), compactLandscape: true);
+    final art = tester.getRect(find.byKey(artworkKey));
+    final transport = tester.getRect(find.byKey(controlsKey));
+    expect(transport.left - art.right, greaterThanOrEqualTo(16));
+    expect(transport.left, greaterThan(art.right));
+    expect(art.center.dy, closeTo(118, 1));
+    expect(transport.right, lessThanOrEqualTo(520));
   });
 
   testWidgets('short windows keep controls reachable by scrolling',

@@ -15,7 +15,22 @@ class AppLocalizationsKo extends AppLocalizations {
   String get playerThemeSummary => '플레이어 및 가사 화면의 그라데이션과 배경화면';
 
   @override
-  String get playerThemeSource => '배경';
+  String get playerThemeFlowMode => '빛 효과';
+
+  @override
+  String get playerThemeFlowClassic => '클래식';
+
+  @override
+  String get playerThemeFlowAurora => '흐르는 오로라';
+
+  @override
+  String get playerThemeFlowObsidian => '흑요석 유리';
+
+  @override
+  String get playerThemeFlowBloom => '커버 후광';
+
+  @override
+  String get playerThemeSource => '배경 소스';
 
   @override
   String get playerThemePreset => '기본 색상';
@@ -526,6 +541,44 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get audioSteamAmbisonicOrder => 'Ambisonics 차수';
+
+  @override
+  String get audioSteamStereoSources => '듀얼 스테레오 음원';
+
+  @override
+  String get audioSteamStereoAngle => '스테레오 음원 간 각도';
+
+  @override
+  String get audioSteamSourcesUnavailable =>
+      '듀얼 음원과 사용자 지정 HRTF에는 최신 Steam Audio 구성 요소가 필요합니다.';
+
+  @override
+  String get audioSteamHrtfGroup => '헤드폰 음원 위치';
+
+  @override
+  String get audioSteamHrtfProfile => 'HRTF 프로필';
+
+  @override
+  String get audioSteamHrtfDefault => 'Steam Audio 기본값';
+
+  @override
+  String get audioSteamHrtfImport => 'SOFA 가져오기';
+
+  @override
+  String get audioSteamHrtfRemove => 'HRTF 프로필 삭제';
+
+  @override
+  String get audioSteamHrtfMissing => '파일이 없어 기본 프로필을 사용합니다.';
+
+  @override
+  String get audioSteamHrtfInvalid =>
+      '이 SOFA를 불러올 수 없습니다. 호환되는 SimpleFreeFieldHRIR 파일을 선택하세요.';
+
+  @override
+  String get audioSteamHrtfTooLarge => 'SOFA 파일이 32 MiB 제한을 초과합니다.';
+
+  @override
+  String get audioSteamHrtfStorageError => '로컬 HRTF 프로필에 접근할 수 없습니다.';
 
   @override
   String get audioSteamOrderInactive => '확산이 없는 고정점에는 사용되지 않습니다.';
@@ -4020,7 +4073,16 @@ class AppLocalizationsKo extends AppLocalizations {
   String get stemRetry => '분리 다시 시도';
 
   @override
-  String get stemAutoLookahead => '다음 곡 미리 분리';
+  String get stemAutoSeparate => '자동 분리';
+
+  @override
+  String get stemAutoSeparateDescription => '재생 중인 곡의 반주를 자동으로 분리합니다.';
+
+  @override
+  String get stemAutoLookahead => '다음 곡 자동 분리';
+
+  @override
+  String get stemAutoLookaheadDescription => '다음 곡의 반주를 미리 분리합니다.';
 
   @override
   String get stemSourceError => '원본 오디오가 변경되었거나 더 이상 읽을 수 없습니다.';

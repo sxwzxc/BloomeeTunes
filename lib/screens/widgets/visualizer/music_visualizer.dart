@@ -4,11 +4,14 @@ import 'dart:ui' as ui;
 
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/blocs/visualizer/visualizer_cubit.dart';
+import 'package:Bloomee/core/models/player_theme.dart';
 import 'package:Bloomee/core/models/visualizer_frame.dart';
 import 'package:Bloomee/core/models/visualizer_settings.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/core/theme/player_colors.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
+import 'package:Bloomee/screens/widgets/player_flow.dart';
+import 'package:Bloomee/screens/widgets/player_lighting.dart';
 import 'package:Bloomee/screens/widgets/player_view_activity.dart';
 import 'package:Bloomee/utils/artwork_glow_color.dart';
 import 'package:Bloomee/utils/load_image.dart';
@@ -75,7 +78,7 @@ class MusicVisualizer extends StatelessWidget {
           intensity: intensity,
           preview: preview,
           edgeToEdge: edgeToEdge,
-          transparentBackground: !preview && surface != VisualSurface.stage,
+          transparentBackground: !preview,
           frames: cubit.visualizerFrames,
           artwork: profile.params.palette == VisualPalette.artwork ? art : '',
           cover: blend ? const PlayerCover(fit: BoxFit.cover) : null,
@@ -94,12 +97,15 @@ class _IntegratedCover extends StatelessWidget {
   Widget build(BuildContext context) {
     final bottom = style == VisualStyle.retro || style == VisualStyle.ridges;
     final (diameter, discCore) = switch (style) {
-      VisualStyle.halo => (.39, .86),
+      VisualStyle.halo => (.56, .90),
       VisualStyle.blackHole => (.42, .84),
-      VisualStyle.kaleidoscope => (.39, .55),
+      VisualStyle.kaleidoscope => (.60, .82),
       VisualStyle.tunnel => (.51, .68),
-      VisualStyle.stars || VisualStyle.warp => (.58, null),
-      VisualStyle.retro || VisualStyle.ridges => (.67, null),
+      VisualStyle.stars => (.58, null),
+      VisualStyle.warp => (.82, null),
+      VisualStyle.retro => (.84, null),
+      VisualStyle.ridges => (.67, null),
+      VisualStyle.aurora || VisualStyle.plasma => (.91, null),
       _ => (.79, null),
     };
     Widget feather(Widget child, Gradient mask) => ShaderMask(
@@ -150,7 +156,12 @@ class _IntegratedCover extends StatelessWidget {
         alignment: bottom ? const Alignment(0, -.66) : Alignment.center,
         child: SizedBox.square(
           dimension: side,
-          child: RepaintBoundary(child: image),
+          child: PlayerLighting.modeOf(context) == PlayerFlowMode.bloom
+              ? Stack(clipBehavior: Clip.none, fit: StackFit.expand, children: [
+                  const PlayerBloom(),
+                  RepaintBoundary(child: image),
+                ])
+              : RepaintBoundary(child: image),
         ),
       );
     });
@@ -354,31 +365,36 @@ class _LiveCanvasState extends State<_LiveCanvas>
       _ => null,
     };
     final style = widget.profile.style;
-    final scene = Stack(
-      key: ValueKey((style, widget.cover != null)),
-      fit: StackFit.expand,
-      children: [
-        if (!widget.transparentBackground)
-          const ColoredBox(color: Color(0xFF030612)),
-        CustomPaint(
-          painter: VisualizerPainter(_motion, widget.profile, _art, _reduced,
-              edgeToEdge: widget.edgeToEdge,
-              transparentBackground: widget.transparentBackground,
-              plasmaShader: _plasmaShader),
-          willChange: _signal == SignalState.live && !_reduced,
-        ),
-        if (widget.cover case final cover?)
-          _IntegratedCover(style: style, cover: cover),
-      ],
+    final cover = widget.cover;
+    final effect = CustomPaint(
+      key: ValueKey(style),
+      painter: VisualizerPainter(_motion, widget.profile, _art, _reduced,
+          edgeToEdge: widget.edgeToEdge,
+          transparentBackground: widget.transparentBackground || cover != null,
+          plasmaShader: _plasmaShader),
+      willChange: _signal == SignalState.live && !_reduced,
     );
-    Widget visual = _reduced
-        ? scene
-        : AnimatedSwitcher(
-            duration: const Duration(milliseconds: 320),
-            switchInCurve: Curves.easeInOut,
-            switchOutCurve: Curves.easeInOut,
-            child: scene,
-          );
+    // Cross-fade only effects. A single cover stays below both painters, and
+    // switching composition modes must not retain an outgoing opaque scene.
+    Widget visual = Stack(fit: StackFit.expand, children: [
+      if (!widget.transparentBackground)
+        const ColoredBox(color: Color(0xFF030612)),
+      if (cover != null) _IntegratedCover(style: style, cover: cover),
+      if (_reduced)
+        effect
+      else
+        AnimatedSwitcher(
+          key: ValueKey(cover != null),
+          duration: const Duration(milliseconds: 320),
+          switchInCurve: Curves.easeInOut,
+          switchOutCurve: Curves.easeInOut,
+          layoutBuilder: (current, previous) => Stack(
+            fit: StackFit.expand,
+            children: [...previous, if (current != null) current],
+          ),
+          child: effect,
+        ),
+    ]);
     if (widget.edgeToEdge) {
       visual = ShaderMask(
         blendMode: BlendMode.dstIn,

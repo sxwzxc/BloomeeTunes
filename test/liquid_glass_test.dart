@@ -14,6 +14,7 @@ import 'package:Bloomee/screens/screen/player_views/fullscreen_lyrics_view.dart'
 import 'package:Bloomee/screens/screen/player_screen.dart';
 import 'package:Bloomee/screens/widgets/global_footer.dart';
 import 'package:Bloomee/screens/widgets/liquid_glass.dart';
+import 'package:Bloomee/screens/widgets/liquid_tab_bar.dart';
 import 'package:Bloomee/screens/widgets/mini_player_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -45,12 +46,13 @@ void _mockIosPlatformViews(
   Map<int, List<MethodCall>> updateCalls,
 ) {
   final messenger = tester.binding.defaultBinaryMessenger;
-  messenger.setMockMethodCallHandler(SystemChannels.platform_views, (call) async {
+  messenger.setMockMethodCallHandler(SystemChannels.platform_views,
+      (call) async {
     if (call.method == 'create') {
       createdCalls.add(call);
       final args = call.arguments as Map<Object?, Object?>;
       final id = args['id'] as int;
-      final channel = MethodChannel('${LiquidGlassSurface.iosViewType}_$id');
+      final channel = MethodChannel('${args['viewType']}_$id');
       messenger.setMockMethodCallHandler(channel, (viewCall) async {
         updateCalls.putIfAbsent(id, () => []).add(viewCall);
         return null;
@@ -60,9 +62,10 @@ void _mockIosPlatformViews(
   });
   addTearDown(() {
     messenger.setMockMethodCallHandler(SystemChannels.platform_views, null);
-    for (final id in updateCalls.keys) {
+    for (final call in createdCalls) {
+      final args = call.arguments as Map<Object?, Object?>;
       messenger.setMockMethodCallHandler(
-        MethodChannel('${LiquidGlassSurface.iosViewType}_$id'),
+        MethodChannel('${args['viewType']}_${args['id']}'),
         null,
       );
     }
@@ -136,7 +139,8 @@ void main() {
     setOuterState(() => brightness = Brightness.light);
     await tester.pumpAndSettle();
     expect(created, hasLength(1));
-    final viewId = (created.single.arguments as Map<Object?, Object?>)['id'] as int;
+    final viewId =
+        (created.single.arguments as Map<Object?, Object?>)['id'] as int;
     expect(updates[viewId], isNotNull);
     expect(updates[viewId]!.last.method, 'update');
     expect(updates[viewId]!.last.arguments, <String, Object?>{
@@ -233,11 +237,17 @@ void main() {
     expect(miniView, findsOneWidget);
     expect(navView, findsOneWidget);
 
-    final navParams =
-        tester.widget<UiKitView>(navView).creationParams as Map<String, Object?>;
-    expect(navParams['capsule'], isTrue);
-    final miniParams =
-        tester.widget<UiKitView>(miniView).creationParams as Map<String, Object?>;
+    final nativeTabs = tester.widget<UiKitView>(navView);
+    expect(nativeTabs.viewType, LiquidTabBar.iosViewType);
+    expect(nativeTabs.gestureBlockingPolicy,
+        UiKitViewGestureBlockingPolicy.doNotBlockGesture);
+    final navParams = nativeTabs.creationParams as Map<String, Object?>;
+    expect(navParams['labels'], ['Songs', 'Playlists', 'Settings']);
+    expect(navParams['symbols'],
+        ['music.note', 'books.vertical.fill', 'gearshape']);
+    expect(navParams['index'], 0);
+    final miniParams = tester.widget<UiKitView>(miniView).creationParams
+        as Map<String, Object?>;
     expect(miniParams['capsule'], isFalse);
     expect(miniParams['cornerRadius'], 26.0);
     Set<int> glassLayers() => tester.layers
@@ -247,12 +257,32 @@ void main() {
     final footerLayers = glassLayers();
     expect(footerLayers, hasLength(2));
 
+    final tabViewId = (created
+        .singleWhere((call) =>
+            (call.arguments as Map)['viewType'] == LiquidTabBar.iosViewType)
+        .arguments as Map)['id'] as int;
+    final channel = '${LiquidTabBar.iosViewType}_$tabViewId';
+    await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+      channel,
+      const StandardMethodCodec()
+          .encodeMethodCall(const MethodCall('select', 1)),
+      (_) {},
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('playlists page'), findsOneWidget);
+    router.go('/settings');
+    await tester.pumpAndSettle();
+    expect((updates[tabViewId]!.last.arguments as Map)['index'], 2);
+    expect(glassLayers(), footerLayers,
+        reason: 'the native tab bar is retained');
+
     // Tapping mini player still opens the full player overlay through the glass.
     await tester.tap(find.byType(MiniPlayerCard));
     await tester.pumpAndSettle();
     expect(overlay.state, isTrue);
     expect(glassLayers(), isEmpty,
-        reason: 'covered footer views must not split the player render surface');
+        reason:
+            'covered footer views must not split the player render surface');
 
     await tester.tap(find.byType(PlayerArtwork));
     await tester.pumpAndSettle();
@@ -313,8 +343,11 @@ void main() {
         BlocProvider(create: (_) => VisualizerCubit(null)),
         BlocProvider<SettingsCubit>(
           create: (_) => TestSettingsCubit(
-            theme: PlayerTheme.defaults
-                .copyWith(tone: PlayerTone.light, animated: false),
+            theme: PlayerTheme.defaults.copyWith(
+              source: PlayerBackgroundSource.preset,
+              tone: PlayerTone.light,
+              animated: false,
+            ),
           ),
         ),
         BlocProvider.value(value: cubit),
@@ -332,8 +365,8 @@ void main() {
 
     final viewFinder = find.byType(UiKitView);
     expect(viewFinder, findsOneWidget);
-    final params =
-        tester.widget<UiKitView>(viewFinder).creationParams as Map<String, Object?>;
+    final params = tester.widget<UiKitView>(viewFinder).creationParams
+        as Map<String, Object?>;
     expect(params['brightness'], 'light');
     expect(params['cornerRadius'], 28.0);
     expect(tester.takeException(), isNull);
@@ -353,7 +386,8 @@ void main() {
               children: [
                 LiquidGlassSurface(
                   grouped: true,
-                  child: SizedBox(width: 240, height: 64, child: Text('Now Playing')),
+                  child: SizedBox(
+                      width: 240, height: 64, child: Text('Now Playing')),
                 ),
                 LiquidGlassSurface(
                   grouped: true,
@@ -370,7 +404,8 @@ void main() {
 
     expect(find.byType(UiKitView), findsNothing);
     expect(find.byType(BackdropGroup), findsOneWidget);
-    final filters = tester.widgetList<BackdropFilter>(find.byType(BackdropFilter)).toList();
+    final filters =
+        tester.widgetList<BackdropFilter>(find.byType(BackdropFilter)).toList();
     expect(filters, hasLength(2));
     expect(filters[0].enabled, isTrue);
     expect(filters[1].enabled, isFalse);

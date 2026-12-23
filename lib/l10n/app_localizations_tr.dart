@@ -16,10 +16,25 @@ class AppLocalizationsTr extends AppLocalizations {
       'Oynatıcı ve şarkı sözleri için renk geçişleri ve duvar kâğıdı';
 
   @override
-  String get playerThemeSource => 'Arka plan';
+  String get playerThemeFlowMode => 'Işık stili';
 
   @override
-  String get playerThemePreset => 'Varsayılan';
+  String get playerThemeFlowClassic => 'Klasik';
+
+  @override
+  String get playerThemeFlowAurora => 'Akışkan kutup ışıkları';
+
+  @override
+  String get playerThemeFlowObsidian => 'Obsidyen cam';
+
+  @override
+  String get playerThemeFlowBloom => 'Kapak ışıltısı';
+
+  @override
+  String get playerThemeSource => 'Arka plan kaynağı';
+
+  @override
+  String get playerThemePreset => 'Varsayılan renkler';
 
   @override
   String get playerThemeCustom => 'Özel renkler';
@@ -537,6 +552,46 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get audioSteamAmbisonicOrder => 'Ambisonics derecesi';
+
+  @override
+  String get audioSteamStereoSources => 'İki stereo kaynak';
+
+  @override
+  String get audioSteamStereoAngle => 'Stereo kaynaklar arası açı';
+
+  @override
+  String get audioSteamSourcesUnavailable =>
+      'İki kaynak ve özel HRTF profilleri daha yeni bir Steam Audio bileşeni gerektirir.';
+
+  @override
+  String get audioSteamHrtfGroup => 'Kulaklıkta ses konumu';
+
+  @override
+  String get audioSteamHrtfProfile => 'HRTF profili';
+
+  @override
+  String get audioSteamHrtfDefault => 'Steam Audio varsayılanı';
+
+  @override
+  String get audioSteamHrtfImport => 'SOFA içe aktar';
+
+  @override
+  String get audioSteamHrtfRemove => 'HRTF profilini sil';
+
+  @override
+  String get audioSteamHrtfMissing =>
+      'Dosya eksik. Varsayılan profil kullanılıyor.';
+
+  @override
+  String get audioSteamHrtfInvalid =>
+      'Bu SOFA yüklenemedi. Uyumlu bir SimpleFreeFieldHRIR dosyası seçin.';
+
+  @override
+  String get audioSteamHrtfTooLarge => 'SOFA dosyası 32 MiB sınırını aşıyor.';
+
+  @override
+  String get audioSteamHrtfStorageError =>
+      'Yerel HRTF profillerine erişilemedi.';
 
   @override
   String get audioSteamOrderInactive =>
@@ -4150,7 +4205,18 @@ class AppLocalizationsTr extends AppLocalizations {
   String get stemRetry => 'Ayırmayı yeniden dene';
 
   @override
-  String get stemAutoLookahead => 'Sıradaki şarkıyı önceden ayır';
+  String get stemAutoSeparate => 'Otomatik ayırma';
+
+  @override
+  String get stemAutoSeparateDescription =>
+      'Çalan şarkının enstrümantal parçasını otomatik olarak ayırır.';
+
+  @override
+  String get stemAutoLookahead => 'Sıradaki şarkıyı otomatik ayır';
+
+  @override
+  String get stemAutoLookaheadDescription =>
+      'Sıradaki şarkının enstrümantal parçasını önceden ayırır.';
 
   @override
   String get stemSourceError =>

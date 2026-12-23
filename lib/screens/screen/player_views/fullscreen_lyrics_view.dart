@@ -2,6 +2,7 @@ import 'package:Bloomee/blocs/lyrics/lyrics_cubit.dart';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/blocs/mini_player/mini_player_cubit.dart';
 import 'package:Bloomee/blocs/visualizer/visualizer_cubit.dart';
+import 'package:Bloomee/core/models/player_theme.dart';
 import 'package:Bloomee/core/models/visualizer_settings.dart';
 import 'package:Bloomee/screens/widgets/visualizer/music_visualizer.dart';
 import 'package:Bloomee/core/adapters/track_adapter.dart';
@@ -10,7 +11,9 @@ import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
 import 'package:Bloomee/core/theme/player_colors.dart';
 import 'package:Bloomee/screens/widgets/liquid_glass.dart';
+import 'package:Bloomee/screens/widgets/obsidian_glass.dart';
 import 'package:Bloomee/screens/widgets/player_backdrop.dart';
+import 'package:Bloomee/screens/widgets/player_lighting.dart';
 import 'package:Bloomee/screens/widgets/player_view_activity.dart';
 import 'package:Bloomee/screens/widgets/player_progress_bar.dart';
 import 'package:Bloomee/screens/widgets/media_metadata_links.dart';
@@ -264,7 +267,6 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
                           fit: StackFit.expand,
                           children: [
                             ScrollEdgeBody(
-                              tint: colors.base,
                               overlayStyle: colors.overlay
                                   .copyWith(statusBarColor: Colors.transparent),
                               builder: (_) => Column(
@@ -571,6 +573,58 @@ class _LyricsTransport extends StatelessWidget {
     final player = cubit.bloomeePlayer;
     final colors = PlayerColors.of(context);
     final brightness = colors.light ? Brightness.light : Brightness.dark;
+    final obsidian = PlayerLighting.modeOf(context) == PlayerFlowMode.obsidian;
+    final controls = Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const PlayerProgressBar(),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              IconButton(
+                  color: colors.ink,
+                  onPressed: player.skipToPrevious,
+                  icon: const Icon(MingCute.skip_previous_fill),
+                  iconSize: 28),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: BlocBuilder<MiniPlayerCubit, MiniPlayerState>(
+                  builder: (context, state) {
+                    if (state.isLoading || state.isResolving) {
+                      return const SizedBox.square(
+                          dimension: 48,
+                          child: Center(
+                              child: SizedBox.square(
+                                  dimension: 22,
+                                  child: CircularProgressIndicator(
+                                      strokeWidth: 2))));
+                    }
+                    return PlayPauseButton(
+                      size: 48,
+                      isPlaying: state.isPlaying,
+                      onPause: player.pause,
+                      onPlay: () async {
+                        if (state.isCompleted) {
+                          await player.seek(Duration.zero);
+                        }
+                        await player.play();
+                      },
+                    );
+                  },
+                ),
+              ),
+              IconButton(
+                  color: colors.ink,
+                  onPressed: player.skipToNext,
+                  icon: const Icon(MingCute.skip_forward_fill),
+                  iconSize: 28),
+            ],
+          ),
+        ],
+      ),
+    );
     return SafeArea(
       top: false,
       minimum: const EdgeInsets.only(bottom: 12),
@@ -580,71 +634,23 @@ class _LyricsTransport extends StatelessWidget {
           heightFactor: 1,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 880),
-            child: LiquidGlassSurface(
-              borderRadius: 28,
-              bezelWidth: 22,
-              refraction: 1.25,
-              blurSigma: 9,
-              fallbackBlurSigma: 14,
-              brightness: brightness,
-              tintColor: (colors.light
-                      ? const Color(0xFFFFFFFF)
-                      : const Color(0xFF0A0D18))
-                  .withValues(alpha: colors.light ? 0.42 : 0.36),
-              iosStyle: LiquidGlassIosStyle.regular,
-              enabled: PlayerViewActivity.isActive(context),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const PlayerProgressBar(),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        IconButton(
-                            color: colors.ink,
-                            onPressed: player.skipToPrevious,
-                            icon: const Icon(MingCute.skip_previous_fill),
-                            iconSize: 28),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 24),
-                          child: BlocBuilder<MiniPlayerCubit, MiniPlayerState>(
-                            builder: (context, state) {
-                              if (state.isLoading || state.isResolving) {
-                                return const SizedBox.square(
-                                    dimension: 48,
-                                    child: Center(
-                                        child: SizedBox.square(
-                                            dimension: 22,
-                                            child: CircularProgressIndicator(
-                                                strokeWidth: 2))));
-                              }
-                              return PlayPauseButton(
-                                size: 48,
-                                isPlaying: state.isPlaying,
-                                onPause: player.pause,
-                                onPlay: () async {
-                                  if (state.isCompleted) {
-                                    await player.seek(Duration.zero);
-                                  }
-                                  await player.play();
-                                },
-                              );
-                            },
-                          ),
-                        ),
-                        IconButton(
-                            color: colors.ink,
-                            onPressed: player.skipToNext,
-                            icon: const Icon(MingCute.skip_forward_fill),
-                            iconSize: 28),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
+            child: obsidian
+                ? ObsidianGlass(child: controls)
+                : LiquidGlassSurface(
+                    borderRadius: 28,
+                    bezelWidth: 22,
+                    refraction: 1.25,
+                    blurSigma: 9,
+                    fallbackBlurSigma: 14,
+                    brightness: brightness,
+                    tintColor: (colors.light
+                            ? const Color(0xFFFFFFFF)
+                            : const Color(0xFF0A0D18))
+                        .withValues(alpha: colors.light ? 0.42 : 0.36),
+                    iosStyle: LiquidGlassIosStyle.regular,
+                    enabled: PlayerViewActivity.isActive(context),
+                    child: controls,
+                  ),
           ),
         ),
       ),

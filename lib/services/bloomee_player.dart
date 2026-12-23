@@ -123,7 +123,6 @@ class BloomeeMusicPlayer extends BaseAudioHandler
   StreamSubscription? _queueSyncSub;
   StreamSubscription? _positionSuccessSub;
   StreamSubscription<String?>? _stemBundleSub;
-  StreamSubscription<bool>? _stemLookaheadSub;
   StreamSubscription<AudioInterruptionEvent>? _audioInterruptionSub;
   StreamSubscription<void>? _audioNoisySub;
 
@@ -350,6 +349,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
   // Only terminal stops release the shared iOS session. The engine also stops
   // its decks while moving between tracks, so it cannot own session teardown.
   Future<void> _stopPlaybackEngine({bool releaseAudioSession = false}) async {
+    stemService?.setAutomaticTracks(null);
     final request = _transportRequest;
     final target = engine;
     _retryPosition = Duration.zero;
@@ -462,6 +462,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
     ).distinct().listen((r) {
       final (s, pl, buf, spd) = r;
       _broadcastPlaybackState(s, pl, engine.position, buf, spd);
+      if (pl) _syncAutomaticSeparation();
     });
 
     // Mark a track as successfully playing only once we see real position
@@ -508,19 +509,13 @@ class BloomeeMusicPlayer extends BaseAudioHandler
 
     _queueSyncSub = _queueManager.tracksStream.listen((tracks) {
       queue.add(tracks.map(trackToMediaItem).toList());
+      _syncAutomaticSeparation();
       _refreshPreloadIfStale(force: true);
       _schedulePersist();
     });
     _stemBundleSub = stemService?.bundleChanges.listen((trackId) {
       final next = _queueManager.peekNext(loopMode: loopMode.value);
       if (trackId == null || (next?.id == trackId && _timeToReplacePreload)) {
-        _refreshPreloadIfStale(force: true);
-      }
-    });
-    _stemLookaheadSub = stemService?.lookahead.distinct().listen((enabled) {
-      if (!enabled) {
-        stemService?.setLookahead(null);
-      } else if (_preferredStemMode != StemMode.original) {
         _refreshPreloadIfStale(force: true);
       }
     });
@@ -799,9 +794,6 @@ class BloomeeMusicPlayer extends BaseAudioHandler
   }
 
   void _preferenceChanged() {
-    if (_preferredStemMode == StemMode.original) {
-      stemService?.setLookahead(null);
-    }
     _refreshPreloadIfStale(force: true);
   }
 
@@ -833,7 +825,6 @@ class BloomeeMusicPlayer extends BaseAudioHandler
     _transportRequest++;
     _resetAudibleStem();
     stemService?.setCurrentTrack(null);
-    stemService?.setLookahead(null);
     _playRequested = false;
     _retryPosition = Duration.zero;
     _errorHandler.resetCircuitBreaker();
@@ -872,7 +863,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
     loopMode.add(mode);
     final applied = engine.setLoopMode(mode);
     // Loop-all changes what follows the last track.
-    if (mode == LoopMode.one) stemService?.setLookahead(null);
+    _syncAutomaticSeparation();
     _refreshPreloadIfStale(force: true);
     await applied;
   }
@@ -1123,6 +1114,11 @@ class BloomeeMusicPlayer extends BaseAudioHandler
       _errorHandler.clearError();
       _preResolveNextTrack();
       complete(result);
+      if (_playRequested) {
+        _syncAutomaticSeparation();
+      } else {
+        stemService?.setAutomaticTracks(null);
+      }
     } catch (e, stack) {
       if (!alive()) return;
       log('Play failed: ${track.title}: $e',
@@ -1164,6 +1160,23 @@ class BloomeeMusicPlayer extends BaseAudioHandler
     }
   }
 
+  void _syncAutomaticSeparation() {
+    final service = stemService;
+    if (service == null ||
+        _isDisposed ||
+        _isLoadingTrack ||
+        !engine.playing ||
+        isTrackNull(_currentTrack)) {
+      return;
+    }
+    final mode = loopMode.value;
+    final next = mode != LoopMode.one &&
+            _queueManager.currentTrack?.id == _currentTrack.id
+        ? _queueManager.peekNext(loopMode: mode)
+        : null;
+    service.setAutomaticTracks(_currentTrack, next: next);
+  }
+
   void _preResolveNextTrack() {
     if (_isDisposed) return;
     final next = _queueManager.peekNext(loopMode: loopMode.value);
@@ -1175,9 +1188,6 @@ class BloomeeMusicPlayer extends BaseAudioHandler
     _preloadTarget = next == null ? null : (id: next.id, mode: preferred);
     if (next == null || loopMode.value == LoopMode.one || !engine.allowsOverlap) {
       unawaited(engine.clearPreload());
-      stemService?.setLookahead(null,
-          currentTrackId:
-              loopMode.value == LoopMode.one ? null : _currentTrack.id);
       return;
     }
 
@@ -1212,18 +1222,9 @@ class BloomeeMusicPlayer extends BaseAudioHandler
         }
 
         final ok = await prepare(candidates.selected);
-        var needsSeparation = candidates.selected.bundle == null;
         if (!ok && isCurrent() && engine.allowsOverlap && candidates.selected.bundle != null) {
           await _invalidateStem(candidates.selected.bundle!);
           if (isCurrent()) await prepare(candidates.original);
-          needsSeparation = true;
-        }
-        if (isCurrent()) {
-          final processNext = preferred != StemMode.original &&
-              needsSeparation &&
-              loopMode.value != LoopMode.one;
-          stemService?.setLookahead(processNext ? next : null,
-              currentTrackId: _currentTrack.id);
         }
       } catch (error) {
         if (!isCurrent()) return;
@@ -1264,7 +1265,6 @@ class BloomeeMusicPlayer extends BaseAudioHandler
           _resetAudibleStem();
           _clearPreloadedMarker();
           stemService?.setCurrentTrack(null);
-          stemService?.setLookahead(null);
           await _stopPlaybackEngine();
         }
     } finally {
@@ -1644,7 +1644,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
     _session.cancelTimers();
     _errorHandler.cancelPendingRetry();
     _resetAudibleStem();
-    stemService?.setLookahead(null);
+    stemService?.setAutomaticTracks(null);
 
     _playCompleter?.operation.cancel();
     _playCompleter = null;
@@ -1661,7 +1661,6 @@ class BloomeeMusicPlayer extends BaseAudioHandler
       _queueSyncSub?.cancel() ?? Future.value(),
       _positionSuccessSub?.cancel() ?? Future.value(),
       _stemBundleSub?.cancel() ?? Future.value(),
-      _stemLookaheadSub?.cancel() ?? Future.value(),
       _audioInterruptionSub?.cancel() ?? Future.value(),
       _audioNoisySub?.cancel() ?? Future.value(),
     ]);

@@ -1,6 +1,7 @@
 import 'package:Bloomee/blocs/player_overlay/player_overlay_cubit.dart';
 import 'package:Bloomee/screens/widgets/player_overlay_wrapper.dart';
 import 'package:Bloomee/screens/widgets/liquid_glass.dart';
+import 'package:Bloomee/screens/widgets/liquid_tab_bar.dart';
 import 'package:Bloomee/screens/widgets/mini_player_widget.dart';
 import 'package:Bloomee/screens/widgets/player_view_activity.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
@@ -11,7 +12,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_nav_bar/google_nav_bar.dart';
 import 'package:icons_plus/icons_plus.dart';
 
 const _branchIcons = [
@@ -19,6 +19,8 @@ const _branchIcons = [
   MingCute.book_5_fill,
   MingCute.settings_3_line,
 ];
+
+const _branchSymbols = ['music.note', 'books.vertical.fill', 'gearshape'];
 
 List<String> _branchLabels(AppLocalizations l10n) => [
       l10n.navLocal,
@@ -133,7 +135,9 @@ class GlobalFooter extends StatelessWidget {
                     bottom: !isMobile,
                     child: const MiniPlayerWidget(),
                   ),
-                  if (isMobile)
+                  if (isMobile && LiquidGlassSurface.useNativeIosGlass)
+                    HorizontalNavBar(navigationShell: navigationShell)
+                  else if (isMobile)
                     SafeArea(
                       top: false,
                       minimum: const EdgeInsets.only(bottom: 6),
@@ -224,94 +228,19 @@ class HorizontalNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppTheme.colorsOf(context);
-    final light = colors.brightness == Brightness.light;
     final labels = _branchLabels(AppLocalizations.of(context)!);
-
-    return LiquidGlassSurface(
-      borderRadius: 28,
-      bezelWidth: 18,
-      refraction: 1.2,
-      fallbackBlurSigma: 12,
-      brightness: colors.brightness,
-      iosStyle: LiquidGlassIosStyle.regular,
-      capsule: true,
-      grouped: true,
+    return LiquidTabBar(
+      destinations: [
+        for (var index = 0; index < labels.length; index++)
+          (
+            title: labels[index],
+            icon: _branchIcons[index],
+            symbol: _branchSymbols[index]
+          ),
+      ],
+      selectedIndex: navigationShell.currentIndex,
       enabled: PlayerViewActivity.isActive(context),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-        child: LayoutBuilder(builder: (context, constraints) {
-          final selectedIndex = navigationShell.currentIndex;
-          final textStyle = Default_Theme.secondoryTextStyleMedium
-              .merge(TextStyle(color: colors.primary, fontSize: 18));
-          final compact = constraints.maxWidth < 420 ||
-              labels.any((label) {
-                final painter = TextPainter(
-                  text: TextSpan(text: label, style: textStyle),
-                  textDirection: Directionality.of(context),
-                  textScaler: MediaQuery.textScalerOf(context),
-                )..layout();
-                final fits = painter.width + labels.length * 56 + 16 <=
-                    constraints.maxWidth;
-                painter.dispose();
-                return !fits;
-              });
-          // Each icon keeps a 48px target. Cap the selected label at the
-          // remaining space, while letting short labels keep their natural width.
-          const selectedLabelEndPadding = 8.0;
-          final labelWidth = (constraints.maxWidth -
-                  labels.length * 48 -
-                  7 -
-                  selectedLabelEndPadding)
-              .clamp(1.0, double.infinity);
-          return GNav(
-            gap: 7,
-            tabBackgroundColor:
-                colors.primary.withValues(alpha: light ? 0.16 : 0.24),
-            color: colors.onSurfaceVariant,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            activeColor: colors.primary,
-            textStyle: textStyle,
-            padding: EdgeInsets.symmetric(
-                horizontal: compact ? 12 : 16, vertical: 12),
-            backgroundColor: Colors.transparent,
-            tabs: List.generate(labels.length, (index) {
-              final selected = index == selectedIndex;
-              final icon = _branchIcons[index];
-              return GButton(
-                icon: icon,
-                text: compact ? '' : labels[index],
-                semanticLabel: labels[index],
-                leading: compact
-                    ? Tooltip(
-                        message: labels[index],
-                        child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          Icon(icon,
-                              size: 24,
-                              color: selected
-                                  ? colors.primary
-                                  : colors.onSurfaceVariant),
-                          if (selected) ...[
-                            const SizedBox(width: 7),
-                            ConstrainedBox(
-                              constraints: BoxConstraints(maxWidth: labelWidth),
-                              child: Text(labels[index],
-                                  style: Default_Theme.secondoryTextStyleMedium
-                                      .copyWith(
-                                          fontSize: 16, color: colors.primary)),
-                            ),
-                            const SizedBox(width: selectedLabelEndPadding),
-                          ],
-                        ]),
-                      )
-                    : null,
-              );
-            }),
-            selectedIndex: selectedIndex,
-            onTabChange: (index) => navigationShell.goBranch(index),
-          );
-        }),
-      ),
+      onSelected: navigationShell.goBranch,
     );
   }
 }

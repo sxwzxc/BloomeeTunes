@@ -4,7 +4,10 @@ import 'package:Bloomee/core/models/player_theme.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/core/theme/player_colors.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
+import 'package:Bloomee/screens/widgets/obsidian_glass.dart';
 import 'package:Bloomee/screens/widgets/player_backdrop.dart';
+import 'package:Bloomee/screens/widgets/player_flow.dart';
+import 'package:Bloomee/screens/widgets/visualizer/music_visualizer.dart';
 import 'package:Bloomee/services/player/player_wallpaper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -135,6 +138,20 @@ class _PlayerThemeSettingsState extends State<PlayerThemeSettings> {
     final wallpaper = _theme.source == PlayerBackgroundSource.wallpaper;
     final hasWallpaper = _theme.wallpaperId != 0;
     return [
+      if (!wallpaper) ...[
+        SettingSectionHeader(label: l.playerThemeFlowMode),
+        _Choices<PlayerFlowMode>(
+          selected: _theme.flowMode,
+          choices: {
+            PlayerFlowMode.classic: l.playerThemeFlowClassic,
+            PlayerFlowMode.aurora: l.playerThemeFlowAurora,
+            PlayerFlowMode.obsidian: l.playerThemeFlowObsidian,
+            PlayerFlowMode.bloom: l.playerThemeFlowBloom,
+          },
+          onChanged: (mode) => _save(_theme.copyWith(flowMode: mode)),
+        ),
+        const SizedBox(height: 20),
+      ],
       SettingSectionHeader(label: l.playerThemeTone),
       _Choices<PlayerTone>(
         selected: _theme.tone,
@@ -234,58 +251,85 @@ class _Preview extends StatelessWidget {
     final l = AppLocalizations.of(context)!;
     final height = (MediaQuery.sizeOf(context).height * .20).clamp(48.0, 160.0);
     final largeText = MediaQuery.textScalerOf(context).scale(20) > 28;
-    final compact = height < 142 || largeText;
+    final compact = height < 122 || largeText;
+    final glass = theme.activeMode == PlayerFlowMode.obsidian;
+    final side = (height * .56).clamp(24.0, 92.0);
+    final content = StreamBuilder(
+      stream: player.mediaItem,
+      initialData: player.mediaItem.valueOrNull,
+      builder: (context, snapshot) {
+        final item = snapshot.data;
+        final empty = item == null || item.id == 'Null';
+        final title = empty ? l.playerThemeSummary : item.title;
+        final artist = empty ? null : item.artist;
+        final row = Row(children: [
+          SizedBox.square(
+            dimension: side,
+            child:
+                Stack(clipBehavior: Clip.none, fit: StackFit.expand, children: [
+              if (theme.activeMode == PlayerFlowMode.bloom) const PlayerBloom(),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(side * .12),
+                child: empty
+                    ? Icon(Icons.album_rounded,
+                        color: colors.ink, size: side * .75)
+                    : const ExcludeSemantics(
+                        child: PlayerCover(fit: BoxFit.cover)),
+              ),
+            ]),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+              child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Flexible(
+                  child: Text(title,
+                      maxLines: compact || !empty ? 1 : 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTheme.secondoryTextStyleMedium
+                          .copyWith(color: colors.ink, fontSize: 18))),
+              if (!compact && artist != null && artist.isNotEmpty)
+                Text(artist,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.secondoryTextStyle
+                        .copyWith(color: colors.secondary, fontSize: 14)),
+            ],
+          )),
+        ]);
+        if (!glass) return row;
+        return ObsidianGlass(
+            compact: true,
+            child: Padding(
+                padding: EdgeInsets.symmetric(
+                    horizontal: 12, vertical: compact ? 4 : 12),
+                child: row));
+      },
+    );
     return SizedBox(
-        height: height,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(20),
-          child: Stack(alignment: Alignment.centerLeft, children: [
-            Positioned.fill(
-                child: PlayerBackdrop(
-                    preview: theme, wallpaperError: l.playerThemeError)),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: theme.source == PlayerBackgroundSource.wallpaper
-                  ? const SizedBox(width: double.infinity)
-                  : StreamBuilder(
-                      stream: player.mediaItem,
-                      initialData: player.mediaItem.valueOrNull,
-                      builder: (context, snapshot) {
-                        final item = snapshot.data;
-                        final empty = item == null || item.id == 'Null';
-                        final title = empty ? l.playerThemeSummary : item.title;
-                        final artist = empty ? null : item.artist;
-                        return Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (!compact) ...[
-                                Icon(Icons.album_rounded,
-                                    color: colors.ink, size: 32),
-                                const SizedBox(height: 12),
-                              ],
-                              Flexible(
-                                  child: Text(title,
-                                      maxLines: compact ? 1 : 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: AppTheme.secondoryTextStyleMedium
-                                          .copyWith(
-                                              color: colors.ink,
-                                              fontSize: 20))),
-                              if (!compact &&
-                                  artist != null &&
-                                  artist.isNotEmpty)
-                                Text(artist,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppTheme.secondoryTextStyle.copyWith(
-                                        color: colors.secondary, fontSize: 14)),
-                            ]);
-                      }),
-            ),
-          ]),
-        ));
+      height: height,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: PlayerColorScope(
+          colors: colors,
+          child: PlayerBackdrop(
+            preview: theme,
+            wallpaperError: l.playerThemeError,
+            bloomAtCover: true,
+            child: theme.source == PlayerBackgroundSource.wallpaper
+                ? null
+                : Padding(
+                    padding: EdgeInsets.symmetric(horizontal: glass ? 12 : 24),
+                    child: Align(
+                        alignment:
+                            glass ? const Alignment(0, .42) : Alignment.center,
+                        child: content)),
+          ),
+        ),
+      ),
+    );
   }
 }
 

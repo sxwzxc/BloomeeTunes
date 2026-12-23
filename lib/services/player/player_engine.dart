@@ -19,6 +19,7 @@ import 'music_haptics.dart';
 import 'ios_playback.dart';
 import 'local_playback_uri.dart';
 import 'playback_audio_filters.dart';
+import 'steam_audio_hrtf_library.dart';
 import 'visualizer_audio.dart';
 
 enum EngineState { idle, loading, buffering, ready, completed, error }
@@ -306,6 +307,8 @@ class PlayerEngine {
   bool? _nativeSteamAudioAvailable;
   bool _nativeSteamAudioPreviewAvailable = false;
   bool _nativeSteamAudioAdvancedAvailable = false;
+  bool _nativeSteamAudioSourceControlsAvailable = false;
+  final SteamAudioHrtfLibrary steamAudioHrtfLibrary;
   SteamAudioPoint? _steamAudioPreviewPoint;
   Future<void>? _steamAudioPreviewUpdate;
   bool get _bloomeeDspAvailable => _dspSupport != PlaybackDspSupport.none;
@@ -364,9 +367,11 @@ class PlayerEngine {
     Player? playerA,
     Player? playerB,
     SettingsRepository? outputSettings,
+    SteamAudioHrtfLibrary? steamAudioHrtfLibrary,
     @visibleForTesting bool? iosSources,
     @visibleForTesting bool? supportsAppVolume,
-  })  : _iosSources = iosSources ?? Platform.isIOS,
+  })  : steamAudioHrtfLibrary = steamAudioHrtfLibrary ?? SteamAudioHrtfLibrary(),
+        _iosSources = iosSources ?? Platform.isIOS,
         supportsAppVolume =
             supportsAppVolume ?? !(Platform.isIOS || Platform.isAndroid) {
     _playerA = playerA ??
@@ -398,6 +403,8 @@ class PlayerEngine {
           supported.every((player) => player.steamAudioPreview);
       _nativeSteamAudioAdvancedAvailable =
           supported.every((player) => player.steamAudioAdvanced);
+      _nativeSteamAudioSourceControlsAvailable =
+          supported.every((player) => player.steamAudioSources);
     }).then((_) => audioOutput.initialize()).whenComplete(() {
       _nativeSteamAudioAvailable ??= false;
       if (!_disposed) _updateAudioEffectsAvailability();
@@ -414,6 +421,7 @@ class PlayerEngine {
         bool steamAudio,
         bool steamAudioPreview,
         bool steamAudioAdvanced,
+        bool steamAudioSources,
       })> _configureNativePlayer(Player player) async {
     if (player.platform is NativePlayer) {
       final native = player.platform as NativePlayer;
@@ -461,6 +469,9 @@ class PlayerEngine {
       final steamAudioAdvanced = steamAudio &&
           await _checkAudioFilter(
               native, '$steamAudioFilterName=source-distance-cm=100');
+      final steamAudioSources = steamAudioAdvanced &&
+          await _checkAudioFilter(
+              native, '$steamAudioFilterName=stereo-angle=60:sofa-file=probe');
       if (steamAudioPreview) {
         await native.observeProperty('audio-out-params', (value) async {
           if (!_disposed &&
@@ -477,6 +488,7 @@ class PlayerEngine {
         steamAudio: steamAudio,
         steamAudioPreview: steamAudioPreview,
         steamAudioAdvanced: steamAudioAdvanced,
+        steamAudioSources: steamAudioSources,
       );
     }
     return (
@@ -485,6 +497,7 @@ class PlayerEngine {
       steamAudio: false,
       steamAudioPreview: false,
       steamAudioAdvanced: false,
+      steamAudioSources: false,
     );
   }
 
@@ -840,6 +853,8 @@ class PlayerEngine {
       steamAudioAvailability == SteamAudioAvailability.available;
   bool get steamAudioAdvancedAvailable =>
       steamAudioAvailable && _nativeSteamAudioAdvancedAvailable;
+  bool get steamAudioSourceControlsAvailable =>
+      steamAudioAvailable && _nativeSteamAudioSourceControlsAvailable;
   double get speed => audioOutput.bypassProcessing ? 1.0 : playbackAudioSettings.speed;
   LoopMode get loopMode => _loopMode;
   Stream<EngineState> get stateStream => _stateSubject.stream;
@@ -1711,7 +1726,7 @@ class PlayerEngine {
       ]);
 
   String _buildAudioGraph(PlaybackAudioSettings settings,
-          {SteamAudioPoint? preview, bool livePreview = false}) =>
+          {SteamAudioPoint? preview, bool livePreview = false, String? sofaPath}) =>
       buildPlaybackAudioFilter(settings,
           dspAvailable: _bloomeeDspAvailable,
           expandedViper: expandedViperAvailable,
@@ -1720,9 +1735,28 @@ class PlayerEngine {
           catalogAvailable: _dspSupport == PlaybackDspSupport.catalog,
           steamAudioAvailable: _nativeSteamAudioAvailable == true,
           steamAudioAdvancedAvailable: _nativeSteamAudioAdvancedAvailable,
+          steamAudioSourceControlsAvailable:
+              _nativeSteamAudioSourceControlsAvailable,
+          steamAudioSofaPath: sofaPath,
           steamAudioPreview: preview,
           liveSteamAudioPreview: livePreview,
           equalizer: _eqEnabled ? _equalizerFilters() : const []);
+
+  Future<String?> _resolveSteamAudioSofa(SteamAudioSettings steam) async {
+    if (!_nativeSteamAudioSourceControlsAvailable ||
+        steam.rendering.hrtfProfileId.isEmpty ||
+        steam.rendering.spatialMix == 0) {
+      return null;
+    }
+    try {
+      final sofa = await steamAudioHrtfLibrary.resolve(steam.rendering.hrtfProfileId);
+      return sofa?.path;
+    } catch (error, stack) {
+      log('Could not resolve the selected Steam Audio HRTF',
+          name: 'PlayerEngine', error: error, stackTrace: stack);
+      return null;
+    }
+  }
 
   /// Snapshot committed effects, including EQ and tempo, for another file
   /// decoder. Hardware volume, the current deck and editor previews are excluded.
@@ -1731,11 +1765,22 @@ class PlayerEngine {
     await _audioUpdate;
     if (_disposed || _playerA.platform is! NativePlayer) return null;
     final settings = playbackAudioSettings;
-    final actual = _buildAudioGraph(settings);
+    final steam = settings.steamAudio;
+    final sofaPath = steam.enabled ? await _resolveSteamAudioSofa(steam) : null;
+    if (_disposed ||
+        (steam.enabled &&
+            steam.rendering.spatialMix > 0 &&
+            steam.rendering.hrtfProfileId.isNotEmpty &&
+            sofaPath == null)) {
+      return null;
+    }
+    final actual = _buildAudioGraph(settings, sofaPath: sofaPath);
     final requested = buildPlaybackAudioFilter(settings,
         catalogAvailable: true,
         steamAudioAvailable: true,
         steamAudioAdvancedAvailable: true,
+        steamAudioSourceControlsAvailable: true,
+        steamAudioSofaPath: sofaPath,
         equalizer: _eqEnabled ? _equalizerFilters() : const []);
     // An export must not silently omit an effect saved on a different runtime.
     if (actual != requested) return null;
@@ -1750,8 +1795,12 @@ class PlayerEngine {
         ? _steamAudioPreviewPoint
         : null;
     final livePreview = point != null && _nativeSteamAudioPreviewAvailable;
-    String build(SteamAudioPoint? preview) =>
-        _buildAudioGraph(settings, preview: preview, livePreview: livePreview);
+    final sofaPath = !bypass && (point != null || settings.steamAudio.enabled)
+        ? await _resolveSteamAudioSofa(settings.steamAudio)
+        : null;
+    if (_disposed) return;
+    String build(SteamAudioPoint? preview) => _buildAudioGraph(settings,
+        preview: preview, livePreview: livePreview, sofaPath: sofaPath);
     // A live preview's point can change without changing its filter graph.
     final filter = (
       graph: bypass ? '' : build(livePreview ? SteamAudioPoint.front : point),

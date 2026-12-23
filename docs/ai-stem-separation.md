@@ -33,6 +33,15 @@ removes only that song's cached pair after confirmation, not the original or
 any copies already saved elsewhere. Export holds a cache read lease until
 the picker and file write finish.
 
+## Automatic separation
+
+Under **Settings > Player > Vocal separation**, **Auto-separate** is off by
+default. Turn it on to prepare the instrumental of the song playing now.
+**Auto-separate next song** appears only while the main switch is on, and is
+on by default. Turning the main switch off suspends both automatic jobs
+without changing the saved next-song choice or the manual queue.
+Automatic separation does not change the currently playing audio source.
+
 ## Separation engine
 
 Under **Settings > Player > Expert settings > Vocal separation engine**, pick
@@ -53,8 +62,9 @@ Changing the engine settings does not restart a running job.
 
 ## Foreground benchmark
 
-Open **Settings > Player > Separation benchmark** and select a local song in
-a playlist or in Local. Select one or more modes and 1-3 passes per mode. CPU
+Open **Settings > Player > Expert settings > Separation benchmark** and
+select a local song in a playlist or in Local. Select one or more modes and
+1-3 passes per mode. CPU
 with two threads is the playback-friendly baseline; the other choices only
 apply to the test, including a single-threaded CPU baseline. Android offers
 XNNPACK and native Vulkan WebGPU; eligible Snapdragon ARM64 devices can also
@@ -156,8 +166,8 @@ rules exclude derived files and staging.
 The engine opens a replacement paused and seeks using the newest transport
 intent before handoff. Successful replacement does not send a track-change,
 history or completion event. Song preloading matches track, URI, source
-revision, mode, bundle and request generation. Choosing a separated mode
-arms optional lookahead; switching to Original disarms it. If a result is not
+revision, mode, bundle and request generation. Automatic separation and
+lookahead are independent of the selected playback mode. If a result is not
 ready, ordinary preload and playback use the original without waiting for
 inference. That fallback does not change the selected preference; the next
 prepared song uses it again, even if its original was preloaded earlier.

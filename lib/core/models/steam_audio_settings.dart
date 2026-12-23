@@ -52,7 +52,13 @@ class SteamAudioRendering extends Equatable {
   static const minGainDb = -24;
   static const maxGainDb = 12;
   static const maxAmbisonicOrder = 3;
+  static const minStereoAngle = 5;
+  static const maxStereoAngle = 180;
   static const defaults = SteamAudioRendering._();
+  static final _hrtfProfileId = RegExp(r'^[0-9a-f]{64}$');
+
+  static bool isHrtfProfileId(String value) =>
+      value.length == 64 && _hrtfProfileId.hasMatch(value);
 
   final int distanceCm;
   final bool distanceAttenuation;
@@ -62,6 +68,9 @@ class SteamAudioRendering extends Equatable {
   final int spatialMix;
   final int wetGainDb;
   final int ambisonicOrder;
+  final bool stereoSources;
+  final int stereoAngle;
+  final String hrtfProfileId;
 
   const SteamAudioRendering._({
     this.distanceCm = 100,
@@ -72,6 +81,9 @@ class SteamAudioRendering extends Equatable {
     this.spatialMix = 100,
     this.wetGainDb = 0,
     this.ambisonicOrder = maxAmbisonicOrder,
+    this.stereoSources = false,
+    this.stereoAngle = 60,
+    this.hrtfProfileId = '',
   });
 
   bool get hasDistanceModel => distanceAttenuation || airAbsorption > 0;
@@ -85,6 +97,9 @@ class SteamAudioRendering extends Equatable {
     int? spatialMix,
     int? wetGainDb,
     int? ambisonicOrder,
+    bool? stereoSources,
+    int? stereoAngle,
+    String? hrtfProfileId,
   }) =>
       SteamAudioRendering._(
         distanceCm:
@@ -100,6 +115,14 @@ class SteamAudioRendering extends Equatable {
         wetGainDb: wetGainDb?.clamp(minGainDb, maxGainDb) ?? this.wetGainDb,
         ambisonicOrder:
             ambisonicOrder?.clamp(1, maxAmbisonicOrder) ?? this.ambisonicOrder,
+        stereoSources: stereoSources ?? this.stereoSources,
+        stereoAngle: stereoAngle?.clamp(minStereoAngle, maxStereoAngle) ??
+            this.stereoAngle,
+        hrtfProfileId: hrtfProfileId == null
+            ? this.hrtfProfileId
+            : isHrtfProfileId(hrtfProfileId)
+                ? hrtfProfileId
+                : '',
       );
 
   static SteamAudioRendering fromJson(Object? value) {
@@ -114,6 +137,11 @@ class SteamAudioRendering extends Equatable {
       spatialMix: read('spatialMix'),
       wetGainDb: read('wetGainDb'),
       ambisonicOrder: read('ambisonicOrder'),
+      stereoSources: value['stereoSources'] == true,
+      stereoAngle: read('stereoAngle'),
+      hrtfProfileId: value['hrtfProfileId'] is String
+          ? value['hrtfProfileId'] as String
+          : null,
     );
   }
 
@@ -126,6 +154,9 @@ class SteamAudioRendering extends Equatable {
         'spatialMix': spatialMix,
         'wetGainDb': wetGainDb,
         'ambisonicOrder': ambisonicOrder,
+        'stereoSources': stereoSources,
+        'stereoAngle': stereoAngle,
+        'hrtfProfileId': hrtfProfileId,
       };
 
   @override
@@ -138,6 +169,9 @@ class SteamAudioRendering extends Equatable {
         spatialMix,
         wetGainDb,
         ambisonicOrder,
+        stereoSources,
+        stereoAngle,
+        hrtfProfileId,
       ];
 }
 
@@ -169,8 +203,10 @@ class SteamAudioSettings extends Equatable {
     this.rendering = SteamAudioRendering.defaults,
   });
 
-  bool get usesAmbisonics =>
-      mode != SteamAudioMode.fixed || rendering.spreadDegrees > 0;
+  bool usesAmbisonics({bool stereoSourcesAvailable = true}) =>
+      mode != SteamAudioMode.fixed ||
+      rendering.spreadDegrees > 0 ||
+      (stereoSourcesAvailable && rendering.stereoSources);
 
   List<SteamAudioPoint> get activePoints => switch (mode) {
         SteamAudioMode.fixed => [fixedPoint],

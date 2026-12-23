@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:Bloomee/core/models/playback_audio_settings.dart';
 import 'package:Bloomee/core/models/steam_audio_settings.dart';
 
@@ -10,6 +12,9 @@ final _dspMarker = RegExp(
 
 const steamAudioFilterName = 'bloomee-steam-audio';
 const steamAudioPreviewLabel = 'bloomee-steam-preview';
+
+String steamAudioSofaOption(String path) =>
+    'sofa-file=%${utf8.encode(path).length}%$path';
 
 String steamAudioPointOption(SteamAudioPoint point,
         {required bool includeDistance}) =>
@@ -39,6 +44,8 @@ String buildPlaybackAudioFilter(
   bool catalogAvailable = false,
   bool steamAudioAvailable = false,
   bool steamAudioAdvancedAvailable = false,
+  bool steamAudioSourceControlsAvailable = false,
+  String? steamAudioSofaPath,
   SteamAudioPoint? steamAudioPreview,
   bool liveSteamAudioPreview = false,
   Iterable<String> equalizer = const [],
@@ -130,9 +137,17 @@ String buildPlaybackAudioFilter(
         if (rendering.spreadDegrees > 0) 'spread=${rendering.spreadDegrees}',
         if (rendering.spatialMix != 100) 'mix=${rendering.spatialMix}',
         if (rendering.wetGainDb != 0) 'gain-db=${rendering.wetGainDb}',
-        if ((live || steam.usesAmbisonics) &&
+        if ((live ||
+                steam.usesAmbisonics(
+                    stereoSourcesAvailable:
+                        steamAudioSourceControlsAvailable)) &&
             rendering.ambisonicOrder != SteamAudioRendering.maxAmbisonicOrder)
           'order=${rendering.ambisonicOrder}',
+      ],
+      if (steamAudioSourceControlsAvailable) ...[
+        if (rendering.stereoSources) 'stereo-angle=${rendering.stereoAngle}',
+        if (rendering.hrtfProfileId.isNotEmpty && steamAudioSofaPath != null)
+          steamAudioSofaOption(steamAudioSofaPath),
       ],
     ].join(':');
     // Render last so other stereo processing does not change the ear cues.

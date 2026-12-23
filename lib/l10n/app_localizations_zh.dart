@@ -15,10 +15,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get playerThemeSummary => '播放页和歌词页的流光与壁纸';
 
   @override
-  String get playerThemeSource => '背景';
+  String get playerThemeFlowMode => '流光模式';
 
   @override
-  String get playerThemePreset => '默认流光';
+  String get playerThemeFlowClassic => '经典流光';
+
+  @override
+  String get playerThemeFlowAurora => '暮光弥散';
+
+  @override
+  String get playerThemeFlowObsidian => '深空毛玻璃';
+
+  @override
+  String get playerThemeFlowBloom => '封面光晕';
+
+  @override
+  String get playerThemeSource => '背景来源';
+
+  @override
+  String get playerThemePreset => '默认配色';
 
   @override
   String get playerThemeCustom => '自选颜色';
@@ -27,7 +42,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get playerThemeWallpaper => '壁纸';
 
   @override
-  String get playerThemeArtworkHint => '封面缺失或接近黑白时，使用默认流光。';
+  String get playerThemeArtworkHint => '封面缺失或接近黑白时，使用当前模式的默认配色。';
 
   @override
   String get playerThemeTone => '明暗模式';
@@ -516,7 +531,45 @@ class AppLocalizationsZh extends AppLocalizations {
   String get audioSteamAmbisonicOrder => 'Ambisonics 阶数';
 
   @override
-  String get audioSteamOrderInactive => '固定点声源且扩散角为 0 时不使用。';
+  String get audioSteamStereoSources => '双声源';
+
+  @override
+  String get audioSteamStereoAngle => '立体声夹角';
+
+  @override
+  String get audioSteamSourcesUnavailable =>
+      '双声源和自定义 HRTF 需要新版 Steam Audio 组件。';
+
+  @override
+  String get audioSteamHrtfGroup => '耳机定位';
+
+  @override
+  String get audioSteamHrtfProfile => 'HRTF 方案';
+
+  @override
+  String get audioSteamHrtfDefault => 'Steam Audio 内置方案';
+
+  @override
+  String get audioSteamHrtfImport => '导入 SOFA';
+
+  @override
+  String get audioSteamHrtfRemove => '删除 HRTF 方案';
+
+  @override
+  String get audioSteamHrtfMissing => '方案文件缺失，正在使用内置方案。';
+
+  @override
+  String get audioSteamHrtfInvalid =>
+      '无法加载此 SOFA。请选择兼容的 SimpleFreeFieldHRIR 文件。';
+
+  @override
+  String get audioSteamHrtfTooLarge => '该 SOFA 文件超过 32 MiB 上限。';
+
+  @override
+  String get audioSteamHrtfStorageError => '无法访问本地 HRTF 方案。';
+
+  @override
+  String get audioSteamOrderInactive => '单个固定声源且扩散角为 0 时不使用。';
 
   @override
   String get audioSteamPointDistanceOverride => '使用独立距离';
@@ -3980,7 +4033,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get stemRetry => '重试分离';
 
   @override
-  String get stemAutoLookahead => '提前分离下一首';
+  String get stemAutoSeparate => '自动分离';
+
+  @override
+  String get stemAutoSeparateDescription => '勾选后自动分离当前播放歌曲的伴奏';
+
+  @override
+  String get stemAutoLookahead => '自动分离下一首';
+
+  @override
+  String get stemAutoLookaheadDescription => '勾选后提前分离下一首歌的伴奏';
 
   @override
   String get stemSourceError => '原音频已更改或无法读取。';

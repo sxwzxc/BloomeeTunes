@@ -16,7 +16,22 @@ class AppLocalizationsHi extends AppLocalizations {
       'प्लेयर और गीत के बोल के लिए ग्रेडिएंट और वॉलपेपर';
 
   @override
-  String get playerThemeSource => 'बैकग्राउंड';
+  String get playerThemeFlowMode => 'रोशनी की शैली';
+
+  @override
+  String get playerThemeFlowClassic => 'क्लासिक';
+
+  @override
+  String get playerThemeFlowAurora => 'बहती ध्रुवीय रोशनी';
+
+  @override
+  String get playerThemeFlowObsidian => 'काला काँच';
+
+  @override
+  String get playerThemeFlowBloom => 'कवर की आभा';
+
+  @override
+  String get playerThemeSource => 'बैकग्राउंड का स्रोत';
 
   @override
   String get playerThemePreset => 'डिफ़ॉल्ट रंग';
@@ -536,6 +551,47 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get audioSteamAmbisonicOrder => 'Ambisonics क्रम';
+
+  @override
+  String get audioSteamStereoSources => 'दो स्टीरियो स्रोत';
+
+  @override
+  String get audioSteamStereoAngle => 'स्टीरियो स्रोतों के बीच का कोण';
+
+  @override
+  String get audioSteamSourcesUnavailable =>
+      'दो स्रोतों और कस्टम HRTF के लिए नया Steam Audio घटक चाहिए।';
+
+  @override
+  String get audioSteamHrtfGroup => 'हेडफ़ोन में दिशा बोध';
+
+  @override
+  String get audioSteamHrtfProfile => 'HRTF प्रोफ़ाइल';
+
+  @override
+  String get audioSteamHrtfDefault => 'Steam Audio डिफ़ॉल्ट';
+
+  @override
+  String get audioSteamHrtfImport => 'SOFA आयात करें';
+
+  @override
+  String get audioSteamHrtfRemove => 'HRTF प्रोफ़ाइल हटाएँ';
+
+  @override
+  String get audioSteamHrtfMissing =>
+      'फ़ाइल नहीं मिली। डिफ़ॉल्ट प्रोफ़ाइल इस्तेमाल हो रही है।';
+
+  @override
+  String get audioSteamHrtfInvalid =>
+      'यह SOFA लोड नहीं हो सका। संगत SimpleFreeFieldHRIR फ़ाइल चुनें।';
+
+  @override
+  String get audioSteamHrtfTooLarge =>
+      'यह SOFA फ़ाइल 32 MiB की सीमा से बड़ी है।';
+
+  @override
+  String get audioSteamHrtfStorageError =>
+      'स्थानीय HRTF प्रोफ़ाइल तक पहुँच नहीं मिली।';
 
   @override
   String get audioSteamOrderInactive =>
@@ -4198,7 +4254,18 @@ class AppLocalizationsHi extends AppLocalizations {
   String get stemRetry => 'फिर से अलग करें';
 
   @override
-  String get stemAutoLookahead => 'अगले गाने के स्वर पहले से अलग करें';
+  String get stemAutoSeparate => 'अपने-आप अलग करें';
+
+  @override
+  String get stemAutoSeparateDescription =>
+      'अभी चल रहे गाने का वाद्य संगीत अपने-आप अलग करें।';
+
+  @override
+  String get stemAutoLookahead => 'अगला गाना अपने-आप अलग करें';
+
+  @override
+  String get stemAutoLookaheadDescription =>
+      'अगले गाने का वाद्य संगीत पहले से अलग करें।';
 
   @override
   String get stemSourceError => 'मूल ऑडियो बदल गया है या अब पढ़ा नहीं जा सकता।';

@@ -18,7 +18,7 @@ DSP_MARKERS = (b'-bloomee-dsp4\0bloomee-dsp\0Bloomee PCM effects (DSP ABI 4)\0'
                b'crossfeed\0differential\0viper\0bloomee-spectrum\0')
 VIPER3_MARKERS = DSP_MARKERS.replace(b'-bloomee-dsp4\0', b'-bloomee-dsp4-viper3\0')
 STEAM_MARKERS = (DSP_MARKERS.replace(b'-bloomee-dsp4\0', b'-bloomee-dsp4-viper3-steam-audio1\0')
-                 + b'source-distance-cm\0bloomee-steam-audio\0')
+                 + b'source-distance-cm\0stereo-angle\0sofa-file\0bloomee-steam-audio\0')
 ABI = 'arm64-v8a'
 ANDROID_MPV = f'lib/{ABI}/libmpv.so'
 ANDROID_PHONON = f'lib/{ABI}/libphonon.so'
@@ -64,6 +64,13 @@ class RuntimeMarkerTest(unittest.TestCase):
         self.assertTrue(verify_runtime.verify(basic, 'older runtime'))
         with self.assertRaisesRegex(SystemExit, 'missing Steam Audio advanced options'):
             verify_runtime.verify(basic, 'stale runtime', require_steam_audio=True)
+
+    def test_release_requires_both_stereo_sources_and_sofa(self):
+        for option in (b'stereo-angle\0', b'sofa-file\0'):
+            old = STEAM_MARKERS.replace(option, b'')
+            self.assertTrue(verify_runtime.verify(old, 'previous runtime'))
+            with self.assertRaisesRegex(SystemExit, 'stereo sources or SOFA HRTF'):
+                verify_runtime.verify(old, 'stale runtime', require_steam_audio=True)
 
 
 def elf(machine, data=b''):

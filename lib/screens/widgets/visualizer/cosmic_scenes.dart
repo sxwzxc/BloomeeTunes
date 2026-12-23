@@ -136,7 +136,13 @@ extension _CosmicScenes on VisualizerPainter {
     final s = r.shortestSide;
     final width = (s / 370).clamp(.55, 2.7);
     final pulse = _beat;
-    final radius = s * (.45 + bass * .035 + pulse * .085);
+    final blend = profile.blendCover;
+    final radius = s *
+        (blend
+            ? .55 + bass * .025 + pulse * .035
+            : .45 + bass * .035 + pulse * .085);
+    // Keep the wider petals and their glints inside the available square.
+    final reach = blend ? (s * .49 - width * 2.6) / radius : double.infinity;
     const wedge = _tau / 8;
     final mid = Color.lerp(ink.mid, ink.high, pulse)!;
     final pen = Paint()
@@ -152,7 +158,8 @@ extension _CosmicScenes on VisualizerPainter {
       final t = phase * .77 + layer * 1.35;
       final aperture = (.25 + .21 * math.cos(t)) * wedge;
       final inner = .055 + .11 * layer + .04 * math.sin(2 * t);
-      final tip = inner + .32 + .13 * math.sin(t) + _upper * .09;
+      final tip =
+          math.min(reach, inner + .32 + .13 * math.sin(t) + _upper * .09);
       for (var k = 0; k < 8; k++) {
         for (final mirror in [-1, 1]) {
           Offset point(double angle, double distance) =>
@@ -179,8 +186,8 @@ extension _CosmicScenes on VisualizerPainter {
         nodes, Paint()..color = ink.peak.withValues(alpha: _light * .9));
     if (pulse > 0) {
       final wave = Path()
-        ..addOval(
-            Rect.fromCircle(center: r.center, radius: radius * (1.12 - pulse)));
+        ..addOval(Rect.fromCircle(
+            center: r.center, radius: radius * math.min(reach, 1.12 - pulse)));
       _strand(canvas, wave, pen, width * (1 + pulse * 2), pulse * .9);
     }
   }
@@ -333,8 +340,12 @@ extension _CosmicScenes on VisualizerPainter {
         Offset.zero,
         horizon,
         Paint()
-          ..color =
-              Colors.black.withValues(alpha: transparentBackground ? .35 : 1));
+          ..color = Colors.black.withValues(
+              alpha: profile.blendCover
+                  ? .18
+                  : transparentBackground
+                      ? .35
+                      : 1));
     canvas.drawCircle(
         Offset.zero,
         horizon,

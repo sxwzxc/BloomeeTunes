@@ -603,10 +603,11 @@ void main() {
       expect(state.eqPreset, 'Rock');
       expect(state.eqSource, 'device');
       expect(state.homePluginId, 'home-plugin');
-      expect(state.themeMode, ThemeMode.system);
+      expect(state.themeMode, ThemeMode.light);
       final theme = PlayerTheme.defaults.copyWith(
         source: PlayerBackgroundSource.custom,
         tone: PlayerTone.dark,
+        flowMode: PlayerFlowMode.bloom,
         colors: [0xff7700, 0x30aa00, 0x0000ee],
         animated: false,
       );
@@ -615,7 +616,7 @@ void main() {
       await cubit.reload();
       expect(cubit.state.playerTheme, theme);
       expect(cubit.state.languageCode, 'hi');
-      for (final mode in [ThemeMode.light, ThemeMode.dark, ThemeMode.system]) {
+      for (final mode in [ThemeMode.dark, ThemeMode.light, ThemeMode.system]) {
         await cubit.setThemeMode(mode);
         expect(await settings.getSettingStr(SettingKeys.appThemeMode), mode.name);
         await cubit.reload();
@@ -624,7 +625,7 @@ void main() {
       }
       await settings.putSettingStr(SettingKeys.appThemeMode, 'invalid');
       await cubit.reload();
-      expect(cubit.state.themeMode, ThemeMode.system);
+      expect(cubit.state.themeMode, ThemeMode.light);
     } finally {
       await cubit.close();
       binding.setMockMethodCallHandler(

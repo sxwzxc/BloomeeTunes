@@ -1,9 +1,14 @@
+import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data' show Float32List;
 import 'dart:ui' as ui;
 
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
 import 'package:Bloomee/core/models/player_theme.dart';
+import 'package:Bloomee/core/models/visualizer_frame.dart';
+import 'package:Bloomee/screens/widgets/obsidian_glass.dart';
+import 'package:Bloomee/screens/widgets/player_lighting.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/core/theme/player_colors.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
@@ -110,6 +115,8 @@ void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
 
   test('theme survives reload and sanitizes malformed values', () {
+    expect(PlayerTheme.fromJson(null).tone, PlayerTone.dark);
+    expect(PlayerTheme.fromJson('{"tone":"system"}').tone, PlayerTone.system);
     final theme = PlayerTheme.defaults.copyWith(
       source: PlayerBackgroundSource.custom,
       tone: PlayerTone.light,
@@ -124,6 +131,154 @@ void main() {
         PlayerTheme.fromJson(
             '{"source":1,"colors":[1,2,-1],"speed":999,"wallpaperId":"../file"}'),
         PlayerTheme.defaults.copyWith(speed: 200));
+  });
+
+  test('older and unknown flow modes fall back without losing other options',
+      () {
+    for (final raw in ['{"speed":150}', '{"speed":150,"flowMode":"future"}']) {
+      expect(
+          PlayerTheme.fromJson(raw), PlayerTheme.defaults.copyWith(speed: 150));
+    }
+    for (final mode in PlayerFlowMode.values) {
+      final theme = PlayerTheme.defaults.copyWith(flowMode: mode);
+      expect(PlayerTheme.fromJson(theme.toJson()).flowMode, mode);
+      final wall = theme.copyWith(source: PlayerBackgroundSource.wallpaper);
+      expect(wall.activeMode, PlayerFlowMode.classic);
+      expect(wall.copyWith(source: PlayerBackgroundSource.preset).activeMode,
+          mode);
+    }
+  });
+
+  testWidgets(
+      'bloom casts the actual left and right edges and retargets mid-fade',
+      (tester) async {
+    final urls = await _sampleCovers(tester, const [
+      [Color(0xffff0011), Color(0xff0033ff)],
+      [Color(0xff0033ff), Color(0xffff0011)],
+      [Colors.green],
+    ]);
+    final key = GlobalKey();
+    Future<Uint8List> mount(String url, {bool animated = true}) async {
+      await tester.pumpWidget(MediaQuery(
+          data: const MediaQueryData(),
+          child: Center(
+            child: RepaintBoundary(
+                key: key,
+                child: SizedBox.square(
+                  dimension: 400,
+                  child: PlayerFlow(
+                    theme: PlayerTheme.defaults.copyWith(
+                        flowMode: PlayerFlowMode.bloom, animated: animated),
+                    imageUrl: url,
+                    playing: false,
+                    bloomAtCover: true,
+                    child: const Center(
+                        child: SizedBox.square(
+                            dimension: 200,
+                            child: Stack(
+                                alignment: Alignment.center,
+                                fit: StackFit.expand,
+                                clipBehavior: Clip.none,
+                                children: [
+                                  PlayerBloom(),
+                                  ColoredBox(color: Colors.black)
+                                ]))),
+                  ),
+                )),
+          )));
+      return _flowPixels(tester, key);
+    }
+
+    int redMinusBlue(Uint8List pixels, int x) {
+      final index = (50 * 100 + x) * 4;
+      return pixels[index] - pixels[index + 2];
+    }
+
+    final first = await mount(urls.first);
+    expect(redMinusBlue(first, 22), greaterThan(55));
+    expect(redMinusBlue(first, 78), lessThan(-55));
+    expect(await mount(urls[1]), first);
+    await _frames(tester, 56);
+    final reversed = await _flowPixels(tester, key);
+    expect(redMinusBlue(reversed, 22), lessThan(-55));
+    expect(redMinusBlue(reversed, 78), greaterThan(55));
+    await mount(urls[0]);
+    await _frames(tester, 10);
+    final middle = await _flowPixels(tester, key);
+    expect(_meanRgbDelta(middle, await mount(urls[2])), lessThan(1));
+    await tester.pumpAndSettle();
+    expect(
+        await _flowPixels(tester, key), await mount(urls[2], animated: false));
+    expect(await mount('', animated: false), isNot(equals(first)));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets(
+      'only visible moving glass reacts to low bands and releases the feed',
+      (tester) async {
+    final signals = StreamController<VisualizerFrame>.broadcast(sync: true);
+    addTearDown(signals.close);
+    const key = ValueKey('sample');
+    Future<void> mount(
+        {PlayerFlowMode mode = PlayerFlowMode.obsidian,
+        bool active = true,
+        bool playing = true,
+        bool reduced = false,
+        bool animated = true}) async {
+      await tester.pumpWidget(MediaQuery(
+        data: MediaQueryData(disableAnimations: reduced),
+        child: PlayerViewActivity(
+            active: active,
+            child: PlayerFlow(
+              theme: PlayerTheme.defaults
+                  .copyWith(flowMode: mode, animated: animated),
+              imageUrl: '',
+              frames: signals.stream,
+              playing: playing,
+              child: const SizedBox(key: key),
+            )),
+      ));
+    }
+
+    double bass() => tester
+        .widget<PlayerLighting>(find.byType(PlayerLighting))
+        .frame
+        .value
+        .bass;
+    void peak(int band) => signals.add(VisualizerFrame.live(
+        Float32List(VisualizerFrame.bands)..[band] = 1,
+        Float32List(VisualizerFrame.samples)));
+    await mount();
+    expect(signals.hasListener, isTrue);
+    peak(44);
+    await _frames(tester, 8);
+    expect(bass(), 0);
+    peak(2);
+    await _frames(tester, 6);
+    expect(bass(), inExclusiveRange(.6, 1));
+    await _frames(tester, 80);
+    expect(bass(), lessThan(.02));
+    await mount(playing: false);
+    expect(signals.hasListener, isFalse);
+    await mount(active: false);
+    expect(signals.hasListener, isFalse);
+    await mount(reduced: true);
+    expect(signals.hasListener, isFalse);
+    await mount(animated: false);
+    expect(signals.hasListener, isFalse);
+    await mount();
+    expect(signals.hasListener, isTrue);
+    for (final mode in [
+      PlayerFlowMode.aurora,
+      PlayerFlowMode.bloom,
+      PlayerFlowMode.classic
+    ]) {
+      await mount(mode: mode);
+      expect(signals.hasListener, isFalse);
+    }
+    await mount();
+    await tester.pumpWidget(const SizedBox());
+    expect(signals.hasListener, isFalse);
   });
 
   test('artwork preserves separate vivid colors and rejects neutrals', () {
@@ -155,7 +310,6 @@ void main() {
   });
 
   test('dark green covers retain their hue and depth', () {
-    const light = PlayerColors(true);
     for (final rgb in [0x203526, 0x20452e]) {
       final cover = HSVColor.fromColor(Color(0xff000000 | rgb));
       final palette = ArtworkGlowColor.palette(
@@ -168,16 +322,25 @@ void main() {
       expect(HSVColor.fromColor(palette.$2).value, lessThan(cover.value + .07));
       expect(HSVColor.fromColor(palette.$4).value, lessThan(cover.value));
 
-      final tint = light.fitArtwork(palette.$1);
-      final plainTint = light.fit(palette.$1);
-      // Compare the green hue before 8-bit rounding in HSVColor.fromColor.
-      double hueFraction(Color green) =>
-          (green.b - green.r) / (green.g - green.r);
-      expect(hueFraction(tint), closeTo(hueFraction(palette.$1), .001));
-      expect(HSVColor.fromColor(tint).saturation,
-          greaterThan(HSVColor.fromColor(plainTint).saturation));
-      expect(tint.computeLuminance(), greaterThanOrEqualTo(.52));
+      expect(const PlayerColors(false).fitArtwork(palette.$1), palette.$1);
     }
+  });
+
+  test('nearly white and black pixels do not replace cover pigment', () {
+    final pigment = List.filled(24, 0x2d62c1ff);
+    final clean = ArtworkGlowColor.palette(_artworkSample(pigment));
+    for (final neutral in [0xfffaffff, 0x151416ff]) {
+      expect(
+        ArtworkGlowColor.palette(
+          _artworkSample([...List.filled(200, neutral), ...pigment]),
+        ),
+        clean,
+      );
+    }
+    const dark = PlayerColors(false);
+    const light = PlayerColors(true);
+    expect(dark.fitArtwork(Colors.white).computeLuminance(), lessThan(.125));
+    expect(light.fitArtwork(Colors.black).computeLuminance(), greaterThan(.38));
   });
 
   test('related dark hues win over a smaller vivid patch', () {
@@ -263,6 +426,86 @@ void main() {
       }
     }
   });
+
+  for (final tone in [PlayerTone.dark, PlayerTone.light]) {
+    testWidgets('new flow styles move, freeze and keep lyrics legible in $tone',
+        (tester) async {
+      tester.view.devicePixelRatio = 1;
+      // Both physical dimensions must align to the 1/8 capture grid; a partial
+      // last row otherwise returns premultiplied RGB against transparent black.
+      tester.view.physicalSize = const Size(376, 808);
+      addTearDown(tester.view.reset);
+      final key = GlobalKey();
+      final colors = PlayerColors(tone == PlayerTone.light);
+      final platform = tester.binding.platformDispatcher;
+      platform.platformBrightnessTestValue =
+          colors.light ? Brightness.dark : Brightness.light;
+      addTearDown(platform.clearPlatformBrightnessTestValue);
+      final staticFrames = <Uint8List>[];
+      for (final mode in PlayerFlowMode.values.skip(1)) {
+        Future<Uint8List> render(
+            {bool reduced = false,
+            bool animated = true,
+            PlayerBackgroundSource source =
+                PlayerBackgroundSource.preset}) async {
+          await tester.pumpWidget(MediaQuery(
+            data: MediaQueryData(disableAnimations: reduced),
+            child: Theme(
+                data: colors.light
+                    ? AppTheme().lightThemeData
+                    : AppTheme().defaultThemeData,
+                child: RepaintBoundary(
+                    key: key,
+                    child: PlayerFlow(
+                      theme: PlayerTheme.defaults.copyWith(
+                          tone: PlayerTone.system,
+                          flowMode: mode,
+                          source: source,
+                          animated: animated,
+                          colors: [0xffffff, 0, 0x00ffff]),
+                      imageUrl: '',
+                      playing: true,
+                    ))),
+          ));
+          return _flowPixels(tester, key, pixelRatio: .125);
+        }
+
+        final initial = await render(animated: false);
+        expect(await render(reduced: true), initial);
+        expect(tester.binding.transientCallbackCount, 0);
+        for (final other in staticFrames) {
+          expect(_meanRgbDelta(other, initial), greaterThan(4),
+              reason: mode.name);
+        }
+        staticFrames.add(initial);
+        await render();
+        await _frames(tester, 114);
+        final moved = await _flowPixels(tester, key, pixelRatio: .125);
+        expect(_meanRgbDelta(initial, moved), greaterThan(.1),
+            reason: mode.name);
+        expect(await render(reduced: true), initial);
+        final custom = await render(
+            animated: false, source: PlayerBackgroundSource.custom);
+        expect(_meanRgbDelta(custom, initial), greaterThan(.5),
+            reason: mode.name);
+        for (final pixels in [initial, moved, custom]) {
+          var contrast = double.infinity;
+          for (var i = 0; i < pixels.length; i += 4) {
+            expect(pixels[i + 3], 255);
+            final bg =
+                Color.fromARGB(255, pixels[i], pixels[i + 1], pixels[i + 2]);
+            final ink = Color.alphaBlend(colors.secondary, bg);
+            final ratio =
+                (bg.computeLuminance() + .05) / (ink.computeLuminance() + .05);
+            final value = colors.light ? ratio : 1 / ratio;
+            if (value < contrast) contrast = value;
+          }
+          expect(contrast, greaterThanOrEqualTo(4.5), reason: mode.name);
+        }
+      }
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
 
   testWidgets('flow ramps, freezes out of view, and honors reduced motion',
       (tester) async {
@@ -358,7 +601,8 @@ void main() {
         child: RepaintBoundary(
           key: key,
           child: PlayerFlow(
-            theme: PlayerTheme.defaults.copyWith(tone: tone),
+            theme: PlayerTheme.defaults
+                .copyWith(source: PlayerBackgroundSource.preset, tone: tone),
             imageUrl: '',
             playing: true,
           ),
@@ -483,6 +727,62 @@ void main() {
           reason: 'light=$light');
       expect(minContrast, greaterThanOrEqualTo(4.5));
     }
+  });
+
+  testWidgets(
+      'saturated blue and pink cover yields a blue field with a violet lift',
+      (tester) async {
+    final url = (await _sampleCovers(tester, const [
+      [
+        Color(0xff155bbe),
+        Color(0xff2878d5),
+        Color(0xff1d53b7),
+        Color(0xff24356b),
+        Color(0xffd98fce),
+        Color(0xfff4a8db),
+      ]
+    ]))
+        .single;
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 800);
+    addTearDown(tester.view.reset);
+    final key = GlobalKey();
+    Future<Uint8List> render(ThemeData appTheme, {PlayerTone? tone}) async {
+      await tester.pumpWidget(MediaQuery(
+        data: MediaQueryData.fromView(tester.view),
+        child: Theme(
+          data: appTheme,
+          child: RepaintBoundary(
+            key: key,
+            child: PlayerFlow(
+              theme: PlayerTheme.defaults.copyWith(animated: false, tone: tone),
+              imageUrl: url,
+              playing: false,
+            ),
+          ),
+        ),
+      ));
+      return _flowPixels(tester, key);
+    }
+
+    final pixels = await render(ThemeData.light());
+    Color at(Uint8List pixels, int x, int y) {
+      final i = (y * 90 + x) * 4;
+      return Color.fromARGB(255, pixels[i], pixels[i + 1], pixels[i + 2]);
+    }
+
+    final top = HSVColor.fromColor(at(pixels, 10, 18));
+    final bottom = HSVColor.fromColor(at(pixels, 55, 180));
+    expect(top.hue, greaterThan(bottom.hue + 20));
+    expect(bottom.hue, inInclusiveRange(195, 232));
+    expect(bottom.saturation, greaterThan(.66));
+    expect(bottom.value, greaterThan(.46));
+    expect(pixels, await render(ThemeData.dark()));
+    final light = await render(ThemeData.light(), tone: PlayerTone.light);
+    final lightBlue = HSVColor.fromColor(at(light, 55, 180));
+    expect(lightBlue.hue, closeTo(bottom.hue, 4));
+    expect(lightBlue.saturation, greaterThan(.38));
+    expect(lightBlue.value, greaterThan(bottom.value));
   });
 
   Future<TestSettingsCubit> mountSettings(WidgetTester tester, Size size,
@@ -612,6 +912,33 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets(
+      'all four choices update the preview without changing the color source',
+      (tester) async {
+    final settings = await mountSettings(tester, const Size(375, 812));
+    final l =
+        AppLocalizations.of(tester.element(find.byType(PlayerThemeSettings)))!;
+    final initial = settings.state.playerTheme;
+    for (final (label, mode) in [
+      (l.playerThemeFlowAurora, PlayerFlowMode.aurora),
+      (l.playerThemeFlowObsidian, PlayerFlowMode.obsidian),
+      (l.playerThemeFlowBloom, PlayerFlowMode.bloom),
+      (l.playerThemeFlowClassic, PlayerFlowMode.classic),
+    ]) {
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      expect(settings.state.playerTheme, initial.copyWith(flowMode: mode));
+      expect(tester.widget<PlayerFlow>(find.byType(PlayerFlow)).theme.flowMode,
+          mode);
+      expect(find.byType(ObsidianGlass),
+          mode == PlayerFlowMode.obsidian ? findsOneWidget : findsNothing);
+      expect(find.byType(PlayerBloom),
+          mode == PlayerFlowMode.bloom ? findsOneWidget : findsNothing);
+      expect(tester.takeException(), isNull);
+    }
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('motion switch, speed slider and reset update the preview',
       (tester) async {
     final settings = await mountSettings(tester, const Size(1100, 900));
@@ -652,6 +979,8 @@ void main() {
         expect(tester.takeException(), isNull);
       }
 
+      await tap(find.text(l.playerThemeLight));
+      expect(settings.state.playerTheme.tone, PlayerTone.light);
       await tap(find.text(l.playerThemeDark));
       expect(settings.state.playerTheme.tone, PlayerTone.dark);
       await tap(find.text(l.playerThemeCustom));

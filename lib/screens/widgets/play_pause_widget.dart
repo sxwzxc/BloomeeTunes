@@ -2,6 +2,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:Bloomee/core/models/player_theme.dart';
 import 'package:Bloomee/screens/widgets/player_lighting.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -76,8 +77,20 @@ class _PlayPauseButtonState extends State<PlayPauseButton>
   Widget build(BuildContext context) {
     final size = widget.size;
     final colors = PlayerColors.of(context);
-    final playing = colors.light ? colors.accent : Default_Theme.accentColor1;
-    final paused = colors.light ? colors.rose : Default_Theme.accentColor2;
+    final glass = PlayerLighting.modeOf(context) == PlayerFlowMode.obsidian;
+    final playing = glass
+        ? (colors.light ? colors.rose : const Color(0xffffe6f3))
+        : (colors.light ? colors.accent : Default_Theme.accentColor1);
+    final paused = colors.light
+        ? colors.rose
+        : glass
+            ? const Color(0xfffba6cd)
+            : Default_Theme.accentColor2;
+    final glyph = colors.light
+        ? Colors.white
+        : glass
+            ? const Color(0xff391632)
+            : Default_Theme.primaryColor1;
     final buttonColor = ColorTween(begin: paused, end: playing)
         .chain(CurveTween(curve: Curves.easeOutCubic))
         .animate(_colorController);
@@ -131,17 +144,13 @@ class _PlayPauseButtonState extends State<PlayPauseButton>
                         FontAwesome.pause_solid,
                         key: const ValueKey('pause'),
                         size: size * 0.5,
-                        color: colors.light
-                            ? Colors.white
-                            : Default_Theme.primaryColor1,
+                        color: glyph,
                       )
                     : Icon(
                         MingCute.play_fill,
                         key: const ValueKey('play'),
                         size: size * 0.5,
-                        color: colors.light
-                            ? Colors.white
-                            : Default_Theme.primaryColor1,
+                        color: glyph,
                       ),
               ),
             ),
@@ -187,8 +196,7 @@ class _PlayHalo extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final t = frame.value.time;
-    final color = buttonColor.value!;
-    // Only the motion clock comes from the backdrop; tint follows the button.
+    final color = frame.value.railAccent ?? buttonColor.value!;
     final tint = Color.lerp(color, Colors.white, isLight ? .26 : .55)!;
     final center = size.center(Offset.zero);
     final paint = Paint()
@@ -210,7 +218,7 @@ class _PlayHalo extends CustomPainter {
       canvas.drawCircle(origin, extent, paint);
     }
 
-    light(center, radius * 1.78, tint, isLight ? .27 : .45);
+    light(center, radius * 1.78, tint, isLight ? .27 : .36);
     for (final (shade, phase, x, y, pulse) in [
       (tint, 0.0, .52, .71, .39),
       (Color.lerp(tint, color, .25)!, 2.1, .68, .43, .57),
@@ -220,7 +228,7 @@ class _PlayHalo extends CustomPainter {
       final orbit = Offset(
           math.sin(t * x + phase) * .11, math.cos(t * y + phase * 1.3) * .095);
       light(center + orbit * radius, radius * 1.64 * (1 + .055 * breath), shade,
-          (isLight ? .12 : .21) * (1 + .15 * breath));
+          (isLight ? .12 : .17) * (1 + .15 * breath));
     }
   }
 

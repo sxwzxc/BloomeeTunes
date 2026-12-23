@@ -5,8 +5,11 @@ can be light or dark, with the same typography and rose accent. Playback, lyrics
 and playlists let the cover art set the mood. Settings, queues, and other tools use the
 same typography and accents on quiet surfaces from the active app theme. The app's
 appearance applies to routes, menus and dialogs even when it overrides the OS. The
-player's "Match app" option follows that resolved appearance; explicit player tones
-only change the artwork-led playback surface and its foreground text.
+app defaults to light; the player defaults to dark. The player's "Match app"
+option follows the resolved app appearance. Album-art flow samples the same sleeve
+hues in both player tones, then tones down distracting highlights in dark mode
+or lifts shadows in light mode for readable transport controls and lyrics.
+Menus, queues and settings still follow the app theme.
 
 | Surface | Reference | Pattern |
 | --- | --- | --- |

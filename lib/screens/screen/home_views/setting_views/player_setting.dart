@@ -11,11 +11,11 @@ import 'package:Bloomee/screens/screen/home_views/setting_views/player_theme_set
 import 'package:Bloomee/screens/screen/home_views/setting_views/setting_shared_widgets.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/stem_expert_setting.dart';
 import 'package:Bloomee/screens/screen/player_views/music_haptics_view.dart';
-import 'package:Bloomee/screens/screen/player_views/stem_benchmark_view.dart';
 import 'package:Bloomee/screens/screen/player_views/stem_queue_view.dart';
 import 'package:Bloomee/services/player/music_haptics.dart';
 import 'package:Bloomee/services/player/playback_session.dart';
 import 'package:Bloomee/services/stems/stem_inference.dart';
+import 'package:Bloomee/services/stems/stem_service.dart';
 import 'package:Bloomee/screens/widgets/scroll_edge.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -145,51 +145,26 @@ class PlayerSettings extends StatelessWidget {
                                         .read<BloomeePlayerCubit>()
                                         .bloomeePlayer),
                               ),
-                              if (ready && service.supportsBenchmark) ...[
-                                const SettingDivider(),
-                                SettingNavTile(
-                                  icon: Icons.speed_rounded,
-                                  title: l10n.stemBenchmarkTitle,
-                                  subtitle: l10n.stemBenchmarkReport,
-                                  onTap: () {
-                                    final player = context
-                                        .read<BloomeePlayerCubit>()
-                                        .bloomeePlayer;
-                                    Navigator.push(
-                                        context,
-                                        MaterialPageRoute<void>(
-                                            builder: (_) => StemBenchmarkView(
-                                                service: service,
-                                                isPlaying: () => player
-                                                    .playbackState
-                                                    .value
-                                                    .playing)));
-                                  },
-                                ),
-                              ],
                               if (ready) ...[
+                                const SettingDivider(),
+                                _StemAutomationControls(service: service),
                                 const SettingDivider(),
                                 SettingNavTile(
                                   icon: Icons.tune_rounded,
                                   title: l10n.stemExpertSettings,
                                   subtitle: l10n.stemInferenceEngine,
-                                  onTap: () => Navigator.push<void>(
-                                      context,
-                                      MaterialPageRoute(
-                                          builder: (_) => StemExpertSettings(
-                                              service: service))),
-                                ),
-                                const SettingDivider(),
-                                StreamBuilder<bool>(
-                                  stream: service.lookahead,
-                                  initialData: service.lookahead.value,
-                                  builder: (context, snapshot) =>
-                                      SettingToggleTile(
-                                    icon: Icons.graphic_eq_rounded,
-                                    title: l10n.stemAutoLookahead,
-                                    value: snapshot.data ?? true,
-                                    onChanged: service.setLookaheadEnabled,
-                                  ),
+                                  onTap: () {
+                                    final player = context
+                                        .read<BloomeePlayerCubit>()
+                                        .bloomeePlayer;
+                                    Navigator.push<void>(
+                                        context,
+                                        MaterialPageRoute(
+                                            builder: (_) => StemExpertSettings(
+                                                service: service,
+                                                isPlaying: () => player
+                                                    .playbackState.value.playing)));
+                                  },
                                 ),
                               ] else if (capabilities.connectionState ==
                                   ConnectionState.waiting)
@@ -210,6 +185,43 @@ class PlayerSettings extends StatelessWidget {
                   );
                 },
               )),
+    );
+  }
+}
+
+class _StemAutomationControls extends StatelessWidget {
+  const _StemAutomationControls({required this.service});
+
+  final StemService service;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return StreamBuilder<StemAutomationSettings>(
+      stream: service.automation,
+      initialData: service.automation.value,
+      builder: (context, snapshot) {
+        final settings = snapshot.requireData;
+        return Column(children: [
+          SettingToggleTile(
+            icon: Icons.graphic_eq_rounded,
+            title: l10n.stemAutoSeparate,
+            subtitle: l10n.stemAutoSeparateDescription,
+            value: settings.enabled,
+            onChanged: service.setAutoSeparateEnabled,
+          ),
+          if (settings.enabled) ...[
+            const SettingDivider(),
+            SettingToggleTile(
+              icon: Icons.skip_next_rounded,
+              title: l10n.stemAutoLookahead,
+              subtitle: l10n.stemAutoLookaheadDescription,
+              value: settings.next,
+              onChanged: service.setLookaheadEnabled,
+            ),
+          ],
+        ]);
+      },
     );
   }
 }

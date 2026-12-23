@@ -130,6 +130,43 @@ void main() {
     }
   });
 
+  test('coexistence extends the corona and kaleidoscope within the frame',
+      () async {
+    const size = Size.square(360);
+    final motion = VisualizerMotion();
+    addTearDown(motion.dispose);
+    final frame = VisualizerFrame.live(
+        Float32List.fromList(List.generate(48, (i) => .48 + .20 * math.sin(i))),
+        Float32List(128));
+    double reach(Uint8List pixels) {
+      var radius = 0.0;
+      for (var y = 0; y < size.height; y++) {
+        for (var x = 0; x < size.width; x++) {
+          final alpha = pixels[(y * size.width.toInt() + x) * 4 + 3];
+          if (alpha > 100) {
+            radius = math.max(
+                radius,
+                (Offset(x.toDouble(), y.toDouble()) - size.center(Offset.zero))
+                    .distance);
+          }
+        }
+      }
+      return radius;
+    }
+
+    for (final style in [VisualStyle.halo, VisualStyle.kaleidoscope]) {
+      final profile = VisualizerProfile(style);
+      motion.accept(frame, profile, reduced: true);
+      final solo = await render(motion, profile,
+          size: size, reduced: true, transparentBackground: true);
+      final both = await render(
+          motion, profile.copyWith(playerMode: PlayerVisualMode.both),
+          size: size, reduced: true, transparentBackground: true);
+      expect(reach(both), greaterThan(reach(solo) + 8), reason: style.name);
+      expect(reach(both), lessThan(size.width / 2), reason: style.name);
+    }
+  });
+
   test('all styles react at strip, square and full-window sizes', () async {
     final measured = _preview.isEmpty
         ? null

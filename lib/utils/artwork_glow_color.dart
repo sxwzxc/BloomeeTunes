@@ -7,7 +7,7 @@ import 'package:Bloomee/utils/load_image.dart';
 import 'package:flutter/material.dart';
 
 typedef FlowColors = (Color, Color, Color, Color);
-typedef ArtworkColors = ({Color glow, FlowColors? flow});
+typedef ArtworkColors = ({Color glow, FlowColors? flow, ByteData pixels});
 
 /// A bright rim light and a separate four-color backdrop from the same sample.
 ///
@@ -17,7 +17,7 @@ typedef ArtworkColors = ({Color glow, FlowColors? flow});
 class ArtworkGlowColor {
   ArtworkGlowColor._();
 
-  static const _sampleSize = 24;
+  static const sampleSize = 24;
   static const _maxCache = 64;
   static final _cache = <String, ArtworkColors>{};
   static final _pending = <String, Future<ArtworkColors?>>{};
@@ -41,10 +41,12 @@ class ArtworkGlowColor {
     // A missing cover resolves to the app logo, never sample it as artwork.
     if (provider is AssetImage) return null;
     final completer = Completer<ImageInfo?>();
-    final stream = ResizeImage.resizeIfNeeded(
-      _sampleSize,
-      _sampleSize,
+    final stream = ResizeImage(
       provider,
+      width: sampleSize,
+      height: sampleSize,
+      // The directional texture indexes a fixed grid, including for tiny icons.
+      allowUpscaling: true,
     ).resolve(ImageConfiguration.empty);
     late final ImageStreamListener listener;
     listener = ImageStreamListener(
@@ -65,7 +67,7 @@ class ArtworkGlowColor {
       final data =
           await info.image.toByteData(format: ui.ImageByteFormat.rawRgba);
       if (data == null) return null;
-      final color = (glow: _pick(data), flow: palette(data));
+      final color = (glow: _pick(data), flow: palette(data), pixels: data);
       _cache[url] = color;
       if (_cache.length > _maxCache) _cache.remove(_cache.keys.first);
       return color;
@@ -86,6 +88,7 @@ class ArtworkGlowColor {
     final hues = List.filled(bins, 0.0);
     final saturations = List.filled(bins, 0.0);
     final values = List.filled(bins, 0.0);
+    final pigmentWeights = List.filled(bins, 0.0);
     var opaque = 0;
     var chromatic = 0;
     for (var i = 0; i + 3 < data.lengthInBytes; i += 4) {
@@ -107,9 +110,13 @@ class ArtworkGlowColor {
         final weight = (.68 + .32 * chroma) * (1 - delta.abs() / 27);
         masses[bucket] += weight;
         scores[bucket] += weight * hsv.saturation;
-        hues[bucket] += delta * weight;
-        saturations[bucket] += hsv.saturation * weight;
-        values[bucket] += hsv.value * weight;
+        // Pick the hue family by coverage, but let vivid pixels describe it
+        // so a navy silhouette does not mute the blue sky surrounding it.
+        final pigment = weight * (.35 + chroma);
+        pigmentWeights[bucket] += pigment;
+        hues[bucket] += delta * pigment;
+        saturations[bucket] += hsv.saturation * pigment;
+        values[bucket] += hsv.value * pigment;
       }
     }
     if (chromatic == 0 || chromatic / opaque < .025) return null;
@@ -118,9 +125,9 @@ class ArtworkGlowColor {
       ..sort((a, b) => masses[b].compareTo(masses[a]));
     HSVColor sampled(int i) => HSVColor.fromAHSV(
         1,
-        (i * degreesPerBin + hues[i] / masses[i]) % 360,
-        saturations[i] / masses[i],
-        values[i] / masses[i]);
+        (i * degreesPerBin + hues[i] / pigmentWeights[i]) % 360,
+        saturations[i] / pigmentWeights[i],
+        values[i] / pigmentWeights[i]);
     final primary = sampled(order.first);
     final threshold = masses[order.first] * .12;
     final candidates = order
@@ -140,15 +147,15 @@ class ArtworkGlowColor {
 
     Color tone(HSVColor color, double level, [double hueOffset = 0]) => color
         .withHue((color.hue + hueOffset) % 360)
-        .withSaturation((color.saturation * 1.23 + .025).clamp(.23, .91))
-        .withValue((.13 + color.value * level).clamp(.15, .78))
+        .withSaturation((color.saturation * 1.28 + .035).clamp(.25, .98))
+        .withValue((.08 + color.value * level).clamp(.12, .76))
         .toColor();
     final shadow = selected.reduce((a, b) => a.value < b.value ? a : b);
     return (
-      tone(primary, .59),
-      selected.length > 1 ? tone(selected[1], .68) : tone(primary, .68, 10),
-      selected.length > 2 ? tone(selected[2], .54) : tone(primary, .34, -12),
-      Color.lerp(tone(primary, .19), tone(shadow, .19), .30)!,
+      tone(primary, .76),
+      selected.length > 1 ? tone(selected[1], .73) : tone(primary, .76, 10),
+      selected.length > 2 ? tone(selected[2], .63) : tone(primary, .60, -12),
+      Color.lerp(tone(primary, .40), tone(shadow, .40), .30)!,
     );
   }
 

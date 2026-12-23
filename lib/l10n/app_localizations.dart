@@ -126,16 +126,46 @@ abstract class AppLocalizations {
   /// **'Color flow and wallpaper for the player and lyrics'**
   String get playerThemeSummary;
 
+  /// No description provided for @playerThemeFlowMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Flow style'**
+  String get playerThemeFlowMode;
+
+  /// No description provided for @playerThemeFlowClassic.
+  ///
+  /// In en, this message translates to:
+  /// **'Classic'**
+  String get playerThemeFlowClassic;
+
+  /// No description provided for @playerThemeFlowAurora.
+  ///
+  /// In en, this message translates to:
+  /// **'Fluid aurora'**
+  String get playerThemeFlowAurora;
+
+  /// No description provided for @playerThemeFlowObsidian.
+  ///
+  /// In en, this message translates to:
+  /// **'Obsidian glass'**
+  String get playerThemeFlowObsidian;
+
+  /// No description provided for @playerThemeFlowBloom.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover bloom'**
+  String get playerThemeFlowBloom;
+
   /// No description provided for @playerThemeSource.
   ///
   /// In en, this message translates to:
-  /// **'Background'**
+  /// **'Background source'**
   String get playerThemeSource;
 
   /// No description provided for @playerThemePreset.
   ///
   /// In en, this message translates to:
-  /// **'Default flow'**
+  /// **'Default colors'**
   String get playerThemePreset;
 
   /// No description provided for @playerThemeCustom.
@@ -1121,6 +1151,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Ambisonics Order'**
   String get audioSteamAmbisonicOrder;
+
+  /// No description provided for @audioSteamStereoSources.
+  ///
+  /// In en, this message translates to:
+  /// **'Dual Stereo Sources'**
+  String get audioSteamStereoSources;
+
+  /// No description provided for @audioSteamStereoAngle.
+  ///
+  /// In en, this message translates to:
+  /// **'Stereo Source Angle'**
+  String get audioSteamStereoAngle;
+
+  /// No description provided for @audioSteamSourcesUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Dual sources and custom HRTFs need a newer Steam Audio component.'**
+  String get audioSteamSourcesUnavailable;
+
+  /// No description provided for @audioSteamHrtfGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Headphone Localization'**
+  String get audioSteamHrtfGroup;
+
+  /// No description provided for @audioSteamHrtfProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'HRTF Profile'**
+  String get audioSteamHrtfProfile;
+
+  /// No description provided for @audioSteamHrtfDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Steam Audio Default'**
+  String get audioSteamHrtfDefault;
+
+  /// No description provided for @audioSteamHrtfImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import SOFA'**
+  String get audioSteamHrtfImport;
+
+  /// No description provided for @audioSteamHrtfRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete HRTF Profile'**
+  String get audioSteamHrtfRemove;
+
+  /// No description provided for @audioSteamHrtfMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'File missing. Using the default profile.'**
+  String get audioSteamHrtfMissing;
+
+  /// No description provided for @audioSteamHrtfInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load this SOFA. Choose a compatible SimpleFreeFieldHRIR file.'**
+  String get audioSteamHrtfInvalid;
+
+  /// No description provided for @audioSteamHrtfTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'This SOFA file exceeds the 32 MiB limit.'**
+  String get audioSteamHrtfTooLarge;
+
+  /// No description provided for @audioSteamHrtfStorageError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not access the local HRTF profiles.'**
+  String get audioSteamHrtfStorageError;
 
   /// No description provided for @audioSteamOrderInactive.
   ///
@@ -7676,11 +7778,29 @@ abstract class AppLocalizations {
   /// **'Retry separation'**
   String get stemRetry;
 
+  /// No description provided for @stemAutoSeparate.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-separate'**
+  String get stemAutoSeparate;
+
+  /// No description provided for @stemAutoSeparateDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically separate the instrumental of the song playing now.'**
+  String get stemAutoSeparateDescription;
+
   /// No description provided for @stemAutoLookahead.
   ///
   /// In en, this message translates to:
-  /// **'Separate next song in advance'**
+  /// **'Auto-separate next song'**
   String get stemAutoLookahead;
+
+  /// No description provided for @stemAutoLookaheadDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Separate the next song\'s instrumental in advance.'**
+  String get stemAutoLookaheadDescription;
 
   /// No description provided for @stemSourceError.
   ///

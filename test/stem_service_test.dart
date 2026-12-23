@@ -31,6 +31,12 @@ const _digest =
     '0000000000000000000000000000000000000000000000000000000000000000';
 const _linked =
     IosMusicReference(IosMusicKind.folder, ['bookmark', 'Album', 'song.wav']);
+const _unsupported = Track(
+    id: 'remote::current',
+    title: 'Unsupported current track',
+    artists: [],
+    thumbnail: Artwork(url: '', layout: ImageLayout.square),
+    isExplicit: false);
 
 Track _track(String id) => Track(
     id: 'local::$id',
@@ -249,6 +255,27 @@ void main() {
   group('expert preferences', () {
     setUpAll(initializeTestIsar);
 
+    test('automatic separation is opt-in and both choices persist independently',
+        () async {
+      final dir = await Directory.systemTemp.createTemp('bloomee_stem_auto_');
+      addTearDown(() => dir.delete(recursive: true));
+      final db = await Isar.open([AppSettingsStrDBSchema, AppSettingsBoolDBSchema],
+          directory: dir.path, name: 'stem_auto_test', inspector: false);
+      addTearDown(db.close);
+      final dao = SettingsDAO(Future.value(db));
+      await dao.putSettingBool(SettingKeys.stemAutoLookahead, true);
+      final f = await _TestService.create(settings: dao);
+      addTearDown(f.dispose);
+      expect(f.service.automation.value, (enabled: false, next: true));
+      await f.service.setAutoSeparateEnabled(true);
+      await f.service.setLookaheadEnabled(false);
+      final restarted = await _TestService.create(settings: dao);
+      addTearDown(restarted.dispose);
+      expect(restarted.service.automation.value, (enabled: true, next: false));
+      await restarted.service.setAutoSeparateEnabled(false);
+      expect(restarted.service.automation.value, (enabled: false, next: false));
+    });
+
     test(
         'both modes survive restarting the service and become the next job policy',
         () async {
@@ -337,7 +364,7 @@ void main() {
                 textScaler: const TextScaler.linear(2),
                 disableAnimations: true),
             child: child!),
-        home: StemExpertSettings(service: f.service),
+        home: StemExpertSettings(service: f.service, isPlaying: () => false),
       ));
       final primary = find.byKey(const ValueKey('stem-inference-primary'));
       final backup = find.byKey(const ValueKey('stem-inference-fallback'));
@@ -610,14 +637,57 @@ void main() {
     expect((await reopened.lookup(source))?.id, _jobB);
   });
 
+  test('the master gates both jobs and the child only controls the next song',
+      () async {
+    final f = await _TestService.create();
+    addTearDown(f.dispose);
+    final current = _track('playing');
+    final next = _track('upcoming');
+    final manual = _track('manual');
+    f.service.setCurrentTrack(current.id);
+    f.service.setAutomaticTracks(current, next: next);
+    expect(f.service.automation.value, (enabled: false, next: true));
+    await f.service.request(next, StemPriority.lookahead);
+    expect(f.service.queueState.value.waiting, isEmpty);
+    expect(f.runner.count, 0);
+
+    final first = f.runner.starts.stream.first;
+    await f.service.setAutoSeparateEnabled(true);
+    final playing = await first;
+    expect(f.service.queueState.value.active?.track.id, current.id);
+    expect(f.service.queueState.value.waiting.single.track.id, next.id);
+
+    await f.service.setLookaheadEnabled(false);
+    expect(f.service.queueState.value.waiting, isEmpty);
+    expect(f.service.jobFor(current.id)?.phase, StemPhase.separating);
+    final queued = _watch(f.service, next, StemPhase.queued);
+    await f.service.setLookaheadEnabled(true);
+    await queued;
+    final second = f.runner.starts.stream.first;
+    playing.release.complete();
+    final upcoming = await second;
+    expect(f.service.queueState.value.active?.track.id, next.id);
+
+    final cancelled = f.runner.cancels.stream.first;
+    await f.service.setAutoSeparateEnabled(false);
+    expect(await cancelled, upcoming.id);
+    expect(f.service.automation.value, (enabled: false, next: true));
+    final manualStart = f.runner.starts.stream.first;
+    await f.service.request(manual, StemPriority.manual);
+    upcoming.release.complete();
+    await manualStart;
+    expect(f.service.queueState.value.active?.track.id, manual.id);
+  });
+
   test('a manual task preempts lookahead and waits for true worker exit',
       () async {
     final f = await _TestService.create();
     addTearDown(f.dispose);
     final upcoming = _track('ahead');
     final manual = _track('manual');
+    await f.service.setAutoSeparateEnabled(true);
     final started = f.runner.starts.stream.first;
-    f.service.setLookahead(upcoming);
+    f.service.setAutomaticTracks(_unsupported, next: upcoming);
     final background = await started;
     final sent = f.runner.cancels.stream.first;
     await f.service.request(manual, StemPriority.manual);
@@ -727,11 +797,12 @@ void main() {
     await f.service.requestBatch([manual]);
 
     final waiting = _watch(f.service, previousNext, StemPhase.queued);
-    f.service.setLookahead(previousNext);
+    await f.service.setAutoSeparateEnabled(true);
+    f.service.setAutomaticTracks(_unsupported, next: previousNext);
     await waiting;
     f.service.setCurrentTrack(previousNext.id);
     final nextQueued = _watch(f.service, newNext, StemPhase.queued);
-    f.service.setLookahead(newNext, currentTrackId: previousNext.id);
+    f.service.setAutomaticTracks(previousNext, next: newNext);
     await nextQueued;
     expect(f.service.queueState.value.waiting.map((item) => item.track.id),
         [previousNext.id, manual.id, newNext.id]);
@@ -750,8 +821,9 @@ void main() {
     final f = await _TestService.create();
     addTearDown(f.dispose);
     final track = _track('dedup');
+    await f.service.setAutoSeparateEnabled(true);
     final start = f.runner.starts.stream.first;
-    f.service.setLookahead(track);
+    f.service.setAutomaticTracks(_unsupported, next: track);
     final job = await start;
     await f.service.request(track, StemPriority.manual);
     await f.service.request(track, StemPriority.manual);
@@ -761,8 +833,8 @@ void main() {
     job.release.complete();
     await pendingCancellation;
     expect(f.service.jobFor(track.id)?.phase, StemPhase.cancelled);
-    f.service.setLookahead(null);
-    f.service.setLookahead(track);
+    f.service.setAutomaticTracks(null);
+    f.service.setAutomaticTracks(_unsupported, next: track);
     await f.service.request(track, StemPriority.lookahead);
     expect(f.runner.count, 1);
     expect((await f.service.availability(track)).bundle, isNull);

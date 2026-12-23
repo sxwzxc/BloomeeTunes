@@ -5,6 +5,7 @@ import math
 import os
 from pathlib import Path
 import random
+import shutil
 import sys
 from tempfile import TemporaryDirectory
 import time
@@ -45,13 +46,13 @@ def repeated_signal(work, motif, rate, seconds):
     return source
 
 
-def verify_motion(mpv, work, rate, period, points):
+def verify_motion(mpv, work, rate, period, points, options=''):
     block = 256
     rng = random.Random(918273)
     motif = [rng.randint(-1100, 1100) for _ in range(block)]
     source = repeated_signal(work, motif, rate, 2 * period)
     tempo = mpv.render(source, work / 'repeated-tempo.raw', af='scaletempo2')
-    samples = mpv.render(source, work / 'motion.raw', af=f'scaletempo2,{steam(points, period)}')
+    samples = mpv.render(source, work / 'motion.raw', af=f'scaletempo2,{steam(points, period)}{options}')
     assert len(samples) == len(tempo)
 
     # Identical input blocks expose both jumps and a stuck direction, including
@@ -68,7 +69,7 @@ def verify_motion(mpv, work, rate, period, points):
         longest = max(longest, stalled)
         if delta > worst:
             worst, at = delta, offset // 2
-    case = f'{points} at {rate} Hz, {period}s per lap'
+    case = f'{points}{options} at {rate} Hz, {period}s per lap'
     assert longest < 0.03 * rate, f'{case}: motion stalled for {1000 * longest / rate:.1f} ms'
     assert worst < 0.07, f'{case}: block change {worst:.3f} at {at / rate:.3f}s'
     print(f'Steam Audio: {case}, max change {worst:.4f}, longest stall {1000 * longest / rate:.1f} ms.')
@@ -250,7 +251,79 @@ def verify_rendering(mpv, work):
     assert 0.95 < max(map(abs, hot)) <= 0.980001
 
 
-def verify(runtime):
+def verify_stereo_sources(mpv, work):
+    rate = 48000
+    rng = random.Random(48160)
+    signal = [rng.randint(-2500, 2500) for _ in range(2 * rate)]
+
+    def channel(name, samples):
+        path = work / f'{name}.wav'
+        pcm = array.array('h', (sample for pair in samples for sample in pair))
+        with wave.open(str(path), 'wb') as output:
+            output.setparams((2, 2, rate, 0, 'NONE', 'not compressed'))
+            output.writeframes(pcm.tobytes())
+        return path
+
+    left = channel('only-left', ((s, 0) for s in signal))
+    right = channel('only-right', ((0, s) for s in signal))
+    side = channel('antiphase', ((s, -s) for s in signal))
+
+    def render(path, pos='0/0', options=''):
+        result = mpv.render(path, work / 'stereo-source.raw', af=steam(pos) + options)
+        assert len(result) == 2 * len(signal)
+        return result
+
+    def balance(signal):
+        l, r = powers(signal, rate, 1)
+        return 10 * math.log10(r / l)
+
+    assert render(left) == render(right)
+    wide = ':stereo-angle=120'
+    l, r = render(left, options=wide), render(right, options=wide)
+    assert balance(l) < -4 and balance(r) > 4, (balance(l), balance(r))
+    assert balance(render(left, options=':stereo-angle=20')) > balance(l) + 3
+    assert balance(render(left, pos='180/0', options=wide)) > 4
+    assert max(map(abs, render(side))) == 0
+    assert max(map(abs, render(side, options=wide))) > .005
+
+    far = render(left, options=wide + ':distance-attenuation=yes:source-distance-cm=400')
+    db = relative_db(far[rate:], l[rate:])
+    assert abs(db + 12.04) < 0.05, db
+    verify_motion(mpv, work, rate, 4, '0/0;90/0;180/0;-90/0', options=wide)
+    print(f'Steam Audio: left/right-only balance {balance(l):+.1f}/{balance(r):+.1f} dB; '
+          'stereo angle, antiphase preservation and shared distance passed.')
+
+
+def verify_sofa(mpv, work, sofa_path):
+    # Exercise mpv's UTF-8 byte-count quoting and the Windows wide fopen path.
+    sofa = work / 'SOFA \u8033\u673a, reference %.sofa'
+    shutil.copyfile(sofa_path, sofa)
+    source = work / 'hrtf-test.wav'
+    fixture(source, 48000, level=4500)
+
+    def option(path):
+        return f':sofa-file=%{len(os.fsencode(path))}%{path}'
+
+    for mode in [steam('75/0'), steam('0/0;90/0;180/0;-90/0') + ':stereo-angle=60']:
+        default = mpv.render(source, work / 'default-hrtf.raw', af=mode)
+        imported = mpv.render(source, work / 'imported-hrtf.raw', af=mode + option(sofa))
+        assert len(default) == len(imported)
+        difference = math.sqrt(sum((a - b)**2 for a, b in zip(default, imported)) /
+                               sum(x*x for x in default))
+        assert difference > 0.1 and max(map(abs, imported)) > .01, difference
+        print(f'Steam Audio: SOFA {mode} changes PCM (relative error {difference:.2f}).')
+
+    invalid = work / 'invalid.sofa'
+    invalid.write_bytes(b'\x89HDF\r\n\x1a\n' + bytes(64))
+    try:
+        mpv.render(source, work / 'invalid-hrtf.raw', af=steam('0/0') + option(invalid))
+    except AssertionError as error:
+        assert 'Could not load the selected Steam Audio SOFA' in str(error), error
+    else:
+        raise AssertionError('invalid SOFA silently passed the render probe')
+
+
+def verify(runtime, sofa_path=None):
     with os.add_dll_directory(str(runtime)), TemporaryDirectory() as tmp:
         work = Path(tmp)
         mpv = Mpv(runtime / 'libmpv-2.dll')
@@ -291,6 +364,9 @@ def verify(runtime):
         verify_live_preview(mpv, work)
         verify_live_preview(mpv, work, distance=True)
         verify_rendering(mpv, work)
+        verify_stereo_sources(mpv, work)
+        if sofa_path:
+            verify_sofa(mpv, work, sofa_path)
 
         tempo_only = mpv.render(source, work / 'tempo.raw', af='scaletempo2')
         with_tempo = mpv.render(source, work / 'with-tempo.raw',
@@ -314,6 +390,7 @@ def verify(runtime):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 2:
-        raise SystemExit('Usage: python test_steam_audio_pcm.py RUNTIME_DIRECTORY')
-    verify(Path(sys.argv[1]).resolve(strict=True))
+    if len(sys.argv) not in (2, 3):
+        raise SystemExit('Usage: python test_steam_audio_pcm.py RUNTIME_DIRECTORY [SOFA_FIXTURE]')
+    verify(Path(sys.argv[1]).resolve(strict=True),
+           Path(sys.argv[2]).resolve(strict=True) if len(sys.argv) == 3 else None)

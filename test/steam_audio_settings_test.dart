@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:Bloomee/core/models/playback_audio_settings.dart';
 import 'package:Bloomee/core/models/steam_audio_settings.dart';
 import 'package:Bloomee/services/player/playback_audio_filters.dart';
@@ -180,5 +182,64 @@ void main() {
         filter(saved.copyWith(rendering: options.copyWith(spatialMix: 0)),
             preview: point),
         isEmpty);
+  });
+
+  test('retains stereo controls and only resolves SOFA through a local profile',
+      () {
+    final saved = defaults.copyWith(
+      mode: SteamAudioMode.fixed,
+      enabled: true,
+      rendering: SteamAudioRendering.defaults.copyWith(
+        stereoSources: true,
+        stereoAngle: 120,
+        hrtfProfileId: 'a' * 64,
+        ambisonicOrder: 2,
+      ),
+    );
+    final persisted = PlaybackAudioSettings.fromJson(
+        playback.copyWith(steamAudio: saved).toJson());
+    expect(persisted.steamAudio, saved);
+    expect(saved.usesAmbisonics(), isTrue);
+    expect(saved.usesAmbisonics(stereoSourcesAvailable: false), isFalse);
+    expect(
+        SteamAudioRendering.fromJson({
+          'stereoSources': true,
+          'stereoAngle': 900,
+          'hrtfProfileId': '../../other.sofa',
+        }),
+        SteamAudioRendering.defaults
+            .copyWith(stereoSources: true, stereoAngle: 180));
+
+    const path = 'C:/test/\u8033\u673a, % SOFA/file.sofa';
+    final option = 'sofa-file=%${utf8.encode(path).length}%$path';
+    final graph = buildPlaybackAudioFilter(persisted,
+        steamAudioAvailable: true,
+        steamAudioAdvancedAvailable: true,
+        steamAudioSourceControlsAvailable: true,
+        steamAudioSofaPath: path);
+    expect(graph, endsWith(':order=2:stereo-angle=120:$option'));
+    expect(
+        buildPlaybackAudioFilter(persisted,
+            steamAudioAvailable: true,
+            steamAudioAdvancedAvailable: true,
+            steamAudioSofaPath: path),
+        isNot(contains('stereo-angle')));
+    expect(
+        buildPlaybackAudioFilter(persisted,
+            steamAudioAvailable: true,
+            steamAudioAdvancedAvailable: true,
+            steamAudioSourceControlsAvailable: true),
+        isNot(contains('sofa-file')));
+    expect(
+        buildPlaybackAudioFilter(
+            persisted.copyWith(steamAudio: saved.copyWith(enabled: false)),
+            steamAudioAvailable: true,
+            steamAudioAdvancedAvailable: true,
+            steamAudioSourceControlsAvailable: true,
+            steamAudioSofaPath: path,
+            steamAudioPreview: SteamAudioPoint.above,
+            liveSteamAudioPreview: true),
+        contains(
+            'points=%4%0/75:preview=yes:order=2:stereo-angle=120:$option'));
   });
 }

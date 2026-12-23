@@ -84,8 +84,7 @@ class ScrollEdgeBody extends StatelessWidget {
                   child: _EdgeMaterial(
                     inset: inset,
                     fadeLength: fadeLength,
-                    tint: tint ?? Theme.of(context).colorScheme.surface,
-                    overArtwork: tint != null,
+                    tint: tint,
                   ),
                 ),
               ),
@@ -110,13 +109,11 @@ class _EdgeMaterial extends StatefulWidget {
     required this.inset,
     required this.fadeLength,
     required this.tint,
-    required this.overArtwork,
   });
 
   final double inset;
   final double fadeLength;
-  final Color tint;
-  final bool overArtwork;
+  final Color? tint;
 
   @override
   State<_EdgeMaterial> createState() => _EdgeMaterialState();
@@ -158,36 +155,34 @@ class _EdgeMaterialState extends State<_EdgeMaterial> {
   Widget build(BuildContext context) {
     final highContrast = MediaQuery.highContrastOf(context);
     final shoulder = math.max(0.0, widget.inset - 12);
-    final solid = highContrast
-        ? .96
-        : widget.overArtwork
-            ? .51
-            : .70;
+    final solid = highContrast ? .96 : .70;
     final extent = widget.inset + widget.fadeLength;
     final tint = widget.tint;
-    final gradient = DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            tint.withValues(alpha: solid),
-            tint.withValues(alpha: solid),
-            tint.withValues(alpha: solid * .27),
-            tint.withValues(alpha: 0),
-          ],
-          stops: [
-            0,
-            shoulder / extent,
-            (widget.inset + widget.fadeLength / 3) / extent,
-            1
-          ],
-        ),
-      ),
-    );
+    final Widget overlay = tint == null
+        ? const SizedBox.expand()
+        : DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  tint.withValues(alpha: solid),
+                  tint.withValues(alpha: solid),
+                  tint.withValues(alpha: solid * .27),
+                  tint.withValues(alpha: 0),
+                ],
+                stops: [
+                  0,
+                  shoulder / extent,
+                  (widget.inset + widget.fadeLength / 3) / extent,
+                  1
+                ],
+              ),
+            ),
+          );
     final shader = _shader;
-    // Skia and accessibility high contrast keep the smooth, unblurred tint.
-    if (shader == null || highContrast) return gradient;
+    // Without shader filtering, preserve an explicitly requested scrim only.
+    if (shader == null || (highContrast && tint != null)) return overlay;
 
     return ClipRect(
       child: _EdgeFilter(
@@ -196,7 +191,7 @@ class _EdgeMaterialState extends State<_EdgeMaterial> {
           dpr: View.of(context).devicePixelRatio,
           shoulder: shoulder
         ),
-        child: gradient,
+        child: overlay,
       ),
     );
   }

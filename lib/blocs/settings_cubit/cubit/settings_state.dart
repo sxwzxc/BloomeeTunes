@@ -2,6 +2,7 @@
 part of 'settings_cubit.dart';
 
 class SettingsState extends Equatable {
+  static const defaultThemeMode = ThemeMode.light;
   final bool settingsReady; // true only after all settings loaded from DB
   final bool autoUpdateNotify;
   final bool autoSlideCharts;
@@ -57,7 +58,7 @@ class SettingsState extends Equatable {
     required this.autoPlay,
     required this.autoResolveUnavailableTracks,
     this.playerTheme = PlayerTheme.defaults,
-    this.themeMode = ThemeMode.system,
+    this.themeMode = defaultThemeMode,
     this.musicHapticsEnabled = false,
     this.musicHapticsConfig = MusicHapticsConfig.defaults,
     required this.crossfadeDuration,

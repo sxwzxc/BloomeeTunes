@@ -18,6 +18,10 @@ private func setStemForeground(_ active: Int32)
       IOSLiquidGlassViewFactory(messenger: messenger),
       withId: IOSLiquidGlassViewFactory.viewType
     )
+    registrar.register(
+      IOSLiquidTabBarFactory(messenger: messenger),
+      withId: IOSLiquidTabBarFactory.viewType
+    )
     systemMediaVolume.register(messenger: messenger)
     let library = IOSMusicLibrary(messenger: messenger)
     IOSMusicPlayback.register(messenger: messenger, library: library)

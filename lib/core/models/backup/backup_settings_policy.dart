@@ -17,6 +17,7 @@ class BackupSettingsPolicy {
     SettingKeys.autoGetCountry,
     SettingKeys.autoSaveLyrics,
     SettingKeys.feedOnHome,
+    SettingKeys.stemAutoSeparate,
     SettingKeys.stemAutoLookahead,
   };
   static const stringKeys = {

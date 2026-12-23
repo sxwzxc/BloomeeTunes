@@ -113,8 +113,8 @@ void main() {
           greaterThanOrEqualTo(9),
           reason: 'the rail glow is visible off-track');
       expect(colorDelta(pixel(before, 115, 107), background),
-          greaterThanOrEqualTo(light ? 28 : 44),
-          reason: 'the halo is visible 10 pixels outside the button');
+          light ? greaterThanOrEqualTo(28) : inInclusiveRange(44, 66),
+          reason: 'the halo stays visible but soft in dark mode');
       await frames(90);
       final after = await capture();
       expect(pixel(after, 81, 32), isNot(pixel(before, 81, 32)));

@@ -33,7 +33,7 @@ class _UpNextStyles {
       BorderRadius.vertical(top: Radius.circular(25));
 }
 
-class UpNextPanelController {
+class UpNextPanelController extends ChangeNotifier {
   VoidCallback? _toggleListener;
   VoidCallback? _expandListener;
   VoidCallback? _collapseListener;
@@ -44,6 +44,8 @@ class UpNextPanelController {
   void toggle() => _toggleListener?.call();
 
   void expand() => _expandListener?.call();
+
+  void _expansionChanged() => notifyListeners();
 
   bool collapse() {
     if (isExpanded) {
@@ -80,6 +82,7 @@ class UpNextPanel extends StatefulWidget {
     this.isDesktopMode = false,
     this.startExpanded = false,
     this.canBeHidden = false,
+    this.fillAvailableHeight = false,
     this.controller,
     this.onDesktopCollapse,
   });
@@ -89,6 +92,7 @@ class UpNextPanel extends StatefulWidget {
   final bool isDesktopMode;
   final bool startExpanded;
   final bool canBeHidden;
+  final bool fillAvailableHeight;
   final UpNextPanelController? controller;
   final VoidCallback? onDesktopCollapse;
 
@@ -130,7 +134,8 @@ class _UpNextPanelState extends State<UpNextPanel> {
   void didUpdateWidget(UpNextPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.parentHeight != widget.parentHeight ||
-        oldWidget.peekHeight != widget.peekHeight) {
+        oldWidget.peekHeight != widget.peekHeight ||
+        oldWidget.fillAvailableHeight != widget.fillAvailableHeight) {
       _updateSheetSizes();
     }
   }
@@ -143,10 +148,12 @@ class _UpNextPanelState extends State<UpNextPanel> {
             : 0.1);
 
     final safeTopOffset = MediaQuery.of(context).padding.top + 8.0;
-    final maxSize = widget.parentHeight > 0
-        ? ((widget.parentHeight - safeTopOffset) / widget.parentHeight)
-            .clamp(minSize + 0.1, math.max<double>(0.98, minSize + 0.15))
-        : 0.95;
+    final maxSize = widget.fillAvailableHeight
+        ? 1.0
+        : widget.parentHeight > 0
+            ? ((widget.parentHeight - safeTopOffset) / widget.parentHeight)
+                .clamp(minSize + 0.1, math.max<double>(0.98, minSize + 0.15))
+            : 0.95;
 
     if (minSize != _minSheetSize || maxSize != _maxSheetSize) {
       setState(() {
@@ -160,6 +167,7 @@ class _UpNextPanelState extends State<UpNextPanel> {
     final nowExpanded = _sheetController.size > _minSheetSize + 0.1;
     if (nowExpanded != _isExpanded) {
       setState(() => _isExpanded = nowExpanded);
+      widget.controller?._expansionChanged();
     }
   }
 
@@ -218,6 +226,9 @@ class _UpNextPanelState extends State<UpNextPanel> {
           return _PanelContent(
             peekHeight: widget.peekHeight,
             isExpanded: _isExpanded,
+            borderRadius: widget.fillAvailableHeight
+                ? BorderRadius.zero
+                : _UpNextStyles.panelBorderRadius,
             onHeaderTap: _toggleSheet,
             onHeaderExpand: _expandSheet,
             onHeaderCollapse: _collapseSheet,
@@ -233,6 +244,7 @@ class _UpNextPanelState extends State<UpNextPanel> {
 class _PanelContent extends StatelessWidget {
   final double peekHeight;
   final bool isExpanded;
+  final BorderRadius borderRadius;
   final VoidCallback onHeaderTap;
   final VoidCallback onHeaderExpand;
   final VoidCallback onHeaderCollapse;
@@ -242,6 +254,7 @@ class _PanelContent extends StatelessWidget {
   const _PanelContent({
     required this.peekHeight,
     required this.isExpanded,
+    required this.borderRadius,
     required this.onHeaderTap,
     required this.onHeaderExpand,
     required this.onHeaderCollapse,
@@ -256,7 +269,7 @@ class _PanelContent extends StatelessWidget {
       child: Material(
         color: Colors.transparent,
         child: ClipRRect(
-          borderRadius: _UpNextStyles.panelBorderRadius,
+          borderRadius: borderRadius,
           child: Container(
             key: const ValueKey('up-next-surface'),
             decoration: BoxDecoration(
@@ -267,50 +280,55 @@ class _PanelContent extends StatelessWidget {
                 end: Alignment.bottomRight,
                 colors: [colors.surfaceContainerHigh, colors.surface],
               ),
-              borderRadius: _UpNextStyles.panelBorderRadius,
+              borderRadius: borderRadius,
               border: Border(
                   top: BorderSide(color: colors.outlineVariant, width: 0.5)),
             ),
-            child: LayoutBuilder(builder: (context, constraints) {
-              final headerHeight =
-                  math.min(peekHeight - 0.5, constraints.maxHeight);
-              return Column(
-                children: [
-                  _QueueHeaderGesture(
-                    onTap: onHeaderTap,
-                    onExpand: isExpanded ? null : onHeaderExpand,
-                    onCollapse: isExpanded ? onHeaderCollapse : null,
-                    child: Semantics(
-                      button: true,
-                      expanded: isExpanded,
-                      child: SizedBox(
-                        height: headerHeight,
-                        child: _CompactHeader(isExpanded: isExpanded),
+            child: SafeArea(
+              top: false,
+              bottom: false,
+              child: LayoutBuilder(builder: (context, constraints) {
+                final headerHeight =
+                    math.min(peekHeight - 0.5, constraints.maxHeight);
+                return Column(
+                  children: [
+                    _QueueHeaderGesture(
+                      onTap: onHeaderTap,
+                      onExpand: isExpanded ? null : onHeaderExpand,
+                      onCollapse: isExpanded ? onHeaderCollapse : null,
+                      child: Semantics(
+                        button: true,
+                        expanded: isExpanded,
+                        child: SizedBox(
+                          height: headerHeight,
+                          child: _CompactHeader(isExpanded: isExpanded),
+                        ),
                       ),
                     ),
-                  ),
-                  Expanded(
-                    child: RepaintBoundary(
-                      child: CustomScrollView(
-                        controller: scrollController,
-                        physics: const ClampingScrollPhysics(),
-                        slivers: [
-                          SliverToBoxAdapter(
-                              child: _QueueInfoRow(playerCubit: playerCubit)),
-                          _SongListSliver(
-                              playerCubit: playerCubit,
-                              scrollController: scrollController),
-                          SliverToBoxAdapter(
-                              child: SizedBox(
-                                  height: MediaQuery.paddingOf(context).bottom +
-                                      20)),
-                        ],
+                    Expanded(
+                      child: RepaintBoundary(
+                        child: CustomScrollView(
+                          controller: scrollController,
+                          physics: const ClampingScrollPhysics(),
+                          slivers: [
+                            SliverToBoxAdapter(
+                                child: _QueueInfoRow(playerCubit: playerCubit)),
+                            _SongListSliver(
+                                playerCubit: playerCubit,
+                                scrollController: scrollController),
+                            SliverToBoxAdapter(
+                                child: SizedBox(
+                                    height:
+                                        MediaQuery.paddingOf(context).bottom +
+                                            20)),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              );
-            }),
+                  ],
+                );
+              }),
+            ),
           ),
         ),
       ),
@@ -358,13 +376,14 @@ class _QueueHeaderGestureState extends State<_QueueHeaderGesture> {
       onPointerCancel: (_) => _origin = null,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
         dragStartBehavior: DragStartBehavior.down,
         onVerticalDragStart:
             canSwipe ? (details) => _origin = details.globalPosition : null,
         onVerticalDragEnd: canSwipe ? _onDragEnd : null,
         onVerticalDragCancel: canSwipe ? () => _origin = null : null,
-        child: widget.child,
+        child: widget.onTap == null
+            ? widget.child
+            : InkWell(onTap: widget.onTap, child: widget.child),
       ),
     );
   }
@@ -387,8 +406,13 @@ class _CompactHeader extends StatelessWidget {
                   .withValues(alpha: 0.8),
               size: 18),
           const SizedBox(width: 8),
-          Text(l10n.upNextTitle,
-              style: _UpNextStyles.headerTextStyle(AppTheme.colorsOf(context))),
+          Flexible(
+            child: Text(l10n.upNextTitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style:
+                    _UpNextStyles.headerTextStyle(AppTheme.colorsOf(context))),
+          ),
           const SizedBox(width: 6),
           AnimatedRotation(
             turns: isExpanded ? 0.5 : 0,
@@ -910,6 +934,8 @@ class _DesktopSongListState extends State<_DesktopSongList> {
             }
 
             final keys = _queueKeys(queue);
+            final nextIndex =
+                queue.indexWhere((item) => item.id == currentId) + 1;
             return ReorderableListView.builder(
               scrollController: _scrollController,
               padding: const EdgeInsets.fromLTRB(6, 6, 6, 12),
@@ -923,6 +949,8 @@ class _DesktopSongListState extends State<_DesktopSongList> {
                   key: keys[index],
                   mediaItem: queue[index],
                   index: index,
+                  queueLength: queue.length,
+                  nextIndex: nextIndex,
                   playerCubit: widget.playerCubit,
                   isDesktop: true,
                   isPlaying: queue[index].id == currentId,
@@ -1004,6 +1032,8 @@ class _SongListSliverState extends State<_SongListSliver> {
             }
 
             final keys = _queueKeys(queue);
+            final nextIndex =
+                queue.indexWhere((item) => item.id == currentId) + 1;
             return SliverReorderableList(
               itemCount: queue.length,
               itemExtent: _itemHeight,
@@ -1014,6 +1044,8 @@ class _SongListSliverState extends State<_SongListSliver> {
                   key: keys[index],
                   mediaItem: queue[index],
                   index: index,
+                  queueLength: queue.length,
+                  nextIndex: nextIndex,
                   playerCubit: widget.playerCubit,
                   isDesktop: false,
                   isPlaying: queue[index].id == currentId,
@@ -1067,12 +1099,13 @@ Widget _queueProxyDecorator(
 
 /// One queue row.
 ///
-/// Desktop: one soft hover fill for the whole row; remove / more / drag
-/// handle fade in on hover only, and the row can be dragged from anywhere.
-/// Touch: long-press anywhere to drag, swipe right to remove.
+/// The trailing handle owns drag gestures; the rest of the row can scroll,
+/// play the song, or swipe to remove on touch.
 class _QueueItem extends StatefulWidget {
   final MediaItem mediaItem;
   final int index;
+  final int queueLength;
+  final int nextIndex;
   final BloomeePlayerCubit playerCubit;
   final bool isDesktop;
   final bool isPlaying;
@@ -1081,6 +1114,8 @@ class _QueueItem extends StatefulWidget {
     super.key,
     required this.mediaItem,
     required this.index,
+    required this.queueLength,
+    required this.nextIndex,
     required this.playerCubit,
     required this.isDesktop,
     required this.isPlaying,
@@ -1108,13 +1143,47 @@ class _QueueItemState extends State<_QueueItem> {
   void _remove() =>
       widget.playerCubit.bloomeePlayer.removeQueueItemAt(widget.index);
 
+  int _liveIndex(List<MediaItem> queue) {
+    final index = widget.index;
+    if (index < queue.length && queue[index].id == widget.mediaItem.id) {
+      return index;
+    }
+    return queue.indexWhere((item) => item.id == widget.mediaItem.id);
+  }
+
+  void _moveNext() {
+    final player = widget.playerCubit.bloomeePlayer;
+    final queue = player.queue.valueOrNull;
+    if (queue == null) return;
+    final index = _liveIndex(queue);
+    final currentId = player.mediaItem.valueOrNull?.id;
+    final current = queue.indexWhere((item) => item.id == currentId);
+    if (index < 0 || index == current || index == current + 1) return;
+    // Queue moves take an insertion slot before removing the original row.
+    unawaited(player.moveQueueItem(index, current + 1));
+  }
+
+  void _moveBy(int offset) {
+    final player = widget.playerCubit.bloomeePlayer;
+    final queue = player.queue.valueOrNull;
+    if (queue == null) return;
+    final index = _liveIndex(queue);
+    final to = index + offset;
+    if (index < 0 || to < 0 || to >= queue.length) return;
+    unawaited(player.moveQueueItem(index, offset > 0 ? to + 1 : to));
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final track = mediaItemToTrack(widget.mediaItem);
     final playing = widget.isPlaying;
     final desktop = widget.isDesktop;
-    final showActions = !desktop || _hovered;
+    final colors = AppTheme.colorsOf(context);
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 120);
+    final canReorder = widget.queueLength > 1;
 
     final fill = playing
         ? AppTheme.colorsOf(context)
@@ -1127,7 +1196,7 @@ class _QueueItemState extends State<_QueueItem> {
     final row = Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
+        duration: duration,
         curve: Curves.easeOut,
         decoration: BoxDecoration(
           color: fill,
@@ -1146,43 +1215,60 @@ class _QueueItemState extends State<_QueueItem> {
                 const SizedBox(width: 12),
                 Expanded(child: _QueueText(track: track, playing: playing)),
                 const SizedBox(width: 4),
-                AnimatedOpacity(
-                  duration: const Duration(milliseconds: 120),
-                  opacity: showActions ? 1 : 0,
-                  child: IgnorePointer(
-                    ignoring: !showActions,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (desktop && !playing)
-                          _QueueAction(
-                            icon: Icons.close_rounded,
-                            tooltip: l10n.tooltipRemoveFromQueue,
-                            onTap: _remove,
-                          ),
-                        _QueueAction(
-                          icon: Icons.more_horiz_rounded,
-                          tooltip: l10n.tooltipMoreOptions,
-                          onTap: () => _openOptions(track),
-                        ),
-                        // Visual cue only: the whole row is the drag
-                        // source (nested drag listeners fight each other).
-                        if (desktop)
-                          MouseRegion(
-                            cursor: SystemMouseCursors.grab,
-                            child: SizedBox(
-                              width: 32,
-                              height: 40,
-                              child: Icon(
-                                Icons.drag_handle_rounded,
-                                size: 20,
-                                color: AppTheme.colorsOf(context)
-                                    .onSurfaceVariant
-                                    .withValues(alpha: 0.45),
-                              ),
-                            ),
-                          ),
-                      ],
+                if (desktop)
+                  AnimatedOpacity(
+                    duration: duration,
+                    opacity: _hovered && !playing ? 1 : 0,
+                    child: IgnorePointer(
+                      ignoring: !_hovered || playing,
+                      child: _QueueAction(
+                        icon: Icons.close_rounded,
+                        tooltip: l10n.tooltipRemoveFromQueue,
+                        onTap: _remove,
+                      ),
+                    ),
+                  ),
+                _QueueAction(
+                  icon: Icons.more_horiz_rounded,
+                  tooltip: l10n.tooltipMoreOptions,
+                  onTap: () => _openOptions(track),
+                ),
+                SizedBox.square(
+                  dimension: 48,
+                  child: IconButton(
+                    tooltip: l10n.playerPlayNext,
+                    color: colors.onSurfaceVariant,
+                    onPressed: playing || widget.index == widget.nextIndex
+                        ? null
+                        : _moveNext,
+                    icon:
+                        const Icon(Icons.vertical_align_top_rounded, size: 20),
+                  ),
+                ),
+                SizedBox.square(
+                  dimension: 48,
+                  child: ReorderableDragStartListener(
+                    index: widget.index,
+                    enabled: canReorder,
+                    child: Tooltip(
+                      message: l10n.libraryReorderHint,
+                      // A touch long-press tooltip would consume the drag.
+                      triggerMode: TooltipTriggerMode.manual,
+                      child: PopupMenuButton<int>(
+                        enabled: canReorder,
+                        tooltip: '',
+                        icon: Icon(Icons.drag_handle_rounded,
+                            size: 20, color: colors.onSurfaceVariant),
+                        onSelected: _moveBy,
+                        itemBuilder: (context) => [
+                          if (widget.index > 0)
+                            PopupMenuItem(
+                                value: -1, child: Text(l10n.stemQueueMoveUp)),
+                          if (widget.index + 1 < widget.queueLength)
+                            PopupMenuItem(
+                                value: 1, child: Text(l10n.stemQueueMoveDown)),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -1197,36 +1283,32 @@ class _QueueItemState extends State<_QueueItem> {
       return MouseRegion(
         onEnter: (_) => _setHovered(true),
         onExit: (_) => _setHovered(false),
-        child: ReorderableDragStartListener(index: widget.index, child: row),
+        child: row,
       );
     }
 
-    return ReorderableDelayedDragStartListener(
-      index: widget.index,
-      child: Dismissible(
-        key: ValueKey('dismiss_${widget.key}'),
-        // The playing track cannot be removed (skip it instead).
-        direction:
-            playing ? DismissDirection.none : DismissDirection.startToEnd,
-        onDismissed: (_) => _remove(),
-        background: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 2),
-          child: Container(
-            alignment: Alignment.centerLeft,
-            padding: const EdgeInsets.only(left: 20),
-            decoration: BoxDecoration(
-              color: AppTheme.colorsOf(context).primary.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(
-              Icons.remove_circle_outline_rounded,
-              size: 20,
-              color: AppTheme.colorsOf(context).primary.withValues(alpha: 0.9),
-            ),
+    return Dismissible(
+      key: ValueKey('dismiss_${widget.key}'),
+      // The playing track cannot be removed (skip it instead).
+      direction: playing ? DismissDirection.none : DismissDirection.startToEnd,
+      onDismissed: (_) => _remove(),
+      background: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Container(
+          alignment: Alignment.centerLeft,
+          padding: const EdgeInsets.only(left: 20),
+          decoration: BoxDecoration(
+            color: AppTheme.colorsOf(context).primary.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(
+            Icons.remove_circle_outline_rounded,
+            size: 20,
+            color: AppTheme.colorsOf(context).primary.withValues(alpha: 0.9),
           ),
         ),
-        child: row,
       ),
+      child: row,
     );
   }
 }

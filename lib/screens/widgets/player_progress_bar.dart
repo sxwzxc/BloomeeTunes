@@ -9,9 +9,11 @@ import 'player_view_activity.dart';
 
 /// A scrubber for local playback; decoder read-ahead isn't download progress.
 class PlayerProgressBar extends StatelessWidget {
-  const PlayerProgressBar({super.key, this.stage = false});
+  const PlayerProgressBar(
+      {super.key, this.stage = false, this.compact = false});
 
   final bool stage;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -30,6 +32,9 @@ class PlayerProgressBar extends StatelessWidget {
             );
           }
           final colors = PlayerColors.of(context);
+          final labelSize = compact ? 14.0 : 15.0;
+          final inlineTimes = compact &&
+              MediaQuery.textScalerOf(context).scale(labelSize) <= 18;
           return GradientProgressBar(
             progress: data?.position ?? Duration.zero,
             total: data?.duration ?? Duration.zero,
@@ -45,12 +50,13 @@ class PlayerProgressBar extends StatelessWidget {
             ],
             trackHeight: 6.0,
             thumbRadius: 8.0,
-            timeLabelPadding: 5,
+            timeLabelPadding: inlineTimes ? 8 : 5,
             timeLabelStyle: Default_Theme.secondoryTextStyle.merge(TextStyle(
-              fontSize: 15,
+              fontSize: labelSize,
               color: colors.secondary,
             )),
-            timeLabelLocation: TimeLabelLocation.above,
+            timeLabelLocation:
+                inlineTimes ? TimeLabelLocation.sides : TimeLabelLocation.above,
             inactiveTrackColor: colors.ink.withValues(alpha: .19),
             animationDuration: const Duration(milliseconds: 200),
             animationCurve: Curves.easeOutCubic,

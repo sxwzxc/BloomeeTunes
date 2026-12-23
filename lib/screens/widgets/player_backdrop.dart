@@ -15,7 +15,13 @@ import 'player_flow.dart';
 
 class PlayerBackdrop extends StatelessWidget {
   const PlayerBackdrop(
-      {super.key, this.preview, this.wallpaperError, this.child});
+      {super.key,
+      this.preview,
+      this.wallpaperError,
+      this.bloomAtCover = false,
+      this.child});
+
+  final bool bloomAtCover;
 
   final PlayerTheme? preview;
   final String? wallpaperError;
@@ -38,6 +44,8 @@ class PlayerBackdrop extends StatelessWidget {
       builder: (context, snapshot) {
         final item = snapshot.data;
         final art = player.currentTrackInfo.thumbnail;
+        final matchSleeve = theme.activeMode == PlayerFlowMode.bloom &&
+            item?.id == player.currentTrackInfo.id;
         final extras = item?.extras;
         String? url(String key) {
           final value = extras?[key];
@@ -47,9 +55,14 @@ class PlayerBackdrop extends StatelessWidget {
         return PlayerFlow(
           theme: theme,
           playing: playing,
+          bloomAtCover: bloomAtCover,
+          frames: preview == null && theme.activeMode == PlayerFlowMode.obsidian
+              ? context.read<BloomeePlayerCubit>().visualizerFrames
+              : null,
           imageUrl: item == null
               ? art.urlHigh ?? art.url
-              : item.artUri?.toString() ??
+              : (matchSleeve ? art.urlHigh : null) ??
+                  item.artUri?.toString() ??
                   url('thumbnailUrlHigh') ??
                   url('thumbnailUrl') ??
                   '',
