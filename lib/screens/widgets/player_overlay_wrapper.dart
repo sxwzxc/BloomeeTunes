@@ -19,14 +19,21 @@ import 'interaction_motion.dart';
 import 'player_lift_presentation.dart';
 
 class PlayerLift extends InheritedWidget {
-  const PlayerLift({super.key, required this.start, required super.child});
+  const PlayerLift({
+    super.key,
+    required this.start,
+    required this.openingPreview,
+    required super.child,
+  });
   final MotionDrag? Function(bool opening) start;
+  final bool openingPreview;
 
   static PlayerLift? of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<PlayerLift>();
 
   @override
-  bool updateShouldNotify(PlayerLift oldWidget) => false;
+  bool updateShouldNotify(PlayerLift oldWidget) =>
+      openingPreview != oldWidget.openingPreview;
 }
 
 /// Owns player preparation and transitions independently of navigation rebuilds.
@@ -47,6 +54,7 @@ class _PlayerOverlayWrapperState extends State<PlayerOverlayWrapper>
   late final MiniPlayerCubit _mini;
   final _scene = PlayerLiftScene();
   PlayerLiftFlight? _flight;
+  PlayerLiftArtwork? _flightArtwork;
   double _height = 0;
   double _width = 0;
   bool _preview = false;
@@ -119,13 +127,14 @@ class _PlayerOverlayWrapperState extends State<PlayerOverlayWrapper>
         !surface.contains(start.center) ||
         (end != null && !end.overlaps(Offset.zero & media.size))) return;
     _scene.sharedCover = end != null;
-    _flight = PlayerLiftFlight(
+    final flight = _flight = PlayerLiftFlight(
         track: track,
         miniSurface: surface,
         miniCover: start,
         fullCover: end,
         miniTime: _scene.rect(PlayerLiftPart.miniTime),
         fullTime: _scene.rect(PlayerLiftPart.fullTime)?.shift(-displacement));
+    _flightArtwork = PlayerLiftArtwork(flight: flight, progress: _scene.progress);
     _updateFlight();
   }
 
@@ -141,6 +150,7 @@ class _PlayerOverlayWrapperState extends State<PlayerOverlayWrapper>
 
   void _clearFlight() {
     _flight = null;
+    _flightArtwork = null;
     _scene.sharedCover = false;
     _scene.progress.value = null;
   }
@@ -310,6 +320,7 @@ class _PlayerOverlayWrapperState extends State<PlayerOverlayWrapper>
           scene: _scene,
           child: PlayerLift(
               start: _startLift,
+              openingPreview: _preview && !_requested,
               child: Stack(
                 key: _scene.root,
                 fit: StackFit.expand,
@@ -408,11 +419,7 @@ class _PlayerOverlayWrapperState extends State<PlayerOverlayWrapper>
                                                       Positioned.fill(
                                                           child: PlayerColorScope(
                                                               colors: tone!,
-                                                              child: PlayerLiftArtwork(
-                                                                  flight:
-                                                                      flight,
-                                                                  progress: _scene
-                                                                      .progress))),
+                                                              child: _flightArtwork!)),
                                                   ]),
                                             );
                                           },

@@ -17,6 +17,16 @@ class PlayerViewActivity extends InheritedWidget {
           ?.active ??
       true;
 
+  static bool canUpdate(BuildContext context) =>
+      isActive(context) && TickerMode.valuesOf(context).enabled;
+
+  // Inactive can still be visible (e.g. system UI or another focused window).
+  static bool get windowVisible => switch (WidgetsBinding.instance.lifecycleState) {
+        AppLifecycleState.hidden || AppLifecycleState.paused ||
+        AppLifecycleState.detached => false,
+        _ => true,
+      };
+
   @override
   bool updateShouldNotify(PlayerViewActivity oldWidget) =>
       active != oldWidget.active;

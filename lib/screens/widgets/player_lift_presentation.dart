@@ -9,6 +9,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'player_view_activity.dart';
+
 enum PlayerLiftPart { miniSurface, miniCover, fullCover, miniTime, fullTime }
 
 double motionInterval(double t, double begin, double end) =>
@@ -151,28 +153,39 @@ class _PlayerLiftArtworkState extends State<PlayerLiftArtwork> {
   @override
   Widget build(BuildContext context) {
     final colors = PlayerColors.of(context);
-    final stream = context.read<BloomeePlayerCubit>().progressStreams;
+    final player = context.read<BloomeePlayerCubit>();
     final flight = widget.flight;
+    final timePaint = flight.miniTime == null || flight.fullTime == null
+        ? null
+        : RepaintBoundary(
+            child: StreamBuilder<ProgressBarStreams>(
+              stream: PlayerViewActivity.canUpdate(context)
+                  ? player.progressStreams : null,
+              initialData: player.progressSnapshot,
+              builder: (context, snapshot) {
+                final sample = snapshot.data!;
+                final total = sample.duration.inMicroseconds;
+                final ratio = total <= 0 ? 0.0 :
+                    (sample.position.inMicroseconds / total).clamp(0.0, 1.0);
+                return CustomPaint(
+                  painter: _LiftTimePainter(ratio, colors.accent, colors.secondary),
+                );
+              },
+            ),
+          );
     return IgnorePointer(
         child: ExcludeSemantics(
-            child: StreamBuilder<ProgressBarStreams>(
-      stream: stream,
-      initialData: stream.valueOrNull,
-      builder: (context, snapshot) => ValueListenableBuilder<double?>(
+            child: ValueListenableBuilder<double?>(
         valueListenable: widget.progress,
         child: flight.fullCover == null ? null : _cover,
         builder: (context, value, child) {
-          if (value == null || value <= 0 || value >= 1)
+          if (value == null || value <= 0 || value >= 1) {
             return const SizedBox.shrink();
+          }
           final coverRect = flight.fullCover == null
               ? null
               : Rect.lerp(flight.miniCover, flight.fullCover, value);
-          final sample = snapshot.data;
-          final total = sample?.duration.inMicroseconds ?? 0;
-          final ratio = total <= 0
-              ? 0.0
-              : (sample!.position.inMicroseconds / total).clamp(0.0, 1.0);
-          final time = flight.miniTime == null || flight.fullTime == null
+          final time = timePaint == null
               ? null
               : Rect.lerp(flight.miniTime, flight.fullTime,
                   motionInterval(value, .32, .84));
@@ -187,15 +200,9 @@ class _PlayerLiftArtworkState extends State<PlayerLiftArtwork> {
                     child: child,
                   )),
             if (time != null)
-              Positioned.fromRect(
-                  rect: time,
-                  child: CustomPaint(
-                    painter: _LiftTimePainter(
-                        ratio, colors.accent, colors.secondary),
-                  )),
+              Positioned.fromRect(rect: time, child: timePaint!),
           ]);
         },
-      ),
     )));
   }
 }

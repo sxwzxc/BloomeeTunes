@@ -59,9 +59,7 @@ class _AmbientArtworkTextureState extends State<AmbientArtworkTexture> {
       return;
     }
     final providers = <ImageProvider>[
-      getImageProviderSync(widget.imageUrl, fallbackUrl: widget.fallbackUrl),
-      if (widget.fallbackUrl != null && widget.fallbackUrl != widget.imageUrl)
-        getImageProviderSync(widget.fallbackUrl),
+      ...localArtworkProviders(widget.imageUrl, widget.fallbackUrl),
       const AssetImage(AppBrand.artwork),
     ];
     _resolve(providers, 0, generation);

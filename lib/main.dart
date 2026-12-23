@@ -36,8 +36,10 @@ import 'package:Bloomee/core/constants/app_brand.dart';
 import 'package:Bloomee/screens/widgets/backup_import_flow.dart';
 import 'package:Bloomee/screens/widgets/desktop_files.dart';
 import 'package:Bloomee/screens/widgets/desktop_surface_host.dart';
+import 'package:Bloomee/screens/widgets/player_view_activity.dart';
 import 'package:Bloomee/blocs/backup/backup_cubit.dart';
 import 'package:Bloomee/utils/ticker.dart';
+import 'package:Bloomee/utils/performance_probe.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -74,6 +76,7 @@ Future<void> setupPlayerCubit() async {
 
 Future<void> main(List<String> arguments) async {
   WidgetsFlutterBinding.ensureInitialized();
+  PerformanceProbe.register();
   GestureBinding.instance.resamplingEnabled = true;
   await DesktopWindow.initialize();
   try {
@@ -112,6 +115,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    bloomeePlayerCubit.setProgressWindowVisible(PlayerViewActivity.windowVisible);
     _playbackNotices = bloomeePlayerCubit.bloomeePlayer.notices.listen((notice) async {
       await Future.any([_importReady.future, _disposed.future]);
       if (!mounted) return;
@@ -135,6 +139,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    bloomeePlayerCubit.setProgressWindowVisible(PlayerViewActivity.windowVisible);
     if (state == AppLifecycleState.resumed) {
       unawaited(_ensurePlayerHealthyOnResume());
     }

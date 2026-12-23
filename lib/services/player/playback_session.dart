@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:Bloomee/utils/performance_probe.dart';
 import 'dart:convert';
 import 'dart:developer';
 
@@ -154,6 +155,7 @@ final class PlaybackSession {
           _queueDirty = false;
           try {
             await saveQueue();
+            PerformanceProbe.count(PerfEvent.queueWrite);
           } catch (_) {
             _queueDirty = true;
             rethrow;
@@ -171,6 +173,7 @@ final class PlaybackSession {
         });
         if (raw != _lastWritten) {
           await _settings.putSettingStr(SettingKeys.playbackCheckpoint, raw);
+          PerformanceProbe.count(PerfEvent.checkpointWrite);
           _lastWritten = raw;
         }
         _reported = false;

@@ -2,6 +2,9 @@
 import 'dart:io';
 import 'package:Bloomee/core/constants/app_brand.dart';
 import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
+
+import 'performance_probe.dart';
 
 // Helpers
 
@@ -37,20 +40,44 @@ File? _resolveLocalImageFile(String? url) {
   if (path == null ||
       path.isEmpty ||
       path.startsWith(r'\\') ||
-      path.startsWith('//')) return null;
+      path.startsWith('//')) {
+    return null;
+  }
 
-  // This runs during build, so avoid hitting the disk on every rebuild.
-  // Only hits are cached: a missing file may appear later (e.g. a finished
-  // download), and a deleted one falls back via Image.file's errorBuilder.
-  if (_existingLocalPaths.contains(path)) return File(path);
-  final file = File(path);
-  if (!file.existsSync()) return null;
-  if (_existingLocalPaths.length >= 2000) _existingLocalPaths.clear();
-  _existingLocalPaths.add(path);
-  return file;
+  return File(p.normalize(path));
 }
 
-final Set<String> _existingLocalPaths = <String>{};
+final _misses = <String, int>{};
+final _missClock = Stopwatch()..start();
+final _artworkRevision = ValueNotifier(0);
+
+/// Imports and scans may make a previously missing path readable again.
+void invalidateArtworkMisses() {
+  _misses.clear();
+  _artworkRevision.value++;
+}
+
+bool _recentlyFailed(String path) {
+  final until = _misses.remove(path);
+  if (until == null || until <= _missClock.elapsedMilliseconds) return false;
+  _misses[path] = until;
+  return true;
+}
+
+void _rememberMiss(String path) {
+  PerformanceProbe.count(PerfEvent.artworkFailure);
+  _misses.putIfAbsent(path, () => _missClock.elapsedMilliseconds + 20000);
+  if (_misses.length > 512) _misses.remove(_misses.keys.first);
+}
+
+List<FileImage> localArtworkProviders(String? primary, [String? fallback]) {
+  final files = <String, File>{};
+  for (final url in [primary, fallback]) {
+    final file = _resolveLocalImageFile(url);
+    if (file != null && !_recentlyFailed(file.path)) files[file.path] = file;
+  }
+  return [for (final file in files.values) FileImage(file)];
+}
 
 Widget _placeholderImage(String placeholderPath, BoxFit fit) {
   return Image(
@@ -59,36 +86,15 @@ Widget _placeholderImage(String placeholderPath, BoxFit fit) {
   );
 }
 
-Widget _buildLocalFileImage({
-  required File file,
-  required String placeholderPath,
-  required BoxFit fit,
-  double? width,
-  double? height,
-  int? cacheWidth,
-}) {
-  return Image.file(
-    file,
-    cacheWidth: cacheWidth,
-    fit: fit,
-    width: width,
-    height: height,
-    errorBuilder: (context, error, stackTrace) =>
-        _placeholderImage(placeholderPath, fit),
-  );
-}
-
-// Synchronous ImageProvider resolver
+// Only resolves a local path. FileImage reads/decodes asynchronously.
 ImageProvider<Object> getImageProviderSync(
   String? imageUrl, {
   String? fallbackUrl,
   String placeholderUrl = AppBrand.artwork,
 }) {
-  final file =
-      _resolveLocalImageFile(imageUrl) ?? _resolveLocalImageFile(fallbackUrl);
-  if (file != null) return FileImage(file);
-
-  return AssetImage(placeholderUrl);
+  final ImageProvider<Object>? local =
+      localArtworkProviders(imageUrl, fallbackUrl).firstOrNull;
+  return local ?? AssetImage(placeholderUrl);
 }
 
 class LoadImageCached extends StatefulWidget {
@@ -157,7 +163,15 @@ class _LoadImageCachedState extends State<LoadImageCached> {
 
   @override
   Widget build(BuildContext context) {
-    final content = _buildImageContent();
+    final cacheWidth = _memCacheWidth;
+    final content = ValueListenableBuilder<int>(
+      valueListenable: _artworkRevision,
+      builder: (context, revision, _) => _buildImageContent(
+        localArtworkProviders(widget.imageUrl, widget.fallbackUrl),
+        cacheWidth,
+        revision,
+      ),
+    );
 
     // Wrap with explicit size if provided — this is the key to deterministic rendering
     if (widget.width != null || widget.height != null) {
@@ -175,18 +189,25 @@ class _LoadImageCachedState extends State<LoadImageCached> {
         : content;
   }
 
-  Widget _buildImageContent() {
-    final file = _resolveLocalImageFile(widget.imageUrl) ??
-        _resolveLocalImageFile(widget.fallbackUrl);
-    if (file == null)
-      return _placeholderImage(widget.placeholderUrl, widget.fit);
-    return _buildLocalFileImage(
-      file: file,
-      placeholderPath: widget.placeholderUrl,
-      cacheWidth: _memCacheWidth,
+  Widget _buildImageContent(List<FileImage> candidates, int? cacheWidth,
+      int revision, [int index = 0]) {
+    final placeholder = _placeholderImage(widget.placeholderUrl, widget.fit);
+    if (index >= candidates.length) return placeholder;
+    final file = candidates[index];
+    // Image supplies Flutter's scroll-aware deferral. ResizeImage keys share
+    // pending decodes with the framework's bounded decoded-image cache.
+    return Image(
+      key: ValueKey((revision, file.file.path)),
+      image: ResizeImage.resizeIfNeeded(cacheWidth, null, file),
       fit: widget.fit,
       width: widget.width,
       height: widget.height,
+      frameBuilder: (context, child, frame, synchronous) =>
+          frame != null || synchronous ? child : placeholder,
+      errorBuilder: (context, error, stackTrace) {
+        if (revision == _artworkRevision.value) _rememberMiss(file.file.path);
+        return _buildImageContent(candidates, cacheWidth, revision, index + 1);
+      },
     );
   }
 }

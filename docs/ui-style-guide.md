@@ -48,6 +48,11 @@ first. Run the applicable delivery checks below once in [G13](gesture-rollout.md
 
 ## Delivery Checks
 
+For list, artwork and transition budgets, including what must stop when a
+surface is hidden, follow the [performance and energy rules](performance-guide.md).
+During the performance rollout, include applicable UI and gesture checks in
+[P12](performance-rollout.md#acceptance) instead of running a second acceptance pass.
+
 1. Compare the new surface with its reference above: app bar, typography, spacing, state colors, and control placement should tell the same story.
 2. Check portrait, short landscape and wide desktop layouts against long localized text and enlarged system text. Keep actions reachable by scrolling, tapping, and keyboard focus; keep a menu alternative for drag-to-reorder.
 3. Cover empty, loading, active, completed, disabled, and error states where applicable. For each state, make the next action obvious without relying on color alone. Honor reduced-motion settings.

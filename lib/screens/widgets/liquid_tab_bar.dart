@@ -80,9 +80,7 @@ class LiquidTabBar extends StatelessWidget {
                 painter.dispose();
                 final height =
                     math.max(52.0, labelHeight + _TabButton.chromeHeight);
-                Widget buttons(double? progress) {
-                  final moving = progress != null && progress != selectedIndex;
-                  final row = Row(
+                Widget tabRow({required bool showIndicator}) => Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       for (final (i, item) in destinations.indexed)
@@ -90,7 +88,7 @@ class LiquidTabBar extends StatelessWidget {
                           child: _TabButton(
                             item: item,
                             selected: selectedIndex == i,
-                            showIndicator: !moving,
+                            showIndicator: showIndicator,
                             labelHeight: labelHeight,
                             labelStyle: labelStyle,
                             onTap: enabled ? () => onSelected(i) : null,
@@ -98,10 +96,16 @@ class LiquidTabBar extends StatelessWidget {
                         ),
                     ],
                   );
+                final restingRow = tabRow(showIndicator: true);
+                final movingRow = previewIndex == null
+                    ? restingRow : tabRow(showIndicator: false);
+                Widget buttons(double? progress) {
+                  final moving = progress != null && progress != selectedIndex;
+                  final current = progress ?? selectedIndex.toDouble();
                   final count = destinations.length;
                   final index = direction == TextDirection.rtl
-                      ? count - 1 - (progress ?? selectedIndex.toDouble())
-                      : (progress ?? selectedIndex.toDouble());
+                      ? count - 1 - current
+                      : current;
                   final slot = constraints.maxWidth / count;
                   final selectionWidth =
                       theme.isDark ? 46.0 : _TabButton._dotSize;
@@ -143,7 +147,7 @@ class LiquidTabBar extends StatelessWidget {
                           ),
                         )),
                       ),
-                    row,
+                    moving ? movingRow : restingRow,
                   ]);
                 }
 

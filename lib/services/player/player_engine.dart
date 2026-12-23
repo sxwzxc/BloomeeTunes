@@ -17,6 +17,7 @@ import 'package:Bloomee/repository/bloomee/settings_repository.dart';
 import 'deck_mixer.dart';
 import 'playback_slice.dart';
 import 'music_haptics.dart';
+import 'package:Bloomee/utils/performance_probe.dart';
 import 'ios_playback.dart';
 import 'local_playback_uri.dart';
 import 'playback_audio_filters.dart';
@@ -1552,6 +1553,7 @@ class PlayerEngine {
       return true;
     }
     final preload = ++_preloadGeneration;
+    PerformanceProbe.count(PerfEvent.preloadRequest);
     _crossfadeTriggered = false;
     final descriptor = _PreparedAudio(uri, analysisUri, key, release, slice);
     final oldPending = _pendingPreload;
@@ -1597,6 +1599,7 @@ class PlayerEngine {
       await _waitForSource(player, current);
       if (!current()) return false;
       _preloaded = descriptor;
+      PerformanceProbe.count(PerfEvent.preloadReady);
       log('Preloaded next track: $uri', name: 'PlayerEngine');
       return true;
     } catch (e) {
@@ -1612,6 +1615,7 @@ class PlayerEngine {
   }
 
   Future<void> clearPreload() async {
+    PerformanceProbe.count(PerfEvent.preloadClear);
     ++_preloadGeneration;
     _preloaded = null;
     final pending = _pendingPreload;

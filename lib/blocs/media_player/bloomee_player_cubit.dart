@@ -4,6 +4,7 @@ import 'package:Bloomee/core/models/visualizer_frame.dart';
 import 'package:Bloomee/services/bloomee_player.dart';
 import 'package:Bloomee/services/player/music_haptics.dart';
 import 'package:Bloomee/services/player/player_engine.dart';
+import 'package:Bloomee/utils/performance_probe.dart';
 import 'package:bloc/bloc.dart';
 import 'package:rxdart/rxdart.dart';
 part 'bloomee_player_state.dart';
@@ -13,8 +14,19 @@ class BloomeePlayerCubit extends Cubit<BloomeePlayerState> {
   final Stream<PlayerEngine> _engines;
   final double Function()? _unmutedVolume;
   double _lastVolume = 1;
-  late final ValueStream<ProgressBarStreams> progressStreams;
-  late final StreamSubscription<ProgressBarStreams> _progressConnection;
+  late final _progress = StreamController<ProgressBarStreams>.broadcast(
+    onListen: _connectProgress,
+    onCancel: _disconnectProgress,
+  );
+  late final Stream<ProgressBarStreams> progressStreams = _progress.stream;
+  StreamSubscription<ProgressBarStreams>? _progressConnection;
+  bool _progressWindowVisible = true;
+
+  ProgressBarStreams get progressSnapshot {
+    final engine = bloomeePlayer.engine;
+    return ProgressBarStreams(position: engine.position, duration: engine.duration,
+        buffered: engine.buffered, isPlaying: engine.playing);
+  }
 
   BloomeePlayerCubit(this.bloomeePlayer, {
     Stream<PlayerEngine>? engines,
@@ -23,9 +35,24 @@ class BloomeePlayerCubit extends Cubit<BloomeePlayerState> {
         _unmutedVolume = unmutedVolume,
         super(BloomeePlayerState(isReady: true)) {
     bloomeePlayer.syncPublicState();
-    // Keep progress connected through zero-listener gaps when the full and
-    // mini players exchange visibility. Switch all four values atomically.
-    final progress = _engines.switchMap((engine) => Rx.combineLatest4(
+  }
+
+  void setProgressWindowVisible(bool visible) {
+    if (visible == _progressWindowVisible || isClosed) return;
+    _progressWindowVisible = visible;
+    if (visible && _progress.hasListener) {
+      _connectProgress();
+    } else {
+      unawaited(_disconnectProgress());
+    }
+  }
+
+  void _connectProgress() {
+    if (!_progressWindowVisible || _progressConnection != null) return;
+    PerformanceProbe.count(PerfEvent.uiProgressConnect);
+    // The first listener resumes all four fields from the same engine. New
+    // views can read its current snapshot even across a zero-listener gap.
+    _progressConnection = _engines.switchMap((engine) => Rx.combineLatest4(
           engine.positionStream,
           engine.durationStream,
           engine.bufferedStream,
@@ -33,12 +60,22 @@ class BloomeePlayerCubit extends Cubit<BloomeePlayerState> {
           (Duration position, Duration duration, Duration buffered, bool playing) =>
               ProgressBarStreams(position: position, duration: duration,
                   buffered: buffered, isPlaying: playing),
-        )).publishValueSeeded(ProgressBarStreams(
-          position: Duration.zero, duration: Duration.zero,
-          buffered: Duration.zero, isPlaying: false,
-        ));
-    _progressConnection = progress.connect();
-    progressStreams = progress;
+        )).distinct((a, b) =>
+            a.position == b.position && a.duration == b.duration &&
+            a.buffered == b.buffered && a.isPlaying == b.isPlaying)
+        .listen((sample) {
+          PerformanceProbe.count(PerfEvent.uiProgressSample);
+          _progress.add(sample);
+        }, onError: _progress.addError);
+  }
+
+  Future<void> _disconnectProgress() async {
+    final connection = _progressConnection;
+    _progressConnection = null;
+    if (connection != null) {
+      PerformanceProbe.count(PerfEvent.uiProgressDisconnect);
+      await connection.cancel();
+    }
   }
 
   late final stateStream = _engines.switchMap((e) => e.stateStream).distinct();
@@ -47,7 +84,7 @@ class BloomeePlayerCubit extends Cubit<BloomeePlayerState> {
   late final durationStream = _engines.switchMap((e) => e.durationStream).distinct();
   late final volumeStream = _engines.switchMap((e) => e.volumeStream).distinct();
   late final musicHapticsConfigStream = _engines.switchMap((e) => e.musicHapticsConfigStream);
-  // Unlike progress, visual analysis must stop with the last visible canvas.
+  // Visual analysis stops with the last visible canvas.
   late final Stream<VisualizerFrame> visualizerFrames =
       _engines.switchMap((e) => e.visualizerFrames);
 
@@ -73,7 +110,8 @@ class BloomeePlayerCubit extends Cubit<BloomeePlayerState> {
   @override
   Future<void> close() async {
     // audio_service owns the handler independently of the Flutter view.
-    await _progressConnection.cancel();
+    await _disconnectProgress();
+    unawaited(_progress.close());
     return super.close();
   }
 }

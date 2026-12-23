@@ -48,6 +48,8 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
   late final _wave =
       AnimationController(vsync: this, duration: _followDuration);
   late final AnimationController _clock;
+  late final AppLifecycleListener _lifecycle;
+  bool _visible = false;
   StreamSubscription<Duration>? _positionSubscription;
   StreamSubscription<bool>? _playingSubscription;
   late List<ParsedLyric> _lines;
@@ -78,12 +80,25 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
       vsync: this,
       value: _milliseconds(position),
     );
+    _lifecycle = AppLifecycleListener(onStateChange: (_) => _syncPlayback());
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (PlayerViewActivity.isActive(context)) {
+    _visible = PlayerViewActivity.canUpdate(context);
+    _syncPlayback();
+    final reducedMotion = MediaQuery.disableAnimationsOf(context);
+    if (reducedMotion == _reducedMotion) return;
+    _reducedMotion = reducedMotion;
+    if (reducedMotion) {
+      _clock.value = _milliseconds(_rawPosition + widget.lyricOffset);
+      _scheduleScroll(jump: true);
+    }
+  }
+
+  void _syncPlayback() {
+    if (_visible && PlayerViewActivity.windowVisible) {
       final player = context.read<BloomeePlayerCubit>();
       if (_positionSubscription == null) {
         _onPosition(player.position, snap: true);
@@ -97,13 +112,6 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
       }
     } else {
       _disconnectPlayback();
-    }
-    final reducedMotion = MediaQuery.disableAnimationsOf(context);
-    if (reducedMotion == _reducedMotion) return;
-    _reducedMotion = reducedMotion;
-    if (reducedMotion) {
-      _clock.value = _milliseconds(_rawPosition + widget.lyricOffset);
-      _scheduleScroll(jump: true);
     }
   }
 
@@ -161,7 +169,8 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
       final jump = _pendingJump;
       final wave = _pendingWave;
       _pendingJump = _pendingWave = false;
-      if (!mounted || !_following || !_scrollController.isAttached) return;
+      if (!mounted || _positionSubscription == null || !_following ||
+          !_scrollController.isAttached) return;
       _follow(jump: jump || _reducedMotion, wave: wave);
     });
   }
@@ -281,6 +290,7 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _disconnectPlayback();
     _clock.dispose();
     _wave.dispose();

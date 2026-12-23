@@ -4,7 +4,6 @@ import 'package:Bloomee/routes/direct_back_route.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:icons_plus/icons_plus.dart';
-import 'package:audio_service/audio_service.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 
 import 'package:Bloomee/screens/screen/common_views/song_info_screen.dart';
@@ -67,11 +66,11 @@ class SongCardWidget extends StatelessWidget {
     if (isCurrentTrack != null) {
       return _buildCard(context, playerCubit, isCurrentTrack!);
     }
-    return StreamBuilder<MediaItem?>(
-      stream: playerCubit.bloomeePlayer.mediaItem,
-      initialData: playerCubit.bloomeePlayer.mediaItem.valueOrNull,
-      builder: (context, snapshot) =>
-          _buildCard(context, playerCubit, snapshot.data?.id == song.id),
+    return _CurrentSongMark(
+      key: ValueKey((playerCubit, song.id)),
+      player: playerCubit,
+      id: song.id,
+      builder: (context, current) => _buildCard(context, playerCubit, current),
     );
   }
 
@@ -308,6 +307,32 @@ class SongCardWidget extends StatelessWidget {
       ),
     );
   }
+}
+
+class _CurrentSongMark extends StatefulWidget {
+  const _CurrentSongMark({super.key, required this.player, required this.id,
+    required this.builder});
+
+  final BloomeePlayerCubit player;
+  final String id;
+  final Widget Function(BuildContext, bool) builder;
+
+  @override
+  State<_CurrentSongMark> createState() => _CurrentSongMarkState();
+}
+
+class _CurrentSongMarkState extends State<_CurrentSongMark> {
+  late final _media = widget.player.bloomeePlayer.mediaItem;
+  late final _current = _media
+      .map((item) => item?.id == widget.id)
+      .distinct();
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<bool>(
+        stream: _current,
+        initialData: _media.valueOrNull?.id == widget.id,
+        builder: (context, snapshot) => widget.builder(context, snapshot.data!),
+      );
 }
 
 class _ActionButton extends StatelessWidget {

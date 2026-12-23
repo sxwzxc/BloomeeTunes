@@ -1,3 +1,14 @@
+## [6.3.0] - 2026-12-23
+
+### Changed
+- **Mini player glass**: The clear glass rim is quieter. The reflection is stronger on the curved corners than along the straight top. The fallback uses one quiet hairline.
+- **Local Music**: Sorting, search, and the letter index reuse cached results. Play-count sort updates when play counts change.
+- **Artwork**: Song covers load without checking the disk while the list is building. A missing cover can appear again after a scan or import.
+- **Hidden playback UI**: When the player, lyrics, or mini player is hidden, progress and the playing wave stop updating until that surface is visible again. Playback continues.
+- **Windows stage**: The desktop visualizer draws while there is live audio or a fade, then stops when idle.
+- **iOS scan**: Returning to the app no longer starts overlapping automatic music scans.
+- **Separation**: After a background separation finishes, the idle session is released.
+
 ## [6.2.0] - 2026-12-23
 
 ### Added

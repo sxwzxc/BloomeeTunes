@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:Bloomee/core/models/song_playback_stats.dart';
@@ -13,6 +14,39 @@ const _song = (title: 'Song', artist: 'Artist');
 const _duration = Duration(seconds: 10);
 
 void main() {
+  test('play-count stream skips duration-only writes and refreshes on commit',
+      () async {
+    await initializeTestIsar();
+    final dir = await Directory.systemTemp.createTemp('playback_counts_');
+    addTearDown(() => dir.delete(recursive: true));
+    final db = await Isar.open([PlaybackStatEntrySchema],
+        directory: dir.path, name: 'playback_counts', inspector: false);
+    addTearDown(db.close);
+    final dao = PlaybackStatsDAO(Future.value(db));
+    final observer = PlaybackStatsDAO(Future.value(db));
+    final initial = <Map<String, int>>[];
+    final ready = Completer<void>();
+    final changed = Completer<Map<String, int>>();
+    final reader = observer.watchPlayCounts().listen((counts) {
+      initial.add(counts);
+      if (!ready.isCompleted) ready.complete();
+      if (counts.isNotEmpty && !changed.isCompleted) changed.complete(counts);
+    });
+    addTearDown(reader.cancel);
+    await ready.future;
+    expect(initial, [<String, int>{}]);
+
+    await dao.add(const [SongPlaybackStats(song: _song, listenedMs: 4000)]);
+    final info = await dao.watch().first;
+    expect(info.single.listenedMs, 4000);
+    expect(initial, hasLength(1));
+
+    await dao.add(const [SongPlaybackStats(song: _song, plays: 1)]);
+    expect(await changed.future, {songIdentityKey(_song): 1});
+    expect(initial, hasLength(2));
+    await reader.cancel();
+  });
+
   late PlaybackStatsTracker tracker;
   late SongPlaybackStats stats;
   late int now;

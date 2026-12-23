@@ -22,6 +22,7 @@ import 'package:Bloomee/services/db/db_provider.dart';
 import 'package:Bloomee/services/db/dao/settings_dao.dart';
 import 'package:Bloomee/services/player/media_resolver_service.dart';
 import 'package:Bloomee/services/player/music_haptics.dart';
+import 'package:Bloomee/utils/performance_probe.dart';
 import 'package:Bloomee/services/player/player_engine.dart';
 import 'package:Bloomee/services/player/player_error_handler.dart';
 import 'package:Bloomee/services/player/queue_manager.dart';
@@ -115,7 +116,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
 
   // ── Preload identity ───────────────────────────────────────────────────────
   _PreparedPlan? _preloadedPlan;
-  ({String id, StemMode mode})? _preloadTarget;
+  ({Track track, StemMode mode})? _preloadTarget;
   int _preloadGeneration = 0;
 
   // ── Stream subscriptions ───────────────────────────────────────────────────
@@ -465,6 +466,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
 
   void _initSubscriptions() {
     // Combine engine state signals into a single broadcast.
+    (EngineState, bool)? lastSeparationState;
     _engineStateSub = Rx.combineLatest4(
       engine.stateStream,
       engine.playingStream,
@@ -474,12 +476,17 @@ class BloomeeMusicPlayer extends BaseAudioHandler
     ).distinct().listen((r) {
       final (s, pl, buf, spd) = r;
       _broadcastPlaybackState(s, pl, engine.position, buf, spd);
-      if (pl) _syncAutomaticSeparation();
+      final separationState = (s, pl);
+      if (pl && separationState != lastSeparationState) {
+        _syncAutomaticSeparation();
+      }
+      lastSeparationState = separationState;
     });
 
     // Mark a track as successfully playing only once we see real position
     // advancement — guards circuit breaker against false positives.
     _positionSuccessSub = engine.positionStream.listen((pos) {
+      PerformanceProbe.count(PerfEvent.enginePosition);
       if (_statsSourceReady && engine.canSamplePlayback) {
         _stats.sample(pos, engine.duration, engine.speed,
             repeat: loopMode.value == LoopMode.one);
@@ -526,7 +533,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
     _queueSyncSub = _queueManager.tracksStream.listen((tracks) {
       queue.add(tracks.map(trackToMediaItem).toList());
       _syncAutomaticSeparation();
-      _refreshPreloadIfStale(force: true);
+      _refreshPreloadIfStale(force: _preloadTarget == null);
       _schedulePersist();
     });
     _stemBundleSub = stemService?.bundleChanges.listen((trackId) {
@@ -570,6 +577,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
 
   void _broadcastPlaybackState(EngineState state, bool playing,
       Duration position, Duration buffered, double speed) {
+    PerformanceProbe.count(PerfEvent.mediaStatePublication);
     final processingState = switch (state) {
       EngineState.idle => AudioProcessingState.idle,
       EngineState.loading => AudioProcessingState.loading,
@@ -721,7 +729,7 @@ class BloomeeMusicPlayer extends BaseAudioHandler
         (trackId == null || trackId == _currentTrack.id)) {
       await selectStemMode(StemMode.original);
     }
-    if (!_isDisposed && (trackId == null || trackId == _preloadTarget?.id)) {
+    if (!_isDisposed && (trackId == null || trackId == _preloadTarget?.track.id)) {
       _clearPreloadedMarker();
       await engine.clearPreload();
     }
@@ -1204,9 +1212,9 @@ class BloomeeMusicPlayer extends BaseAudioHandler
         engine.state == EngineState.idle) {
       return;
     }
-    final nextId = _queueManager.peekNext(loopMode: loopMode.value)?.id;
+    final next = _queueManager.peekNext(loopMode: loopMode.value);
     if (force ||
-        nextId != _preloadTarget?.id ||
+        next != _preloadTarget?.track ||
         _preferredStemMode != _preloadTarget?.mode) {
       _preResolveNextTrack();
     }
@@ -1233,11 +1241,12 @@ class BloomeeMusicPlayer extends BaseAudioHandler
     if (_isDisposed) return;
     final next = _queueManager.peekNext(loopMode: loopMode.value);
     final preferred = _preferredStemMode;
+    final previous = _preloadTarget?.track;
     final generation = ++_preloadGeneration;
     final targetEngine = engine;
     _preloadedPlan = null;
     engine.setNextMusicHapticsSource(null);
-    _preloadTarget = next == null ? null : (id: next.id, mode: preferred);
+    _preloadTarget = next == null ? null : (track: next, mode: preferred);
     if (next == null || loopMode.value == LoopMode.one || !engine.allowsOverlap) {
       unawaited(engine.clearPreload());
       return;
@@ -1247,9 +1256,15 @@ class BloomeeMusicPlayer extends BaseAudioHandler
         !_isDisposed &&
         identical(engine, targetEngine) &&
         generation == _preloadGeneration &&
-        _queueManager.peekNext(loopMode: loopMode.value)?.id == next.id;
+        _queueManager.peekNext(loopMode: loopMode.value) == next;
     unawaited(() async {
       try {
+        // Do not keep a superseded deck/lease alive while resolving a new
+        // queue target. Same-song stem upgrades retain their existing policy.
+        if (previous != null && previous.id != next.id) {
+          await targetEngine.clearPreload();
+          if (!isCurrent()) return;
+        }
         final candidates = await _stemResolver.forPlayback(next, preferred);
         if (!isCurrent()) return;
         Future<bool> prepare(PlaybackPlan plan) async {

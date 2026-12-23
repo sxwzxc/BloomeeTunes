@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:Bloomee/core/models/visualizer_frame.dart';
+import 'package:Bloomee/utils/performance_probe.dart';
 import 'package:Bloomee/src/rust/api/visualizer.dart' as native;
 import 'package:media_kit/media_kit.dart';
 import 'package:rxdart/rxdart.dart';
@@ -54,6 +55,7 @@ class VisualizerFeed {
     final epoch = _epoch;
     VisualizerFrame frame;
     try {
+      PerformanceProbe.count(PerfEvent.spectrumRead);
       frame = await _read();
     } catch (_) {
       frame = const VisualizerFrame(SignalState.unavailable);

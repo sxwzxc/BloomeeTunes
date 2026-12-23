@@ -89,9 +89,8 @@ class MiniPlayerCard extends StatefulWidget {
 }
 
 class _MiniPlayerCardState extends State<MiniPlayerCard>
-    with TickerProviderStateMixin {
+    with SingleTickerProviderStateMixin {
   late final MotionPosition _trackPosition;
-  late final AnimationController _waveController;
   late final AppLifecycleListener _lifecycle;
   Track? _candidate;
   double _direction = 0;
@@ -105,11 +104,6 @@ class _MiniPlayerCardState extends State<MiniPlayerCard>
     super.initState();
     _trackPosition = MotionPosition(this);
     _lifecycle = AppLifecycleListener(onInactive: _resetTrack);
-
-    _waveController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 2000),
-    );
   }
 
   @override
@@ -122,7 +116,6 @@ class _MiniPlayerCardState extends State<MiniPlayerCard>
       _invalidateTrack();
     }
     _size = size;
-    _syncAnimations();
   }
 
   @override
@@ -131,19 +124,6 @@ class _MiniPlayerCardState extends State<MiniPlayerCard>
     if (oldWidget.state.track?.id != widget.state.track?.id ||
         !widget.state.isVisible) {
       _invalidateTrack();
-    }
-    if (oldWidget.state.isPlaying != widget.state.isPlaying) {
-      _syncAnimations();
-    }
-  }
-
-  void _syncAnimations() {
-    if (widget.state.isPlaying &&
-        !MediaQuery.disableAnimationsOf(context) &&
-        PlayerViewActivity.isActive(context)) {
-      if (!_waveController.isAnimating) _waveController.repeat();
-    } else {
-      _waveController.stop();
     }
   }
 
@@ -162,7 +142,6 @@ class _MiniPlayerCardState extends State<MiniPlayerCard>
   void dispose() {
     _lifecycle.dispose();
     _trackPosition.dispose();
-    _waveController.dispose();
     super.dispose();
   }
 
@@ -331,8 +310,6 @@ class _MiniPlayerCardState extends State<MiniPlayerCard>
                                                       Expanded(
                                                           child: _TrackInfo(
                                                         song: song,
-                                                        waveController:
-                                                            _waveController,
                                                         isPlaying: widget
                                                             .state.isPlaying,
                                                         showWave: !compact,
@@ -377,7 +354,7 @@ class _MiniPlayerCardState extends State<MiniPlayerCard>
                                                                                 _Artwork(imageUrl: candidate.thumbnail.urlLow ?? candidate.thumbnail.url, fallbackUrl: candidate.thumbnail.url, size: compact ? 38 : 46),
                                                                                 SizedBox(width: compact ? 8 : 12),
                                                                               ],
-                                                                              Expanded(child: _TrackInfo(song: candidate, waveController: _waveController, isPlaying: false, previewStrength: motionInterval(_trackPosition.value.abs() / width, .35, .9), showWave: false)),
+                                                                              Expanded(child: _TrackInfo(song: candidate, isPlaying: false, previewStrength: motionInterval(_trackPosition.value.abs() / width, .35, .9), showWave: false)),
                                                                             ]),
                                                                       ),
                                                                     ))),
@@ -478,13 +455,17 @@ class _MiniPlayerMaterial extends StatelessWidget {
         child: child,
       );
     }
+    // The UIKit container can still forward the active touch to Flutter.
+    // Detaching it mid-drag cancels the swipe, even for pass-through glass.
+    final keepNativeGlass = LiquidGlassSurface.useNativeIosGlass &&
+        PlayerLift.of(context)?.openingPreview == true;
     return LiquidGlassSurface(
       borderRadius: AsterTuneTheme.miniRadius,
       blurSigma: glass.sigma,
       fallbackBlurSigma: glass.sigma,
       tintColor: Colors.transparent,
       iosStyle: LiquidGlassIosStyle.clear,
-      enabled: PlayerViewActivity.isActive(context),
+      enabled: keepNativeGlass || PlayerViewActivity.isActive(context),
       repaintBoundary: false,
       child: Material(type: MaterialType.transparency, child: child),
     );
@@ -519,14 +500,12 @@ class _Artwork extends StatelessWidget {
 
 class _TrackInfo extends StatelessWidget {
   final Track song;
-  final AnimationController waveController;
   final bool isPlaying;
   final bool showWave;
   final double? previewStrength;
 
   const _TrackInfo({
     required this.song,
-    required this.waveController,
     required this.isPlaying,
     required this.showWave,
     this.previewStrength,
@@ -543,7 +522,7 @@ class _TrackInfo extends StatelessWidget {
         Row(
           children: [
             if (isPlaying && showWave) ...[
-              _NowPlayingWave(controller: waveController),
+              const _NowPlayingWave(),
               const SizedBox(width: 7),
             ],
             Expanded(
@@ -585,9 +564,49 @@ class _TrackInfo extends StatelessWidget {
   }
 }
 
-class _NowPlayingWave extends StatelessWidget {
-  final AnimationController controller;
-  const _NowPlayingWave({required this.controller});
+class _NowPlayingWave extends StatefulWidget {
+  const _NowPlayingWave();
+
+  @override
+  State<_NowPlayingWave> createState() => _NowPlayingWaveState();
+}
+
+class _NowPlayingWaveState extends State<_NowPlayingWave>
+    with SingleTickerProviderStateMixin {
+  late final _controller = AnimationController(
+    vsync: this, duration: const Duration(seconds: 2),
+  );
+  late final AppLifecycleListener _lifecycle;
+  bool _visible = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onStateChange: (_) => _sync());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _visible = PlayerViewActivity.canUpdate(context) &&
+        !MediaQuery.disableAnimationsOf(context);
+    _sync();
+  }
+
+  void _sync() {
+    if (_visible && PlayerViewActivity.windowVisible) {
+      if (!_controller.isAnimating) _controller.repeat();
+    } else {
+      _controller.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -596,7 +615,7 @@ class _NowPlayingWave extends StatelessWidget {
       child: CustomPaint(
         size: const Size(18, 14),
         painter: _WavePainter(
-          animation: controller,
+          animation: _controller,
           color: theme.isDark
               ? theme.colors.onSecondaryContainer
               : theme.colors.secondary,
@@ -781,8 +800,9 @@ class _GlowingProgressBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = AsterTuneTheme.of(context);
-    final stream = PlayerViewActivity.isActive(context)
-        ? context.read<BloomeePlayerCubit>().progressStreams
+    final player = context.read<BloomeePlayerCubit>();
+    final stream = PlayerViewActivity.canUpdate(context)
+        ? player.progressStreams
         : null;
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final highContrast = MediaQuery.highContrastOf(context);
@@ -797,7 +817,7 @@ class _GlowingProgressBar extends StatelessWidget {
           child: IgnorePointer(
               child: StreamBuilder<ProgressBarStreams>(
             stream: stream,
-            initialData: stream?.valueOrNull,
+            initialData: player.progressSnapshot,
             builder: (context, snapshot) {
               final data = snapshot.data;
               final duration = data?.duration.inMicroseconds ?? 0;

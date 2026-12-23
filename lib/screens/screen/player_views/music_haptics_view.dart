@@ -7,6 +7,7 @@ import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/setting_shared_widgets.dart';
 import 'package:Bloomee/screens/screen/player_views/haptic_monitor_view.dart';
+import 'package:Bloomee/screens/widgets/player_view_activity.dart';
 import 'package:Bloomee/services/player/music_haptics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -23,6 +24,10 @@ class MusicHapticsView extends StatefulWidget {
 class _MusicHapticsViewState extends State<MusicHapticsView> {
   MusicHapticsStatus _status = const MusicHapticsStatus();
   Timer? _statusTimer;
+  bool _visible = false;
+  bool _polling = false;
+  bool _statusBusy = false;
+  int _statusEpoch = 0;
   late final AppLifecycleListener _lifecycle;
   late TextEditingController _lowHzController;
   late TextEditingController _highHzController;
@@ -38,20 +43,24 @@ class _MusicHapticsViewState extends State<MusicHapticsView> {
     _lowHzController = TextEditingController(text: _syncedLowHz.toString());
     _highHzController = TextEditingController(text: _syncedHighHz.toString());
 
-    _lifecycle = AppLifecycleListener(
-      onResume: _startPolling,
-      onInactive: () => _statusTimer?.cancel(),
-    );
-    _startPolling();
+    _lifecycle = AppLifecycleListener(onStateChange: (_) => _syncPolling());
   }
 
-  void _startPolling() {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _visible = PlayerViewActivity.canUpdate(context) &&
+        ModalRoute.isCurrentOf(context) != false;
+    _syncPolling();
+  }
+
+  void _syncPolling() {
+    final enabled = _visible && PlayerViewActivity.windowVisible;
+    if (enabled == _polling) return;
+    _polling = enabled;
+    _statusEpoch++;
     _statusTimer?.cancel();
-    _refreshStatus();
-    _statusTimer = Timer.periodic(
-      const Duration(milliseconds: 800),
-      (_) => _refreshStatus(),
-    );
+    if (enabled) unawaited(_refreshStatus());
   }
 
   @override
@@ -64,13 +73,30 @@ class _MusicHapticsViewState extends State<MusicHapticsView> {
   }
 
   Future<void> _refreshStatus() async {
-    final next = await MusicHaptics.getStatus();
-    if (!mounted || next == _status) return;
-    setState(() => _status = next);
+    if (!_polling || _statusBusy) return;
+    _statusTimer?.cancel();
+    _statusBusy = true;
+    final epoch = _statusEpoch;
+    try {
+      final next = await MusicHaptics.getStatus();
+      if (mounted && epoch == _statusEpoch && next != _status) {
+        setState(() => _status = next);
+      }
+    } finally {
+      _statusBusy = false;
+      if (mounted && _polling) {
+        if (epoch != _statusEpoch) {
+          _statusTimer = Timer(Duration.zero, _refreshStatus);
+        } else if (context.read<SettingsCubit>().state.musicHapticsConfig.enabled) {
+          _statusTimer = Timer(const Duration(milliseconds: 800), _refreshStatus);
+        }
+      }
+    }
   }
 
   void _applyConfig(MusicHapticsConfig next) {
     context.read<SettingsCubit>().setMusicHapticsConfig(next);
+    _statusEpoch++;
     unawaited(_refreshStatus());
   }
 

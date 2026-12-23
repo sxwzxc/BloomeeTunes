@@ -32,14 +32,14 @@ class PlayerProgressBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final playerCubit = context.read<BloomeePlayerCubit>();
     final player = playerCubit.bloomeePlayer;
-    final active = PlayerViewActivity.isActive(context);
+    final active = PlayerViewActivity.canUpdate(context);
     return RepaintBoundary(
       child: StreamBuilder<MediaItem?>(
           stream: active ? player.mediaItem : null,
           initialData: player.mediaItem.valueOrNull,
           builder: (context, media) => StreamBuilder<ProgressBarStreams>(
                 stream: active ? playerCubit.progressStreams : null,
-                initialData: playerCubit.progressStreams.valueOrNull,
+                initialData: playerCubit.progressSnapshot,
                 builder: (context, snapshot) {
                   final data = snapshot.data;
                   final source = player.seekSource;
@@ -64,8 +64,7 @@ class PlayerProgressBar extends StatelessWidget {
                   void seek(Duration value) {
                     if (!enabled ||
                         player.seekSource != source ||
-                        playerCubit.progressStreams.valueOrNull?.duration !=
-                            total ||
+                        playerCubit.progressSnapshot.duration != total ||
                         ModalRoute.isCurrentOf(context) == false) return;
                     unawaited(player.seek(value).catchError((Object error) {
                       debugPrint('Playback seek: $error');
@@ -75,7 +74,7 @@ class PlayerProgressBar extends StatelessWidget {
                   if (stage) {
                     return _StageScrubber(
                       key: key,
-                      data: data ?? playerCubit.progressStreams.value,
+                      data: data ?? playerCubit.progressSnapshot,
                       onSeek: enabled ? seek : null,
                       lyricAt: lyricAt,
                     );

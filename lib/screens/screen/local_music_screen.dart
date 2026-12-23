@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:developer';
 
 import 'package:Bloomee/blocs/local_music/cubit/local_music_cubit.dart';
@@ -24,11 +25,13 @@ import 'package:Bloomee/screens/widgets/sign_board_widget.dart';
 import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:Bloomee/screens/widgets/song_tile.dart';
 import 'package:Bloomee/screens/widgets/song_alphabet_index.dart';
+import 'package:Bloomee/screens/widgets/player_view_activity.dart';
 import 'package:Bloomee/services/db/dao/playback_stats_dao.dart';
 import 'package:Bloomee/services/db/db_provider.dart';
 import 'package:Bloomee/services/library_tools/local_song_order.dart';
 import 'package:Bloomee/services/local_music_service.dart';
 import 'package:Bloomee/services/ios_music_library.dart';
+import 'package:Bloomee/utils/performance_probe.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -79,7 +82,18 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
   LocalSongOrder? _sortedOrder;
   Map<String, int> _sortedCounts = const {};
   List<LocalSongRow> _sortedRows = const [];
-  Stream<Map<String, int>>? _playCounts;
+  final _searchKeys = <String, List<String>>{};
+  String _query = '';
+  String? _filteredQuery;
+  List<LocalSongRow> _filteredRows = const [];
+  List<LocalSongRow>? _projectedRows;
+  List<Track> _projectedTracks = const [];
+  Map<String, int> _projectedSections = const {};
+  Set<String> _projectedLetters = const {};
+  Map<String, int> _latestCounts = const {};
+  StreamSubscription<Map<String, int>>? _countSubscription;
+  late final AppLifecycleListener _lifecycle;
+  bool _visible = false;
 
   Stream<List<SongPlaybackStats>> _watchStats() =>
       widget.watchStats?.call() ?? PlaybackStatsDAO(DBProvider.db).watch();
@@ -90,12 +104,15 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(onStateChange: (_) => _syncCountWatch());
     _searchController.addListener(_onQueryChange);
     _restoreOrder();
   }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
+    unawaited(_countSubscription?.cancel());
     _searchController.removeListener(_onQueryChange);
     _searchController.dispose();
     _localSearchFocus.dispose();
@@ -103,10 +120,43 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
     super.dispose();
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _visible = PlayerViewActivity.canUpdate(context);
+    _syncCountWatch();
+  }
+
+  void _syncCountWatch() {
+    if (!_visible || !PlayerViewActivity.windowVisible ||
+        _order.by != LocalSongSort.playCount) {
+      unawaited(_countSubscription?.cancel());
+      _countSubscription = null;
+      return;
+    }
+    if (_countSubscription != null) return;
+    final stream = widget.watchStats == null
+        ? PlaybackStatsDAO(DBProvider.db).watchPlayCounts()
+        : _watchStats().map((entries) => {
+              for (final row in entries) songIdentityKey(row.song): row.plays,
+            });
+    _countSubscription = stream.listen((counts) {
+      if (mounted && !mapEquals(_latestCounts, counts)) {
+        setState(() => _latestCounts = counts);
+      }
+    }, onError: (Object error, StackTrace stack) {
+      log('Could not read play counts', name: 'LocalMusicScreen',
+          error: error, stackTrace: stack);
+    });
+  }
+
   Future<void> _restoreOrder() async {
     try {
       final stored = await context.read<LocalMusicCubit>().loadSongOrder();
-      if (mounted && !_changedOrder) setState(() => _order = stored);
+      if (mounted && !_changedOrder) {
+        setState(() => _order = stored);
+        _syncCountWatch();
+      }
     } catch (error) {
       log('Could not read local song order',
           name: 'LocalMusicScreen', error: error);
@@ -114,13 +164,14 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
   }
 
   void _onQueryChange() {
-    setState(() {});
-    if (_searchController.text.trim().isEmpty) {
+    final query = _searchController.text.trim().toLowerCase();
+    if (query == _query) return;
+    setState(() => _query = query);
+    if (query.isEmpty) {
       _restoreBrowsePosition();
     } else {
-      final query = _searchController.text;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _searchController.text == query) _jumpToTop();
+        if (mounted && _query == query) _jumpToTop();
       });
     }
   }
@@ -136,8 +187,8 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
     setState(() {
       _changedOrder = true;
       _order = order;
-      if (order.by != LocalSongSort.playCount) _playCounts = null;
     });
+    _syncCountWatch();
     try {
       await cubit.saveSongOrder(order);
     } catch (error) {
@@ -179,26 +230,51 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
   }
 
   List<LocalSongRow> _rows(LocalMusicLoaded state, Map<String, int> counts) {
+    if (!identical(state, _sortedState)) _searchKeys.clear();
     if (!identical(state, _sortedState) ||
         !identical(_order, _sortedOrder) ||
         !identical(_sortedCounts, counts)) {
       _sortedState = state;
       _sortedOrder = _order;
       _sortedCounts = counts;
+      PerformanceProbe.count(PerfEvent.librarySort);
       _sortedRows =
           _order.sort(state.tracks, files: state.files, plays: counts);
+      _filteredQuery = null;
     }
-    final query = _searchController.text.trim().toLowerCase();
+    final query = _query;
     if (query.isEmpty) return _sortedRows;
-    return _sortedRows.where((row) {
+    if (_filteredQuery == query) return _filteredRows;
+    final previous = _filteredQuery;
+    final candidates = previous != null && query.startsWith(previous)
+        ? _filteredRows : _sortedRows;
+    _filteredQuery = query;
+    return _filteredRows = candidates.where((row) {
       final track = row.track;
-      return [
+      final keys = _searchKeys.putIfAbsent(track.id, () => [
         track.title,
         track.album?.title,
         state.files[track.id]?.name,
         ...track.artists.map((artist) => artist.name)
-      ].whereType<String>().any((value) => value.toLowerCase().contains(query));
+      ].whereType<String>().map((value) => value.toLowerCase()).toList());
+      return keys.any((value) => value.contains(query));
     }).toList();
+  }
+
+  List<Track> _tracks(List<LocalSongRow> rows) {
+    if (!identical(_projectedRows, rows)) {
+      _projectedRows = rows;
+      _projectedTracks = [for (final row in rows) row.track];
+      final sections = <String, int>{};
+      for (final (index, row) in rows.indexed) {
+        if (row.section case final section?) {
+          sections.putIfAbsent(section, () => index);
+        }
+      }
+      _projectedSections = sections;
+      _projectedLetters = sections.keys.toSet();
+    }
+    return _projectedTracks;
   }
 
   void _toggleSearch() {
@@ -395,21 +471,9 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
                 const SingleActivator(LogicalKeyboardKey.escape): _backSearch,
             },
             child: BlocBuilder<LocalMusicCubit, LocalMusicState>(
-              builder: (context, state) {
-                if (_order.by == LocalSongSort.playCount) {
-                  return StreamBuilder<Map<String, int>>(
-                    stream: _playCounts ??= _watchStats()
-                        .map((entries) => {
-                              for (final row in entries)
-                                songIdentityKey(row.song): row.plays,
-                            })
-                        .distinct(mapEquals),
-                    builder: (context, snapshot) => _buildPage(context, state,
-                        counts: snapshot.data ?? const {}),
-                  );
-                }
-                return _buildPage(context, state);
-              },
+              builder: (context, state) => _buildPage(context, state,
+                  counts: _order.by == LocalSongSort.playCount
+                      ? _latestCounts : const {}),
             )));
   }
 
@@ -653,7 +717,7 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
       ];
     }
 
-    final tracks = rows.map((row) => row.track).toList();
+    final tracks = _tracks(rows);
     return [
       SliverToBoxAdapter(child: _buildTrackActions(context, state, tracks)),
       if (tracks.isEmpty)
@@ -673,7 +737,9 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
 
   Widget _buildIndexedPage(
       BuildContext context, LocalMusicLoaded state, List<LocalSongRow> rows) {
-    final tracks = rows.map((row) => row.track).toList();
+    final tracks = _tracks(rows);
+    final sections = _projectedSections;
+    final letters = _projectedLetters;
     final usePageBackdrop = !_isIos;
     final page = Scaffold(
       backgroundColor: usePageBackdrop
@@ -697,7 +763,7 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
                   final actions = _buildTrackActions(context, state, tracks);
                   final list = tracks.isEmpty
                       ? _noResults(context)
-                      : _buildIndexedTracks(context, rows, tracks);
+                      : _buildIndexedTracks(context, rows, tracks, sections, letters);
                   return Column(children: [
                     ConstrainedBox(
                       constraints:
@@ -715,11 +781,8 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
   }
 
   Widget _buildIndexedTracks(
-      BuildContext context, List<LocalSongRow> rows, List<Track> tracks) {
-    final sections = <String, int>{};
-    for (final (index, row) in rows.indexed) {
-      sections.putIfAbsent(row.section!, () => index);
-    }
+      BuildContext context, List<LocalSongRow> rows, List<Track> tracks,
+      Map<String, int> sections, Set<String> letters) {
     final bottom = MediaQuery.paddingOf(context).bottom;
     final sectionStyle = Theme.of(context)
         .textTheme
@@ -753,7 +816,7 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
       Padding(
         padding: EdgeInsets.only(bottom: bottom),
         child: SongAlphabetIndex(
-          sections: sections.keys.toSet(),
+          sections: letters,
           ascending: _order.ascending,
           onJump: (letter) {
             final index = sections[letter];

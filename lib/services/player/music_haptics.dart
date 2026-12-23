@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:Bloomee/plugins/utils/media_id.dart';
+import 'package:Bloomee/utils/performance_probe.dart';
 import 'package:equatable/equatable.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 enum MusicHapticsOutputMode {
@@ -471,6 +473,7 @@ class MusicHaptics {
 
   static Future<MusicHapticsStatus> getStatus() async {
     if (!isMobile) return const MusicHapticsStatus();
+    PerformanceProbe.count(PerfEvent.hapticStatusRead);
     try {
       final result =
           await _channel.invokeMethod<Map<Object?, Object?>>('status');
@@ -583,10 +586,20 @@ class MusicHaptics {
         !MusicHapticsConfig.isLocalUri(_source)) {
       return;
     }
+    // Core Haptics ignores clocks outside an active iOS scene. Android's
+    // background haptic playback is a separate, supported consumer.
+    if (Platform.isIOS) {
+      final lifecycle = SchedulerBinding.instance.lifecycleState;
+      if (lifecycle != null && lifecycle != AppLifecycleState.resumed) {
+        _lastPosition = null;
+        return;
+      }
+    }
     final ms = position.inMilliseconds;
     if (ms == _lastPosition && rate == _lastRate) return;
     _lastPosition = ms;
     _lastRate = rate;
+    PerformanceProbe.count(PerfEvent.hapticClockCall);
     _send('sync', {'position': ms, 'rate': rate});
   }
 

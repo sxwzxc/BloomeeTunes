@@ -7,6 +7,7 @@ import 'package:Bloomee/services/local_music_service.dart';
 import 'package:Bloomee/services/library_tools/library_query.dart';
 import 'package:Bloomee/services/library_tools/local_song_order.dart';
 import 'package:Bloomee/src/rust/api/plugin/models.dart';
+import 'package:Bloomee/utils/load_image.dart' show invalidateArtworkMisses;
 import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
 import 'package:file_picker/file_picker.dart';
@@ -26,6 +27,7 @@ class LocalMusicCubit extends Cubit<LocalMusicState> {
   bool _editingFolders = false;
   AppLifecycleListener? _lifecycle;
   Timer? _refreshTimer;
+  bool _refreshingIos = false;
   IosMusicScanReport get _iosReport =>
       Platform.isIOS ? _service.iosReport : const IosMusicScanReport();
 
@@ -55,12 +57,17 @@ class LocalMusicCubit extends Cubit<LocalMusicState> {
   }
 
   Future<void> _refreshIos() async {
+    if (isClosed || _editingFolders || _refreshingIos) return;
+    _refreshingIos = true;
     try {
-      if (!isClosed && !_editingFolders && await _service.getAutoScan()) {
+      if (await _service.getAutoScan() && !isClosed && !_editingFolders &&
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
         await scan(requestPermission: false, quiet: true);
       }
     } catch (error) {
       log('Could not refresh iOS music', name: 'LocalMusicCubit', error: error);
+    } finally {
+      _refreshingIos = false;
     }
   }
 
@@ -125,6 +132,7 @@ class LocalMusicCubit extends Cubit<LocalMusicState> {
       if (isClosed) return;
       if (!quiet) emit(LocalMusicScanning(folders: folders));
       final tracks = await _service.scanAndPersist();
+      invalidateArtworkMisses();
       await _emitTracks(tracks, folders);
     } catch (e, stack) {
       log('scan failed: $e\n$stack', name: 'LocalMusicCubit');
@@ -198,6 +206,7 @@ class LocalMusicCubit extends Cubit<LocalMusicState> {
     if (isClosed) return;
     emit(LocalMusicScanning(folders: folders));
     final tracks = await _service.scanAndPersist();
+    invalidateArtworkMisses();
     await _emitTracks(tracks, folders);
   }
 

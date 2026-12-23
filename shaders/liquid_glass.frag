@@ -93,9 +93,10 @@ void main() {
       ? sampleLens(fragCoord - normal * bend)
       : backdrop(uv);
   vec3 color = scene.rgb / max(scene.a, 1e-5);
+  bool tinted = uTintA > 0.0;
 
   // Vibrancy lift to prevent muddy desaturation, followed by subtle glass tint.
-  if (uTintA > 0.0) {
+  if (tinted) {
     float luma = dot(color, vec3(0.299, 0.587, 0.114));
     float satBoost = mix(1.20, 1.12, uLightMode);
     color = clamp(mix(vec3(luma), color, satBoost), 0.0, 1.0);
@@ -107,15 +108,23 @@ void main() {
   }
 
   // Asymmetric specular rim highlight (top-left key light, bottom-right bounce).
-  float rimWidth = 2.4 * dpr;
+  float rimWidth = (tinted ? 2.4 : 1.5) * dpr;
   float rimMask = 1.0 - smoothstep(0.0, rimWidth, edgeDist);
-  float innerRim = (1.0 - smoothstep(0.0, bezel * 0.55, edgeDist)) * (1.0 - rimMask);
   float lightDir = dot(normal, normalize(vec2(-0.68, -0.73)));
   float keySpec = pow(max(0.0, lightDir), 1.35);
   float bounceSpec = max(0.0, -lightDir) * 0.30;
-  float rimStrength = mix(0.62, 0.72, uLightMode);
-  color += vec3(1.0) * rimMask * (keySpec * 0.78 + bounceSpec) * rimStrength;
-  color += vec3(1.0) * innerRim * keySpec * mix(0.14, 0.22, uLightMode);
+  if (tinted) {
+    float innerRim = (1.0 - smoothstep(0.0, bezel * 0.55, edgeDist)) * (1.0 - rimMask);
+    float rimStrength = mix(0.62, 0.72, uLightMode);
+    color += vec3(1.0) * rimMask * (keySpec * 0.78 + bounceSpec) * rimStrength;
+    color += vec3(1.0) * innerRim * keySpec * mix(0.14, 0.22, uLightMode);
+  } else {
+    // Flat edges share a normal across their length. Reserve the more visible
+    // reflection for the curves and limit it to the scene's headroom.
+    float corner = 2.0 * abs(normal.x * normal.y);
+    float reflection = rimMask * mix(0.035, 0.14, corner) * (keySpec + bounceSpec);
+    color = mix(color, vec3(1.0), reflection);
+  }
 
   fragColor = vec4(clamp(color, 0.0, 1.0) * scene.a, scene.a);
 }

@@ -65,6 +65,8 @@ class _PlayerFlowState extends State<PlayerFlow>
   double _fadeElapsed = 0;
   double _speed = 0;
   int _request = 0;
+  bool _sampling = false;
+  bool _sampled = false;
   bool _visible = false;
   bool _reduced = false;
 
@@ -85,23 +87,39 @@ class _PlayerFlowState extends State<PlayerFlow>
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(onStateChange: (_) => _syncMotion());
-    _sample();
+    _lifecycle = AppLifecycleListener(onStateChange: (_) {
+      _sample();
+      if (_target != null && _visible && PlayerViewActivity.windowVisible) {
+        _updatePalette();
+      }
+      _syncMotion();
+    });
   }
 
   void _sample() {
+    if (!_visible || !PlayerViewActivity.windowVisible) {
+      if (_sampling) {
+        _request++;
+        _sampling = false;
+      }
+      return;
+    }
+    if (_sampled || _sampling) return;
     final request = ++_request;
     if (widget.theme.source != PlayerBackgroundSource.artwork ||
         (widget.imageUrl.isEmpty && (widget.fallbackUrl ?? '').isEmpty)) {
       _art = null;
+      _sampled = true;
       return;
     }
     final cached = ArtworkGlowColor.cachedColors(widget.imageUrl);
     if (cached != null) {
       _art = cached;
+      _sampled = true;
       return;
     }
     // Keep the displayed palette while the next cover decodes.
+    _sampling = true;
     _load(request, widget.imageUrl, widget.fallbackUrl);
   }
 
@@ -112,6 +130,8 @@ class _PlayerFlowState extends State<PlayerFlow>
       result = await ArtworkGlowColor.colors(fallback);
     }
     if (!mounted || request != _request) return;
+    _sampling = false;
+    _sampled = true;
     _art = result;
     _updatePalette();
     _syncMotion();
@@ -123,6 +143,8 @@ class _PlayerFlowState extends State<PlayerFlow>
     if (widget.theme.source != oldWidget.theme.source ||
         widget.imageUrl != oldWidget.imageUrl ||
         widget.fallbackUrl != oldWidget.fallbackUrl) {
+      _request++;
+      _sampled = _sampling = false;
       _sample();
     }
     if (widget.frames != oldWidget.frames) _disconnect();
@@ -137,6 +159,7 @@ class _PlayerFlowState extends State<PlayerFlow>
         PlayerViewActivity.isActive(context) &&
         (ModalRoute.isCurrentOf(context) ?? true);
     _reduced = MediaQuery.disableAnimationsOf(context);
+    _sample();
     _updatePalette();
     _syncMotion();
   }

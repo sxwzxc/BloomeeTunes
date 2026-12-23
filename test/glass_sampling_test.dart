@@ -1,6 +1,8 @@
 import 'dart:ui' as ui;
 
+import 'package:Bloomee/screens/widgets/liquid_glass.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _width = 192;
@@ -79,6 +81,141 @@ void _expectSingleSoftPeak(List<int> scanline) {
 }
 
 void main() {
+  for (final (background, light, maxLift) in [
+    (const Color(0xFFF2F5FA), true, 2),
+    (const Color(0xFF0E0A1F), false, 10),
+  ]) {
+    testWidgets('clear glass does not bleach its straight rim (light=$light)',
+        (tester) async {
+      final samples = (await tester.runAsync(() async {
+        const width = 1020;
+        const height = 204;
+        const rect = Rect.fromLTWH(0, 0, 1020, 204);
+        final source = ui.PictureRecorder();
+        // A uniform backdrop is unchanged by the Gaussian or by displacement.
+        Canvas(source).drawColor(background, BlendMode.src);
+        final picture = source.endRecording();
+        final backdrop = await picture.toImage(width, height);
+        picture.dispose();
+        final program =
+            await ui.FragmentProgram.fromAsset('shaders/liquid_glass.frag');
+        final shader = program.fragmentShader()..setImageSampler(0, backdrop);
+        final uniforms = [
+          rect.width,
+          rect.height,
+          0.0,
+          0.0,
+          rect.width,
+          rect.height,
+          24 * _dpr,
+          20 * _dpr,
+          1.25,
+          _dpr,
+          light ? 1.0 : 0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+        ];
+        for (var i = 0; i < uniforms.length; i++) {
+          shader.setFloat(i, uniforms[i]);
+        }
+        final recorder = ui.PictureRecorder();
+        Canvas(recorder).drawRect(rect, Paint()..shader = shader);
+        final filtered = recorder.endRecording();
+        final image = await filtered.toImage(width, height);
+        try {
+          final pixels = (await image.toByteData())!;
+          int pixelAt(int x, int y) => pixels.getUint32((y * width + x) * 4);
+          return (
+            columns: [
+              for (final x in [width ~/ 4, width ~/ 2, width * 3 ~/ 4])
+                [
+                  for (final y in [0, 3, 6, 12, 18, height ~/ 2, height - 1])
+                    pixelAt(x, y),
+                ],
+            ],
+            corner: pixelAt(21, 21), // Just inside the rounded shoulder.
+          );
+        } finally {
+          image.dispose();
+          filtered.dispose();
+          shader.dispose();
+          backdrop.dispose();
+        }
+      }))!;
+      final argb = background.toARGB32();
+      for (final column in samples.columns) {
+        final center = column[column.length - 2];
+        expect(center, ((argb & 0xffffff) << 8) | (argb >> 24));
+        for (final pixel in column) {
+          expect(pixel & 0xff, 255);
+          for (final shift in [24, 16, 8]) {
+            final baseline = (center >> shift) & 0xff;
+            expect((pixel >> shift) & 0xff,
+                inInclusiveRange(baseline, baseline + maxLift),
+                reason: 'the rim should reflect softly, not clip to white');
+          }
+        }
+      }
+      if (!light) {
+        expect((samples.corner >> 24) - ((argb >> 16) & 0xff),
+            inInclusiveRange(12, 35),
+            reason: 'a small reflection remains on the curved shoulder');
+      }
+    });
+
+    testWidgets('clear blur fallback keeps a quiet outline (light=$light)',
+        (tester) async {
+      final capture = GlobalKey();
+      await tester.pumpWidget(MaterialApp(
+        home: RepaintBoundary(
+          key: capture,
+          child: ColoredBox(
+            color: background,
+            child: Center(
+              child: LiquidGlassSurface(
+                brightness: light ? Brightness.light : Brightness.dark,
+                borderRadius: 24,
+                fallbackBlurSigma: 20,
+                tintColor: Colors.transparent,
+                child: const SizedBox(width: 340, height: 68),
+              ),
+            ),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      final bounds = tester.getRect(find.byType(BackdropFilter));
+      final boundary =
+          tester.renderObject<RenderRepaintBoundary>(find.byKey(capture));
+      final pixels = (await tester.runAsync(() async {
+        final image = await boundary.toImage();
+        try {
+          final bytes = (await image.toByteData())!;
+          return [
+            for (final offset in [-2.0, .5, 1.5, 2.5, 12.0])
+              bytes.getUint32(((bounds.top + offset).floor() * image.width +
+                      bounds.center.dx.floor()) *
+                  4),
+          ];
+        } finally {
+          image.dispose();
+        }
+      }))!;
+      expect(pixels.last, pixels.first, reason: 'the face stays clear');
+      expect(pixels[1], isNot(pixels.first), reason: 'the outline is visible');
+      for (final edge in pixels.skip(1).take(3)) {
+        for (final shift in [24, 16, 8]) {
+          final lift =
+              ((edge >> shift) & 0xff) - ((pixels.first >> shift) & 0xff);
+          expect(lift, lessThanOrEqualTo(light ? 2 : 30),
+              reason: 'there should be no bright inner stroke');
+        }
+      }
+    }, skip: ui.ImageFilter.isShaderFilterSupported);
+  }
+
   testWidgets('clear glass has no face tint or sheen at 3x DPR',
       (tester) async {
     final samples = await tester.runAsync(() => _renderLine(

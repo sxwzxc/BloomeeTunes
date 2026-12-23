@@ -38,8 +38,8 @@ class LiquidGlassGroup extends StatelessWidget {
 ///   Flutter foreground controls.
 /// - On Android, Windows, and other platforms: uses `shaders/liquid_glass.frag`
 ///   to refract a Gaussian-blurred backdrop when Impeller supports shader
-///   filters, and degrades to Gaussian blur + asymmetric specular
-///   rim highlights when running on Skia or while the shader loads.
+///   filters, and degrades to Gaussian blur and a painted outline when
+///   running on Skia or while the shader loads.
 class LiquidGlassSurface extends StatefulWidget {
   const LiquidGlassSurface({
     super.key,
@@ -85,7 +85,7 @@ class LiquidGlassSurface extends StatefulWidget {
   final double fallbackBlurSigma;
   final Brightness? brightness;
 
-  /// Use [Colors.transparent] for a clear lens without a face tint or sheen.
+  /// Use [Colors.transparent] for a clear lens with a quiet rim and no face tint.
   final Color? tintColor;
 
   /// A flat tint for the blur fallback, when a surface needs a fixed opacity.
@@ -271,7 +271,10 @@ class _LiquidGlassSurfaceState extends State<LiquidGlassSurface> {
         borderRadius: widget.borderRadius,
         isLight: isLight,
         shaderActive: useShader,
-        clear: clear,
+        clearOutline: clear
+            ? (isLight ? Colors.black : Colors.white)
+                .withValues(alpha: isLight ? 0.08 : 0.12)
+            : null,
       ),
       child: useShader || (clear && widget.fallbackTintColor == null)
           ? widget.child
@@ -615,21 +618,22 @@ class _LiquidGlassRimPainter extends CustomPainter {
     required this.borderRadius,
     required this.isLight,
     required this.shaderActive,
-    required this.clear,
+    required this.clearOutline,
   });
 
   final double borderRadius;
   final bool isLight;
   final bool shaderActive;
-  final bool clear;
+  final Color? clearOutline;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
     final rect = Offset.zero & size;
     final radius = math.min(borderRadius, size.shortestSide / 2);
+    final outline = clearOutline;
 
-    if (!shaderActive && !clear) {
+    if (!shaderActive && outline == null) {
       // Soft curved top highlight simulating overhead liquid glass reflection.
       final sheenRect = Rect.fromLTWH(0, 0, size.width, size.height * 0.55);
       final sheenPaint = Paint()
@@ -642,9 +646,6 @@ class _LiquidGlassRimPainter extends CustomPainter {
           ],
         ).createShader(sheenRect);
       canvas.drawRect(sheenRect, sheenPaint);
-    }
-
-    if (!shaderActive) {
       // Subtle inner specular bezel ring on Skia/fallback backends.
       final innerRRect = RRect.fromRectAndRadius(
         rect.deflate(1.25),
@@ -657,49 +658,44 @@ class _LiquidGlassRimPainter extends CustomPainter {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           stops: const [0.0, 0.28, 0.55, 0.82, 1.0],
-          colors: clear
+          colors: isLight
               ? [
-                  Colors.white.withValues(alpha: isLight ? 0.60 : 0.34),
-                  Colors.white.withValues(alpha: 0.16),
-                  Colors.white.withValues(alpha: 0.04),
-                  Colors.white.withValues(alpha: 0.12),
-                  Colors.white.withValues(alpha: isLight ? 0.42 : 0.24),
+                  Colors.white.withValues(alpha: 0.88),
+                  const Color(0xFFD6F0FF).withValues(alpha: 0.30),
+                  Colors.white.withValues(alpha: 0.06),
+                  const Color(0xFFFFDCE8).withValues(alpha: 0.22),
+                  Colors.white.withValues(alpha: 0.56),
                 ]
-              : isLight
-                  ? [
-                      Colors.white.withValues(alpha: 0.88),
-                      const Color(0xFFD6F0FF).withValues(alpha: 0.30),
-                      Colors.white.withValues(alpha: 0.06),
-                      const Color(0xFFFFDCE8).withValues(alpha: 0.22),
-                      Colors.white.withValues(alpha: 0.56),
-                    ]
-                  : [
-                      Colors.white.withValues(alpha: 0.42),
-                      const Color(0xFF9BE7FF).withValues(alpha: 0.16),
-                      Colors.white.withValues(alpha: 0.04),
-                      const Color(0xFFFF9EC2).withValues(alpha: 0.12),
-                      Colors.white.withValues(alpha: 0.24),
-                    ],
+              : [
+                  Colors.white.withValues(alpha: 0.42),
+                  const Color(0xFF9BE7FF).withValues(alpha: 0.16),
+                  Colors.white.withValues(alpha: 0.04),
+                  const Color(0xFFFF9EC2).withValues(alpha: 0.12),
+                  Colors.white.withValues(alpha: 0.24),
+                ],
         ).createShader(rect);
       canvas.drawRRect(innerRRect, innerPaint);
     }
 
     // Crisp vector hairline outline to sharpen the rounded silhouette.
-    final strokeWidth = shaderActive ? 0.8 : 0.9;
+    final strokeWidth = outline != null ? 0.65 : (shaderActive ? 0.8 : 0.9);
     final outerRRect = RRect.fromRectAndRadius(
       rect.deflate(strokeWidth / 2),
       Radius.circular(math.max(0.0, radius - strokeWidth / 2)),
     );
     final rimPaint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth
-      ..shader = LinearGradient(
+      ..strokeWidth = strokeWidth;
+    if (outline != null) {
+      rimPaint.color = outline;
+    } else {
+      rimPaint.shader = LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
         colors: isLight
             ? [
                 Colors.white.withValues(alpha: shaderActive ? 0.55 : 0.92),
-                (clear ? Colors.white : const Color(0xFF211A25))
+                const Color(0xFF211A25)
                     .withValues(alpha: shaderActive ? 0.10 : 0.12),
                 Colors.white.withValues(alpha: shaderActive ? 0.32 : 0.65),
               ]
@@ -709,6 +705,7 @@ class _LiquidGlassRimPainter extends CustomPainter {
                 Colors.white.withValues(alpha: shaderActive ? 0.20 : 0.28),
               ],
       ).createShader(rect);
+    }
     canvas.drawRRect(outerRRect, rimPaint);
   }
 
@@ -717,5 +714,5 @@ class _LiquidGlassRimPainter extends CustomPainter {
       oldDelegate.borderRadius != borderRadius ||
       oldDelegate.isLight != isLight ||
       oldDelegate.shaderActive != shaderActive ||
-      oldDelegate.clear != clear;
+      oldDelegate.clearOutline != clearOutline;
 }

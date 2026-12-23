@@ -31,6 +31,7 @@ class _DesktopSurfaceHostState extends State<DesktopSurfaceHost> {
   final _motion = VisualizerMotion();
   final _clock = Stopwatch();
   StreamSubscription<VisualizerFrame>? _spectrum;
+  StreamSubscription<Duration>? _position;
   Timer? _stage;
   Timer? _schedule;
   VisualizerFrame? _latest;
@@ -58,20 +59,28 @@ class _DesktopSurfaceHostState extends State<DesktopSurfaceHost> {
       _subscriptions.addAll([
         player.bloomeePlayer.mediaItem.listen((_) => _scheduleContent()),
         player.playingStream.listen((_) => _scheduleContent()),
-        player.positionStream.listen((_) {
-          if (DesktopSurfaces.visible.value.any((name) => name != 'mini')) _scheduleContent();
-        }),
         context.read<LyricsCubit>().stream.listen((_) => _scheduleContent()),
-        context.read<VisualizerCubit>().stream.listen((_) => _scheduleContent()),
+        context.read<VisualizerCubit>().stream.listen((_) {
+          _scheduleContent();
+          _ensureStageTick();
+        }),
       ]);
     } else if (windows.isEmpty) {
       for (final subscription in _subscriptions) unawaited(subscription.cancel());
       _subscriptions.clear();
     }
+    if (windows.any((name) => name != 'mini')) {
+      _position ??= player.positionStream.listen((_) => _scheduleContent());
+    } else {
+      unawaited(_position?.cancel());
+      _position = null;
+    }
     if (windows.contains('stage') && _spectrum == null) {
-      _spectrum = player.visualizerFrames.listen((frame) => _latest = frame);
-      _clock..reset()..start();
-      _stage = Timer.periodic(const Duration(milliseconds: 50), (_) => _drawStage());
+      _spectrum = player.visualizerFrames.listen((frame) {
+        _latest = frame;
+        if (frame.state == SignalState.live || _motion.moving) _ensureStageTick();
+      });
+      _ensureStageTick();
     } else if (!windows.contains('stage')) {
       unawaited(_spectrum?.cancel());
       _spectrum = null;
@@ -85,7 +94,18 @@ class _DesktopSurfaceHostState extends State<DesktopSurfaceHost> {
     _scheduleContent();
   }
 
+  void _ensureStageTick() {
+    if (_spectrum == null || _stage != null) return;
+    _clock..reset()..start();
+    _stage = Timer.periodic(const Duration(milliseconds: 50), (_) => _drawStage());
+  }
+
   void _scheduleContent() {
+    if (DesktopSurfaces.visible.value.isEmpty) {
+      _schedule?.cancel();
+      _schedule = null;
+      return;
+    }
     _schedule ??= Timer(const Duration(milliseconds: 40), () {
       _schedule = null;
       if (mounted) unawaited(_sendContent());
@@ -106,6 +126,11 @@ class _DesktopSurfaceHostState extends State<DesktopSurfaceHost> {
     if (frame != null) _motion.accept(frame, profile, reduced: reduced);
     if (_spectrumBusy) return;
     _spectrumBusy = true;
+    if (!_motion.moving && _latest == null) {
+      _stage?.cancel();
+      _stage = null;
+      _clock.stop();
+    }
     try {
       final color = VisualInks.forPalette(profile.params.palette, null).mid.toARGB32() & 0xffffff;
       await DesktopSurfaces.spectrum([
@@ -177,6 +202,7 @@ class _DesktopSurfaceHostState extends State<DesktopSurfaceHost> {
     if (_windows) DesktopSurfaces.visible.removeListener(_listen);
     for (final subscription in _subscriptions) unawaited(subscription.cancel());
     unawaited(_spectrum?.cancel());
+    unawaited(_position?.cancel());
     _stage?.cancel();
     _schedule?.cancel();
     _motion.dispose();

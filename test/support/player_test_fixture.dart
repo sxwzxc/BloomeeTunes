@@ -99,6 +99,10 @@ class TestPlayerEngine implements PlayerEngine {
   @override
   Duration get duration => const Duration(minutes: 3);
   @override
+  Duration get buffered => const Duration(minutes: 1);
+  @override
+  bool get playing => true;
+  @override
   Stream<Duration> get positionStream => positions.stream;
   @override
   Stream<Duration> get durationStream => Stream.value(duration);

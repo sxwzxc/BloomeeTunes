@@ -243,6 +243,28 @@ void main() {
     final miniLayers = glassLayers();
     expect(miniLayers, hasLength(1));
 
+    final miniCard = find.byKey(const ValueKey('mini-player-glass'));
+    final playerScreen = find.byType(AudioPlayerView);
+    Offset dragOrigin() =>
+        tester.getRect(miniCard).centerLeft + const Offset(64, 0);
+    final drag = await tester.startGesture(dragOrigin());
+    await drag.moveBy(const Offset(0, -36));
+    await tester.pump();
+    expect(tester.getTopLeft(playerScreen).dy, 812 - 36);
+    expect(glassLayers(), miniLayers,
+        reason: 'detaching the native touch source can cancel the swipe');
+    await drag.moveBy(const Offset(0, -24));
+    await tester.pump(const Duration(milliseconds: 180));
+    expect(tester.getTopLeft(playerScreen).dy, 812 - 60);
+    expect(glassLayers(), miniLayers);
+    expect(overlay.state, isFalse);
+    await drag.moveBy(const Offset(0, 60));
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect(playerScreen, findsNothing);
+    expect(glassLayers(), miniLayers);
+    expect(find.byType(MiniPlayerCard).hitTestable(), findsOneWidget);
+
     await tester.tap(find.text('Playlists'));
     await tester.pumpAndSettle();
     expect(find.text('playlists page'), findsOneWidget);
@@ -251,8 +273,12 @@ void main() {
     expect(find.text('settings page'), findsOneWidget);
     expect(glassLayers(), miniLayers);
 
-    // Tapping mini player still opens the full player overlay through the glass.
-    await tester.tap(find.byType(MiniPlayerCard));
+    final open = await tester.startGesture(dragOrigin());
+    await open.moveBy(const Offset(0, -120));
+    await tester.pump();
+    expect(glassLayers(), miniLayers);
+    expect(overlay.state, isFalse);
+    await open.up();
     await tester.pumpAndSettle();
     expect(overlay.state, isTrue);
     expect(footerFilters, findsNothing,

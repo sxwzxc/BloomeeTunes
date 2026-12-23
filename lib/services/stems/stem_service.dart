@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:Bloomee/utils/performance_probe.dart';
 import 'dart:developer';
 import 'dart:io';
 import 'dart:math' show Random, max;
@@ -285,6 +286,7 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
       _benchmark = null;
       session.done.complete();
       _drain();
+      _scheduleIdleSessionRelease();
       if (!_disposed) _publishQueue();
     }
   }
@@ -667,13 +669,33 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
       }
       job.done.complete();
       if (!_disposed) {
-        _sessionTimer = Timer(const Duration(minutes: 2),
-            () => unawaited(_ignore(_runner.releaseIdleSession)));
         _drain();
+        _scheduleIdleSessionRelease();
         _publishQueue();
         if (_automaticTracks.isNotEmpty) unawaited(_requestAutomaticJobs());
       }
     }
+  }
+
+  void _scheduleIdleSessionRelease() {
+    _sessionTimer?.cancel();
+    _sessionTimer = null;
+    if (_disposed || _active != null || _benchmark != null) return;
+    if (!_foreground) {
+      // The earlier background notification may have raced an active worker.
+      // Reclaim once native finish() has actually returned.
+      unawaited(_releaseIdleSession());
+    } else {
+      _sessionTimer = Timer(const Duration(minutes: 2), () {
+        _sessionTimer = null;
+        unawaited(_releaseIdleSession());
+      });
+    }
+  }
+
+  Future<void> _releaseIdleSession() {
+    PerformanceProbe.count(PerfEvent.idleStemRelease);
+    return _ignore(_runner.releaseIdleSession);
   }
 
   Future<StemOutput> _separate(_Job job, StemSource source, File model,
@@ -959,7 +981,7 @@ final class StemService with WidgetsBindingObserver implements StemScheduler {
           }());
         }
       }
-      unawaited(_ignore(_runner.releaseIdleSession));
+      _scheduleIdleSessionRelease();
     }
   }
 

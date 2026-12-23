@@ -28,6 +28,9 @@ class _PlayerCubit extends BloomeePlayerCubit {
   ValueStream<ProgressBarStreams> get progressStreams => progress;
 
   @override
+  ProgressBarStreams get progressSnapshot => progress.value;
+
+  @override
   Future<void> close() async {
     await progress.close();
     await super.close();
