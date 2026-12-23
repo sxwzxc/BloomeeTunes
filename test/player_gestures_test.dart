@@ -496,8 +496,16 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(PlayerBloom), findsOneWidget);
         if (mode != PlayerVisualMode.visualizer) {
-          expect(tester.getRect(find.byType(PlayerBloom)),
-              tester.getRect(find.byType(PlayerCover)));
+          final cover = find.byType(PlayerCover);
+          expect(
+              tester.getRect(find.byType(PlayerBloom)), tester.getRect(cover));
+          final frame =
+              find.ancestor(of: cover, matching: find.byType(PlayerCoverFrame));
+          final clip = tester.widget<ClipRRect>(
+              find.descendant(of: frame, matching: find.byType(ClipRRect)));
+          expect(clip.borderRadius, BorderRadius.circular(18));
+          expect(find.ancestor(of: cover, matching: find.byType(ShaderMask)),
+              findsNothing);
         }
         expect(tester.takeException(), isNull);
       }
@@ -1577,6 +1585,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(panel.isExpanded, isTrue);
     final surface = find.byKey(const ValueKey('up-next-surface'));
+    final clip = tester.widget<ClipRRect>(
+        find.ancestor(of: surface, matching: find.byType(ClipRRect)).first);
+    expect(clip.borderRadius,
+        const BorderRadius.vertical(top: Radius.circular(32)));
+    expect(clip.clipBehavior, isNot(Clip.none));
+    final decoration =
+        tester.widget<Container>(surface).decoration! as BoxDecoration;
+    expect(decoration.borderRadius, clip.borderRadius);
     expect(tester.getRect(surface).top, insets.top);
     expect(tester.getRect(surface).bottom, size.height);
     expect(visualizer.hitTestable(), findsNothing);
@@ -1663,6 +1679,14 @@ void main() {
       await tester.tap(pin(4));
       await tester.pumpAndSettle();
       expectNext(4);
+      // Previously played entries are still reachable above the opening anchor.
+      final desktop = size.width >= 800;
+      final scroll = desktop
+          ? tester.widget<ReorderableListView>(find.byType(ReorderableListView)).scrollController!
+          : tester.widget<CustomScrollView>(find.descendant(
+              of: find.byType(UpNextPanel), matching: find.byType(CustomScrollView))).controller!;
+      scroll.jumpTo(0);
+      await tester.pumpAndSettle();
       await tester.tap(pin(1));
       await tester.pumpAndSettle();
       expectNext(1);

@@ -565,6 +565,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get audioSteamHrtfDefault => 'Steam Audio 기본값';
 
   @override
+  String get audioSteamHrtfKemarNormal => 'MIT KEMAR (표준 귓바퀴)';
+
+  @override
+  String get audioSteamHrtfKemarLarge => 'MIT KEMAR (큰 귓바퀴)';
+
+  @override
   String get audioSteamHrtfImport => 'SOFA 가져오기';
 
   @override

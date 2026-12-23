@@ -2,7 +2,7 @@ import 'dart:ui';
 
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/core/models/media_playlist_model.dart';
-import 'package:Bloomee/screens/screen/library_views/more_opts_sheet.dart';
+import 'package:Bloomee/screens/screen/library_views/playlist_options_sheet.dart';
 import 'package:Bloomee/screens/widgets/more_bottom_sheet.dart';
 import 'package:Bloomee/screens/widgets/sign_board_widget.dart';
 import 'package:Bloomee/screens/widgets/song_tile.dart';
@@ -384,17 +384,20 @@ class _LibraryScreenViewState extends State<_LibraryScreenView> {
       backgroundColor: Colors.transparent,
       title: Row(
         children: [
-          Text(
-            AppLocalizations.of(context)!.libraryTitle,
-            style: Default_Theme.primaryTextStyle.merge(
-              TextStyle(
-                fontSize: 34,
-                color: AppTheme.colorsOf(context).onSurface,
-                fontWeight: FontWeight.w700,
+          Expanded(
+            child: Text(
+              AppLocalizations.of(context)!.libraryTitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Default_Theme.primaryTextStyle.merge(
+                TextStyle(
+                  fontSize: 34,
+                  color: AppTheme.colorsOf(context).onSurface,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ),
-          const Spacer(),
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 180),
             switchInCurve: Curves.easeOutCubic,
@@ -540,13 +543,9 @@ class _ListOfPlaylists extends StatelessWidget {
   });
 
   Widget _buildTile(BuildContext context, PlaylistItemProperties playlist) {
+    final l10n = AppLocalizations.of(context)!;
     void openMenu() {
-      showPlaylistOptsExtSheet(
-        context,
-        playlist.playlistName,
-        playlistId: playlist.playlistId,
-        isPinned: playlist.isPinned,
-      );
+      showLibraryPlaylistOptions(context, playlist);
     }
 
     return LibItemCard(
@@ -560,7 +559,10 @@ class _ListOfPlaylists extends StatelessWidget {
       showMenuButton: !isReorderable,
       title: playlist.playlistName,
       coverArt: playlist.coverImgUrl ?? '',
-      subtitle: playlist.subTitle ?? '',
+      subtitle: switch (playlist.trackCount) {
+        int count => l10n.playlistSongCount(count),
+        null => playlist.subTitle ?? '',
+      },
       type: LibItemTypes.userPlaylist,
       isPinned: playlist.isPinned,
     );
@@ -628,7 +630,6 @@ class _ListOfPlaylists extends StatelessWidget {
               : row,
         );
       },
-      itemExtent: 80,
       itemCount: playlists.length,
       proxyDecorator: _proxyDecorator,
       onReorder: (oldIndex, newIndex) {

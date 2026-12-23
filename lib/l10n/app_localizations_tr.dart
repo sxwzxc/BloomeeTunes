@@ -576,6 +576,12 @@ class AppLocalizationsTr extends AppLocalizations {
   String get audioSteamHrtfDefault => 'Steam Audio varsayılanı';
 
   @override
+  String get audioSteamHrtfKemarNormal => 'MIT KEMAR (normal kulak kepçesi)';
+
+  @override
+  String get audioSteamHrtfKemarLarge => 'MIT KEMAR (büyük kulak kepçesi)';
+
+  @override
   String get audioSteamHrtfImport => 'SOFA içe aktar';
 
   @override

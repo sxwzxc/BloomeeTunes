@@ -835,6 +835,8 @@ class PlayerEngine {
 
   EngineState get state => _stateSubject.value;
   bool get playing => _playingSubject.value;
+  bool get canSamplePlayback => playing && state == EngineState.ready &&
+      !_seeking && !_switchingTrack && _replacement?.frozen != true;
   bool get playbackIntent => _playIntent;
   bool get usingAlternativeSource => _sourceReleases.containsKey(_active);
   Duration get position => _positionSubject.value;
@@ -1211,7 +1213,7 @@ class PlayerEngine {
   }
 
   Future<EngineResult> crossfadeToPreloaded(Duration duration,
-      {Object? identity}) async {
+      {Object? identity, void Function(Duration)? onOutgoingEnded}) async {
     final prepared = _preloaded;
     if (_disposed ||
         !allowsOverlap ||
@@ -1231,6 +1233,7 @@ class PlayerEngine {
     _beginTrackSwitch();
 
     final oldPlayer = _active;
+    final outgoingDuration = _duration(oldPlayer);
     final newPlayer = _standby;
     final nextUri = prepared.uri;
     final nextAnalysis = prepared.analysisUri;
@@ -1258,7 +1261,13 @@ class PlayerEngine {
       _setHapticSource(nextAnalysis ?? nextUri);
 
       _mixer.start(duration, () => unawaited(_finishFade(gen, oldPlayer)),
-          play: _playIntent);
+          play: _playIntent,
+          onEnd: onOutgoingEnded == null ? null : () {
+            final state = oldPlayer.state;
+            onOutgoingEnded(state.completed
+                ? outgoingDuration
+                : _relative(oldPlayer, state.position));
+          });
       return EngineSuccess();
     } catch (e) {
       if (_generation != gen) return EngineCanceled();
@@ -1274,6 +1283,7 @@ class PlayerEngine {
 
   Future<void> _finishFade(int gen, Player outgoing) async {
     if (_disposed || gen != _generation || !_isTransitioning) return;
+    _mixer.notifyEnd();
     await _stopPlayer(outgoing);
     if (_disposed || gen != _generation || !_isTransitioning) return;
     _mixer.cancel();

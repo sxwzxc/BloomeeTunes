@@ -187,6 +187,8 @@
   "audioSteamHrtfGroup": "Headphone Localization",
   "audioSteamHrtfProfile": "HRTF Profile",
   "audioSteamHrtfDefault": "Steam Audio Default",
+  "audioSteamHrtfKemarNormal": "MIT KEMAR (Normal Pinna)",
+  "audioSteamHrtfKemarLarge": "MIT KEMAR (Large Pinna)",
   "audioSteamHrtfImport": "Import SOFA",
   "audioSteamHrtfRemove": "Delete HRTF Profile",
   "audioSteamHrtfMissing": "File missing. Using the default profile.",

@@ -15,6 +15,7 @@ import 'package:Bloomee/services/db/global_db.dart';
 import 'package:Bloomee/services/ios_music_library.dart';
 import 'package:Bloomee/services/local_music_scan_scope.dart';
 import 'package:Bloomee/services/library_tools/library_query.dart';
+import 'package:Bloomee/services/library_tools/local_song_order.dart';
 import 'package:Bloomee/services/file_tools/windows_file_tools.dart';
 import 'package:Bloomee/src/rust/api/local_music.dart';
 import 'package:Bloomee/src/rust/api/plugin/models.dart';
@@ -30,6 +31,9 @@ class LocalMusicService {
   final PlaylistDAO _playlistDao;
   final SettingsDAO _settingsDao;
   final _desktopWrites = SerialExecutor();
+  final _orderWrites = SerialExecutor();
+  static const _songOrderKey = 'localSongOrder';
+  static const _iosVersionsKey = 'iosMusicContentVersions';
   final _tags = <String, ({DateTime? modified, int? year, String genre})>{};
   final desktopScanProgress = ValueNotifier<int>(0);
   int _scanCancellation = 0;
@@ -198,7 +202,7 @@ class LocalMusicService {
     final versions = <String, String>{};
     try {
       versions.addAll(Map<String, String>.from(jsonDecode(
-        await _settingsDao.getSettingStr('iosMusicContentVersions') ?? '{}',
+        await _settingsDao.getSettingStr(_iosVersionsKey) ?? '{}',
       ) as Map));
     } on FormatException {
       // Re-read file metadata if the optional version index cannot be decoded.
@@ -317,7 +321,7 @@ class LocalMusicService {
       }
     }
     await _settingsDao.putSettingStr(
-        'iosMusicContentVersions', jsonEncode(versions));
+        _iosVersionsKey, jsonEncode(versions));
   }
 
   Future<String?> _cacheIosArtwork(IosMusicFileAccess access, String covers) async {
@@ -410,7 +414,9 @@ class LocalMusicService {
             fileName: p.basename(filePath),
             filePath: p.dirname(filePath),
             track: track,
-            lastDownloaded: _fileLastModified(filePath),
+            lastDownloaded: (asset.modifiedDateSecond ?? 0) > 0
+                ? asset.modifiedDateTime
+                : _fileLastModified(filePath),
           );
           await _playlistDao.addTrackToPlaylist(playlistId, track);
         } catch (e) {
@@ -707,6 +713,43 @@ class LocalMusicService {
     final playlist =
         await _playlistDao.loadPlaylist(SettingKeys.localMusicPlaylist);
     return playlist.tracks;
+  }
+
+  Future<LocalSongOrder> loadSongOrder() async =>
+      LocalSongOrder.decode(await _settingsDao.getSettingStr(_songOrderKey));
+
+  Future<void> saveSongOrder(LocalSongOrder order) => _orderWrites.run(
+      () => _settingsDao.putSettingStr(_songOrderKey, order.encode()));
+
+  Future<Map<String, LocalSongFile>> songFiles(List<Track> tracks) async {
+    if (tracks.isEmpty) return const {};
+    final ids = tracks.map((track) => track.id).toSet();
+    final files = <String, LocalSongFile>{
+      for (final row in await _downloadDao.registeredMappings())
+        if (ids.contains(row.mediaId))
+          row.mediaId: (name: row.fileName, modified: row.lastDownloaded),
+    };
+    if (Platform.isIOS) {
+      Map<dynamic, dynamic> versions = const {};
+      final stored = await _settingsDao.getSettingStr(_iosVersionsKey);
+      if (stored != null) {
+        try {
+          final decoded = jsonDecode(stored);
+          if (decoded is Map) versions = decoded;
+        } on FormatException { /* A scan can rebuild these timestamps. */ }
+      }
+      for (final id in ids) {
+        final reference = IosMusicReference.fromMediaId(id);
+        if (reference == null || reference.kind == IosMusicKind.system) continue;
+        final version = versions[id];
+        final parts = version is String ? version.split(':') : const <String>[];
+        final mtime = parts.length > 2 && parts[0] == 'art-v2'
+            ? int.tryParse(parts[2]) ?? 0 : 0;
+        files[id] = (name: reference.path.last, modified: mtime > 0
+            ? DateTime.fromMillisecondsSinceEpoch(mtime) : null);
+      }
+    }
+    return files;
   }
 
   Future<List<String>> getUserPlaylistsContainingTrack(String mediaId) async {

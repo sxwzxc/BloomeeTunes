@@ -294,6 +294,7 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
                                         parentHeight:
                                             constraints.maxHeight - 32,
                                         isDesktopMode: true,
+                                        desktopVisible: _desktopQueueOpen,
                                         onDesktopCollapse: () => setState(
                                             () => _desktopQueueOpen = false),
                                       ),
@@ -566,27 +567,14 @@ class _PlayerArtworkState extends State<PlayerArtwork> {
         child: cover,
       );
     }
-    final radius = bloom ? 18.0 : 20.0;
-    final sleeve = ClipRRect(
-      borderRadius: BorderRadius.circular(radius),
-      child: cover,
-    );
     final squareCover = AspectRatio(
       aspectRatio: 1,
       child: enabled
-          ? sleeve
-          : PlayerCoverShadow(
-              radius: radius,
-              child: bloom
-                  ? Stack(
-                      clipBehavior: Clip.none,
-                      fit: StackFit.expand,
-                      children: [
-                          PlayerBloom(rimRadius: radius),
-                          sleeve,
-                        ])
-                  : sleeve,
-            ),
+          ? ClipRRect(
+              borderRadius: BorderRadius.circular(bloom ? 18 : 20),
+              child: cover,
+            )
+          : PlayerCoverFrame(child: cover),
     );
     final lightBehindVisualizer =
         bloom && composition == PlayerVisualMode.visualizer;

@@ -60,7 +60,11 @@ void main() {
             child: Center(
               child: SizedBox.fromSize(
                 size: size,
-                child: MusicVisualizer(surface: surface, preview: preview),
+                child: MusicVisualizer(
+                  surface: surface,
+                  preview: preview,
+                  edgeToEdge: !preview,
+                ),
               ),
             ),
           ),
@@ -72,9 +76,18 @@ void main() {
         final scene =
             find.ancestor(of: cover, matching: find.byType(Stack)).first;
         final layers = tester.widget<Stack>(scene).children;
-        expect(layers.last,
-            reduced ? isA<CustomPaint>() : isA<AnimatedSwitcher>());
+        final effectLayer = layers.last;
+        final effect =
+            effectLayer is ShaderMask ? effectLayer.child : effectLayer;
+        expect(effectLayer is ShaderMask, !preview);
+        expect(effect, reduced ? isA<CustomPaint>() : isA<AnimatedSwitcher>());
         expect(cover, findsOneWidget);
+        expect(tester.widget<PlayerCover>(cover).fit, BoxFit.contain);
+        expect(find.ancestor(of: cover, matching: find.byType(ShaderMask)),
+            findsNothing);
+        final clip = tester.widget<ClipRRect>(
+            find.ancestor(of: cover, matching: find.byType(ClipRRect)));
+        expect(clip.borderRadius, BorderRadius.circular(20));
         for (final element in effects.evaluate()) {
           final painter =
               (element.widget as CustomPaint).painter! as VisualizerPainter;

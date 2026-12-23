@@ -323,6 +323,37 @@ def verify_sofa(mpv, work, sofa_path):
         raise AssertionError('invalid SOFA silently passed the render probe')
 
 
+def verify_bundled_hrtf(mpv, work):
+    folder = Path(__file__).resolve().parents[2] / 'assets' / 'audio' / 'hrtf'
+    profiles = [folder / name for name in ('mit_kemar_normal_pinna.sofa',
+                                            'mit_kemar_large_pinna.sofa', 'sadie_ii_ku100.sofa')]
+
+    def difference(a, b):
+        return math.sqrt(sum((x - y)**2 for x, y in zip(a, b)) / sum(x*x for x in a))
+
+    for rate in (24000, 44100, 48000):
+        source = work / 'bundled-hrtf.wav'
+        count = fixture(source, rate, level=4500)
+        orbit = steam('0/0;90/0;180/0;-90/0') + ':stereo-angle=30'
+        boosted = orbit + ':gain-db=3'
+        baseline = mpv.render(source, work / 'base.raw', af=orbit)
+        default = mpv.render(source, work / 'default.raw', af=boosted)
+        gain = relative_db(default, baseline)
+        assert abs(gain - 3) < 0.05, (rate, gain)
+        signals = [default]
+        for path in profiles:
+            option = f':sofa-file=%{len(os.fsencode(path))}%{path}'
+            wave = mpv.render(source, work / 'bundled.raw', af=boosted + option)
+            assert len(wave) == count and .01 < max(map(abs, wave)) <= .980001
+            assert all(difference(previous, wave) > .1 for previous in signals)
+            signals.append(wave)
+        print(f'Steam Audio: all three bundled profiles sound distinct at {rate} Hz, +3 dB applied.')
+
+    fixture(source, 48000, level=31000)
+    hot = mpv.render(source, work / 'hot-default.raw', af=boosted)
+    assert .95 < max(map(abs, hot)) <= .980001
+
+
 def verify(runtime, sofa_path=None):
     with os.add_dll_directory(str(runtime)), TemporaryDirectory() as tmp:
         work = Path(tmp)
@@ -365,6 +396,7 @@ def verify(runtime, sofa_path=None):
         verify_live_preview(mpv, work, distance=True)
         verify_rendering(mpv, work)
         verify_stereo_sources(mpv, work)
+        verify_bundled_hrtf(mpv, work)
         if sofa_path:
             verify_sofa(mpv, work, sofa_path)
 

@@ -61,6 +61,8 @@ class AsterTuneTheme extends ThemeExtension<AsterTuneTheme> {
   static const miniRadius = 24.0;
 
   bool get isDark => colors.brightness == Brightness.dark;
+  Color get navigationSelectedLabel =>
+      isDark ? colors.onPrimaryContainer : colors.onSurface;
   Color get selectionFill => colors.primary.withValues(alpha: .08);
   Color get selectionEdge =>
       colors.primary.withValues(alpha: isDark ? .45 : .20);
@@ -134,7 +136,7 @@ class AsterTuneTheme extends ThemeExtension<AsterTuneTheme> {
       sigma: 20,
     ),
     navigation: AsterTuneGlass(
-      tint: Color(0xC70E0A1F),
+      tint: Color(0xAD0E0A1F),
       opaque: Color(0xFF0E0A1F),
       edge: Color(0x1AFFFFFF),
       sigma: 24,
@@ -145,7 +147,7 @@ class AsterTuneTheme extends ThemeExtension<AsterTuneTheme> {
       edge: Color(0x26FFFFFF),
       sigma: 20,
     ),
-    navigationIdle: Color(0xFFC0B3D7),
+    navigationIdle: Color(0xFFDDD4EE),
     miniTitle: Colors.white,
     miniSubtitle: Color(0xFFDFD6F3),
     modalBarrier: Color(0xA60A0718),
@@ -214,7 +216,7 @@ class AsterTuneTheme extends ThemeExtension<AsterTuneTheme> {
       sigma: 20,
     ),
     navigation: AsterTuneGlass(
-      tint: Color(0xBFFFFFFF),
+      tint: Color(0xA3FFFFFF),
       opaque: Color(0xFFF7F9FE),
       edge: Color(0x0F0F172A),
       sigma: 24,
@@ -225,7 +227,7 @@ class AsterTuneTheme extends ThemeExtension<AsterTuneTheme> {
       edge: Color(0xF2FFFFFF),
       sigma: 20,
     ),
-    navigationIdle: Color(0xFF3C4A60),
+    navigationIdle: Color(0xFF28364D),
     miniTitle: Color(0xFF4A41DE),
     miniSubtitle: Color(0xFF4C5B70),
     modalBarrier: Color(0x600F172A),

@@ -79,11 +79,11 @@ void _expectSingleSoftPeak(List<int> scanline) {
 }
 
 void main() {
-  testWidgets('the glass does not duplicate a narrow text stroke at 3x DPR',
+  testWidgets('clear glass has no face tint or sheen at 3x DPR',
       (tester) async {
     final samples = await tester.runAsync(() => _renderLine(
           asset: 'shaders/liquid_glass.frag',
-          rows: [_height ~/ 2],
+          rows: [48, _height ~/ 2],
           blurSigma: 8,
           params: [
             0,
@@ -101,7 +101,9 @@ void main() {
             0
           ],
         ));
-    _expectSingleSoftPeak(samples!.single);
+    final [upper, center] = samples!;
+    expect(upper, orderedEquals(center));
+    _expectSingleSoftPeak(center);
   });
 
   testWidgets('the top edge does not duplicate a narrow text stroke at 3x DPR',

@@ -1,3 +1,20 @@
+## [6.0.3] - 2026-12-23
+
+### Added
+- **Local song sort**: Local Music can sort by date modified, song title, filename, artist, play count, or a custom order. Title and filename sorts can jump by letter. Custom order can be edited.
+- **Playback stats**: The Local Music menu opens playback stats: total plays, shuffled plays, completed plays, direct plays, skipped plays, listening time, and share of plays.
+- **Bundled HRTF profiles**: Steam Audio includes MIT KEMAR with a normal or large pinna, and SADIE II KU100. These work offline.
+
+### Changed
+- **Visualizer**: In Both mode, the cover keeps the same rounded sleeve as cover-only playback.
+- **Queue**: Opening the queue aligns to the current song.
+- **Mini player**: Liquid glass on the mini player is a clear lens without the extra tint.
+- **Navigation**: The tab bar is a little shorter. The selected label uses stronger ink, and the glass is a bit more transparent.
+- **Play button**: The glow around play and pause uses the button color and moves more clearly around the rim.
+- **Library**: Playlist cards show the song count.
+- **Storage**: The page is titled Storage and keeps history and cache. Backup and restore are no longer on that page.
+- **Languages**: The KEMAR labels are translated. Sort and playback stats labels are in English and Chinese.
+
 ## [6.0.2] - 2026-12-23
 
 ### Added

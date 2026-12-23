@@ -13,7 +13,7 @@ import 'package:Bloomee/core/models/exported.dart';
 import 'package:Bloomee/core/models/media_playlist_model.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
-import 'package:Bloomee/screens/screen/library_views/more_opts_sheet.dart';
+import 'package:Bloomee/screens/screen/library_views/playlist_options_sheet.dart';
 import 'package:Bloomee/screens/widgets/animated_list_item.dart';
 import 'package:Bloomee/screens/widgets/artwork_ambient_background.dart';
 import 'package:Bloomee/screens/widgets/more_bottom_sheet.dart';
@@ -410,10 +410,16 @@ class _PlaylistViewState extends State<PlaylistView> {
   Widget _buildActions() {
     final l10n = AppLocalizations.of(context)!;
     return BlocSelector<CurrentPlaylistCubit, CurrentPlaylistState,
-        (String, bool)>(
-      selector: (s) => (s.playlist.title, s.playlist.tracks.isEmpty),
+        (String, bool, bool)>(
+      selector: (s) => (
+        s.playlist.title,
+        s.playlist.tracks.isEmpty,
+        s.isFetched &&
+            (_targetPlaylistName == null ||
+                s.playlist.title == _targetPlaylistName),
+      ),
       builder: (context, data) {
-        final (title, isEmpty) = data;
+        final (title, isEmpty, hasPlaylist) = data;
         return Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -446,8 +452,10 @@ class _PlaylistViewState extends State<PlaylistView> {
             _CircleIconButton(
               icon: MingCute.more_2_line,
               tooltip: l10n.buttonMore,
-              onTap: () => showPlaylistOptsInrSheet(
-                  context, context.read<CurrentPlaylistCubit>().state.playlist),
+              onTap: hasPlaylist
+                  ? () => showPlaylistOptions(
+                      context, context.read<CurrentPlaylistCubit>().state)
+                  : null,
             ),
           ],
         );

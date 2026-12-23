@@ -46,6 +46,32 @@ class PlayerCover extends StatelessWidget {
   }
 }
 
+class PlayerCoverFrame extends StatelessWidget {
+  const PlayerCoverFrame({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final bloom = PlayerLighting.modeOf(context) == PlayerFlowMode.bloom;
+    final radius = bloom ? 18.0 : 20.0;
+    final sleeve = ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: child,
+    );
+    return PlayerCoverShadow(
+      radius: radius,
+      child: bloom
+          ? Stack(
+              clipBehavior: Clip.none,
+              fit: StackFit.expand,
+              children: [PlayerBloom(rimRadius: radius), sleeve],
+            )
+          : sleeve,
+    );
+  }
+}
+
 class MusicVisualizer extends StatelessWidget {
   const MusicVisualizer({
     super.key,
@@ -81,7 +107,7 @@ class MusicVisualizer extends StatelessWidget {
           transparentBackground: !preview,
           frames: cubit.visualizerFrames,
           artwork: profile.params.palette == VisualPalette.artwork ? art : '',
-          cover: blend ? const PlayerCover(fit: BoxFit.cover) : null,
+          cover: blend ? const PlayerCover() : null,
         );
       },
     );
@@ -96,76 +122,25 @@ class _IntegratedCover extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bottom = style == VisualStyle.retro || style == VisualStyle.ridges;
-    final (diameter, discCore) = switch (style) {
-      VisualStyle.halo => (.56, .90),
-      VisualStyle.blackHole => (.42, .84),
-      VisualStyle.kaleidoscope => (.60, .82),
-      VisualStyle.tunnel => (.51, .68),
-      VisualStyle.stars => (.58, null),
-      VisualStyle.warp => (.82, null),
-      VisualStyle.retro => (.84, null),
-      VisualStyle.ridges => (.67, null),
-      VisualStyle.aurora || VisualStyle.plasma => (.91, null),
-      _ => (.79, null),
+    final diameter = switch (style) {
+      VisualStyle.halo => .56,
+      VisualStyle.blackHole => .42,
+      VisualStyle.kaleidoscope => .60,
+      VisualStyle.tunnel => .51,
+      VisualStyle.stars => .58,
+      VisualStyle.warp => .82,
+      VisualStyle.retro => .84,
+      VisualStyle.ridges => .67,
+      VisualStyle.aurora || VisualStyle.plasma => .91,
+      _ => .79,
     };
-    Widget feather(Widget child, Gradient mask) => ShaderMask(
-          blendMode: BlendMode.dstIn,
-          shaderCallback: (bounds) => mask.createShader(bounds),
-          child: child,
-        );
-    // The inner disc fits the photon ring. Open scenes instead keep the sleeve's
-    // corners and let stars and filaments show through a softer lower edge.
-    final image = discCore != null
-        ? feather(
-            cover,
-            RadialGradient(
-              colors: const [
-                Colors.white,
-                Color(0xF2FFFFFF),
-                Colors.transparent
-              ],
-              stops: [0, discCore, 1],
-            ))
-        : feather(
-            feather(
-                cover,
-                const LinearGradient(
-                  colors: [
-                    Colors.transparent,
-                    Color(0xCAFFFFFF),
-                    Colors.white,
-                    Color(0xCAFFFFFF),
-                    Colors.transparent
-                  ],
-                  stops: [0, .085, .5, .915, 1],
-                )),
-            LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: const [
-                Colors.transparent,
-                Color(0xE5FFFFFF),
-                Color(0xEDFFFFFF),
-                Colors.transparent
-              ],
-              stops: [0, .09, bottom ? .58 : .69, 1],
-            ));
     return LayoutBuilder(builder: (context, constraints) {
       final side = constraints.biggest.shortestSide * diameter;
       return Align(
         alignment: bottom ? const Alignment(0, -.66) : Alignment.center,
         child: SizedBox.square(
           dimension: side,
-          child: PlayerLighting.modeOf(context) == PlayerFlowMode.bloom
-              ? Stack(clipBehavior: Clip.none, fit: StackFit.expand, children: [
-                  const PlayerBloom(),
-                  RepaintBoundary(child: image),
-                ])
-              : PlayerCoverShadow(
-                  feathered: true,
-                  disc: discCore != null,
-                  child: RepaintBoundary(child: image),
-                ),
+          child: PlayerCoverFrame(child: RepaintBoundary(child: cover)),
         ),
       );
     });
@@ -380,27 +355,21 @@ class _LiveCanvasState extends State<_LiveCanvas>
     );
     // Cross-fade only effects. A single cover stays below both painters, and
     // switching composition modes must not retain an outgoing opaque scene.
-    Widget visual = Stack(fit: StackFit.expand, children: [
-      if (!widget.transparentBackground)
-        const ColoredBox(color: Color(0xFF030612)),
-      if (cover != null) _IntegratedCover(style: style, cover: cover),
-      if (_reduced)
-        effect
-      else
-        AnimatedSwitcher(
-          key: ValueKey(cover != null),
-          duration: const Duration(milliseconds: 320),
-          switchInCurve: Curves.easeInOut,
-          switchOutCurve: Curves.easeInOut,
-          layoutBuilder: (current, previous) => Stack(
-            fit: StackFit.expand,
-            children: [...previous, if (current != null) current],
-          ),
-          child: effect,
-        ),
-    ]);
+    Widget effects = _reduced
+        ? effect
+        : AnimatedSwitcher(
+            key: ValueKey(cover != null),
+            duration: const Duration(milliseconds: 320),
+            switchInCurve: Curves.easeInOut,
+            switchOutCurve: Curves.easeInOut,
+            layoutBuilder: (current, previous) => Stack(
+              fit: StackFit.expand,
+              children: [...previous, if (current != null) current],
+            ),
+            child: effect,
+          );
     if (widget.edgeToEdge) {
-      visual = ShaderMask(
+      effects = ShaderMask(
         blendMode: BlendMode.dstIn,
         shaderCallback: (bounds) => const LinearGradient(
           begin: Alignment.topCenter,
@@ -413,7 +382,7 @@ class _LiveCanvasState extends State<_LiveCanvas>
           ],
           stops: [0, .095, .905, 1],
         ).createShader(bounds),
-        child: visual,
+        child: effects,
       );
     }
     return RepaintBoundary(
@@ -422,7 +391,12 @@ class _LiveCanvasState extends State<_LiveCanvas>
         label: style.label(l),
         value: status,
         child: Stack(fit: StackFit.expand, children: [
-          visual,
+          Stack(fit: StackFit.expand, children: [
+            if (!widget.transparentBackground)
+              const ColoredBox(color: Color(0xFF030612)),
+            if (cover != null) _IntegratedCover(style: style, cover: cover),
+            effects,
+          ]),
           if (status != null &&
               (_signal == SignalState.unavailable ||
                   _signal == SignalState.idle ||

@@ -121,14 +121,13 @@ class SettingsView extends StatelessWidget {
                                 _navigate(context, const CountrySettings()),
                           ),
                           _SettingsTile(
-                            title:
-                                AppLocalizations.of(context)!.settingsStorage,
-                            subtitle: AppLocalizations.of(context)!
-                                .settingsStorageSubtitle,
+                            title: AppLocalizations.of(context)!
+                                .storageSettingTitle,
+                            subtitle: '',
                             icon: MingCute.coin_2_fill,
                             iconColor: AppTheme.colorsOf(context).primary,
                             onTap: () =>
-                                _navigate(context, const BackupSettings()),
+                                _navigate(context, const StorageSettings()),
                           ),
                           if (DesktopWindow.isCustomFrame)
                             _SettingsTile(

@@ -574,6 +574,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get audioSteamHrtfDefault => 'Steam Audio Default';
 
   @override
+  String get audioSteamHrtfKemarNormal => 'MIT KEMAR (Normal Pinna)';
+
+  @override
+  String get audioSteamHrtfKemarLarge => 'MIT KEMAR (Large Pinna)';
+
+  @override
   String get audioSteamHrtfImport => 'Import SOFA';
 
   @override

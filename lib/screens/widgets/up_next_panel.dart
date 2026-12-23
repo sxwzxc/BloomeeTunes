@@ -15,6 +15,7 @@ import 'package:Bloomee/screens/widgets/media_metadata_links.dart';
 import 'package:Bloomee/utils/load_image.dart';
 
 import 'more_bottom_sheet.dart';
+import 'player_view_activity.dart';
 
 class _UpNextStyles {
   static TextStyle headerTextStyle(ColorScheme colors) =>
@@ -30,7 +31,7 @@ class _UpNextStyles {
             fontWeight: FontWeight.w500),
       );
   static const panelBorderRadius =
-      BorderRadius.vertical(top: Radius.circular(25));
+      BorderRadius.vertical(top: Radius.circular(32));
 }
 
 class UpNextPanelController extends ChangeNotifier {
@@ -80,6 +81,7 @@ class UpNextPanel extends StatefulWidget {
     required this.peekHeight,
     required this.parentHeight,
     this.isDesktopMode = false,
+    this.desktopVisible = true,
     this.startExpanded = false,
     this.canBeHidden = false,
     this.fillAvailableHeight = false,
@@ -90,6 +92,7 @@ class UpNextPanel extends StatefulWidget {
   final double peekHeight;
   final double parentHeight;
   final bool isDesktopMode;
+  final bool desktopVisible;
   final bool startExpanded;
   final bool canBeHidden;
   final bool fillAvailableHeight;
@@ -208,6 +211,7 @@ class _UpNextPanelState extends State<UpNextPanel> {
     if (widget.isDesktopMode) {
       return _DesktopLayout(
         playerCubit: _playerCubit,
+        visible: widget.desktopVisible && PlayerViewActivity.isActive(context),
         onCollapse: widget.onDesktopCollapse,
       );
     }
@@ -226,9 +230,6 @@ class _UpNextPanelState extends State<UpNextPanel> {
           return _PanelContent(
             peekHeight: widget.peekHeight,
             isExpanded: _isExpanded,
-            borderRadius: widget.fillAvailableHeight
-                ? BorderRadius.zero
-                : _UpNextStyles.panelBorderRadius,
             onHeaderTap: _toggleSheet,
             onHeaderExpand: _expandSheet,
             onHeaderCollapse: _collapseSheet,
@@ -244,7 +245,6 @@ class _UpNextPanelState extends State<UpNextPanel> {
 class _PanelContent extends StatelessWidget {
   final double peekHeight;
   final bool isExpanded;
-  final BorderRadius borderRadius;
   final VoidCallback onHeaderTap;
   final VoidCallback onHeaderExpand;
   final VoidCallback onHeaderCollapse;
@@ -254,7 +254,6 @@ class _PanelContent extends StatelessWidget {
   const _PanelContent({
     required this.peekHeight,
     required this.isExpanded,
-    required this.borderRadius,
     required this.onHeaderTap,
     required this.onHeaderExpand,
     required this.onHeaderCollapse,
@@ -265,6 +264,7 @@ class _PanelContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppTheme.colorsOf(context);
+    const borderRadius = _UpNextStyles.panelBorderRadius;
     return RepaintBoundary(
       child: Material(
         color: Colors.transparent,
@@ -315,12 +315,8 @@ class _PanelContent extends StatelessWidget {
                                 child: _QueueInfoRow(playerCubit: playerCubit)),
                             _SongListSliver(
                                 playerCubit: playerCubit,
-                                scrollController: scrollController),
-                            SliverToBoxAdapter(
-                                child: SizedBox(
-                                    height:
-                                        MediaQuery.paddingOf(context).bottom +
-                                            20)),
+                                scrollController: scrollController,
+                                isExpanded: isExpanded),
                           ],
                         ),
                       ),
@@ -511,8 +507,10 @@ class _ClearQueueButton extends StatelessWidget {
 
 class _DesktopLayout extends StatelessWidget {
   final BloomeePlayerCubit playerCubit;
+  final bool visible;
   final VoidCallback? onCollapse;
-  const _DesktopLayout({required this.playerCubit, this.onCollapse});
+  const _DesktopLayout(
+      {required this.playerCubit, required this.visible, this.onCollapse});
 
   @override
   Widget build(BuildContext context) {
@@ -525,7 +523,9 @@ class _DesktopLayout extends StatelessWidget {
             children: [
               _DesktopHeader(playerCubit: playerCubit, onCollapse: onCollapse),
               const _HairlineDivider(),
-              Expanded(child: _DesktopSongList(playerCubit: playerCubit)),
+              Expanded(
+                  child: _DesktopSongList(
+                      playerCubit: playerCubit, visible: visible)),
             ],
           ),
         ),
@@ -855,7 +855,8 @@ class _HairlineDivider extends StatelessWidget {
 
 class _DesktopSongList extends StatefulWidget {
   final BloomeePlayerCubit playerCubit;
-  const _DesktopSongList({required this.playerCubit});
+  final bool visible;
+  const _DesktopSongList({required this.playerCubit, required this.visible});
 
   @override
   State<_DesktopSongList> createState() => _DesktopSongListState();
@@ -864,8 +865,7 @@ class _DesktopSongList extends StatefulWidget {
 class _DesktopSongListState extends State<_DesktopSongList> {
   final ScrollController _scrollController = ScrollController();
   String? _lastAnchorId;
-  bool _hasPositionedCurrentSong = false;
-  static const double _itemHeight = 70.0;
+  bool _alignOnOpen = true;
 
   late final _player = widget.playerCubit.bloomeePlayer;
 
@@ -876,29 +876,15 @@ class _DesktopSongListState extends State<_DesktopSongList> {
       .distinct();
 
   @override
+  void didUpdateWidget(_DesktopSongList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.visible && widget.visible) _alignOnOpen = true;
+  }
+
+  @override
   void dispose() {
     _scrollController.dispose();
     super.dispose();
-  }
-
-  void _scrollToCurrentSong(int index) {
-    // FIX: Subtract 1.5 item heights so the current song sits cleanly
-    // in view with the previous song above it, instead of jamming into the top header.
-    final targetOffset =
-        math.max(0.0, (index * _itemHeight) - (_itemHeight * 1.5));
-    final clampedOffset =
-        targetOffset.clamp(0.0, _scrollController.position.maxScrollExtent);
-
-    if (!_hasPositionedCurrentSong) {
-      // Do not run a second animation (and decode every intermediate sleeve)
-      // while the full player is opening at a song deep in a long queue.
-      _hasPositionedCurrentSong = true;
-      _scrollController.jumpTo(clampedOffset);
-    } else {
-      _scrollController.animateTo(clampedOffset,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOutCubic);
-    }
   }
 
   @override
@@ -922,41 +908,54 @@ class _DesktopSongListState extends State<_DesktopSongList> {
           ),
           builder: (context, selection) {
             final temporaryIndex = _player.temporaryQueueAnchorIndex;
-            final currentId = temporaryIndex == null ? selection.data?.$1 : null;
+            final currentId =
+                temporaryIndex == null ? selection.data?.$1 : null;
             final anchor = temporaryIndex ??
                 queue.indexWhere((item) => item.id == currentId);
             final anchorId = _queueAnchorId(queue, anchor);
-            if (anchorId != null && anchorId != _lastAnchorId) {
+            const top = 6.0;
+            if (widget.visible && (_alignOnOpen || anchorId != _lastAnchorId)) {
+              final jump = _alignOnOpen;
+              _alignOnOpen = false;
               _lastAnchorId = anchorId;
               WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (_scrollController.hasClients) {
-                  _scrollToCurrentSong(anchor);
-                }
+                if (!mounted || !widget.visible) return;
+                if (anchorId == null && !jump) return;
+                _positionQueue(context, _scrollController,
+                    anchorId == null ? 0 : top + anchor * _queueItemHeight,
+                    opening: jump);
               });
             }
 
             final keys = _queueKeys(queue);
-            return ReorderableListView.builder(
-              scrollController: _scrollController,
-              padding: const EdgeInsets.fromLTRB(6, 6, 6, 12),
-              itemCount: queue.length,
-              itemExtent: _itemHeight,
-              onReorder: widget.playerCubit.bloomeePlayer.moveQueueItem,
-              buildDefaultDragHandles: false,
-              proxyDecorator: _queueProxyDecorator,
-              itemBuilder: (context, index) {
-                return _QueueItem(
-                  key: keys[index],
-                  mediaItem: queue[index],
-                  index: index,
-                  queueLength: queue.length,
-                  nextIndex: anchor + 1,
-                  playerCubit: widget.playerCubit,
-                  isDesktop: true,
-                  isPlaying: queue[index].id == currentId,
-                );
-              },
-            );
+            return LayoutBuilder(builder: (context, constraints) {
+              return ReorderableListView.builder(
+                scrollController: _scrollController,
+                padding: EdgeInsets.fromLTRB(
+                    6,
+                    top,
+                    6,
+                    _queueBottomSpace(
+                        constraints.maxHeight, queue.length, anchor, 12)),
+                itemCount: queue.length,
+                itemExtent: _queueItemHeight,
+                onReorder: widget.playerCubit.bloomeePlayer.moveQueueItem,
+                buildDefaultDragHandles: false,
+                proxyDecorator: _queueProxyDecorator,
+                itemBuilder: (context, index) {
+                  return _QueueItem(
+                    key: keys[index],
+                    mediaItem: queue[index],
+                    index: index,
+                    queueLength: queue.length,
+                    nextIndex: anchor + 1,
+                    playerCubit: widget.playerCubit,
+                    isDesktop: true,
+                    isPlaying: queue[index].id == currentId,
+                  );
+                },
+              );
+            });
           },
         );
       },
@@ -967,8 +966,11 @@ class _DesktopSongListState extends State<_DesktopSongList> {
 class _SongListSliver extends StatefulWidget {
   final BloomeePlayerCubit playerCubit;
   final ScrollController scrollController;
+  final bool isExpanded;
   const _SongListSliver(
-      {required this.playerCubit, required this.scrollController});
+      {required this.playerCubit,
+      required this.scrollController,
+      required this.isExpanded});
 
   @override
   State<_SongListSliver> createState() => _SongListSliverState();
@@ -976,31 +978,12 @@ class _SongListSliver extends StatefulWidget {
 
 class _SongListSliverState extends State<_SongListSliver> {
   String? _lastAnchorId;
-  bool _hasPositionedCurrentSong = false;
-  static const double _itemHeight = 70.0;
-  static const double _headerOffset = 60.0;
+  bool _alignOnOpen = true;
 
-  void _scrollToCurrentSong(int index) {
-    if (!widget.scrollController.hasClients) {
-      return;
-    }
-    // FIX: Subtract 1.5 item heights so the current song sits cleanly
-    // in view with the previous song above it, instead of jamming into the top header.
-    final targetOffset = math.max(
-        0.0, _headerOffset + (index * _itemHeight) - (_itemHeight * 1.5));
-    final clampedOffset = targetOffset.clamp(
-        0.0, widget.scrollController.position.maxScrollExtent);
-
-    if (!_hasPositionedCurrentSong) {
-      // Opening a deep queue must not animate through (and decode) every
-      // intervening thumbnail while the sheet is also moving.
-      _hasPositionedCurrentSong = true;
-      widget.scrollController.jumpTo(clampedOffset);
-    } else {
-      widget.scrollController.animateTo(clampedOffset,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOutCubic);
-    }
+  @override
+  void didUpdateWidget(_SongListSliver oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.isExpanded && widget.isExpanded) _alignOnOpen = true;
   }
 
   @override
@@ -1025,17 +1008,11 @@ class _SongListSliverState extends State<_SongListSliver> {
             final anchor = temporaryIndex ??
                 queue.indexWhere((item) => item.id == currentId);
             final anchorId = _queueAnchorId(queue, anchor);
-            if (anchorId != null && anchorId != _lastAnchorId) {
-              _lastAnchorId = anchorId;
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted) _scrollToCurrentSong(anchor);
-              });
-            }
-
             final keys = _queueKeys(queue);
-            return SliverReorderableList(
+            final bottom = MediaQuery.paddingOf(context).bottom + 20;
+            final rows = SliverReorderableList(
               itemCount: queue.length,
-              itemExtent: _itemHeight,
+              itemExtent: _queueItemHeight,
               onReorder: widget.playerCubit.bloomeePlayer.moveQueueItem,
               proxyDecorator: _queueProxyDecorator,
               itemBuilder: (context, index) {
@@ -1051,10 +1028,66 @@ class _SongListSliverState extends State<_SongListSliver> {
                 );
               },
             );
+            return SliverLayoutBuilder(builder: (context, constraints) {
+              if (widget.isExpanded &&
+                  (_alignOnOpen || anchorId != _lastAnchorId)) {
+                final jump = _alignOnOpen;
+                _alignOnOpen = false;
+                _lastAnchorId = anchorId;
+                final target = anchorId == null
+                    ? 0.0
+                    : constraints.precedingScrollExtent +
+                        anchor * _queueItemHeight;
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (!mounted || !widget.isExpanded) return;
+                  if (anchorId == null && !jump) return;
+                  _positionQueue(context, widget.scrollController, target,
+                      opening: jump);
+                });
+              }
+              return SliverMainAxisGroup(slivers: [
+                rows,
+                SliverToBoxAdapter(
+                  child: SizedBox(
+                    height: _queueBottomSpace(
+                        constraints.viewportMainAxisExtent,
+                        queue.length,
+                        anchor,
+                        bottom),
+                  ),
+                ),
+              ]);
+            });
           },
         );
       },
     );
+  }
+}
+
+const _queueItemHeight = 70.0;
+
+double _queueBottomSpace(
+    double viewport, int count, int index, double minimum) {
+  if (index < 0 || index >= count) return minimum;
+  // Even the last row must be able to reach the top of the viewport.
+  return math.max(minimum, viewport - (count - index) * _queueItemHeight);
+}
+
+void _positionQueue(
+    BuildContext context, ScrollController controller, double offset,
+    {required bool opening}) {
+  if (!controller.hasClients) return;
+  final position = controller.position;
+  final target =
+      offset.clamp(position.minScrollExtent, position.maxScrollExtent);
+  // Skip intervening thumbnails when opening a long queue.
+  if (opening || MediaQuery.disableAnimationsOf(context)) {
+    controller.jumpTo(target);
+  } else {
+    unawaited(controller.animateTo(target,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOutCubic));
   }
 }
 
@@ -1294,7 +1327,8 @@ class _QueueItemState extends State<_QueueItem> {
 
     return Dismissible(
       key: ValueKey('dismiss_${widget.key}'),
-      direction: canRemove ? DismissDirection.startToEnd : DismissDirection.none,
+      direction:
+          canRemove ? DismissDirection.startToEnd : DismissDirection.none,
       onDismissed: (_) => _remove(),
       background: Padding(
         padding: const EdgeInsets.symmetric(vertical: 2),

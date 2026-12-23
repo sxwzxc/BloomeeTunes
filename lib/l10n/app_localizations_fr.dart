@@ -578,6 +578,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get audioSteamHrtfDefault => 'Profil Steam Audio par défaut';
 
   @override
+  String get audioSteamHrtfKemarNormal => 'MIT KEMAR (pavillon normal)';
+
+  @override
+  String get audioSteamHrtfKemarLarge => 'MIT KEMAR (grand pavillon)';
+
+  @override
   String get audioSteamHrtfImport => 'Importer un fichier SOFA';
 
   @override

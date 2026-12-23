@@ -37,6 +37,8 @@ class QueueManager {
 
   /// The order to restore when shuffle is turned off; null while unshuffled.
   List<Track>? _unshuffled;
+  // Tracks deliberately placed in the shuffled queue, not picked by shuffle.
+  final _orderedIds = <String>{};
 
   // ─── Getters ───────────────────────────────────────────────────────────────
 
@@ -50,6 +52,9 @@ class QueueManager {
 
   Track? get currentTrack =>
       _temporaryTrack ?? (isEmpty ? null : tracks[_currentIndex]);
+
+  bool get currentWasShuffled => shuffleMode.value && !isEmpty &&
+      _temporaryTrack == null && !_orderedIds.contains(tracks[_currentIndex].id);
 
   /// Tracks after the current one.
   int get remaining =>
@@ -134,6 +139,7 @@ class QueueManager {
     bool shuffle = false,
   }) {
     _temporaryTrack = null;
+    _orderedIds.clear();
     final start = index >= 0 && index < tracks.length ? tracks[index] : null;
     final unique = _unique(tracks);
     queueTitle.add(title);
@@ -145,6 +151,7 @@ class QueueManager {
 
     if (shuffleMode.value) {
       _unshuffled = unique;
+      if (!shuffle && unique.isNotEmpty) _orderedIds.add(unique[current].id);
       _set(unique.isEmpty ? unique : _shuffledAround(unique, current), 0);
     } else {
       _unshuffled = null;
@@ -154,12 +161,16 @@ class QueueManager {
 
   void setShuffle(bool enabled) {
     if (enabled == shuffleMode.value) return;
+    _orderedIds.clear();
     shuffleMode.add(enabled);
     final queue = _queue.value;
 
     if (enabled) {
       _unshuffled = queue;
-      if (queue.isNotEmpty) _set(_shuffledAround(queue, _currentIndex), 0);
+      if (queue.isNotEmpty) {
+        _orderedIds.add(queue[_currentIndex].id);
+        _set(_shuffledAround(queue, _currentIndex), 0);
+      }
       return;
     }
 
@@ -205,6 +216,7 @@ class QueueManager {
       }
     }
     if (appended.isEmpty) return 0;
+    if (shuffleMode.value) _orderedIds.addAll(appended.map((track) => track.id));
 
     final kept = requeued.isEmpty
         ? queue
@@ -224,12 +236,14 @@ class QueueManager {
     if (_temporaryTrack?.id == track.id) return false;
     final queue = _queue.value;
     if (queue.isEmpty) {
+      if (shuffleMode.value) _orderedIds.add(track.id);
       _set([track], 0);
       if (shuffleMode.value) _unshuffled = [track];
       return true;
     }
     final at = queue.indexWhere((t) => t.id == track.id);
     if (at == _currentIndex) return false;
+    if (shuffleMode.value) _orderedIds.add(track.id);
 
     final list = [...queue];
     var current = _currentIndex;
@@ -259,6 +273,7 @@ class QueueManager {
   void insertTrack(int index, Track track) {
     final queue = _queue.value;
     if (queue.any((t) => t.id == track.id)) return;
+    if (shuffleMode.value) _orderedIds.add(track.id);
     final at = index.clamp(0, queue.length);
     final list = [...queue]..insert(at, track);
     final current = queue.isNotEmpty && at <= _currentIndex
@@ -276,6 +291,7 @@ class QueueManager {
     if (index < 0 || index >= queue.length || index == _currentIndex) {
       return false;
     }
+    _orderedIds.remove(queue[index].id);
     final list = [...queue]..removeAt(index);
     _set(list, index < _currentIndex ? _currentIndex - 1 : _currentIndex);
     return true;
@@ -289,6 +305,7 @@ class QueueManager {
     if (oldIndex < newIndex) newIndex--;
     newIndex = newIndex.clamp(0, queue.length - 1);
     if (oldIndex == newIndex) return;
+    if (shuffleMode.value) _orderedIds.add(queue[oldIndex].id);
 
     final list = [...queue];
     list.insert(newIndex, list.removeAt(oldIndex));
@@ -317,6 +334,9 @@ class QueueManager {
     final dup = oldId == replacement.id
         ? -1
         : queue.indexWhere((t) => t.id == replacement.id);
+    final ordered = _orderedIds.remove(oldId);
+    _orderedIds.remove(replacement.id);
+    if (ordered) _orderedIds.add(replacement.id);
 
     final list = [...queue];
     list[at] = replacement;
@@ -346,6 +366,8 @@ class QueueManager {
     _temporaryTrack = null;
     queueTitle.add('Queue');
     final list = current == null ? const <Track>[] : [current];
+    _orderedIds.clear();
+    if (shuffleMode.value && current != null) _orderedIds.add(current.id);
     _unshuffled = shuffleMode.value ? list : null;
     _set(list, 0);
   }
@@ -383,6 +405,7 @@ class QueueManager {
     title: queueTitle.value,
     shuffle: shuffleMode.value,
     original: _unshuffled,
+    orderedIds: {..._orderedIds},
     loop: loopMode.name,
   ));
 
@@ -392,6 +415,9 @@ class QueueManager {
       if (restored == null) return null;
       _temporaryTrack = null;
       _unshuffled = restored.original;
+      _orderedIds
+        ..clear()
+        ..addAll(restored.orderedIds);
       shuffleMode.add(restored.shuffle);
       queueTitle.add(restored.title);
       _currentIndex = restored.index;

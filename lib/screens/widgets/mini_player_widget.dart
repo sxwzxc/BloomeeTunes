@@ -311,22 +311,15 @@ class _MiniPlayerMaterial extends StatelessWidget {
         child: child,
       );
     }
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AsterTuneTheme.miniRadius),
-        boxShadow: [theme.floatingShadow],
-      ),
-      child: LiquidGlassSurface(
-        borderRadius: AsterTuneTheme.miniRadius,
-        blurSigma: glass.sigma,
-        fallbackBlurSigma: glass.sigma,
-        tintColor: glass.tint,
-        fallbackTintColor: glass.tint,
-        iosTintColor: glass.tint.withValues(alpha: theme.isDark ? .52 : .64),
-        enabled: PlayerViewActivity.isActive(context),
-        repaintBoundary: false,
-        child: Material(type: MaterialType.transparency, child: child),
-      ),
+    return LiquidGlassSurface(
+      borderRadius: AsterTuneTheme.miniRadius,
+      blurSigma: glass.sigma,
+      fallbackBlurSigma: glass.sigma,
+      tintColor: Colors.transparent,
+      iosStyle: LiquidGlassIosStyle.clear,
+      enabled: PlayerViewActivity.isActive(context),
+      repaintBoundary: false,
+      child: Material(type: MaterialType.transparency, child: child),
     );
   }
 }

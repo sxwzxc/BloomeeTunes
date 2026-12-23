@@ -180,6 +180,8 @@
   "audioSteamHrtfGroup": "耳机定位",
   "audioSteamHrtfProfile": "HRTF 方案",
   "audioSteamHrtfDefault": "Steam Audio 内置方案",
+  "audioSteamHrtfKemarNormal": "MIT KEMAR（常规耳廓）",
+  "audioSteamHrtfKemarLarge": "MIT KEMAR（大耳廓）",
   "audioSteamHrtfImport": "导入 SOFA",
   "audioSteamHrtfRemove": "删除 HRTF 方案",
   "audioSteamHrtfMissing": "方案文件缺失，正在使用内置方案。",

@@ -23,6 +23,53 @@ void main() {
       selectedIcon: Icons.settings_rounded
     ),
   ];
+  final shortDestinations = [
+    for (final (index, item) in destinations.indexed)
+      (
+        title: const ['Songs', 'Library', 'Settings'][index],
+        icon: item.icon,
+        selectedIcon: item.selectedIcon,
+      ),
+  ];
+
+  for (final (mode, bottomInset) in [
+    (ThemeMode.light, 34.0),
+    (ThemeMode.dark, 0.0),
+  ]) {
+    testWidgets('$mode tabs are compact and stay above the system inset',
+        (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(375, 812);
+      tester.view.padding = FakeViewPadding(bottom: bottomInset);
+      tester.view.viewPadding = FakeViewPadding(bottom: bottomInset);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme().lightThemeData,
+        darkTheme: AppTheme().defaultThemeData,
+        themeMode: mode,
+        home: Scaffold(
+          bottomNavigationBar: LiquidTabBar(
+            destinations: shortDestinations,
+            selectedIndex: 0,
+            enabled: true,
+            onSelected: (_) {},
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      final bar = tester.getRect(find.byType(LiquidTabBar));
+      expect(bar.bottom, 812);
+      expect(bar.height - bottomInset, inInclusiveRange(52, 54));
+      for (final item in shortDestinations) {
+        final bounds = tester.getRect(find.byTooltip(item.title));
+        expect(bounds.bottom, bar.bottom - bottomInset);
+        expect(bounds.size.shortestSide, greaterThanOrEqualTo(48));
+      }
+      expect(find.byType(BackdropFilter), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   for (final (size, direction, reducedMotion) in [
     (const Size(320, 680), TextDirection.ltr, false),

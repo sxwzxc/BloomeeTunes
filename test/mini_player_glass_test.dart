@@ -245,9 +245,17 @@ void main() {
       final right = composited(Offset(seam + 34, rect.top + 6));
       final blend = composited(Offset(seam - 2, rect.top + 6));
       expect(left, isNot(right),
-          reason: 'the backdrop is visible through the tint');
+          reason: 'the backdrop is visible through the clear lens');
       expect(blend.g, allOf(greaterThan(left.g), lessThan(right.g)),
           reason: 'the hard edge behind the card is blurred');
+      for (final dx in [-100, 100]) {
+        final point = Offset(seam + dx, rect.top + 5);
+        final before = page(point);
+        final after = composited(point);
+        expect(after.r, closeTo(before.r, 3 / 255));
+        expect(after.g, closeTo(before.g, 3 / 255));
+        expect(after.b, closeTo(before.b, 3 / 255));
+      }
 
       final halo = tester.widget<DecoratedBox>(
           find.byKey(const ValueKey('mini-player-control-halo')));

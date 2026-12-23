@@ -146,6 +146,8 @@
   "audioSteamHrtfGroup": "हेडफ़ोन में दिशा बोध",
   "audioSteamHrtfProfile": "HRTF प्रोफ़ाइल",
   "audioSteamHrtfDefault": "Steam Audio डिफ़ॉल्ट",
+  "audioSteamHrtfKemarNormal": "MIT KEMAR (सामान्य कान)",
+  "audioSteamHrtfKemarLarge": "MIT KEMAR (बड़े कान)",
   "audioSteamHrtfImport": "SOFA आयात करें",
   "audioSteamHrtfRemove": "HRTF प्रोफ़ाइल हटाएँ",
   "audioSteamHrtfMissing": "फ़ाइल नहीं मिली। डिफ़ॉल्ट प्रोफ़ाइल इस्तेमाल हो रही है।",

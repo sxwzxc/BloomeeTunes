@@ -3,7 +3,7 @@ description: AsterTune is an open-source, cross-platform player for local music.
 
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 
-version: 6.0.2+0
+version: 6.0.3+0
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -55,6 +55,7 @@ dependencies:
   permission_handler: ^12.0.1
   responsive_framework: ^1.5.1
   scrollable_positioned_list: ^0.3.8
+  lpinyin: ^2.0.3
   crypto: ^3.0.5
   mime: ^2.0.0
   photo_manager: ^3.9.0
@@ -110,6 +111,7 @@ flutter:
     - packages/bloomee_dsp/native/catalog/vendor/AIRWINDOWS-LICENSE.txt
     - packages/bloomee_dsp/native/catalog/vendor/DAISYSP-LICENSE.txt
     - assets/audio/effect_catalog.json
+    - assets/audio/hrtf/
     - assets/models/mdx/UVR-MDX-NET-Inst_HQ_4.onnx
     - assets/models/mdx/THIRD_PARTY.md
     - assets/models/mdx/ONNXRUNTIME-LICENSE.txt

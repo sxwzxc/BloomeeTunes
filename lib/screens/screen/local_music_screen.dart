@@ -4,18 +4,26 @@ import 'package:Bloomee/blocs/local_music/cubit/local_music_cubit.dart';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/core/models/exported.dart';
 import 'package:Bloomee/core/models/media_playlist_model.dart';
+import 'package:Bloomee/core/models/song_playback_stats.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/l10n/desktop_labels.dart';
+import 'package:Bloomee/l10n/song_library_labels.dart';
 import 'package:Bloomee/screens/widgets/desktop_files.dart';
 import 'package:Bloomee/screens/widgets/catalog_scan_status.dart';
 import 'package:Bloomee/screens/screen/library_views/music_tools.dart';
+import 'package:Bloomee/screens/screen/library_views/local_song_order_view.dart';
+import 'package:Bloomee/screens/screen/library_views/playback_stats_view.dart';
 import 'package:Bloomee/plugins/utils/media_id.dart';
 import 'package:Bloomee/screens/widgets/bloomee_ui_kit/bloomee_dialog.dart';
 import 'package:Bloomee/screens/widgets/more_bottom_sheet.dart';
 import 'package:Bloomee/screens/widgets/sign_board_widget.dart';
 import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:Bloomee/screens/widgets/song_tile.dart';
+import 'package:Bloomee/screens/widgets/song_alphabet_index.dart';
+import 'package:Bloomee/services/db/dao/playback_stats_dao.dart';
+import 'package:Bloomee/services/db/db_provider.dart';
+import 'package:Bloomee/services/library_tools/local_song_order.dart';
 import 'package:Bloomee/services/local_music_service.dart';
 import 'package:Bloomee/services/ios_music_library.dart';
 import 'package:flutter/foundation.dart';
@@ -24,9 +32,12 @@ import 'package:Bloomee/screens/widgets/scroll_edge.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:icons_plus/icons_plus.dart';
 import 'package:path/path.dart' as p;
+import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
 class LocalMusicScreen extends StatefulWidget {
-  const LocalMusicScreen({super.key});
+  const LocalMusicScreen({super.key, this.watchStats});
+
+  final Stream<List<SongPlaybackStats>> Function()? watchStats;
 
   @override
   State<LocalMusicScreen> createState() => _LocalMusicScreenState();
@@ -36,6 +47,7 @@ enum _MusicAction {
   openAudio,
   openPlaylist,
   musicTools,
+  playbackStats,
   importFiles,
   addFolder,
   scan,
@@ -45,11 +57,24 @@ enum _MusicAction {
   toggleSystem,
 }
 
+enum _SortAction { ascending, descending, edit }
+
 class _LocalMusicScreenState extends State<LocalMusicScreen> {
   bool _isSearch = false;
   bool _iosImportPending = false;
   final TextEditingController _searchController = TextEditingController();
-  List<Track> _filteredTracks = [];
+  final _songIndex = ItemScrollController();
+  final _listScroll = ScrollController();
+  LocalSongOrder _order = const LocalSongOrder();
+  bool _changedOrder = false;
+  LocalMusicLoaded? _sortedState;
+  LocalSongOrder? _sortedOrder;
+  Map<String, int> _sortedCounts = const {};
+  List<LocalSongRow> _sortedRows = const [];
+  Stream<Map<String, int>>? _playCounts;
+
+  Stream<List<SongPlaybackStats>> _watchStats() =>
+      widget.watchStats?.call() ?? PlaybackStatsDAO(DBProvider.db).watch();
   bool get _isIos => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
   bool get _isWindows =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
@@ -57,40 +82,98 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
   @override
   void initState() {
     super.initState();
-    _searchController.addListener(_filterTracks);
+    _searchController.addListener(_onQueryChange);
+    _restoreOrder();
   }
 
   @override
   void dispose() {
-    _searchController.removeListener(_filterTracks);
+    _searchController.removeListener(_onQueryChange);
     _searchController.dispose();
+    _listScroll.dispose();
     super.dispose();
   }
 
-  void _filterTracks() {
-    final state = context.read<LocalMusicCubit>().state;
-    if (state is LocalMusicLoaded) {
-      _syncFilteredTracks(state.tracks);
+  Future<void> _restoreOrder() async {
+    try {
+      final stored = await context.read<LocalMusicCubit>().loadSongOrder();
+      if (mounted && !_changedOrder) setState(() => _order = stored);
+    } catch (error) {
+      log('Could not read local song order',
+          name: 'LocalMusicScreen', error: error);
     }
   }
 
-  void _syncFilteredTracks(List<Track> tracks) {
-    final query = _searchController.text.trim().toLowerCase();
-    final filtered = query.isEmpty
-        ? tracks
-        : tracks.where((track) {
-            final haystack = [
-              track.title,
-              track.album,
-              ...track.artists.map((artist) => artist.name),
-            ].join(' ').toLowerCase();
-            return haystack.contains(query);
-          }).toList();
+  void _onQueryChange() {
+    _jumpToTop();
+    setState(() {});
+  }
 
-    if (!mounted) return;
+  void _jumpToTop() {
+    if (_songIndex.isAttached) _songIndex.jumpTo(index: 0);
+    if (_listScroll.hasClients) _listScroll.jumpTo(0);
+  }
+
+  Future<void> _setOrder(LocalSongOrder order) async {
+    final cubit = context.read<LocalMusicCubit>();
+    _jumpToTop();
     setState(() {
-      _filteredTracks = filtered;
+      _changedOrder = true;
+      _order = order;
+      if (order.by != LocalSongSort.playCount) _playCounts = null;
     });
+    try {
+      await cubit.saveSongOrder(order);
+    } catch (error) {
+      log('Could not save local song order',
+          name: 'LocalMusicScreen', error: error);
+      if (mounted && identical(_order, order)) {
+        SnackbarService.showMessage(
+            AppLocalizations.of(context)!.songOrderFailed);
+      }
+    }
+  }
+
+  Future<void> _editOrder(LocalMusicLoaded state) async {
+    final ascending =
+        _order.by == LocalSongSort.custom ? _order.ascending : true;
+    final seed = _order.copyWith(
+        by: LocalSongSort.custom,
+        ascending: ascending,
+        customIds: _order.customIds.isEmpty
+            ? _sortedRows.map((row) => row.track.id).toList()
+            : null);
+    final tracks = seed.sort(state.tracks).map((row) => row.track).toList();
+    final ids =
+        await Navigator.of(context).push<List<String>>(MaterialPageRoute(
+      builder: (_) => LocalSongOrderView(tracks: tracks),
+    ));
+    if (!mounted || ids == null) return;
+    await _setOrder(
+        seed.copyWith(customIds: ascending ? ids : ids.reversed.toList()));
+  }
+
+  List<LocalSongRow> _rows(LocalMusicLoaded state, Map<String, int> counts) {
+    if (!identical(state, _sortedState) ||
+        !identical(_order, _sortedOrder) ||
+        !identical(_sortedCounts, counts)) {
+      _sortedState = state;
+      _sortedOrder = _order;
+      _sortedCounts = counts;
+      _sortedRows =
+          _order.sort(state.tracks, files: state.files, plays: counts);
+    }
+    final query = _searchController.text.trim().toLowerCase();
+    if (query.isEmpty) return _sortedRows;
+    return _sortedRows.where((row) {
+      final track = row.track;
+      return [
+        track.title,
+        track.album?.title,
+        state.files[track.id]?.name,
+        ...track.artists.map((artist) => artist.name)
+      ].whereType<String>().any((value) => value.toLowerCase().contains(query));
+    }).toList();
   }
 
   void _toggleSearch() {
@@ -163,6 +246,10 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
             child: MusicTools(),
           ),
         ));
+      case _MusicAction.playbackStats:
+        await Navigator.of(context).push<void>(MaterialPageRoute(
+          builder: (_) => PlaybackStatsView(watch: _watchStats),
+        ));
       case _MusicAction.importFiles:
         await _importIosMusic();
       case _MusicAction.addFolder:
@@ -231,6 +318,32 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return BlocBuilder<LocalMusicCubit, LocalMusicState>(
+      builder: (context, state) {
+        if (_order.by == LocalSongSort.playCount) {
+          return StreamBuilder<Map<String, int>>(
+            stream: _playCounts ??= _watchStats()
+                .map((entries) => {
+                      for (final row in entries)
+                        songIdentityKey(row.song): row.plays,
+                    })
+                .distinct(mapEquals),
+            builder: (context, snapshot) =>
+                _buildPage(context, state, counts: snapshot.data ?? const {}),
+          );
+        }
+        return _buildPage(context, state);
+      },
+    );
+  }
+
+  Widget _buildPage(BuildContext context, LocalMusicState state,
+      {Map<String, int> counts = const {}}) {
+    if (state is LocalMusicLoaded &&
+        _order.by.hasAlphabet &&
+        state.tracks.isNotEmpty) {
+      return _buildIndexedPage(context, state, _rows(state, counts));
+    }
     return Scaffold(
       backgroundColor: AppTheme.colorsOf(context).surface,
       body: ScrollEdgeBody(
@@ -239,31 +352,23 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
         builder: (_) => SafeArea(
           top: false,
           bottom: false,
-          child: BlocConsumer<LocalMusicCubit, LocalMusicState>(
-            listener: (context, state) {
-              if (state is LocalMusicLoaded) {
-                _syncFilteredTracks(state.tracks);
-              }
-            },
-            builder: (context, state) {
-              return CustomScrollView(
-                slivers: [
-                  _buildSliverAppBar(context, state),
-                  ..._buildBody(context, state),
-                  SliverPadding(
-                    padding: EdgeInsets.only(
-                        bottom: 16 + MediaQuery.paddingOf(context).bottom),
-                  ),
-                ],
-              );
-            },
+          child: CustomScrollView(
+            controller: _listScroll,
+            slivers: [
+              _buildSliverAppBar(context, state),
+              ..._buildBody(context, state, counts),
+              SliverPadding(
+                  padding: EdgeInsets.only(
+                      bottom: 16 + MediaQuery.paddingOf(context).bottom)),
+            ],
           ),
         ),
       ),
     );
   }
 
-  List<Widget> _buildBody(BuildContext context, LocalMusicState state) {
+  List<Widget> _buildBody(
+      BuildContext context, LocalMusicState state, Map<String, int> counts) {
     if (state is LocalMusicLoading || state is LocalMusicInitial) {
       return [_buildLoadingSliver()];
     }
@@ -277,7 +382,7 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
       return [_buildErrorSliver(state)];
     }
     if (state is LocalMusicLoaded) {
-      return _buildLoadedSlivers(context, state);
+      return _buildLoadedSlivers(context, state, _rows(state, counts));
     }
     return [const SliverToBoxAdapter(child: SizedBox.shrink())];
   }
@@ -430,7 +535,7 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
   }
 
   List<Widget> _buildLoadedSlivers(
-      BuildContext context, LocalMusicLoaded state) {
+      BuildContext context, LocalMusicLoaded state, List<LocalSongRow> rows) {
     final l10n = AppLocalizations.of(context)!;
     if (state.tracks.isEmpty) {
       final notice = _iosScanNotice(l10n, state.iosReport);
@@ -472,122 +577,232 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
       ];
     }
 
-    final hasSearch = _isSearch && _searchController.text.trim().isNotEmpty;
-    final displayedTracks = hasSearch ? _filteredTracks : state.tracks;
+    final tracks = rows.map((row) => row.track).toList();
+    return [
+      SliverToBoxAdapter(child: _buildTrackActions(context, state, tracks)),
+      if (tracks.isEmpty)
+        SliverFillRemaining(hasScrollBody: false, child: _noResults(context))
+      else
+        SliverList.builder(
+          itemCount: tracks.length,
+          itemBuilder: (context, index) => _buildTrack(context, tracks, index),
+        ),
+    ];
+  }
 
-    final widgets = <Widget>[
-      SliverToBoxAdapter(
+  Widget _noResults(BuildContext context) => Center(
+      child: SignBoardWidget(
+          message: AppLocalizations.of(context)!.localMusicNoSearchResults,
+          icon: MingCute.search_2_line));
+
+  Widget _buildIndexedPage(
+      BuildContext context, LocalMusicLoaded state, List<LocalSongRow> rows) {
+    final tracks = rows.map((row) => row.track).toList();
+    return Scaffold(
+      backgroundColor: AppTheme.colorsOf(context).surface,
+      appBar: AppBar(
+        forceMaterialTransparency: true,
+        systemOverlayStyle: ScrollEdgeBody.overlayStyleOf(context),
+        automaticallyImplyLeading: false,
+        toolbarHeight: _toolbarHeight(context),
+        titleSpacing: 16,
+        title: _buildToolbarTitle(context),
+        actions: _buildToolbarActions(context, state),
+      ),
+      body: ScrollEdgeBody(
+          ambientBackground: true,
+          builder: (context) => SafeArea(
+                top: false,
+                bottom: false,
+                child: LayoutBuilder(builder: (context, constraints) {
+                  final actions = _buildTrackActions(context, state, tracks);
+                  final list = tracks.isEmpty
+                      ? _noResults(context)
+                      : _buildIndexedTracks(context, rows, tracks);
+                  return Column(children: [
+                    ConstrainedBox(
+                      constraints:
+                          BoxConstraints(maxHeight: constraints.maxHeight * .6),
+                      child: SingleChildScrollView(child: actions),
+                    ),
+                    Expanded(child: list),
+                  ]);
+                }),
+              )),
+    );
+  }
+
+  Widget _buildIndexedTracks(
+      BuildContext context, List<LocalSongRow> rows, List<Track> tracks) {
+    final sections = <String, int>{};
+    for (final (index, row) in rows.indexed) {
+      sections.putIfAbsent(row.section!, () => index);
+    }
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    final sectionStyle = Theme.of(context)
+        .textTheme
+        .labelLarge
+        ?.copyWith(color: AppTheme.colorsOf(context).onSurfaceVariant);
+    return Row(children: [
+      Expanded(
+        child: ScrollablePositionedList.builder(
+          itemScrollController: _songIndex,
+          padding: EdgeInsets.only(bottom: 16 + bottom),
+          itemCount: rows.length,
+          itemBuilder: (context, index) {
+            final letter = rows[index].section!;
+            final track = _buildTrack(context, tracks, index);
+            if (sections[letter] != index) return track;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 0),
+                  child: Semantics(
+                      header: true, child: Text(letter, style: sectionStyle)),
+                ),
+                track,
+              ],
+            );
+          },
+        ),
+      ),
+      Padding(
+        padding: EdgeInsets.only(bottom: bottom),
+        child: SongAlphabetIndex(
+          sections: sections.keys.toSet(),
+          ascending: _order.ascending,
+          onJump: (letter) {
+            final index = sections[letter];
+            if (_songIndex.isAttached && index != null) {
+              _songIndex.jumpTo(index: index);
+            }
+          },
+        ),
+      ),
+    ]);
+  }
+
+  Widget _buildTrackActions(
+      BuildContext context, LocalMusicLoaded state, List<Track> tracks) {
+    final labels = AppLocalizations.of(context)!;
+    void play({required bool shuffle}) {
+      context.read<BloomeePlayerCubit>().bloomeePlayer.loadPlaylist(
+            Playlist(tracks: tracks, title: labels.navLocal),
+            doPlay: true,
+            shuffling: shuffle,
+          );
+    }
+
+    return SizedBox(
+        width: double.infinity,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: Wrap(
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
             spacing: 8,
             runSpacing: 4,
             children: [
-              Text(
-                l10n.localMusicTrackCount(displayedTracks.length),
-                style: TextStyle(
-                    color: AppTheme.colorsOf(context)
-                        .onSurfaceVariant
-                        .withValues(alpha: 0.6),
-                    fontSize: 13),
+              Text(labels.localMusicTrackCount(tracks.length),
+                  style: TextStyle(
+                      color: AppTheme.colorsOf(context).onSurfaceVariant,
+                      fontSize: 13)),
+              Wrap(
+                spacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (tracks.isNotEmpty)
+                    _ActionChipButton(
+                        icon: MingCute.shuffle_line,
+                        label: labels.localMusicShuffle,
+                        onTap: () => play(shuffle: true)),
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (tracks.isNotEmpty)
+                      Flexible(
+                          child: _ActionChipButton(
+                              icon: MingCute.play_fill,
+                              label: labels.localMusicPlayAll,
+                              onTap: () => play(shuffle: false))),
+                    PopupMenuButton<Object>(
+                      tooltip: labels.songSort,
+                      icon: const Icon(Icons.sort_rounded),
+                      color: AppTheme.colorsOf(context).surfaceContainerHigh,
+                      itemBuilder: (_) => [
+                        for (final sort in LocalSongSort.values)
+                          CheckedPopupMenuItem(
+                              value: sort,
+                              checked: sort == _order.by,
+                              child: Text(labels.songSortBy(sort))),
+                        const PopupMenuDivider(),
+                        CheckedPopupMenuItem(
+                            value: _SortAction.ascending,
+                            checked: _order.ascending,
+                            child: Text(labels.songSortAscending)),
+                        CheckedPopupMenuItem(
+                            value: _SortAction.descending,
+                            checked: !_order.ascending,
+                            child: Text(labels.songSortDescending)),
+                        const PopupMenuDivider(),
+                        PopupMenuItem(
+                            value: _SortAction.edit,
+                            child: Text(labels.songEditOrder)),
+                      ],
+                      onSelected: (selection) {
+                        if (selection == _SortAction.edit) {
+                          _editOrder(state);
+                        } else if (selection is LocalSongSort) {
+                          if (selection == _order.by) return;
+                          final ascending =
+                              selection != LocalSongSort.modified &&
+                                  selection != LocalSongSort.playCount;
+                          _setOrder(_order.copyWith(
+                              by: selection, ascending: ascending));
+                        } else {
+                          _setOrder(_order.copyWith(
+                              ascending: selection == _SortAction.ascending));
+                        }
+                      },
+                    ),
+                  ]),
+                ],
               ),
-              if (displayedTracks.isNotEmpty)
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  children: [
-                    _ActionChipButton(
-                      icon: MingCute.shuffle_line,
-                      label: l10n.localMusicShuffle,
-                      onTap: () => context
-                          .read<BloomeePlayerCubit>()
-                          .bloomeePlayer
-                          .loadPlaylist(
-                            Playlist(
-                                tracks: displayedTracks, title: l10n.navLocal),
-                            doPlay: true,
-                            shuffling: true,
-                          ),
-                    ),
-                    _ActionChipButton(
-                      icon: MingCute.play_fill,
-                      label: l10n.localMusicPlayAll,
-                      onTap: () => context
-                          .read<BloomeePlayerCubit>()
-                          .bloomeePlayer
-                          .loadPlaylist(
-                            Playlist(
-                                tracks: displayedTracks, title: l10n.navLocal),
-                            doPlay: true,
-                          ),
-                    ),
-                  ],
-                ),
             ],
           ),
-        ),
-      ),
-    ];
+        ));
+  }
 
-    if (displayedTracks.isEmpty) {
-      widgets.add(
-        SliverFillRemaining(
-          child: Center(
-            child: SignBoardWidget(
-                message: l10n.localMusicNoSearchResults,
-                icon: MingCute.search_2_line),
-          ),
-        ),
-      );
-    } else {
-      widgets.add(
-        SliverList(
-          delegate: SliverChildBuilderDelegate(
-            (context, index) {
-              final track = displayedTracks[index];
-              return SongCardWidget(
-                key: ValueKey('local-track-${track.id}'),
-                song: track,
-                showOptions: true,
-                growToFitText: true,
-                onTap: () {
-                  final player = context.read<BloomeePlayerCubit>().bloomeePlayer;
-                  if (hasSearch) {
-                    player.playTrackWithoutReplacingQueue(track);
-                  } else {
-                    player.loadPlaylist(
-                      Playlist(tracks: displayedTracks, title: l10n.navLocal),
-                      idx: index,
-                      doPlay: true,
-                    );
-                  }
-                },
-                onOptionsTap: () {
-                  final referenceOnly = _isIos &&
-                      IosMusicReference.fromMediaId(track.id)?.kind !=
-                          IosMusicKind.managed;
-                  showMoreBottomSheet(context, track,
-                      showDelete: true,
-                      deleteLabel: referenceOnly
-                          ? AppLocalizations.of(context)!
-                              .iosMusicRemoveReference
-                          : _isWindows
-                              ? AppLocalizations.of(context)!
-                                  .desktopRecycleTrack
-                              : null,
-                      onDelete: () => _handleDelete(track));
-                },
-              );
-            },
-            childCount: displayedTracks.length,
-          ),
-        ),
-      );
-    }
-
-    return widgets;
+  Widget _buildTrack(BuildContext context, List<Track> tracks, int index) {
+    final track = tracks[index];
+    final labels = AppLocalizations.of(context)!;
+    return SongCardWidget(
+      key: ValueKey('local-track-${track.id}'),
+      song: track,
+      showOptions: true,
+      growToFitText: true,
+      onTap: () {
+        final player = context.read<BloomeePlayerCubit>().bloomeePlayer;
+        if (_isSearch && _searchController.text.trim().isNotEmpty) {
+          player.playTrackWithoutReplacingQueue(track);
+        } else {
+          player.loadPlaylist(Playlist(tracks: tracks, title: labels.navLocal),
+              idx: index, doPlay: true);
+        }
+      },
+      onOptionsTap: () {
+        final referenceOnly = _isIos &&
+            IosMusicReference.fromMediaId(track.id)?.kind !=
+                IosMusicKind.managed;
+        showMoreBottomSheet(context, track,
+            showDelete: true,
+            deleteLabel: referenceOnly
+                ? labels.iosMusicRemoveReference
+                : _isWindows
+                    ? labels.desktopRecycleTrack
+                    : null,
+            onDelete: () => _handleDelete(track));
+      },
+    );
   }
 
   String? _iosScanNotice(AppLocalizations l10n, IosMusicScanReport report) {
@@ -735,6 +950,8 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
     PopupMenuItem<_MusicAction> item(_MusicAction action, String label) =>
         PopupMenuItem(value: action, child: Text(label));
     return [
+      item(_MusicAction.playbackStats, l10n.playbackStats),
+      const PopupMenuDivider(),
       if (_isIos) item(_MusicAction.importFiles, l10n.iosMusicImportFiles),
       if (_isWindows) ...[
         item(_MusicAction.openAudio, l10n.desktopOpenAudio),
@@ -756,12 +973,13 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
     ];
   }
 
+  static const _titleSize = 34.0;
+
+  double _toolbarHeight(BuildContext context) =>
+      (MediaQuery.textScalerOf(context).scale(_titleSize) + 16)
+          .clamp(kToolbarHeight, double.infinity);
+
   SliverAppBar _buildSliverAppBar(BuildContext context, LocalMusicState state) {
-    final l10n = AppLocalizations.of(context)!;
-    const titleSize = 34.0;
-    final toolbarHeight =
-        (MediaQuery.textScalerOf(context).scale(titleSize) + 16)
-            .clamp(kToolbarHeight, double.infinity);
     return SliverAppBar(
       floating: true,
       pinned: false,
@@ -772,66 +990,75 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
       systemOverlayStyle: ScrollEdgeBody.overlayStyleOf(context),
       backgroundColor: Colors.transparent,
       automaticallyImplyLeading: false,
-      toolbarHeight: toolbarHeight,
+      toolbarHeight: _toolbarHeight(context),
       titleSpacing: 16,
-      title: AnimatedSwitcher(
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 250),
-        child: _isSearch
-            ? TextField(
-                key: const ValueKey('search'),
-                controller: _searchController,
-                autofocus: true,
-                cursorColor: AppTheme.colorsOf(context).onSurface,
-                decoration: InputDecoration(
-                  hintText: l10n.localMusicSearchHint,
-                  border: InputBorder.none,
-                  hintStyle: TextStyle(
-                      color: AppTheme.colorsOf(context)
-                          .onSurface
-                          .withValues(alpha: 0.4)),
-                ),
-                style: Default_Theme.secondoryTextStyle.merge(TextStyle(
-                    color: AppTheme.colorsOf(context).onSurface,
-                    fontSize: 16.0)),
-              )
-            : Text(
-                l10n.navLocal,
-                key: const ValueKey('title'),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Default_Theme.primaryTextStyle.merge(TextStyle(
-                  fontSize: titleSize,
-                  color: AppTheme.colorsOf(context).onSurface,
-                  fontWeight: FontWeight.w700,
-                )),
-              ),
-      ),
-      actions: [
-        IconButton(
-          tooltip: _isSearch
-              ? l10n.localMusicCloseSearch
-              : l10n.localMusicOpenSearch,
-          icon: Icon(_isSearch ? Icons.close : MingCute.search_2_line,
-              color: AppTheme.colorsOf(context).onSurface),
-          onPressed: _toggleSearch,
-        ),
-        if (!_isSearch)
-          PopupMenuButton<_MusicAction>(
-            enabled: !_iosImportPending &&
-                (state is LocalMusicLoaded ||
-                    state is LocalMusicError ||
-                    state is LocalMusicNoPermission),
-            tooltip: l10n.tooltipMoreOptions,
-            icon: Icon(Icons.more_horiz,
-                color: AppTheme.colorsOf(context).onSurface),
-            onSelected: _handleMusicAction,
-            itemBuilder: (context) => _musicMenu(context, state),
-          ),
-        const SizedBox(width: 8),
-      ],
+      title: _buildToolbarTitle(context),
+      actions: _buildToolbarActions(context, state),
     );
+  }
+
+  Widget _buildToolbarTitle(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return AnimatedSwitcher(
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 250),
+      child: _isSearch
+          ? TextField(
+              key: const ValueKey('search'),
+              controller: _searchController,
+              autofocus: true,
+              cursorColor: AppTheme.colorsOf(context).onSurface,
+              decoration: InputDecoration(
+                hintText: l10n.localMusicSearchHint,
+                border: InputBorder.none,
+                hintStyle: TextStyle(
+                    color: AppTheme.colorsOf(context)
+                        .onSurface
+                        .withValues(alpha: 0.4)),
+              ),
+              style: Default_Theme.secondoryTextStyle.merge(TextStyle(
+                  color: AppTheme.colorsOf(context).onSurface, fontSize: 16.0)),
+            )
+          : Text(
+              l10n.navLocal,
+              key: const ValueKey('title'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Default_Theme.primaryTextStyle.merge(TextStyle(
+                fontSize: _titleSize,
+                color: AppTheme.colorsOf(context).onSurface,
+                fontWeight: FontWeight.w700,
+              )),
+            ),
+    );
+  }
+
+  List<Widget> _buildToolbarActions(
+      BuildContext context, LocalMusicState state) {
+    final l10n = AppLocalizations.of(context)!;
+    return [
+      IconButton(
+        tooltip:
+            _isSearch ? l10n.localMusicCloseSearch : l10n.localMusicOpenSearch,
+        icon: Icon(_isSearch ? Icons.close : MingCute.search_2_line,
+            color: AppTheme.colorsOf(context).onSurface),
+        onPressed: _toggleSearch,
+      ),
+      if (!_isSearch)
+        PopupMenuButton<_MusicAction>(
+          enabled: !_iosImportPending &&
+              (state is LocalMusicLoaded ||
+                  state is LocalMusicError ||
+                  state is LocalMusicNoPermission),
+          tooltip: l10n.tooltipMoreOptions,
+          icon: Icon(Icons.more_horiz,
+              color: AppTheme.colorsOf(context).onSurface),
+          onSelected: _handleMusicAction,
+          itemBuilder: (context) => _musicMenu(context, state),
+        ),
+      const SizedBox(width: 8),
+    ];
   }
 }
 
@@ -851,18 +1078,20 @@ class _ActionChipButton extends StatelessWidget {
       child: InkWell(
         borderRadius: BorderRadius.circular(20),
         onTap: onTap,
-        child: Padding(
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 48),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(icon, size: 16, color: AppTheme.colorsOf(context).primary),
               const SizedBox(width: 6),
-              Text(label,
-                  style: TextStyle(
-                      color: AppTheme.colorsOf(context).primary,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600)),
+              Flexible(
+                  child: Text(label,
+                      style: TextStyle(
+                          color: AppTheme.colorsOf(context).primary,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600))),
             ],
           ),
         ),

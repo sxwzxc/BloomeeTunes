@@ -31,14 +31,16 @@ class LocalMusicLoaded extends LocalMusicState {
   final List<Track> tracks;
   final List<String> folders;
   final IosMusicScanReport iosReport;
+  final Map<String, LocalSongFile> files;
 
   const LocalMusicLoaded(
       {required this.tracks,
       required this.folders,
+      this.files = const {},
       this.iosReport = const IosMusicScanReport()});
 
   @override
-  List<Object?> get props => [tracks, folders, iosReport];
+  List<Object?> get props => [tracks, folders, files, iosReport];
 }
 
 class LocalMusicNoPermission extends LocalMusicState {

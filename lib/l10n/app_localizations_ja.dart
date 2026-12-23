@@ -565,6 +565,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get audioSteamHrtfDefault => 'Steam Audio の既定値';
 
   @override
+  String get audioSteamHrtfKemarNormal => 'MIT KEMAR（標準の耳介）';
+
+  @override
+  String get audioSteamHrtfKemarLarge => 'MIT KEMAR（大きい耳介）';
+
+  @override
   String get audioSteamHrtfImport => 'SOFA をインポート';
 
   @override

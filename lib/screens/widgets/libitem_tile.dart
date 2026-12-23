@@ -1,5 +1,6 @@
 // ignore_for_file: public_member_api_docs, sort_constructors_first
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
+import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/utils/load_image.dart';
 import 'package:flutter/material.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
@@ -60,108 +61,115 @@ class LibItemCard extends StatelessWidget {
         onTap: onTap ?? () {},
         onSecondaryTap: onSecondaryTap ?? () {},
         onLongPress: onLongPress ?? () {},
-        child: SizedBox(
-          height: 80,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              type == LibItemTypes.userPlaylist
-                  ? StreamBuilder<String>(
-                      stream: context
-                          .watch<BloomeePlayerCubit>()
-                          .bloomeePlayer
-                          .queueTitle,
-                      builder: (context, snapshot) {
-                        if (snapshot.hasData && snapshot.data == title) {
-                          return Padding(
-                            padding: const EdgeInsets.only(left: 8),
-                            child: Icon(
-                              FontAwesome.chart_simple_solid,
-                              color: AppTheme.colorsOf(context)
-                                  .onSurfaceVariant
-                                  .withValues(alpha: 1),
-                              size: 15,
-                            ),
-                          );
-                        }
-                        return const SizedBox.shrink();
-                      })
-                  : const SizedBox.shrink(),
-              Padding(
-                padding: const EdgeInsets.only(left: 10, right: 10),
-                child: SizedBox.square(
-                  dimension: 70,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: type == LibItemTypes.artist
-                        ? ClipOval(child: _cover())
-                        : _cover(),
-                  ),
-                ),
-              ),
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      overflow: TextOverflow.ellipsis,
-                      maxLines: 2,
-                      style: Default_Theme.secondoryTextStyle.merge(TextStyle(
-                          fontSize: 16.5,
-                          fontWeight: FontWeight.w700,
-                          color: AppTheme.colorsOf(context).onSurface)),
-                    ),
-                    Row(
-                      children: [
-                        if (isPinned) ...[
-                          Icon(
-                            MingCute.pin_2_fill,
-                            size: 12,
-                            color: AppTheme.colorsOf(context)
-                                .primary
-                                .withValues(alpha: 0.85),
-                          ),
-                          const SizedBox(width: 4),
-                        ],
-                        Expanded(
-                          child: Text(
-                            subtitle,
-                            maxLines: 1,
-                            style: Default_Theme.secondoryTextStyle.merge(
-                                TextStyle(
-                                    fontSize: 14,
-                                    overflow: TextOverflow.fade,
-                                    fontWeight: FontWeight.w500,
-                                    color:
-                                        AppTheme.colorsOf(context).onSurface)),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              if (showMenuButton)
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 80),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 5),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                type == LibItemTypes.userPlaylist
+                    ? StreamBuilder<String>(
+                        stream: context
+                            .watch<BloomeePlayerCubit>()
+                            .bloomeePlayer
+                            .queueTitle,
+                        builder: (context, snapshot) {
+                          if (snapshot.hasData && snapshot.data == title) {
+                            return Padding(
+                              padding: const EdgeInsets.only(left: 8),
+                              child: Icon(
+                                FontAwesome.chart_simple_solid,
+                                color: AppTheme.colorsOf(context)
+                                    .onSurfaceVariant
+                                    .withValues(alpha: 1),
+                                size: 15,
+                              ),
+                            );
+                          }
+                          return const SizedBox.shrink();
+                        })
+                    : const SizedBox.shrink(),
                 Padding(
-                  padding: const EdgeInsets.only(right: 2),
-                  child: IconButton(
-                    onPressed: onMenuTap,
-                    splashRadius: 20,
-                    icon: Icon(
-                      Icons.more_vert_rounded,
-                      size: 20,
-                      color: AppTheme.colorsOf(context)
-                          .onSurface
-                          .withValues(alpha: 0.72),
+                  padding: const EdgeInsets.only(left: 10, right: 10),
+                  child: SizedBox.square(
+                    dimension: 70,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: type == LibItemTypes.artist
+                          ? ClipOval(child: _cover())
+                          : _cover(),
                     ),
                   ),
                 ),
-            ],
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 2,
+                        style: Default_Theme.secondoryTextStyle.merge(TextStyle(
+                            fontSize: 16.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.colorsOf(context).onSurface)),
+                      ),
+                      Row(
+                        children: [
+                          if (isPinned) ...[
+                            Icon(
+                              MingCute.pin_2_fill,
+                              size: 12,
+                              color: AppTheme.colorsOf(context)
+                                  .primary
+                                  .withValues(alpha: 0.85),
+                            ),
+                            const SizedBox(width: 4),
+                          ],
+                          Expanded(
+                            child: Text(
+                              subtitle,
+                              maxLines: 1,
+                              style: Default_Theme.secondoryTextStyle.merge(
+                                  TextStyle(
+                                      fontSize: 14,
+                                      overflow: TextOverflow.fade,
+                                      fontWeight: FontWeight.w500,
+                                      color: AppTheme.colorsOf(context)
+                                          .onSurface)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                if (showMenuButton)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 2),
+                    child: IconButton(
+                      tooltip: AppLocalizations.of(context)?.buttonMore,
+                      onPressed: onMenuTap,
+                      visualDensity: VisualDensity.standard,
+                      constraints:
+                          const BoxConstraints.tightFor(width: 48, height: 48),
+                      splashRadius: 20,
+                      icon: Icon(
+                        Icons.more_vert_rounded,
+                        size: 20,
+                        color: AppTheme.colorsOf(context)
+                            .onSurface
+                            .withValues(alpha: 0.72),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),

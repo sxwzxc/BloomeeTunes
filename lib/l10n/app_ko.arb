@@ -146,6 +146,8 @@
   "audioSteamHrtfGroup": "헤드폰 음원 위치",
   "audioSteamHrtfProfile": "HRTF 프로필",
   "audioSteamHrtfDefault": "Steam Audio 기본값",
+  "audioSteamHrtfKemarNormal": "MIT KEMAR (표준 귓바퀴)",
+  "audioSteamHrtfKemarLarge": "MIT KEMAR (큰 귓바퀴)",
   "audioSteamHrtfImport": "SOFA 가져오기",
   "audioSteamHrtfRemove": "HRTF 프로필 삭제",
   "audioSteamHrtfMissing": "파일이 없어 기본 프로필을 사용합니다.",

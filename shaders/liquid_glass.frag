@@ -95,10 +95,16 @@ void main() {
   vec3 color = scene.rgb / max(scene.a, 1e-5);
 
   // Vibrancy lift to prevent muddy desaturation, followed by subtle glass tint.
-  float luma = dot(color, vec3(0.299, 0.587, 0.114));
-  float satBoost = mix(1.20, 1.12, uLightMode);
-  color = clamp(mix(vec3(luma), color, satBoost), 0.0, 1.0);
-  color = mix(color, vec3(uTintR, uTintG, uTintB), clamp(uTintA, 0.0, 1.0));
+  if (uTintA > 0.0) {
+    float luma = dot(color, vec3(0.299, 0.587, 0.114));
+    float satBoost = mix(1.20, 1.12, uLightMode);
+    color = clamp(mix(vec3(luma), color, satBoost), 0.0, 1.0);
+    color = mix(color, vec3(uTintR, uTintG, uTintB), clamp(uTintA, 0.0, 1.0));
+
+    // Only tinted materials add a broad highlight over the face.
+    float topSheen = (1.0 - smoothstep(0.0, 0.52, localUv.y)) * mix(0.07, 0.13, uLightMode);
+    color += vec3(1.0) * topSheen;
+  }
 
   // Asymmetric specular rim highlight (top-left key light, bottom-right bounce).
   float rimWidth = 2.4 * dpr;
@@ -110,10 +116,6 @@ void main() {
   float rimStrength = mix(0.62, 0.72, uLightMode);
   color += vec3(1.0) * rimMask * (keySpec * 0.78 + bounceSpec) * rimStrength;
   color += vec3(1.0) * innerRim * keySpec * mix(0.14, 0.22, uLightMode);
-
-  // Gentle overhead environmental sheen across the upper half.
-  float topSheen = (1.0 - smoothstep(0.0, 0.52, localUv.y)) * mix(0.07, 0.13, uLightMode);
-  color += vec3(1.0) * topSheen;
 
   fragColor = vec4(clamp(color, 0.0, 1.0) * scene.a, scene.a);
 }

@@ -11,7 +11,7 @@ import 'package:Bloomee/services/db/db_provider.dart';
 import 'package:rxdart/rxdart.dart';
 
 typedef QueueSnapshot = ({List<Track> tracks, int index, String title,
-    bool shuffle, List<Track>? original, String loop});
+    bool shuffle, List<Track>? original, Set<String> orderedIds, String loop});
 
 final class QueueStore {
   QueueStore(this._tracks, this._settings);
@@ -27,6 +27,7 @@ final class QueueStore {
         title: snapshot.title,
         shuffle: snapshot.shuffle,
         unshuffledTrackIds: snapshot.original?.map((t) => t.id).toList() ?? const [],
+        orderedTrackIds: snapshot.orderedIds,
         loopMode: snapshot.loop,
         upsertTracks: !identical(_persisted, snapshot.tracks));
     _persisted = snapshot.tracks;
@@ -55,6 +56,7 @@ final class QueueStore {
       title: data['queueTitle'] is String ? data['queueTitle'] as String : 'Queue',
       shuffle: shuffle,
       original: shuffle ? resolve(readIds(data['unshuffledTrackIds'])) : null,
+      orderedIds: shuffle ? readIds(data['orderedTrackIds']).toSet() : const <String>{},
       loop: data['loopMode'] is String ? data['loopMode'] as String : 'off',
     );
   }

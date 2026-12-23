@@ -146,6 +146,8 @@
   "audioSteamHrtfGroup": "Kulaklıkta ses konumu",
   "audioSteamHrtfProfile": "HRTF profili",
   "audioSteamHrtfDefault": "Steam Audio varsayılanı",
+  "audioSteamHrtfKemarNormal": "MIT KEMAR (normal kulak kepçesi)",
+  "audioSteamHrtfKemarLarge": "MIT KEMAR (büyük kulak kepçesi)",
   "audioSteamHrtfImport": "SOFA içe aktar",
   "audioSteamHrtfRemove": "HRTF profilini sil",
   "audioSteamHrtfMissing": "Dosya eksik. Varsayılan profil kullanılıyor.",

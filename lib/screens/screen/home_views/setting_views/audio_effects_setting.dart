@@ -137,11 +137,12 @@ class _AudioEffectsSettingsState extends State<AudioEffectsSettings> {
             };
             final names = categories.keys.toList()
               ..sort((a, b) => categories[a]!.compareTo(categories[b]!));
-            final equalizer = l10n.playerSettingEqualizer;
             final general = l10n.audioGeneralSettings;
             final showGeneral = library == null &&
                 _matchesEntry(query, [
                   general,
+                  l10n.playerSettingEqualizer,
+                  'EQ',
                   'JamesDSP',
                   'Crossfade',
                   l10n.playerSettingCrossfade,
@@ -183,8 +184,6 @@ class _AudioEffectsSettingsState extends State<AudioEffectsSettings> {
                   l10n.viperImaging,
                   l10n.viperDynamicEq,
                 ]);
-            final showEq =
-                library == null && _matchesEntry(query, [equalizer, 'EQ']);
             final entries = [
               if (showGeneral)
                 SettingNavTile(
@@ -223,13 +222,6 @@ class _AudioEffectsSettingsState extends State<AudioEffectsSettings> {
                     onTap: () => _open(AudioEffectsSettings(
                         player: widget.player, library: pack)),
                   ),
-              if (showEq)
-                SettingNavTile(
-                  icon: Icons.equalizer_rounded,
-                  title: equalizer,
-                  subtitle: l10n.playerSettingEqualizerSubtitle,
-                  onTap: () => _open(const EqualizerView()),
-                ),
             ];
             final padding = settingsPagePadding(context);
             return CustomScrollView(
@@ -640,7 +632,18 @@ class _GeneralAudioSettings extends StatelessWidget {
           builder: (context) =>
               ListView(padding: settingsPagePadding(context), children: [
                 SettingSectionHeader(label: l10n.playerSettingPlaybackHeader),
-                SettingCard(children: [_CrossfadeSlider(player: player)]),
+                SettingCard(children: [
+                  SettingNavTile(
+                    icon: Icons.equalizer_rounded,
+                    title: l10n.playerSettingEqualizer,
+                    subtitle: l10n.playerSettingEqualizerSubtitle,
+                    onTap: () => Navigator.of(context).push<void>(
+                      MaterialPageRoute(builder: (_) => const EqualizerView()),
+                    ),
+                  ),
+                  const SettingDivider(),
+                  _CrossfadeSlider(player: player),
+                ]),
                 const SizedBox(height: 16),
                 PlaybackAudioSettingsSection(player: player),
               ])),

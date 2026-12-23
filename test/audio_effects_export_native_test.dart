@@ -98,8 +98,12 @@ void main() {
     final native = a.platform as NativePlayer;
     await native.setProperty('ao', 'null');
     await (b.platform as NativePlayer).setProperty('ao', 'null');
-    final fixed = SteamAudioSettings.defaults
-        .copyWith(enabled: true, mode: SteamAudioMode.fixed);
+    final fixed = SteamAudioSettings.defaults.copyWith(
+      enabled: true,
+      mode: SteamAudioMode.fixed,
+      rendering: SteamAudioRendering.defaults
+          .copyWith(stereoSources: false, wetGainDb: 0),
+    );
     await engine.setPlaybackAudioSettings(
         PlaybackAudioSettings.defaults.copyWith(steamAudio: fixed));
     expect(await engine.openDirect(source.uri), isA<EngineSuccess>());
@@ -123,8 +127,8 @@ void main() {
         await renderPeak('ref.wav', (await engine.captureAudioEffects())!);
     final tuned = fixed.copyWith(
       fixedPoint: SteamAudioPoint(0, 0, distanceCm: 400),
-      rendering: SteamAudioRendering.defaults
-          .copyWith(distanceAttenuation: true, wetGainDb: 6),
+      rendering: SteamAudioRendering.defaults.copyWith(
+          stereoSources: false, distanceAttenuation: true, wetGainDb: 6),
     );
     await engine.setPlaybackAudioSettings(
         PlaybackAudioSettings.defaults.copyWith(steamAudio: tuned));
@@ -140,6 +144,48 @@ void main() {
     expect(
         await renderPeak('tuned.wav', profile) / reference, closeTo(.5, .01));
     expect(engine.playbackAudioSettings.steamAudio, tuned);
+  }, skip: library == null || !steamAdvanced);
+
+  test('bundled KU100 applies to both decks, point preview and WAV output',
+      () async {
+    MediaKit.ensureInitialized(libmpv: library);
+    final work = await Directory.systemTemp.createTemp('bundled-hrtf-export-');
+    addTearDown(() => work.delete(recursive: true));
+    final store = SteamAudioHrtfLibrary(directory: work);
+    final a = Player();
+    final b = Player();
+    final engine =
+        PlayerEngine(playerA: a, playerB: b, steamAudioHrtfLibrary: store);
+    addTearDown(engine.dispose);
+    final native = a.platform as NativePlayer;
+    final standby = b.platform as NativePlayer;
+    await native.setProperty('ao', 'null');
+    await standby.setProperty('ao', 'null');
+    final source = await File.fromUri(work.uri.resolve('track.wav'))
+        .writeAsBytes(_wave(2));
+    final steam = SteamAudioSettings.defaults.copyWith(
+        enabled: true,
+        rendering: SteamAudioRendering.defaults
+            .copyWith(hrtfProfileId: SteamAudioBundledHrtf.sadieKu100.id));
+    await engine.setPlaybackAudioSettings(
+        PlaybackAudioSettings.defaults.copyWith(steamAudio: steam));
+    expect(await engine.openDirect(source.uri), isA<EngineSuccess>());
+    await engine.pause();
+
+    final profile = (await engine.captureAudioEffects())!;
+    final sofa = (await store.resolve(SteamAudioBundledHrtf.sadieKu100.id))!;
+    final descriptor =
+        ':gain-db=3:stereo-angle=30:${steamAudioSofaOption(sofa.path)}';
+    expect(profile.filterGraph, endsWith(descriptor));
+    expect(await native.getProperty('af'), profile.filterGraph);
+    expect(await standby.getProperty('af'), profile.filterGraph);
+    await engine.setSteamAudioPreviewPoint(SteamAudioPoint.above);
+    expect(await native.getProperty('af'), contains(':preview=yes$descriptor'));
+
+    final output = File.fromUri(work.uri.resolve('ku100.wav'));
+    await MpvEffectAudioRenderer(libraryPath: library)(
+        source.uri, output, profile, EffectAudioExportCancellation(), (_) {});
+    expect(await output.length(), await source.length() + 24);
   }, skip: library == null || !steamAdvanced);
 
   test(
@@ -210,7 +256,7 @@ void main() {
     expect(custom.filterGraph, contains(steamAudioSofaOption(asset.path)));
     await engine.setSteamAudioPreviewPoint(SteamAudioPoint.left);
     expect(await native.getProperty('af'),
-        contains('preview=yes:stereo-angle=100:sofa-file='));
+        contains('preview=yes:gain-db=3:stereo-angle=100:sofa-file='));
     expect(await engine.captureAudioEffects(), custom);
 
     final renderer = MpvEffectAudioRenderer(libraryPath: library);

@@ -92,11 +92,12 @@ class LibraryItemsCubit extends Cubit<LibraryItemsState> {
       final domainPlaylist = playlistDBToPlaylist(p);
 
       String? subtitle;
+      int? trackCount;
       if (domainPlaylist.subtitle != null &&
           domainPlaylist.subtitle!.trim().isNotEmpty) {
         subtitle = domainPlaylist.subtitle!.trim();
       } else if (domainPlaylist.type == PlaylistType.userPlaylist) {
-        final trackCount = await _playlistDao.getPlaylistTrackCount(p.id);
+        trackCount = await _playlistDao.getPlaylistTrackCount(p.id);
         subtitle = '$trackCount ${trackCount == 1 ? 'track' : 'tracks'}';
       }
 
@@ -106,6 +107,7 @@ class LibraryItemsCubit extends Cubit<LibraryItemsState> {
         playlistName: domainPlaylist.title,
         storageKey: p.name,
         subTitle: subtitle,
+        trackCount: trackCount,
         coverImgUrl: coverUrl,
         type: domainPlaylist.type,
         isPinned: p.isPinned,

@@ -9,15 +9,20 @@ import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
 import 'package:Bloomee/blocs/visualizer/visualizer_cubit.dart';
 import 'package:Bloomee/core/constants/sentinel_values.dart';
 import 'package:Bloomee/core/models/media_playlist_model.dart';
+import 'package:Bloomee/core/models/song_playback_stats.dart';
+import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/routes/app_router.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_view.dart';
+import 'package:Bloomee/screens/screen/library_views/playback_stats_view.dart';
 import 'package:Bloomee/screens/screen/local_music_screen.dart';
 import 'package:Bloomee/screens/screen/player_screen.dart';
 import 'package:Bloomee/screens/widgets/global_footer.dart';
 import 'package:Bloomee/screens/widgets/mini_player_widget.dart';
 import 'package:Bloomee/screens/widgets/song_tile.dart';
+import 'package:Bloomee/screens/widgets/song_alphabet_index.dart';
 import 'package:Bloomee/services/ios_music_library.dart';
+import 'package:Bloomee/services/library_tools/local_song_order.dart';
 import 'package:Bloomee/services/local_music_scan_scope.dart';
 import 'package:Bloomee/services/local_music_service.dart';
 import 'package:Bloomee/src/rust/api/plugin/models.dart';
@@ -64,6 +69,7 @@ class _SelectableLocalPlayer extends TestMusicPlayer {
 }
 
 void main() {
+  _songToolsTests();
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('an empty saved library does not trigger an unrequested startup scan',
@@ -565,6 +571,130 @@ void main() {
   });
 }
 
+void _songToolsTests() {
+  Track track(String title) => Track(id: title, title: title,
+      artists: const [ArtistSummary(id: '', name: 'Artist')],
+      thumbnail: const Artwork(url: '', layout: ImageLayout.square), isExplicit: false);
+  const stats = [
+    SongPlaybackStats(song: (title: 'Zulu', artist: 'Artist'), plays: 3,
+        selected: 1, shuffled: 2, completed: 1, skipped: 1, listenedMs: 60000),
+    SongPlaybackStats(song: (title: 'Alpha', artist: 'Artist'), plays: 1),
+  ];
+
+  testWidgets('song sort supports tap and drag index, custom order and live counts', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(375, 812);
+    addTearDown(tester.view.reset);
+    final service = _LocalMusicIndex(autoScan: false, tracks: [
+      track('Zulu'), track('Alpha'), ...List.generate(23, (index) => track('Banjo $index')),
+      track('晴天'), track('#Other'),
+    ]);
+    final cubit = LocalMusicCubit(service: service);
+    final player = TestMusicPlayer();
+    final playerCubit = BloomeePlayerCubit(player);
+    addTearDown(cubit.close);
+    addTearDown(() async {
+      await playerCubit.close();
+      await player.closeStreams();
+    });
+    await cubit.load();
+    await tester.pumpWidget(MultiBlocProvider(providers: [
+      BlocProvider.value(value: cubit), BlocProvider.value(value: playerCubit),
+    ], child: MaterialApp(
+      locale: const Locale('en'),
+      theme: AppTheme().lightThemeData,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: LocalMusicScreen(watchStats: () => Stream.value(stats)),
+    )));
+    await tester.pumpAndSettle();
+
+    Future<void> choose(Finder button, String label) async {
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      final item = find.ancestor(of: find.text(label).last,
+          matching: find.byWidgetPredicate((widget) => widget is PopupMenuItem));
+      await tester.ensureVisible(item);
+      await tester.tap(item);
+      await tester.pumpAndSettle();
+    }
+
+    final sort = find.byTooltip('Sort');
+    expect(tester.getCenter(sort).dx, greaterThan(tester.getCenter(find.text('Play All')).dx));
+    await choose(sort, 'Song title');
+    expect(service.order.by, LocalSongSort.title);
+    expect(find.byType(SongAlphabetIndex), findsOneWidget);
+    await choose(find.byTooltip('Jump to letter'), 'Z');
+    expect(find.text('Zulu').hitTestable(), findsOneWidget);
+
+    final rail = tester.getRect(find.byKey(const ValueKey('song-alphabet-rail')));
+    await tester.dragFrom(Offset(rail.center.dx, rail.top + rail.height * 25.5 / 27),
+        Offset(0, -rail.height * 24.8 / 27));
+    await tester.pumpAndSettle();
+    expect(find.text('Alpha').hitTestable(), findsOneWidget);
+
+    await choose(sort, 'Descending');
+    expect(service.order.ascending, isFalse);
+    expect(find.text('Zulu').hitTestable(), findsOneWidget);
+    await choose(sort, 'Edit custom order');
+    await choose(find.byTooltip('Move').first, 'Move down');
+    await tester.tap(find.byTooltip('Save order'));
+    await tester.pumpAndSettle();
+    expect(service.order.by, LocalSongSort.custom);
+    expect(service.order.customIds.take(2), ['晴天', 'Zulu']);
+    expect(find.byType(SongAlphabetIndex), findsNothing);
+
+    for (var visit = 0; visit < 2; visit++) {
+      await choose(sort, 'Play count');
+      expect(tester.getTopLeft(find.text('Zulu')).dy,
+          lessThan(tester.getTopLeft(find.text('Alpha')).dy));
+      await choose(sort, 'Custom order');
+    }
+    await choose(find.byTooltip('More Options'), 'Playback stats');
+    expect(find.byType(PlaybackStatsView), findsOneWidget);
+    expect(find.textContaining('75.0%').hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('stats fit large text in short landscape with explicit app themes', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(667, 375);
+    addTearDown(tester.view.reset);
+    for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+      tester.platformDispatcher.platformBrightnessTestValue =
+          mode == ThemeMode.light ? Brightness.dark : Brightness.light;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      await tester.pumpWidget(MaterialApp(
+        key: ValueKey(mode),
+        theme: AppTheme().lightThemeData,
+        darkTheme: AppTheme().defaultThemeData,
+        themeMode: mode,
+        locale: const Locale('zh'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(
+            textScaler: const TextScaler.linear(2), disableAnimations: true), child: child!),
+        home: PlaybackStatsView(watch: () => Stream.value(stats)),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text('播放统计'), findsOneWidget);
+      await tester.tap(find.text('Zulu'));
+      await tester.pumpAndSettle();
+      final detail = find.text('播放次数占比');
+      await tester.scrollUntilVisible(detail, 80);
+      await Scrollable.ensureVisible(tester.element(detail), alignment: .5);
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(detail).dy, inExclusiveRange(kToolbarHeight, 375));
+      final foreground = tester.widget<Text>(detail).style!.color!;
+      final background = tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor!;
+      final a = foreground.computeLuminance() + .05;
+      final b = background.computeLuminance() + .05;
+      expect(a > b ? a / b : b / a, greaterThanOrEqualTo(4.5));
+      expect(tester.takeException(), isNull);
+    }
+  });
+}
+
 class _FolderActionCubit extends LocalMusicCubit {
   _FolderActionCubit(LocalMusicService service) : super(service: service);
 
@@ -586,6 +716,7 @@ class _LocalMusicIndex implements LocalMusicService {
   List<Track> tracks;
   List<String> folders;
   int scans = 0;
+  LocalSongOrder order = const LocalSongOrder();
   Completer<List<Track>>? nextScan;
 
   @override
@@ -599,6 +730,15 @@ class _LocalMusicIndex implements LocalMusicService {
 
   @override
   Future<List<Track>> getLocalTracks() async => tracks;
+
+  @override
+  Future<Map<String, LocalSongFile>> songFiles(List<Track> tracks) async => {};
+
+  @override
+  Future<LocalSongOrder> loadSongOrder() async => order;
+
+  @override
+  Future<void> saveSongOrder(LocalSongOrder order) async => this.order = order;
 
   @override
   Future<List<String>> getFolders() async => folders;

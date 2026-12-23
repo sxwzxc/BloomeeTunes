@@ -146,6 +146,8 @@
   "audioSteamHrtfGroup": "Localización con auriculares",
   "audioSteamHrtfProfile": "Perfil HRTF",
   "audioSteamHrtfDefault": "Predeterminado de Steam Audio",
+  "audioSteamHrtfKemarNormal": "MIT KEMAR (oreja normal)",
+  "audioSteamHrtfKemarLarge": "MIT KEMAR (oreja grande)",
   "audioSteamHrtfImport": "Importar SOFA",
   "audioSteamHrtfRemove": "Eliminar perfil HRTF",
   "audioSteamHrtfMissing": "Falta el archivo. Se usa el perfil predeterminado.",

@@ -203,7 +203,7 @@ class _PlayHalo extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final t = frame.value.time;
-    final color = frame.value.railAccent ?? buttonColor.value!;
+    final color = buttonColor.value!;
     final tint = Color.lerp(color, Colors.white, isLight ? .26 : .55)!;
     final center = size.center(Offset.zero);
     final paint = Paint()
@@ -226,17 +226,28 @@ class _PlayHalo extends CustomPainter {
       canvas.drawCircle(origin, extent, paint);
     }
 
-    light(center, radius * 1.78, tint, isLight ? .27 : .36);
-    for (final (shade, phase, x, y, pulse) in [
-      (tint, 0.0, .52, .71, .39),
-      (Color.lerp(tint, color, .25)!, 2.1, .68, .43, .57),
-      (Color.lerp(tint, Colors.white, .16)!, 4.2, .37, .83, .48),
+    final breath = .68 * math.sin(t * 1.16 + .25) + .32 * math.sin(t * .53);
+    light(center, radius * (1.78 + .075 * breath), tint,
+        (isLight ? .25 : .31) * (1 + .14 * breath));
+
+    // Offset the lobes toward the rim so the solid button doesn't hide the
+    // motion. Different speeds, sway and breathing keep them out of sync.
+    for (final (shade, phase, drift, pulse, gain) in [
+      (tint, 2.85, .68, 1.03, 1.0),
+      (Color.lerp(tint, color, .23)!, -.92, -.49, 1.43, .78),
     ]) {
-      final breath = math.sin(t * pulse + phase);
-      final orbit = Offset(
-          math.sin(t * x + phase) * .11, math.cos(t * y + phase * 1.3) * .095);
-      light(center + orbit * radius, radius * 1.64 * (1 + .055 * breath), shade,
-          (isLight ? .12 : .17) * (1 + .15 * breath));
+      final swell = math.sin(t * pulse + phase);
+      final sway = math.sin(t * (pulse * .61) - phase);
+      final angle = phase + t * drift + .46 * sway;
+      final reach = radius * (.68 + .13 * swell);
+      final origin = center + Offset(math.cos(angle), math.sin(angle)) * reach;
+      canvas.save();
+      canvas.translate(origin.dx, origin.dy);
+      canvas.rotate(angle + math.pi / 2 + .32 * sway);
+      canvas.scale(radius * (.95 + .13 * swell), radius * (.83 + .1 * sway));
+      light(Offset.zero, 1, shade,
+          (isLight ? .26 : .33) * gain * (1 + .24 * swell));
+      canvas.restore();
     }
   }
 

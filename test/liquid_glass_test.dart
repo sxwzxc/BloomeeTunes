@@ -232,6 +232,10 @@ void main() {
     );
     expect(footerFilters, findsOneWidget, reason: 'only the navigation uses Flutter blur');
     expect(created, hasLength(1));
+    final params = tester.widget<UiKitView>(find.byType(UiKitView)).creationParams
+        as Map<String, Object?>;
+    expect(params['style'], 'clear');
+    expect(params.containsKey('tintColor'), isFalse);
     Set<int> glassLayers() => tester.layers
         .whereType<PlatformViewLayer>()
         .map((layer) => layer.viewId)

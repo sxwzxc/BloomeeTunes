@@ -66,6 +66,11 @@ void main() {
       expect(restored.shuffleMode.value, isTrue);
       expect(_ids(restored), shuffled);
       expect(restored.currentTrack!.id, current);
+      restored.jumpTo(1);
+      expect(restored.currentTrack!.id, 'x');
+      expect(restored.currentWasShuffled, isFalse);
+      restored.jumpTo(2);
+      expect(restored.currentWasShuffled, isTrue);
 
       restored.setShuffle(false);
       expect(_ids(restored), 'abcxde');

@@ -103,20 +103,23 @@ sound cues, not near-field HRTFs or a room simulation.
 
 **Spatial Rendering** controls the source's angular spread (0 to 180 degree
 half-angle), the proportion of the original stereo signal mixed with it, and
-the gain of just the spatial signal (-24 to +12 dB). Spread is the apparent
+the gain of just the spatial signal (-24 to +12 dB, default +3 dB). Spread is the apparent
 angular extent of the source, not the radius of the orbit or the size of a room.
 At 180 degrees it covers all directions and positional cues disappear. The
-original point source and full spatial mix are the defaults. Zero spatial mix
+default is a full spatial mix with zero spread. Zero spatial mix
 bypasses the Steam Audio filter entirely.
 
 **Dual Stereo Sources** positions the incoming left/right channels as separate
-emitters separated by 5 to 180 degrees (default 60). The full angle remains the
-same when the path rises or falls. Both emitters share the path and distance
+emitters separated by 5 to 180 degrees (default 30, dual sources on). The full
+angle stays the same when the path rises or falls. Both emitters share the path and distance
 processing. Their directional weights are interpolated before a single binaural
 decode, so this is not a mix with stationary dry stereo.
 
-**HRTF Profile** switches between Steam Audio's built-in HRTF and imported
-SOFA assets. Supported files use `SimpleFreeFieldHRIR`, a single sample rate,
+**HRTF Profile** switches between Steam Audio's default HRTF, the bundled
+MIT KEMAR (normal or large pinna) and SADIE II KU100 profiles, and imported
+SOFA assets. The bundled profiles work offline and are staged on first use.
+See [data credits](../../assets/audio/hrtf/THIRD_PARTY.md). Supported files
+use `SimpleFreeFieldHRIR`, a single sample rate,
 and zero `Data.Delay`; the SDK validates the actual file. The app accepts up
 to 32 MiB, keeps its own local copy, and uses the same profile for playback,
 preview and committed WAV exports. Playback falls back to the built-in HRTF

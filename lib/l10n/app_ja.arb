@@ -146,6 +146,8 @@
   "audioSteamHrtfGroup": "ヘッドホンでの音源定位",
   "audioSteamHrtfProfile": "HRTF プロファイル",
   "audioSteamHrtfDefault": "Steam Audio の既定値",
+  "audioSteamHrtfKemarNormal": "MIT KEMAR（標準の耳介）",
+  "audioSteamHrtfKemarLarge": "MIT KEMAR（大きい耳介）",
   "audioSteamHrtfImport": "SOFA をインポート",
   "audioSteamHrtfRemove": "HRTF プロファイルを削除",
   "audioSteamHrtfMissing": "ファイルがありません。既定のプロファイルを使用します。",

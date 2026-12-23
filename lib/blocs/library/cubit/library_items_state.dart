@@ -48,6 +48,7 @@ class PlaylistItemProperties extends Equatable {
   final String storageKey;
   final String? coverImgUrl;
   final String? subTitle;
+  final int? trackCount;
   final PlaylistType type;
   final bool isPinned;
   final int sortOrder;
@@ -58,6 +59,7 @@ class PlaylistItemProperties extends Equatable {
     required this.storageKey,
     this.coverImgUrl,
     this.subTitle,
+    this.trackCount,
     this.type = PlaylistType.userPlaylist,
     this.isPinned = false,
     this.sortOrder = 0,
@@ -70,6 +72,7 @@ class PlaylistItemProperties extends Equatable {
         storageKey,
         coverImgUrl,
         subTitle,
+        trackCount,
         type,
         isPinned,
         sortOrder,

@@ -132,7 +132,8 @@ void main() {
     await tester.pumpWidget(BlocProvider.value(
       value: cubit,
       child: _app(const Scaffold(
-        body: UpNextPanel(peekHeight: 60, parentHeight: 500, isDesktopMode: true),
+        body:
+            UpNextPanel(peekHeight: 60, parentHeight: 500, isDesktopMode: true),
       )),
     ));
     await tester.pumpAndSettle();
@@ -187,7 +188,15 @@ void main() {
     controller.toggle();
     await tester.pumpAndSettle();
     expect(controller.isExpanded, isTrue);
-    expect(find.text('Song 500'), findsOneWidget);
+    final list = find.byType(CustomScrollView);
+    Finder row(int index) => find.byKey(ValueKey('song_$index#0'));
+    void expectAtTop(int index) {
+      expect(row(index).hitTestable(), findsOneWidget);
+      expect(tester.getTopLeft(row(index)).dy,
+          closeTo(tester.getTopLeft(list).dy, .5));
+    }
+
+    expectAtTop(500);
     expect(_queueRows.evaluate().length, lessThan(30));
     await tester.fling(
         find.byType(CustomScrollView), const Offset(0, -600), 1800);
@@ -206,6 +215,21 @@ void main() {
     expect(controller.collapse(), isTrue);
     await tester.pumpAndSettle();
     expect(controller.isExpanded, isFalse);
+
+    controller.expand();
+    await tester.pumpAndSettle();
+    expectAtTop(500);
+    expect(controller.collapse(), isTrue);
+    await tester.pumpAndSettle();
+
+    player.mediaItem.add(tracks.last);
+    await tester.pumpAndSettle();
+    controller.expand();
+    await tester.pumpAndSettle();
+    expectAtTop(999);
+    await tester.drag(list, const Offset(0, 96));
+    await tester.pumpAndSettle();
+    expect(row(998).hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

@@ -125,14 +125,23 @@ class _SteamAudioHrtfControlsState extends State<SteamAudioHrtfControls>
     super.build(context);
     final strings = AppLocalizations.of(context)!;
     final editable = widget.onChanged != null && !_busy;
+    String bundledLabel(SteamAudioBundledHrtf profile) => switch (profile) {
+          SteamAudioBundledHrtf.kemarNormal =>
+            strings.audioSteamHrtfKemarNormal,
+          SteamAudioBundledHrtf.kemarLarge => strings.audioSteamHrtfKemarLarge,
+          SteamAudioBundledHrtf.sadieKu100 => profile.nameLabel,
+        };
     return FutureBuilder<List<SteamAudioHrtfProfile>>(
       future: _profiles,
       builder: (context, snapshot) {
         final profiles = snapshot.data ?? const <SteamAudioHrtfProfile>[];
         final active =
             profiles.where((entry) => entry.id == widget.selected).firstOrNull;
-        final missing =
-            snapshot.hasData && widget.selected.isNotEmpty && active == null;
+        final bundled = SteamAudioBundledHrtf.find(widget.selected);
+        final missing = snapshot.hasData &&
+            widget.selected.isNotEmpty &&
+            active == null &&
+            bundled == null;
         final issue = _issue ??
             (snapshot.hasError ? SteamAudioHrtfImportIssue.storage : null);
         return SettingCard(children: [
@@ -140,10 +149,13 @@ class _SteamAudioHrtfControlsState extends State<SteamAudioHrtfControls>
             key: const Key('steam-audio-hrtf'),
             icon: Icons.headphones_outlined,
             title: strings.audioSteamHrtfProfile,
-            value: missing ? widget.selected : active?.id ?? '',
+            value: missing ? widget.selected : bundled?.id ?? active?.id ?? '',
             items: [
               SettingDropdownItem(
                   value: '', label: strings.audioSteamHrtfDefault),
+              for (final profile in SteamAudioBundledHrtf.values)
+                SettingDropdownItem(
+                    value: profile.id, label: bundledLabel(profile)),
               for (final profile in profiles)
                 SettingDropdownItem(value: profile.id, label: profile.name),
               if (missing)

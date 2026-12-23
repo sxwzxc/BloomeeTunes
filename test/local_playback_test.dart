@@ -5,6 +5,7 @@ import 'package:Bloomee/core/models/media_playlist_model.dart';
 import 'package:Bloomee/routes/app_router.dart';
 import 'package:Bloomee/services/bloomee_player.dart';
 import 'package:Bloomee/services/db/dao/download_dao.dart';
+import 'package:Bloomee/services/db/dao/playback_stats_dao.dart';
 import 'package:Bloomee/services/db/db_provider.dart';
 import 'package:Bloomee/services/db/global_db.dart';
 import 'package:Bloomee/services/player/local_playback_uri.dart';
@@ -291,6 +292,18 @@ void main() {
         .timeout(const Duration(seconds: 10));
     expect(player.currentQueueIndex, 2);
     expect(player.temporaryQueueAnchorIndex, isNull);
+
+    await player.flushSession();
+    final stats = await PlaybackStatsDAO(Future.value(db)).watch().first;
+    final recorded = stats.map((row) => (
+        row.song.title, row.plays, row.selected, row.completed, row.listenedMs));
+    final selected = stats.singleWhere((row) => row.song.title == 'last');
+    expect(selected.selected, 1);
+    expect(selected.completed, greaterThanOrEqualTo(1), reason: '$recorded');
+    expect(selected.listenedMs, greaterThanOrEqualTo(1900), reason: '$recorded');
+    final automatic = stats.singleWhere((row) => row.song.title == 'next');
+    expect(automatic.selected, 0);
+    expect(automatic.completed, 1, reason: '$recorded');
   }, skip: canRun ? false : 'Native libmpv unavailable.');
 
   test('native player rejects remote sources and still plays local WAVs',

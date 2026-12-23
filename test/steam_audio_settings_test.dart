@@ -9,6 +9,26 @@ void main() {
   const defaults = SteamAudioSettings.defaults;
   const playback = PlaybackAudioSettings.defaults;
 
+  test('new defaults render dual sources at 30 degrees and +3 dB', () {
+    expect(defaults.enabled, isFalse);
+    expect(SteamAudioRendering.fromJson({}), SteamAudioRendering.defaults);
+    final saved = SteamAudioRendering.fromJson({
+      'stereoSources': false,
+      'stereoAngle': 65,
+      'wetGainDb': 0,
+    });
+    expect((saved.stereoSources, saved.stereoAngle, saved.wetGainDb),
+        (false, 65, 0));
+    expect(
+        buildPlaybackAudioFilter(
+          playback.copyWith(steamAudio: defaults.copyWith(enabled: true)),
+          steamAudioAvailable: true,
+          steamAudioAdvancedAvailable: true,
+          steamAudioSourceControlsAvailable: true,
+        ),
+        endsWith(':gain-db=3:stereo-angle=30'));
+  });
+
   test('persists fixed position and ordered custom points with the switch off',
       () {
     final points = [
@@ -240,6 +260,6 @@ void main() {
             steamAudioPreview: SteamAudioPoint.above,
             liveSteamAudioPreview: true),
         contains(
-            'points=%4%0/75:preview=yes:order=2:stereo-angle=120:$option'));
+            'points=%4%0/75:preview=yes:gain-db=3:order=2:stereo-angle=120:$option'));
   });
 }

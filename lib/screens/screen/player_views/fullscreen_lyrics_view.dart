@@ -306,6 +306,7 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
                                                         parentHeight:
                                                             safeHeight,
                                                         isDesktopMode: true,
+                                                        desktopVisible: _queueOpen,
                                                         onDesktopCollapse: () =>
                                                             setState(() =>
                                                                 _queueOpen =

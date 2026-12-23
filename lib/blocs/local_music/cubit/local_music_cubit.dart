@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:Bloomee/services/ios_music_library.dart';
 import 'package:Bloomee/services/local_music_service.dart';
 import 'package:Bloomee/services/library_tools/library_query.dart';
+import 'package:Bloomee/services/library_tools/local_song_order.dart';
 import 'package:Bloomee/src/rust/api/plugin/models.dart';
 import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
@@ -124,10 +125,7 @@ class LocalMusicCubit extends Cubit<LocalMusicState> {
       if (isClosed) return;
       if (!quiet) emit(LocalMusicScanning(folders: folders));
       final tracks = await _service.scanAndPersist();
-      if (!isClosed) {
-        emit(LocalMusicLoaded(
-            tracks: tracks, folders: folders, iosReport: _iosReport));
-      }
+      await _emitTracks(tracks, folders);
     } catch (e, stack) {
       log('scan failed: $e\n$stack', name: 'LocalMusicCubit');
       if (!isClosed && (!quiet || state is LocalMusicScanning)) {
@@ -200,10 +198,7 @@ class LocalMusicCubit extends Cubit<LocalMusicState> {
     if (isClosed) return;
     emit(LocalMusicScanning(folders: folders));
     final tracks = await _service.scanAndPersist();
-    if (!isClosed) {
-      emit(LocalMusicLoaded(
-          tracks: tracks, folders: folders, iosReport: _iosReport));
-    }
+    await _emitTracks(tracks, folders);
   }
 
   Future<void> removeFolder(String path, {bool excluded = false}) =>
@@ -311,11 +306,20 @@ class LocalMusicCubit extends Cubit<LocalMusicState> {
   Future<void> _refreshLoadedTracks() async {
     final tracks = await _service.getLocalTracks();
     final folders = await _service.getFolders();
+    await _emitTracks(tracks, folders);
+  }
+
+  Future<void> _emitTracks(List<Track> tracks, List<String> folders) async {
+    if (isClosed) return;
+    final files = await _service.songFiles(tracks);
     if (!isClosed) {
       emit(LocalMusicLoaded(
-          tracks: tracks, folders: folders, iosReport: _iosReport));
+          tracks: tracks, folders: folders, files: files, iosReport: _iosReport));
     }
   }
+
+  Future<LocalSongOrder> loadSongOrder() => _service.loadSongOrder();
+  Future<void> saveSongOrder(LocalSongOrder order) => _service.saveSongOrder(order);
 
   Future<bool> shouldConfirmDelete() => _service.shouldConfirmDelete();
 

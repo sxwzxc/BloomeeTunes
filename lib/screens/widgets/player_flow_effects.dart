@@ -5,32 +5,27 @@ class PlayerCoverShadow extends StatelessWidget {
     super.key,
     required this.child,
     this.radius = 20,
-    this.feathered = false,
-    this.disc = false,
   });
 
   final Widget child;
   final double radius;
-  final bool feathered, disc;
 
   @override
   Widget build(BuildContext context) {
     final mode = PlayerLighting.modeOf(context);
-    if (mode == PlayerFlowMode.obsidian ||
-        (mode == PlayerFlowMode.bloom && feathered)) {
+    if (mode == PlayerFlowMode.obsidian) {
       return child;
     }
     final light = PlayerColors.of(context).light;
     return DecoratedBox(
       decoration: BoxDecoration(
-        shape: disc ? BoxShape.circle : BoxShape.rectangle,
-        borderRadius: disc ? null : BorderRadius.circular(radius),
+        borderRadius: BorderRadius.circular(radius),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: light ? .23 : .43),
-            blurRadius: feathered ? 26 : 24,
+            blurRadius: 24,
             offset: const Offset(0, 12),
-            spreadRadius: feathered ? -10 : -3,
+            spreadRadius: -3,
           ),
         ],
       ),

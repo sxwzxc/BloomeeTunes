@@ -84,7 +84,10 @@ class LiquidGlassSurface extends StatefulWidget {
   final double blurSigma;
   final double fallbackBlurSigma;
   final Brightness? brightness;
+
+  /// Use [Colors.transparent] for a clear lens without a face tint or sheen.
   final Color? tintColor;
+
   /// A flat tint for the blur fallback, when a surface needs a fixed opacity.
   final Color? fallbackTintColor;
   final Color? iosTintColor;
@@ -261,14 +264,16 @@ class _LiquidGlassSurfaceState extends State<LiquidGlassSurface> {
         (isLight
             ? const Color(0xFFFCF9FF).withValues(alpha: 0.48)
             : const Color(0xFF0E1118).withValues(alpha: 0.56));
+    final clear = shaderTint.a == 0;
 
     final foreground = CustomPaint(
       foregroundPainter: _LiquidGlassRimPainter(
         borderRadius: widget.borderRadius,
         isLight: isLight,
         shaderActive: useShader,
+        clear: clear,
       ),
-      child: useShader
+      child: useShader || (clear && widget.fallbackTintColor == null)
           ? widget.child
           : DecoratedBox(
               decoration: _fallbackDecoration(
@@ -610,11 +615,13 @@ class _LiquidGlassRimPainter extends CustomPainter {
     required this.borderRadius,
     required this.isLight,
     required this.shaderActive,
+    required this.clear,
   });
 
   final double borderRadius;
   final bool isLight;
   final bool shaderActive;
+  final bool clear;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -622,7 +629,7 @@ class _LiquidGlassRimPainter extends CustomPainter {
     final rect = Offset.zero & size;
     final radius = math.min(borderRadius, size.shortestSide / 2);
 
-    if (!shaderActive) {
+    if (!shaderActive && !clear) {
       // Soft curved top highlight simulating overhead liquid glass reflection.
       final sheenRect = Rect.fromLTWH(0, 0, size.width, size.height * 0.55);
       final sheenPaint = Paint()
@@ -635,7 +642,9 @@ class _LiquidGlassRimPainter extends CustomPainter {
           ],
         ).createShader(sheenRect);
       canvas.drawRect(sheenRect, sheenPaint);
+    }
 
+    if (!shaderActive) {
       // Subtle inner specular bezel ring on Skia/fallback backends.
       final innerRRect = RRect.fromRectAndRadius(
         rect.deflate(1.25),
@@ -648,21 +657,29 @@ class _LiquidGlassRimPainter extends CustomPainter {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           stops: const [0.0, 0.28, 0.55, 0.82, 1.0],
-          colors: isLight
+          colors: clear
               ? [
-                  Colors.white.withValues(alpha: 0.88),
-                  const Color(0xFFD6F0FF).withValues(alpha: 0.30),
-                  Colors.white.withValues(alpha: 0.06),
-                  const Color(0xFFFFDCE8).withValues(alpha: 0.22),
-                  Colors.white.withValues(alpha: 0.56),
-                ]
-              : [
-                  Colors.white.withValues(alpha: 0.42),
-                  const Color(0xFF9BE7FF).withValues(alpha: 0.16),
+                  Colors.white.withValues(alpha: isLight ? 0.60 : 0.34),
+                  Colors.white.withValues(alpha: 0.16),
                   Colors.white.withValues(alpha: 0.04),
-                  const Color(0xFFFF9EC2).withValues(alpha: 0.12),
-                  Colors.white.withValues(alpha: 0.24),
-                ],
+                  Colors.white.withValues(alpha: 0.12),
+                  Colors.white.withValues(alpha: isLight ? 0.42 : 0.24),
+                ]
+              : isLight
+                  ? [
+                      Colors.white.withValues(alpha: 0.88),
+                      const Color(0xFFD6F0FF).withValues(alpha: 0.30),
+                      Colors.white.withValues(alpha: 0.06),
+                      const Color(0xFFFFDCE8).withValues(alpha: 0.22),
+                      Colors.white.withValues(alpha: 0.56),
+                    ]
+                  : [
+                      Colors.white.withValues(alpha: 0.42),
+                      const Color(0xFF9BE7FF).withValues(alpha: 0.16),
+                      Colors.white.withValues(alpha: 0.04),
+                      const Color(0xFFFF9EC2).withValues(alpha: 0.12),
+                      Colors.white.withValues(alpha: 0.24),
+                    ],
         ).createShader(rect);
       canvas.drawRRect(innerRRect, innerPaint);
     }
@@ -682,7 +699,7 @@ class _LiquidGlassRimPainter extends CustomPainter {
         colors: isLight
             ? [
                 Colors.white.withValues(alpha: shaderActive ? 0.55 : 0.92),
-                const Color(0xFF211A25)
+                (clear ? Colors.white : const Color(0xFF211A25))
                     .withValues(alpha: shaderActive ? 0.10 : 0.12),
                 Colors.white.withValues(alpha: shaderActive ? 0.32 : 0.65),
               ]
@@ -699,5 +716,6 @@ class _LiquidGlassRimPainter extends CustomPainter {
   bool shouldRepaint(_LiquidGlassRimPainter oldDelegate) =>
       oldDelegate.borderRadius != borderRadius ||
       oldDelegate.isLight != isLight ||
-      oldDelegate.shaderActive != shaderActive;
+      oldDelegate.shaderActive != shaderActive ||
+      oldDelegate.clear != clear;
 }

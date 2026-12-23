@@ -553,6 +553,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get audioSteamHrtfDefault => 'Steam Audio 内置方案';
 
   @override
+  String get audioSteamHrtfKemarNormal => 'MIT KEMAR（常规耳廓）';
+
+  @override
+  String get audioSteamHrtfKemarLarge => 'MIT KEMAR（大耳廓）';
+
+  @override
   String get audioSteamHrtfImport => '导入 SOFA';
 
   @override

@@ -1,13 +1,43 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:Bloomee/services/player/mpv_effect_audio_renderer.dart';
 import 'package:Bloomee/services/player/steam_audio_hrtf_library.dart';
+import 'package:crypto/crypto.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _probe = [0x89, 0x48, 0x44, 0x46, 0x0d, 0x0a, 0x1a, 0x0a, 0x42];
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('bundled SOFAs are registered, stage lazily and cannot be removed',
+      () async {
+    final directory = await Directory.systemTemp.createTemp('bundled-hrtf-');
+    addTearDown(() => directory.delete(recursive: true));
+    final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
+    final library = SteamAudioHrtfLibrary(directory: directory);
+    expect(await library.list(), isEmpty);
+    expect(await directory.list().toList(), isEmpty);
+
+    for (final bundled in SteamAudioBundledHrtf.values) {
+      expect(manifest.listAssets(), contains(bundled.asset));
+      final staged = await Future.wait(
+          List.generate(2, (_) => library.resolve(bundled.id)));
+      final file = staged.first!;
+      expect(staged.last?.path, file.path);
+      expect(await file.length(), bundled.size);
+      expect((await sha256.bind(file.openRead()).first).toString(), bundled.id);
+      final dedup = await library.importSofa('Copy.sofa', file.openRead());
+      expect(dedup.id, bundled.id);
+      expect(await library.list(), isEmpty);
+      await library.remove(bundled.id);
+      expect(await file.exists(), isTrue);
+      await file.writeAsBytes([0]);
+      expect(await (await library.resolve(bundled.id))!.length(), bundled.size);
+    }
+  });
+
   test('publishes a validated local copy, deduplicates and restores by ID',
       () async {
     final root = await Directory.systemTemp.createTemp('bloomee-hrtf-');

@@ -146,6 +146,8 @@
   "audioSteamHrtfGroup": "Kopfhörerortung",
   "audioSteamHrtfProfile": "HRTF-Profil",
   "audioSteamHrtfDefault": "Steam-Audio-Standard",
+  "audioSteamHrtfKemarNormal": "MIT KEMAR (normale Ohrmuschel)",
+  "audioSteamHrtfKemarLarge": "MIT KEMAR (große Ohrmuschel)",
   "audioSteamHrtfImport": "SOFA importieren",
   "audioSteamHrtfRemove": "HRTF-Profil löschen",
   "audioSteamHrtfMissing": "Datei fehlt. Das Standardprofil wird verwendet.",

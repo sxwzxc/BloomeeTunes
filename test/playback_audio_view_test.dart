@@ -16,6 +16,7 @@ import 'package:Bloomee/screens/screen/home_views/setting_views/setting_shared_w
 import 'package:Bloomee/screens/screen/home_views/setting_views/setting_slider_tile.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/steam_audio_view.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/viper_audio_view.dart';
+import 'package:Bloomee/screens/screen/player_views/equalizer_view.dart';
 import 'package:Bloomee/screens/screen/player_views/playback_audio_view.dart';
 import 'package:Bloomee/screens/screen/player_views/steam_audio_editor.dart';
 import 'package:Bloomee/screens/widgets/bloomee_ui_kit/bloomee_dialog.dart';
@@ -205,6 +206,17 @@ void main() {
       }
 
       expectEntryOrder();
+      final general =
+          find.widgetWithText(SettingNavTile, l10n.audioGeneralSettings);
+      final equalizer =
+          find.widgetWithText(SettingNavTile, l10n.playerSettingEqualizer);
+      expect(equalizer, findsNothing);
+      for (final query in [l10n.playerSettingEqualizer, 'EQ']) {
+        await tester.enterText(search, query);
+        await tester.pumpAndSettle();
+        expect(general, findsOneWidget);
+        expect(equalizer, findsNothing);
+      }
       await tester.enterText(search, l10n.playerSettingCrossfade);
       await tester.pumpAndSettle();
       expectEntryOrder();
@@ -598,6 +610,31 @@ void main() {
       await tester.scrollUntilVisible(importTile, 80,
           scrollable: find.byType(Scrollable).first);
 
+      final selector = find.byKey(const Key('steam-audio-hrtf'));
+      Future<void> choose(String label) async {
+        await _centerControl(tester, selector);
+        await tester.tap(selector);
+        await tester.pumpAndSettle();
+        final sheet = find.byType(BottomSheet);
+        final option = find.descendant(of: sheet, matching: find.text(label));
+        if (option.evaluate().isEmpty) {
+          await tester.scrollUntilVisible(option, 60,
+              scrollable: find.descendant(
+                  of: sheet, matching: find.byType(Scrollable)));
+        }
+        await _centerControl(tester, option);
+        await tester.tap(option);
+        await tester.pumpAndSettle();
+      }
+
+      await choose(l10n.audioSteamHrtfKemarNormal);
+      expect(engine.playbackAudioSettings.steamAudio.rendering.hrtfProfileId,
+          SteamAudioBundledHrtf.kemarNormal.id);
+      expect(find.byTooltip(l10n.audioSteamHrtfRemove), findsNothing);
+      expect(picker.calls, 0);
+      await choose(l10n.audioSteamHrtfKemarLarge);
+      await choose('SADIE II KU100');
+
       final bytes = [0x89, 0x48, 0x44, 0x46, 0x0d, 0x0a, 0x1a, 0x0a, 7];
       const name = 'KEMAR Personal Reference With A Long Filename';
       picker.next = PlatformFile(
@@ -625,18 +662,6 @@ void main() {
       expect(engine.playbackAudioSettings.steamAudio.rendering.hrtfProfileId,
           importedId);
 
-      final selector = find.byKey(const Key('steam-audio-hrtf'));
-      Future<void> choose(String label) async {
-        await _centerControl(tester, selector);
-        await tester.tap(selector);
-        await tester.pumpAndSettle();
-        final option = find.descendant(
-            of: find.byType(BottomSheet), matching: find.text(label));
-        await _centerControl(tester, option);
-        await tester.tap(option);
-        await tester.pumpAndSettle();
-      }
-
       await choose(l10n.audioSteamHrtfDefault);
       expect(engine.playbackAudioSettings.steamAudio.rendering.hrtfProfileId,
           isEmpty);
@@ -653,6 +678,10 @@ void main() {
       await tester.scrollUntilVisible(toggle, 100,
           scrollable: find.byType(Scrollable).first);
       await _centerControl(tester, toggle);
+      expect(tester.widget<Slider>(angle).value, 30);
+      expect(engine.playbackAudioSettings.steamAudio.rendering.wetGainDb, 3);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
       expect(angle, findsNothing);
       await tester.tap(toggle);
       await tester.pumpAndSettle();
@@ -881,7 +910,14 @@ void main() {
       expect(find.byType(PlaybackAudioSettingsSection), findsNothing);
       await back();
       await openEntry(general);
-      expect(find.byType(PlaybackAudioSettingsSection), findsOneWidget);
+      final equalizer =
+          find.widgetWithText(SettingNavTile, l10n.playerSettingEqualizer);
+      await openEntry(equalizer);
+      expect(find.byType(EqualizerView), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+      await tester.pumpAndSettle();
+      expect(find.byType(EqualizerView), findsNothing);
+      expect(equalizer, findsOneWidget);
       expect(find.byKey(const Key('steam-audio-toggle')), findsNothing);
       expect(find.text(l10n.viperDifferential), findsNothing);
       final crossfade = find.descendant(
@@ -943,10 +979,11 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      expect(find.text('空间音效'), findsOneWidget);
-      expect(find.text('动态处理'), findsOneWidget);
       expect(player.engine.playbackAudioSettings.floatProcessing, isFalse);
       await tapToggle(l10n.audioFloatProcessing);
+      expect(find.byType(PlaybackAudioSettingsSection), findsOneWidget);
+      expect(find.text('空间音效'), findsOneWidget);
+      expect(find.text('动态处理'), findsOneWidget);
       expect(player.engine.playbackAudioSettings.floatProcessing, isTrue);
       await choosePreset('audio-oversampling', '4\u00d7');
       expect(player.engine.playbackAudioSettings.oversampling,
@@ -1020,7 +1057,9 @@ void main() {
       player.audioEngine.oversamplingAvailable = false;
       player.audioEngine.availability.add(false);
       await tester.pumpAndSettle();
-      expect(find.text('当前播放路径不支持 DSP 音效。'), findsOneWidget);
+      final unavailable = find.text(l10n.audioEffectsUnavailable);
+      await reveal(unavailable);
+      expect(unavailable.hitTestable(), findsOneWidget);
       expect(find.byKey(const Key('audio-crossfeed-preset')), findsNothing);
       expect(find.text('差分环绕'), findsNothing);
       expect(find.text(l10n.audioPreGain), findsOneWidget);

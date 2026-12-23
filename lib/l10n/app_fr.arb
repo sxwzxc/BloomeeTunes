@@ -146,6 +146,8 @@
   "audioSteamHrtfGroup": "Localisation au casque",
   "audioSteamHrtfProfile": "Profil HRTF",
   "audioSteamHrtfDefault": "Profil Steam Audio par défaut",
+  "audioSteamHrtfKemarNormal": "MIT KEMAR (pavillon normal)",
+  "audioSteamHrtfKemarLarge": "MIT KEMAR (grand pavillon)",
   "audioSteamHrtfImport": "Importer un fichier SOFA",
   "audioSteamHrtfRemove": "Supprimer le profil HRTF",
   "audioSteamHrtfMissing": "Fichier manquant. Le profil par défaut est utilisé.",

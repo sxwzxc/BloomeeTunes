@@ -145,6 +145,9 @@ class DownloadDAO {
     return isar.downloadDBs.filter().mediaIdStartsWith('local::').findAll();
   }
 
+  Future<List<DownloadDB>> registeredMappings() async =>
+      (await _db).downloadDBs.where().findAll();
+
   // ── Read ───────────────────────────────────────────────────────────────────
 
   /// Return the [DownloadDB] record for [mediaId], or null if not found or the

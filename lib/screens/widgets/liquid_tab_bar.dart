@@ -76,7 +76,7 @@ class LiquidTabBar extends StatelessWidget {
                 }
                 painter.dispose();
                 return SizedBox(
-                  height: math.max(60, labelHeight + 45),
+                  height: math.max(52, labelHeight + _TabButton.chromeHeight),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -103,6 +103,11 @@ class LiquidTabBar extends StatelessWidget {
 }
 
 class _TabButton extends StatelessWidget {
+  static const _iconSlotHeight = 24.0;
+  static const _gap = 2.0;
+  static const _dotSize = 4.0;
+  static const chromeHeight = _iconSlotHeight + 2 * _gap + _dotSize + 6;
+
   const _TabButton({
     required this.item,
     required this.selected,
@@ -157,7 +162,7 @@ class _TabButton extends StatelessWidget {
                 duration: MediaQuery.disableAnimationsOf(context)
                     ? Duration.zero
                     : const Duration(milliseconds: 160),
-                height: 26,
+                height: _iconSlotHeight,
                 width: 46,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(13),
@@ -187,7 +192,7 @@ class _TabButton extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: 3),
+              const SizedBox(height: _gap),
               SizedBox(
                 height: labelHeight,
                 child: Align(
@@ -197,13 +202,16 @@ class _TabButton extends StatelessWidget {
                     textAlign: TextAlign.center,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: labelStyle.copyWith(color: foreground),
+                    style: labelStyle.copyWith(
+                      color:
+                          selected ? theme.navigationSelectedLabel : foreground,
+                    ),
                   ),
                 ),
               ),
-              const SizedBox(height: 3),
+              const SizedBox(height: _gap),
               SizedBox.square(
-                dimension: 4,
+                dimension: _dotSize,
                 child: selected && !theme.isDark
                     ? DecoratedBox(
                         key: const ValueKey('navigation-selection-dot'),

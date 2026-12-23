@@ -15,6 +15,7 @@ final class DeckMixer {
   Player? _incoming;
   Duration _duration = Duration.zero;
   void Function()? _onFinish;
+  void Function()? _onEnd;
   double _master = 1;
   double _focus = 1;
   double _fraction = 0;
@@ -44,9 +45,11 @@ final class DeckMixer {
     return _apply();
   }
 
-  void start(Duration duration, void Function() onFinish, {required bool play}) {
+  void start(Duration duration, void Function() onFinish,
+      {required bool play, void Function()? onEnd}) {
     _duration = duration;
     _onFinish = onFinish;
+    _onEnd = onEnd;
     if (play) resume();
   }
 
@@ -74,11 +77,19 @@ final class DeckMixer {
     pause();
     final finish = _onFinish;
     _onFinish = null;
+    notifyEnd();
     finish?.call();
+  }
+
+  void notifyEnd() {
+    final end = _onEnd;
+    _onEnd = null;
+    end?.call();
   }
 
   void cancel() {
     pause();
+    notifyEnd();
     _clock.reset();
     _onFinish = null;
     _incoming = null;

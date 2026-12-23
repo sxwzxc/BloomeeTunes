@@ -79,10 +79,10 @@ class SteamAudioRendering extends Equatable {
     this.airAbsorption = 0,
     this.spreadDegrees = 0,
     this.spatialMix = 100,
-    this.wetGainDb = 0,
+    this.wetGainDb = 3,
     this.ambisonicOrder = maxAmbisonicOrder,
-    this.stereoSources = false,
-    this.stereoAngle = 60,
+    this.stereoSources = true,
+    this.stereoAngle = 30,
     this.hrtfProfileId = '',
   });
 
@@ -137,7 +137,9 @@ class SteamAudioRendering extends Equatable {
       spatialMix: read('spatialMix'),
       wetGainDb: read('wetGainDb'),
       ambisonicOrder: read('ambisonicOrder'),
-      stereoSources: value['stereoSources'] == true,
+      stereoSources: value['stereoSources'] is bool
+          ? value['stereoSources'] as bool
+          : null,
       stereoAngle: read('stereoAngle'),
       hrtfProfileId: value['hrtfProfileId'] is String
           ? value['hrtfProfileId'] as String

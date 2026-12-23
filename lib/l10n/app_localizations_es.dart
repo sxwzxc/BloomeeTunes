@@ -582,6 +582,12 @@ class AppLocalizationsEs extends AppLocalizations {
   String get audioSteamHrtfDefault => 'Predeterminado de Steam Audio';
 
   @override
+  String get audioSteamHrtfKemarNormal => 'MIT KEMAR (oreja normal)';
+
+  @override
+  String get audioSteamHrtfKemarLarge => 'MIT KEMAR (oreja grande)';
+
+  @override
   String get audioSteamHrtfImport => 'Importar SOFA';
 
   @override

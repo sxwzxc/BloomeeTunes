@@ -98,21 +98,32 @@ void main() {
     await tester.pumpAndSettle();
 
     final panelState = tester.state(find.byType(UpNextPanel));
-    final queueController = tester
-        .widget<ReorderableListView>(find.byType(ReorderableListView))
-        .scrollController!;
+    final queueList = find.byType(ReorderableListView);
+    final queueController =
+        tester.widget<ReorderableListView>(queueList).scrollController!;
+    final playing = player.queue.value.last;
+    final playingRow = find.byKey(ValueKey('${playing.id}#0'));
+    void expectCurrentAtTop() {
+      expect(playingRow.hitTestable(), findsOneWidget);
+      expect(tester.getTopLeft(playingRow).dy,
+          closeTo(tester.getTopLeft(queueList).dy, .5));
+    }
+
     queueController.jumpTo(150);
     await tester.pumpAndSettle();
-    final queueOffset = queueController.offset;
     await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(tester.getSize(find.byType(PlayerArtwork)).width,
         greaterThan(art.width));
+    player.mediaItem.add(playing);
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip(labels.playerPlaybackQueue));
     await tester.pumpAndSettle();
     expect(tester.state(find.byType(UpNextPanel)), same(panelState));
-    expect(queueController.offset, queueOffset);
+    expectCurrentAtTop();
+    queueController.jumpTo(0);
+    await tester.pumpAndSettle();
 
     await tester.drag(find.text('Up Next'), const Offset(0, 96));
     await tester.pumpAndSettle();
@@ -120,7 +131,7 @@ void main() {
     expect(find.byType(AudioPlayerView), findsOneWidget);
     await tester.tap(find.byTooltip(labels.playerPlaybackQueue));
     await tester.pumpAndSettle();
-    expect(queueController.offset, queueOffset);
+    expectCurrentAtTop();
 
     // Exercise the shared background fallback on desktop and mobile.
     player.mediaItem

@@ -20,6 +20,7 @@ void main() {
       const railOrigin = Offset(24, 32);
       const playCenter = Offset(160, 107);
       final tone = PlayerColors(light);
+      final playerIntensity = light ? 1.0 : .45;
       final key = GlobalKey();
       Duration? seek;
       var plays = 0;
@@ -27,7 +28,7 @@ void main() {
       Future<void> mount({
         required bool playing,
         bool reduced = false,
-        double glowIntensity = 1,
+        double? glowIntensity,
         List<int> colors = const [0x137662, 0x276cce, 0x695293],
       }) async {
         await tester.pumpWidget(MaterialApp(
@@ -72,7 +73,7 @@ void main() {
                             child: PlayPauseButton(
                               size: 70,
                               isPlaying: playing,
-                              glowIntensity: glowIntensity,
+                              glowIntensity: glowIntensity ?? playerIntensity,
                               onPlay: () => plays++,
                             ),
                           ),
@@ -115,22 +116,38 @@ void main() {
           greaterThanOrEqualTo(9),
           reason: 'the rail glow is visible off-track');
       expect(colorDelta(pixel(before, 115, 107), background),
-          light ? greaterThanOrEqualTo(28) : inInclusiveRange(44, 66),
+          light ? greaterThanOrEqualTo(28) : inInclusiveRange(16, 30),
           reason: 'the halo stays visible but soft in dark mode');
       await frames(90);
       final after = await capture();
       expect(pixel(after, 81, 32), isNot(pixel(before, 81, 32)));
       expect(pixel(after, 220, 32), pixel(before, 220, 32));
       final haloSamples = [(115, 107), (205, 107), (160, 62), (160, 152)];
+      int strength(ByteData frame, (int, int) sample) =>
+          colorDelta(pixel(frame, sample.$1, sample.$2), background);
+      List<int> shift(ByteData frame) => [
+            for (final sample in haloSamples)
+              strength(frame, sample) - strength(before, sample),
+          ];
       expect(
-        haloSamples.any((sample) {
-          final (x, y) = sample;
-          return pixel(after, x, y) != pixel(before, x, y);
-        }),
+        shift(after).any((delta) => delta.abs() >= 6),
         isTrue,
-        reason: 'light moves around the button during playback',
+        reason: 'motion is visible within the first seconds of playback',
+      );
+      final phases = [after];
+      for (var i = 0; i < 3; i++) {
+        await frames(90);
+        phases.add(await capture());
+      }
+      expect(
+        phases.map(shift).any((deltas) =>
+            deltas.any((d) => d >= 6) && deltas.any((d) => d <= -6)),
+        isTrue,
+        reason: 'one side brightens while another recedes',
       );
       expect(pixel(after, 55, 107), pixel(before, 55, 107));
+      expect(pixel(after, 160, 82), pixel(before, 160, 82),
+          reason: 'breathing moves the light, not the button');
 
       await mount(playing: false);
       await frames(48);
@@ -180,14 +197,12 @@ void main() {
           reason: 'the played track still follows the backdrop palette');
 
       if (!light) {
-        await mount(playing: true, reduced: true, glowIntensity: .45);
+        await mount(playing: true, reduced: true, glowIntensity: 1);
         await tester.pumpAndSettle();
-        final softened = await capture();
-        expect(
-            colorDelta(pixel(softened, 115, 107), background),
-            inExclusiveRange(
-                0, colorDelta(pixel(staticFrame, 115, 107), background)));
-        expect(pixel(softened, 160, 82), pixel(staticFrame, 160, 82),
+        final full = await capture();
+        expect(strength(full, (115, 107)),
+            greaterThan(strength(staticFrame, (115, 107))));
+        expect(pixel(full, 160, 82), pixel(staticFrame, 160, 82),
             reason: 'reducing the halo does not dim the button');
       }
     });

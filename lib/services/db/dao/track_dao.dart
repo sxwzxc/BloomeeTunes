@@ -67,6 +67,7 @@ class TrackDAO {
       required String title,
       bool shuffle = false,
       List<String> unshuffledTrackIds = const [],
+      Set<String> orderedTrackIds = const {},
       String loopMode = 'off',
       bool upsertTracks = true}) async {
     final isar = await _db;
@@ -93,6 +94,7 @@ class TrackDAO {
             'queueTitle': title,
             'shuffle': shuffle,
             if (shuffle) 'unshuffledTrackIds': unshuffledTrackIds,
+            if (shuffle) 'orderedTrackIds': orderedTrackIds.toList(),
             'loopMode': loopMode,
           })));
     });

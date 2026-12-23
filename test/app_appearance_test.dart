@@ -158,6 +158,7 @@ void main() {
       final appearance = data.extension<AsterTuneTheme>()!;
       expect(appearance.colors, colors);
       expect(appearance.navigation.sigma, 24);
+      expect(appearance.navigation.tint.a, lessThan(.7));
       expect(appearance.miniPlayer.sigma, 20);
       expect(data.dialogTheme.barrierColor, appearance.modalBarrier);
       expect(data.bottomSheetTheme.modalBarrierColor, appearance.modalBarrier);
@@ -166,7 +167,7 @@ void main() {
       final mini = Color.alphaBlend(appearance.miniPlayer.tint, worstBackdrop);
       for (final (ink, surface) in [
         (appearance.navigationIdle, nav),
-        (appearance.isDark ? colors.primary : colors.onSurface, nav),
+        (appearance.navigationSelectedLabel, nav),
         (appearance.miniTitle, mini),
         (appearance.miniSubtitle, mini),
       ]) {

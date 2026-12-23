@@ -1194,6 +1194,18 @@ abstract class AppLocalizations {
   /// **'Steam Audio Default'**
   String get audioSteamHrtfDefault;
 
+  /// No description provided for @audioSteamHrtfKemarNormal.
+  ///
+  /// In en, this message translates to:
+  /// **'MIT KEMAR (Normal Pinna)'**
+  String get audioSteamHrtfKemarNormal;
+
+  /// No description provided for @audioSteamHrtfKemarLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'MIT KEMAR (Large Pinna)'**
+  String get audioSteamHrtfKemarLarge;
+
   /// No description provided for @audioSteamHrtfImport.
   ///
   /// In en, this message translates to:

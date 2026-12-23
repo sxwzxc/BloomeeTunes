@@ -31,7 +31,7 @@ class HistoryView extends StatelessWidget {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (context) => const BackupSettings(),
+                    builder: (context) => const StorageSettings(),
                   ),
                 );
               },

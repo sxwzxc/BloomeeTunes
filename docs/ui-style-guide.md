@@ -17,6 +17,7 @@ the exact saturated gradient for fills, the progress line, and visual detail.
 The mobile footer uses a clipped blur for full-width navigation (24 px). The
 floating mini player defaults to liquid glass: native on iOS and a refractive
 lens with a 20 px blur where supported, with a frosted fallback otherwise.
+The mini player glass has no added surface tint.
 Player Theme Settings can switch the mini player to an opaque surface. High
 contrast uses opaque fills; static settings cards use tint, a hairline and a
 shadow without backdrop filtering. Use opaque raised surfaces for modal content and keep labels and
