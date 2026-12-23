@@ -3,6 +3,7 @@ import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/l10n/song_library_labels.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/setting_shared_widgets.dart';
 import 'package:Bloomee/screens/widgets/interaction_motion.dart';
+import 'package:Bloomee/screens/widgets/reorder_motion_proxy.dart';
 import 'package:Bloomee/screens/widgets/scroll_edge.dart';
 import 'package:Bloomee/src/rust/api/plugin/models.dart';
 import 'package:flutter/material.dart';
@@ -68,6 +69,7 @@ class _LocalSongOrderViewState extends State<LocalSongOrderView> {
                 top: false,
                 child: ReorderableListView.builder(
                   buildDefaultDragHandles: false,
+                  proxyDecorator: reorderMotionProxy,
                   padding: settingsPagePadding(context)
                       .copyWith(top: ScrollEdgeBody.topInsetOf(context) + 8),
                   itemCount: _tracks.length,

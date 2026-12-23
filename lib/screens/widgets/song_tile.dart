@@ -13,6 +13,7 @@ import 'package:Bloomee/blocs/downloader/cubit/downloader_cubit.dart';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/core/models/exported.dart' hide MediaItem;
 import 'package:Bloomee/core/theme/app_theme.dart';
+import 'package:Bloomee/screens/widgets/interaction_sheet.dart';
 import 'package:Bloomee/core/theme/astertune_theme.dart';
 import 'package:Bloomee/screens/widgets/media_metadata_links.dart';
 import 'package:Bloomee/utils/load_image.dart';
@@ -295,6 +296,7 @@ class SongCardWidget extends StatelessWidget {
                       _ActionButton(
                         icon: MingCute.more_2_fill,
                         onTap: onOptionsTap,
+                        sheetTrigger: true,
                       ),
                     if (trailing != null) trailing!,
                   ],
@@ -314,6 +316,7 @@ class _ActionButton extends StatelessWidget {
   final String? tooltip;
   final Color? iconColor;
   final double iconSize;
+  final bool sheetTrigger;
 
   const _ActionButton({
     required this.icon,
@@ -321,31 +324,34 @@ class _ActionButton extends StatelessWidget {
     this.tooltip,
     this.iconColor,
     this.iconSize = 20,
+    this.sheetTrigger = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    Widget button = Material(
-      color: Colors.transparent,
-      shape: const CircleBorder(),
-      clipBehavior: Clip.hardEdge,
-      child: InkWell(
-        onTap: onTap,
-        splashColor:
-            AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.1),
-        highlightColor:
-            AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.05),
-        child: Padding(
-          padding: const EdgeInsets.all(8.0),
-          child: Icon(
-            icon,
-            size: iconSize,
-            color: iconColor ??
-                AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.65),
+    final glyph = Icon(icon,
+        size: iconSize,
+        color: iconColor ??
+            AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.65));
+    Widget action(VoidCallback? callback, Widget glyph) => Material(
+          color: Colors.transparent,
+          shape: const CircleBorder(),
+          clipBehavior: Clip.hardEdge,
+          child: InkWell(
+            onTap: callback,
+            splashColor:
+                AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.1),
+            highlightColor:
+                AppTheme.colorsOf(context).onSurface.withValues(alpha: 0.05),
+            child: Padding(
+              padding: const EdgeInsets.all(8.0),
+              child: glyph,
+            ),
           ),
-        ),
-      ),
-    );
+        );
+    final button = sheetTrigger
+        ? SheetTrigger(activate: onTap, glyph: glyph, builder: action)
+        : action(onTap, glyph);
 
     if (tooltip != null) {
       return Tooltip(

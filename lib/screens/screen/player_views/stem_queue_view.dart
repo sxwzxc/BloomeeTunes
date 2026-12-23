@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:Bloomee/core/adapters/track_adapter.dart';
 import 'package:Bloomee/routes/direct_back_route.dart';
 import 'package:Bloomee/screens/widgets/interaction_motion.dart';
+import 'package:Bloomee/screens/widgets/reorder_motion_proxy.dart';
 import 'package:Bloomee/core/models/exported.dart'
     show Artwork, ImageLayout, Track;
 import 'package:Bloomee/core/theme/app_theme.dart';
@@ -552,6 +553,7 @@ class _WaitingListState extends State<_WaitingList> {
         );
 
     return ReorderableListView.builder(
+      proxyDecorator: reorderMotionProxy,
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.only(top: 12, bottom: 24),
       buildDefaultDragHandles: false,

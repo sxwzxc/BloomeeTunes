@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
+
 import 'package:Bloomee/blocs/visualizer/visualizer_cubit.dart';
 import 'package:Bloomee/screens/widgets/interaction_sheet.dart';
 import 'package:Bloomee/screens/widgets/interaction_motion.dart';
@@ -16,12 +18,44 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'visualizer_stage.dart';
+import 'stage_arrival.dart';
 
-Future<void> openVisualizerStage(BuildContext context) async {
+StageArrival? captureStageArrival(
+    BuildContext context, GlobalKey anchor, VisualSurface source) {
+  final media = MediaQuery.of(context);
+  if (media.disableAnimations || media.highContrast) return null;
+  final settings = context.read<VisualizerCubit>().state;
+  final origin = settings[source];
+  final destination = settings[VisualSurface.stage];
+  if (!origin.enabled ||
+      origin.style != destination.style ||
+      origin.params != destination.params) return null;
+  final player = context.read<BloomeePlayerCubit?>()?.bloomeePlayer;
+  final box = anchor.currentContext?.findRenderObject();
+  if (player == null ||
+      player.mediaItem.valueOrNull == null ||
+      box is! RenderBox ||
+      !box.hasSize ||
+      box.size.isEmpty) return null;
+  final bounds = box.localToGlobal(Offset.zero) & box.size;
+  if (!bounds.isFinite || !bounds.overlaps(Offset.zero & media.size))
+    return null;
+  return (
+    bounds: bounds,
+    trackId: player.currentTrackInfo.id,
+    window: media.size
+  );
+}
+
+Future<void> openVisualizerStage(BuildContext context,
+    {StageArrival? arrival}) async {
   if (ModalRoute.isCurrentOf(context) == false) return;
   await Navigator.of(context, rootNavigator: true).push<void>(
     DirectBackRoute(
+        decoratedEntrance: arrival != null,
+        allowSnapshotting: arrival == null,
         builder: (stageContext) => VisualizerStage(
+              arrival: arrival,
               onSettings: () => showVisualizerSettings(
                   stageContext, VisualSurface.stage,
                   allowStage: false),
@@ -33,7 +67,7 @@ Future<void> showVisualizerSettings(BuildContext context, VisualSurface surface,
     {bool allowStage = true}) async {
   if (ModalRoute.isCurrentOf(context) == false) return;
   final cubit = context.read<VisualizerCubit>();
-  final openStage = await showInteractionSheet<bool>(
+  final openStage = await showInteractionSheet<({StageArrival? arrival})>(
     context: context,
     useRootNavigator: true,
     useSafeArea: true,
@@ -52,7 +86,8 @@ Future<void> showVisualizerSettings(BuildContext context, VisualSurface surface,
     ),
   );
   unawaited(cubit.flush());
-  if (openStage == true && context.mounted) await openVisualizerStage(context);
+  if (openStage != null && context.mounted)
+    await openVisualizerStage(context, arrival: openStage.arrival);
 }
 
 class _VisualizerSheet extends StatefulWidget {
@@ -66,6 +101,7 @@ class _VisualizerSheet extends StatefulWidget {
 
 class _VisualizerSheetState extends State<_VisualizerSheet> {
   late VisualSurface _surface = widget.initial;
+  final _previewBounds = GlobalKey();
   late final AppLifecycleListener _lifecycle;
 
   @override
@@ -132,7 +168,10 @@ class _VisualizerSheetState extends State<_VisualizerSheet> {
                           tooltip: l.visualizerOpenStage,
                           icon: Icon(Icons.open_in_full_rounded,
                               color: AppTheme.colorsOf(context).primary),
-                          onPressed: () => Navigator.pop(context, true),
+                          onPressed: () => Navigator.pop(context, (
+                            arrival: captureStageArrival(
+                                context, _previewBounds, _surface),
+                          )),
                         ),
                       CloseButton(
                           color: AppTheme.colorsOf(context).onSurfaceVariant),
@@ -155,7 +194,9 @@ class _VisualizerSheetState extends State<_VisualizerSheet> {
                                   child: AspectRatio(
                                       aspectRatio: 1, child: PlayerCover()))
                               : MusicVisualizer(
-                                  surface: _surface, preview: true),
+                                  key: _previewBounds,
+                                  surface: _surface,
+                                  preview: true),
                         ),
                       ),
                     ),
@@ -192,7 +233,10 @@ class _VisualizerSheetState extends State<_VisualizerSheet> {
                                   foregroundColor:
                                       AppTheme.colorsOf(context).onPrimary,
                                   minimumSize: const Size(48, 48)),
-                              onPressed: () => Navigator.pop(context, true),
+                              onPressed: () => Navigator.pop(context, (
+                                arrival: captureStageArrival(
+                                    context, _previewBounds, _surface),
+                              )),
                               icon: const Icon(Icons.open_in_full_rounded),
                               label: Text(l.visualizerOpenStage,
                                   textAlign: TextAlign.center),

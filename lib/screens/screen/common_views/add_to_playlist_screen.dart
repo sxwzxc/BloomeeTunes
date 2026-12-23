@@ -3,6 +3,7 @@ import 'package:Bloomee/core/constants/setting_keys.dart';
 import 'package:Bloomee/core/models/media_playlist_model.dart';
 import 'package:Bloomee/screens/widgets/animated_list_item.dart';
 import 'package:Bloomee/screens/widgets/sign_board_widget.dart';
+import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -28,6 +29,7 @@ class _AddToPlaylistScreenState extends State<AddToPlaylistScreen> {
   final ValueNotifier<String> _searchQuery = ValueNotifier('');
   final ValueNotifier<Set<String>> _songInPlaylists = ValueNotifier({});
   final ValueNotifier<Set<String>> _pendingPlaylistOps = ValueNotifier({});
+  int _membershipRevision = 0;
 
   @override
   void initState() {
@@ -50,6 +52,7 @@ class _AddToPlaylistScreenState extends State<AddToPlaylistScreen> {
   }
 
   Future<void> _loadSongPlaylists() async {
+    final revision = _membershipRevision;
     final mediaItem = context.read<AddToPlaylistCubit>().state.track;
     if (isTrackNull(mediaItem)) {
       return;
@@ -59,10 +62,10 @@ class _AddToPlaylistScreenState extends State<AddToPlaylistScreen> {
       final playlistNames = await context
           .read<LibraryItemsCubit>()
           .getPlaylistsContainingTrack(mediaItem.id);
-      if (!mounted) return;
+      if (!mounted || revision != _membershipRevision) return;
       _songInPlaylists.value = playlistNames;
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || revision != _membershipRevision) return;
       _songInPlaylists.value = {};
     }
   }
@@ -110,14 +113,6 @@ class _AddToPlaylistScreenState extends State<AddToPlaylistScreen> {
     _pendingPlaylistOps.value = Set<String>.from(_pendingPlaylistOps.value)
       ..add(playlist.playlistName);
 
-    final nextMembership = Set<String>.from(_songInPlaylists.value);
-    if (isInPlaylist) {
-      nextMembership.remove(playlist.playlistName);
-    } else {
-      nextMembership.add(playlist.playlistName);
-    }
-    _songInPlaylists.value = nextMembership;
-
     try {
       if (isInPlaylist) {
         await context.read<LibraryItemsCubit>().removeFromPlaylist(
@@ -132,14 +127,22 @@ class _AddToPlaylistScreenState extends State<AddToPlaylistScreen> {
               showSnackbar: false,
             );
       }
-    } catch (_) {
-      final rollbackMembership = Set<String>.from(_songInPlaylists.value);
+      if (!mounted ||
+          context.read<AddToPlaylistCubit>().state.track.id != song.id) return;
+      _membershipRevision++;
+      final confirmed = Set<String>.from(_songInPlaylists.value);
       if (isInPlaylist) {
-        rollbackMembership.add(playlist.playlistName);
+        confirmed.remove(playlist.playlistName);
       } else {
-        rollbackMembership.remove(playlist.playlistName);
+        confirmed.add(playlist.playlistName);
+        SnackbarService.showMessage(
+            '${song.title} added to ${playlist.playlistName}');
       }
-      _songInPlaylists.value = rollbackMembership;
+      _songInPlaylists.value = confirmed;
+    } catch (error) {
+      if (mounted)
+        SnackbarService.showMessage(
+            'Playlist update failed: ${playlist.playlistName}');
     } finally {
       if (mounted) {
         _pendingPlaylistOps.value = Set<String>.from(_pendingPlaylistOps.value)

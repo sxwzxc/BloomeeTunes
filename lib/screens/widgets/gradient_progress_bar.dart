@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'interaction_motion.dart';
+import 'scrub_preview.dart';
 
 /// Defines the style of gradient generation
 enum GradientStyle {
@@ -203,6 +204,7 @@ class GradientProgressBar extends StatefulWidget {
   /// Curve for the color transition animation
   final Curve animationCurve;
   final String? semanticLabel;
+  final String? Function(Duration)? previewLyricAt;
 
   const GradientProgressBar({
     super.key,
@@ -211,6 +213,7 @@ class GradientProgressBar extends StatefulWidget {
     this.buffered = Duration.zero,
     this.onSeek,
     this.semanticLabel,
+    this.previewLyricAt,
     this.activeGradientColors = const [Color(0xFFFF6B8B), Color(0xFFFF2E63)],
     this.inactiveGradientColors = const [Colors.white, Color(0xFF0EA5E0)],
     this.isPlaying = true,
@@ -592,55 +595,73 @@ class _GradientProgressBarState extends State<GradientProgressBar>
                                 width: double.infinity,
                                 color: Colors.transparent,
                                 alignment: Alignment.center,
-                                child: AnimatedBuilder(
-                                  animation: _colorAnimation,
-                                  builder: (context, child) {
-                                    final currentGradient = _lerpColorList(
-                                      widget.inactiveGradientColors,
-                                      widget.activeGradientColors,
-                                      _colorAnimation.value,
-                                    );
-                                    final currentThumbColor = Color.lerp(
-                                      widget.inactiveGradientColors.last,
-                                      widget.activeGradientColors.last,
-                                      _colorAnimation.value,
-                                    )!;
-                                    final currentColor = Color.lerp(
-                                      widget.inactiveGradientColors.last,
-                                      widget.activeGradientColors.last,
-                                      _colorAnimation.value,
-                                    )!;
-                                    final currentBufferedColor = Color.lerp(
-                                      Colors.white.withValues(alpha: 0.1),
-                                      currentColor.withValues(alpha: 0.02),
-                                      0.08, // Mostly white with subtle color hint
-                                    );
+                                child: ScrubPreviewBadge(
+                                    position:
+                                        _isDragging ? _progressRatio : null,
+                                    time: _formatDuration(_displayProgress),
+                                    lyric: _isDragging
+                                        ? widget.previewLyricAt
+                                            ?.call(_displayProgress)
+                                        : null,
+                                    child: AnimatedBuilder(
+                                      animation: _colorAnimation,
+                                      builder: (context, child) {
+                                        final currentGradient = _lerpColorList(
+                                          widget.inactiveGradientColors,
+                                          widget.activeGradientColors,
+                                          _colorAnimation.value,
+                                        );
+                                        final currentThumbColor = Color.lerp(
+                                          widget.inactiveGradientColors.last,
+                                          widget.activeGradientColors.last,
+                                          _colorAnimation.value,
+                                        )!;
+                                        final currentColor = Color.lerp(
+                                          widget.inactiveGradientColors.last,
+                                          widget.activeGradientColors.last,
+                                          _colorAnimation.value,
+                                        )!;
+                                        final currentBufferedColor = Color.lerp(
+                                          Colors.white.withValues(alpha: 0.1),
+                                          currentColor.withValues(alpha: 0.02),
+                                          0.08, // Mostly white with subtle color hint
+                                        );
 
-                                    return RepaintBoundary(
-                                      child: CustomPaint(
-                                        size: Size(constraints.maxWidth,
-                                            widget.thumbRadius * 2 + 16),
-                                        painter: _GradientProgressBarPainter(
-                                          progressRatio: _progressRatio,
-                                          bufferedRatio: _bufferedRatio,
-                                          gradientColors: currentGradient,
-                                          thumbInnerColor: currentThumbColor,
-                                          trackHeight: widget.trackHeight,
-                                          thumbRadius: widget.thumbRadius,
-                                          inactiveTrackColor:
-                                              widget.inactiveTrackColor ??
-                                                  const Color(0xFF252525),
-                                          bufferedTrackColor:
-                                              widget.bufferedTrackColor ??
-                                                  currentBufferedColor!,
-                                          isDragging: _isDragging,
-                                          lighting: lighting,
-                                          tone: tone,
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                ),
+                                        return RepaintBoundary(
+                                          child: CustomPaint(
+                                            size: Size(constraints.maxWidth,
+                                                widget.thumbRadius * 2 + 16),
+                                            painter:
+                                                _GradientProgressBarPainter(
+                                              progressRatio: _progressRatio,
+                                              bufferedRatio: _bufferedRatio,
+                                              gradientColors: currentGradient,
+                                              thumbInnerColor:
+                                                  currentThumbColor,
+                                              trackHeight: widget.trackHeight,
+                                              thumbRadius: widget.thumbRadius,
+                                              inactiveTrackColor:
+                                                  widget.inactiveTrackColor ??
+                                                      const Color(0xFF252525),
+                                              bufferedTrackColor:
+                                                  widget.bufferedTrackColor ??
+                                                      currentBufferedColor!,
+                                              isDragging: _isDragging,
+                                              actualRatio: _isDragging &&
+                                                      widget.total >
+                                                          Duration.zero
+                                                  ? widget.progress
+                                                          .inMicroseconds /
+                                                      widget
+                                                          .total.inMicroseconds
+                                                  : null,
+                                              lighting: lighting,
+                                              tone: tone,
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                    )),
                               ),
                             )))))));
   }
@@ -676,6 +697,7 @@ class _GradientProgressBarPainter extends CustomPainter {
   final Color inactiveTrackColor;
   final Color bufferedTrackColor;
   final bool isDragging;
+  final double? actualRatio;
   final ValueListenable<PlayerLightFrame>? lighting;
   final PlayerColors tone;
 
@@ -689,6 +711,7 @@ class _GradientProgressBarPainter extends CustomPainter {
     required this.inactiveTrackColor,
     required this.bufferedTrackColor,
     required this.isDragging,
+    required this.actualRatio,
     required this.lighting,
     required this.tone,
   }) : super(repaint: lighting);
@@ -747,8 +770,9 @@ class _GradientProgressBarPainter extends CustomPainter {
     // 3. Draw active (progress) track with gradient
     if (progressRatio > 0) {
       // Active track ends at thumb center for smooth visual connection
-      final activeRect =
-          Rect.fromLTRB(trackStartX, trackTop, thumbX, trackBottom);
+      final extra = isDragging ? 1.0 : 0.0;
+      final activeRect = Rect.fromLTRB(
+          trackStartX, trackTop - extra, thumbX, trackBottom + extra);
 
       final played =
           RRect.fromRectAndRadius(activeRect, Radius.circular(trackHeight / 2));
@@ -793,6 +817,13 @@ class _GradientProgressBarPainter extends CustomPainter {
     }
 
     // 5. Draw thumb shadow
+    if (actualRatio case final actual?) {
+      ScrubPositionTick(
+              fraction: actual,
+              color: tone.ink.withValues(alpha: .60),
+              inset: thumbRadius)
+          .paint(canvas, size);
+    }
     final shadowPaint = Paint()
       ..color = Colors.black.withValues(alpha: 0.3)
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3);
@@ -891,6 +922,7 @@ class _GradientProgressBarPainter extends CustomPainter {
     return oldDelegate.progressRatio != progressRatio ||
         oldDelegate.bufferedRatio != bufferedRatio ||
         oldDelegate.isDragging != isDragging ||
+        oldDelegate.actualRatio != actualRatio ||
         !listEquals(oldDelegate.gradientColors, gradientColors) ||
         oldDelegate.thumbInnerColor != thumbInnerColor ||
         oldDelegate.inactiveTrackColor != inactiveTrackColor ||

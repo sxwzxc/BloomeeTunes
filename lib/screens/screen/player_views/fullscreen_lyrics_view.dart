@@ -21,6 +21,7 @@ import 'package:Bloomee/screens/widgets/media_metadata_links.dart';
 import 'package:Bloomee/screens/widgets/play_pause_widget.dart';
 import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:Bloomee/screens/widgets/up_next_panel.dart';
+import 'package:Bloomee/screens/widgets/desktop_queue_dock.dart';
 import 'package:Bloomee/screens/widgets/window_frame.dart';
 import 'package:Bloomee/screens/widgets/interaction_motion.dart';
 import 'package:Bloomee/routes/direct_back_route.dart';
@@ -37,8 +38,9 @@ import 'visualizer_settings_sheet.dart';
 export 'synced_lyrics_view.dart' show FullscreenSyncedLyrics;
 
 class FullscreenLyricsView extends StatefulWidget {
-  const FullscreenLyricsView({super.key, this.preview = false});
+  const FullscreenLyricsView({super.key, this.preview = false, this.handoff});
   final bool preview;
+  final Animation<double>? handoff;
 
   @override
   State<FullscreenLyricsView> createState() => _FullscreenLyricsViewState();
@@ -46,6 +48,7 @@ class FullscreenLyricsView extends StatefulWidget {
 
 class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
   final _queueController = UpNextPanelController();
+  final _desktopQueueTrigger = FocusNode(debugLabel: 'Lyrics queue button');
   bool _queueOpen = false;
   bool _lyricsOnly = false;
   bool _editingTiming = false;
@@ -76,6 +79,7 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
   @override
   void dispose() {
     _queueController.dispose();
+    _desktopQueueTrigger.dispose();
     super.dispose();
   }
 
@@ -294,8 +298,19 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
                                                     child:
                                                         const SizedBox.expand(),
                                                   )),
-                                                _LyricsTrackHeader(
-                                                    title: l10n.lyricsTitle),
+                                                if (widget.handoff
+                                                    case final handoff?)
+                                                  FadeTransition(
+                                                      opacity: Tween(
+                                                              begin: .64,
+                                                              end: 1.0)
+                                                          .animate(handoff),
+                                                      child: _LyricsTrackHeader(
+                                                          title:
+                                                              l10n.lyricsTitle))
+                                                else
+                                                  _LyricsTrackHeader(
+                                                      title: l10n.lyricsTitle),
                                               ]),
                                           actions: [
                                             IconButton(
@@ -313,6 +328,9 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
                                             ),
                                             IconButton(
                                               tooltip: l10n.upNextTitle,
+                                              focusNode: desktop
+                                                  ? _desktopQueueTrigger
+                                                  : null,
                                               icon: const Icon(
                                                   Icons.queue_music_rounded),
                                               onPressed: () {
@@ -360,76 +378,44 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
                                                   child: SafeArea(
                                                     top: false,
                                                     bottom: _lyricsOnly,
-                                                    child: Row(
-                                                      children: [
-                                                        Expanded(
-                                                            child: _lyricsPane(
-                                                                desktop,
-                                                                showStrip)),
-                                                        if (desktop &&
-                                                            !_lyricsOnly)
-                                                          ClipRect(
-                                                            child:
-                                                                AnimatedContainer(
-                                                              duration: MediaQuery
-                                                                      .disableAnimationsOf(
-                                                                          context)
-                                                                  ? Duration
-                                                                      .zero
-                                                                  : const Duration(
-                                                                      milliseconds:
-                                                                          240),
-                                                              curve: Curves
-                                                                  .easeInOutCubic,
-                                                              width: _queueOpen
-                                                                  ? dockWidth
-                                                                  : 0,
-                                                              child: Visibility(
-                                                                visible:
-                                                                    _queueOpen,
-                                                                maintainState:
+                                                    child: desktop
+                                                        ? DesktopQueueDock(
+                                                            open: _queueOpen &&
+                                                                !_lyricsOnly,
+                                                            width: dockWidth,
+                                                            returnFocus:
+                                                                _desktopQueueTrigger,
+                                                            primary:
+                                                                _lyricsPane(
+                                                                    desktop,
+                                                                    showStrip),
+                                                            queue: Padding(
+                                                              padding: EdgeInsets
+                                                                  .fromLTRB(
+                                                                      0,
+                                                                      12 +
+                                                                          insets
+                                                                              .top,
+                                                                      16,
+                                                                      12),
+                                                              child:
+                                                                  UpNextPanel(
+                                                                peekHeight: 60,
+                                                                parentHeight:
+                                                                    safeHeight,
+                                                                isDesktopMode:
                                                                     true,
-                                                                child:
-                                                                    OverflowBox(
-                                                                  alignment:
-                                                                      Alignment
-                                                                          .centerRight,
-                                                                  minWidth:
-                                                                      dockWidth,
-                                                                  maxWidth:
-                                                                      dockWidth,
-                                                                  child:
-                                                                      Padding(
-                                                                    padding: const EdgeInsets
-                                                                            .fromLTRB(
-                                                                            0,
-                                                                            12,
-                                                                            16,
-                                                                            12)
-                                                                        .add(EdgeInsets.only(
-                                                                            top:
-                                                                                insets.top)),
-                                                                    child:
-                                                                        UpNextPanel(
-                                                                      peekHeight:
-                                                                          60,
-                                                                      parentHeight:
-                                                                          safeHeight,
-                                                                      isDesktopMode:
-                                                                          true,
-                                                                      desktopVisible:
-                                                                          _queueOpen,
-                                                                      onDesktopCollapse: () =>
-                                                                          setState(() =>
-                                                                              _queueOpen = false),
-                                                                    ),
-                                                                  ),
-                                                                ),
+                                                                desktopVisible:
+                                                                    _queueOpen,
+                                                                onDesktopCollapse: () =>
+                                                                    setState(() =>
+                                                                        _queueOpen =
+                                                                            false),
                                                               ),
                                                             ),
-                                                          ),
-                                                      ],
-                                                    ),
+                                                          )
+                                                        : _lyricsPane(
+                                                            desktop, showStrip),
                                                   ),
                                                 ),
                                                 if (_editingTiming &&

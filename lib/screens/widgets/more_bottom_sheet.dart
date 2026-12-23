@@ -239,13 +239,14 @@ class _TrackOptionsBottomSheet extends StatelessWidget {
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-                child: SongCardWidget(
+                child: SheetHeaderArrival(
+                    child: SongCardWidget(
                   song: song,
                   showOptions: false,
                   showCopyBtn: true,
                   showInfoBtn: true,
                   growToFitText: true,
-                ),
+                )),
               ),
               Flexible(
                 child: SingleChildScrollView(

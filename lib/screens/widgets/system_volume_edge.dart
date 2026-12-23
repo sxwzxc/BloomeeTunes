@@ -5,6 +5,8 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import 'scrub_preview.dart';
+
 class SystemVolumeEdge extends StatefulWidget {
   const SystemVolumeEdge({super.key, required this.edgeWidth});
 
@@ -73,7 +75,9 @@ class _SystemVolumeEdgeState extends State<SystemVolumeEdge> {
   }
 
   void _cancel() {
+    final hadAnchor = _swipe?.baseline != null;
     _swipe = null;
+    if (hadAnchor && mounted) setState(() {});
     _hideSoon();
   }
 
@@ -104,7 +108,7 @@ class _SystemVolumeEdgeState extends State<SystemVolumeEdge> {
             break;
           }
           swipe.initialize(level);
-          _show(level);
+          setState(() => _volume = level);
         }
         if (swipe.target == swipe.sent) {
           if (swipe.ended) _cancel();
@@ -176,6 +180,7 @@ class _SystemVolumeEdgeState extends State<SystemVolumeEdge> {
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       child: _VolumeMeter(
+                        baseline: _swipe?.baseline,
                         level: volume,
                         availableHeight:
                             constraints.maxHeight - 2 * _meterInset,
@@ -252,10 +257,12 @@ class VolumeEdgeDragRecognizer extends VerticalDragGestureRecognizer {
 }
 
 class _VolumeMeter extends StatelessWidget {
-  const _VolumeMeter({required this.level, required this.availableHeight});
+  const _VolumeMeter(
+      {required this.level, required this.availableHeight, this.baseline});
 
   final double level;
   final double availableHeight;
+  final double? baseline;
 
   @override
   Widget build(BuildContext context) {
@@ -290,17 +297,27 @@ class _VolumeMeter extends StatelessWidget {
                 child: SizedBox(
                   width: 8,
                   child: ExcludeSemantics(
-                    child: RotatedBox(
-                      quarterTurns: -1,
-                      child: LinearProgressIndicator(
-                        value: level,
-                        color: colors.primary,
-                        backgroundColor: colors.outline,
-                        borderRadius: BorderRadius.circular(4),
-                        trackGap: 0,
-                        stopIndicatorRadius: 0,
+                    child: Stack(fit: StackFit.expand, children: [
+                      RotatedBox(
+                        quarterTurns: -1,
+                        child: LinearProgressIndicator(
+                          value: level,
+                          color: colors.primary,
+                          backgroundColor: colors.outline,
+                          borderRadius: BorderRadius.circular(4),
+                          trackGap: 0,
+                          stopIndicatorRadius: 0,
+                        ),
                       ),
-                    ),
+                      if (baseline case final start?
+                          when availableHeight >= 132)
+                        CustomPaint(
+                            painter: ScrubPositionTick(
+                                fraction: start,
+                                vertical: true,
+                                color: colors.onSurface,
+                                inset: 1)),
+                    ]),
                   ),
                 ),
               ),

@@ -16,6 +16,7 @@ import 'package:Bloomee/utils/load_image.dart';
 import 'more_bottom_sheet.dart';
 import 'interaction_motion.dart';
 import 'panel_scroll_handoff.dart';
+import 'reorder_motion_proxy.dart';
 import 'player_view_activity.dart';
 
 class _UpNextStyles {
@@ -314,7 +315,9 @@ class _UpNextPanelState extends State<UpNextPanel>
                             node: _focus,
                             child: _PanelContent(
                               peekHeight: widget.peekHeight,
-                              isExpanded: _covering,
+                              isExpanded: _isExpanded,
+                              position: _position,
+                              travel: _travel,
                               onHeaderTap: _toggleSheet,
                               onHeaderDrag: (delta) =>
                                   delta.sign == (_isExpanded ? 1 : -1)
@@ -347,6 +350,8 @@ class _PanelContent extends StatelessWidget {
   final MotionDrag? Function(double) onHeaderDrag;
   final ScrollController scrollController;
   final BloomeePlayerCubit playerCubit;
+  final MotionPosition position;
+  final double travel;
 
   const _PanelContent({
     required this.peekHeight,
@@ -355,6 +360,8 @@ class _PanelContent extends StatelessWidget {
     required this.onHeaderDrag,
     required this.scrollController,
     required this.playerCubit,
+    required this.position,
+    required this.travel,
   });
 
   @override
@@ -399,7 +406,11 @@ class _PanelContent extends StatelessWidget {
                             expanded: isExpanded,
                             child: SizedBox(
                               height: headerHeight,
-                              child: _CompactHeader(isExpanded: isExpanded),
+                              child: _CompactHeader(
+                                  isExpanded: isExpanded,
+                                  position: position,
+                                  travel: travel,
+                                  playerCubit: playerCubit),
                             ),
                           )),
                     ),
@@ -433,43 +444,71 @@ class _PanelContent extends StatelessWidget {
 
 class _CompactHeader extends StatelessWidget {
   final bool isExpanded;
-  const _CompactHeader({required this.isExpanded});
+  final MotionPosition position;
+  final double travel;
+  final BloomeePlayerCubit playerCubit;
+  const _CompactHeader(
+      {required this.isExpanded,
+      required this.position,
+      required this.travel,
+      required this.playerCubit});
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    return Center(
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.queue_music_rounded,
-              color: AppTheme.colorsOf(context)
-                  .onSurfaceVariant
-                  .withValues(alpha: 0.8),
-              size: 18),
-          const SizedBox(width: 8),
-          Flexible(
-            child: Text(l10n.upNextTitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style:
-                    _UpNextStyles.headerTextStyle(AppTheme.colorsOf(context))),
-          ),
-          const SizedBox(width: 6),
-          AnimatedRotation(
-            turns: isExpanded ? 0.5 : 0,
-            duration: MediaQuery.disableAnimationsOf(context)
-                ? Duration.zero
-                : const Duration(milliseconds: 200),
-            child: Icon(Icons.keyboard_arrow_up_rounded,
+    final colors = AppTheme.colorsOf(context);
+    final queue = playerCubit.bloomeePlayer.queue;
+    return Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+      Container(
+          width: 32,
+          height: 4,
+          decoration: BoxDecoration(
+              color: colors.onSurfaceVariant,
+              borderRadius: BorderRadius.circular(2))),
+      const SizedBox(height: 4),
+      Flexible(
+          child: Center(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.queue_music_rounded,
                 color: AppTheme.colorsOf(context)
                     .onSurfaceVariant
-                    .withValues(alpha: 0.5),
-                size: 20),
-          ),
-        ],
-      ),
-    );
+                    .withValues(alpha: 0.8),
+                size: 18),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(l10n.upNextTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: _UpNextStyles.headerTextStyle(
+                      AppTheme.colorsOf(context))),
+            ),
+            const SizedBox(width: 6),
+            StreamBuilder<int>(
+                stream: queue.map((rows) => rows.length).distinct(),
+                initialData: queue.valueOrNull?.length,
+                builder: (context, count) => ExcludeSemantics(
+                    child: Text('${count.data ?? 0}',
+                        style: _UpNextStyles.queueCountStyle(colors)))),
+            ListenableBuilder(
+              listenable: position,
+              builder: (context, icon) => Transform.rotate(
+                  angle: math.pi *
+                      ((travel <= 0 || MediaQuery.disableAnimationsOf(context))
+                          ? (isExpanded ? 1 : 0)
+                          : (1 - position.value / travel).clamp(0.0, 1.0)),
+                  child: icon),
+              child: Icon(Icons.keyboard_arrow_up_rounded,
+                  color: AppTheme.colorsOf(context)
+                      .onSurfaceVariant
+                      .withValues(alpha: 0.5),
+                  size: 20),
+            ),
+          ],
+        ),
+      ))
+    ]);
   }
 }
 
@@ -938,12 +977,6 @@ class _DesktopSongListState extends State<_DesktopSongList> {
       .distinct();
 
   @override
-  void didUpdateWidget(_DesktopSongList oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (!oldWidget.visible && widget.visible) _alignOnOpen = true;
-  }
-
-  @override
   void dispose() {
     _scrollController.dispose();
     super.dispose();
@@ -1004,7 +1037,7 @@ class _DesktopSongListState extends State<_DesktopSongList> {
                 onReorderStart: (index) => _reorder.begin(index, queue),
                 onReorderItem: _reorder.move,
                 buildDefaultDragHandles: false,
-                proxyDecorator: _queueProxyDecorator,
+                proxyDecorator: reorderMotionProxy,
                 itemBuilder: (context, index) {
                   return _QueueItem(
                     key: keys[index],
@@ -1075,7 +1108,7 @@ class _SongListSliverState extends State<_SongListSliver> {
               itemExtent: _queueItemHeight,
               onReorderStart: (index) => _reorder.begin(index, queue),
               onReorderItem: _reorder.move,
-              proxyDecorator: _queueProxyDecorator,
+              proxyDecorator: reorderMotionProxy,
               itemBuilder: (context, index) {
                 return _QueueItem(
                   key: keys[index],
@@ -1199,31 +1232,6 @@ List<Key> _queueKeys(List<MediaItem> queue) {
 
 /// The row being dragged: lifted onto a slightly lighter surface with a
 /// soft neutral shadow, no accent outline.
-Widget _queueProxyDecorator(
-    Widget child, int index, Animation<double> animation) {
-  return AnimatedBuilder(
-    animation: animation,
-    builder: (context, child) {
-      if (MediaQuery.disableAnimationsOf(context)) return child!;
-      final t = Curves.easeOutCubic.transform(animation.value);
-      return Transform.scale(
-        scale: 1 + 0.02 * t,
-        child: Material(
-          elevation: 10 * t,
-          color: AppTheme.colorsOf(context)
-              .surfaceContainerHighest
-              .withValues(alpha: t),
-          shadowColor: Colors.black,
-          borderRadius: BorderRadius.circular(12),
-          clipBehavior: Clip.antiAlias,
-          child: child,
-        ),
-      );
-    },
-    child: child,
-  );
-}
-
 /// One queue row.
 ///
 /// The trailing handle owns drag gestures; the rest of the row can scroll,
@@ -1522,27 +1530,36 @@ class _QueueItemState extends State<_QueueItem>
     if (!canRemove || !mobileMotionPlatform) return row;
     final position = _position ??= MotionPosition(this);
     final sign = Directionality.of(context) == TextDirection.ltr ? 1.0 : -1.0;
-    final background = Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Container(
-        alignment: AlignmentDirectional.centerStart,
-        padding: const EdgeInsetsDirectional.only(start: 20, end: 12),
-        decoration: BoxDecoration(
-          color: AppTheme.colorsOf(context).primary.withValues(alpha: 0.14),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.remove_circle_outline_rounded,
-              size: 20, color: colors.error),
-          const SizedBox(width: 8),
-          Flexible(
-              child: Text(l10n.tooltipRemoveFromQueue,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: colors.error))),
-        ]),
-      ),
-    );
+    Widget background(bool armed) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Container(
+            alignment: AlignmentDirectional.centerStart,
+            padding: const EdgeInsetsDirectional.only(start: 20, end: 12),
+            decoration: BoxDecoration(
+              color: armed
+                  ? colors.errorContainer
+                  : colors.errorContainer.withValues(alpha: .54),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(
+                  armed
+                      ? Icons.remove_circle_rounded
+                      : Icons.remove_circle_outline_rounded,
+                  size: 20,
+                  color: colors.onErrorContainer),
+              const SizedBox(width: 8),
+              Flexible(
+                  child: Text(l10n.tooltipRemoveFromQueue,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          color: colors.onErrorContainer,
+                          fontWeight:
+                              armed ? FontWeight.w700 : FontWeight.w500))),
+            ]),
+          ),
+        );
     return LayoutBuilder(
         builder: (context, box) => MotionRegion(
               horizontal: true,
@@ -1570,7 +1587,8 @@ class _QueueItemState extends State<_QueueItem>
                             child: ExcludeSemantics(
                       child: ClipRect(
                           clipper: _RemovalReveal(position.value),
-                          child: background),
+                          child: background(position.value.abs() >=
+                              MotionRule.remove.threshold(box.maxWidth))),
                     ))),
                   Transform.translate(
                       offset: Offset(position.value, 0),

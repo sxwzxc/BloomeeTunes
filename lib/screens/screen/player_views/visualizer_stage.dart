@@ -25,6 +25,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'synced_lyrics_view.dart';
+import 'stage_arrival.dart';
 
 part 'visualizer_stage_window.dart';
 
@@ -32,10 +33,12 @@ class VisualizerStage extends StatefulWidget {
   const VisualizerStage({
     super.key,
     required this.onSettings,
+    this.arrival,
     @visibleForTesting bool? androidDisplay,
   }) : _androidDisplay = androidDisplay;
 
   final VoidCallback onSettings;
+  final StageArrival? arrival;
   final bool? _androidDisplay;
 
   @override
@@ -179,6 +182,12 @@ class _VisualizerStageState extends State<VisualizerStage> {
     final l = AppLocalizations.of(context)!;
     final highContrast = MediaQuery.highContrastOf(context);
     final safe = _controls || showLyrics;
+    final launch = widget.arrival;
+    final arrival = launch != null &&
+            launch.trackId == track.id &&
+            launch.window == MediaQuery.sizeOf(context)
+        ? launch
+        : null;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light.copyWith(
         statusBarColor: Colors.transparent,
@@ -222,7 +231,9 @@ class _VisualizerStageState extends State<VisualizerStage> {
                         Padding(
                           padding: EdgeInsets.symmetric(
                               horizontal: inset, vertical: compact ? 0 : 8),
-                          child: _toolbar(l, showLyrics),
+                          child: StageArrivalControls(
+                              enabled: arrival != null,
+                              child: _toolbar(l, showLyrics)),
                         ),
                       Expanded(
                         key: const ValueKey('stage'),
@@ -231,6 +242,7 @@ class _VisualizerStageState extends State<VisualizerStage> {
                           showLyrics: showLyrics,
                           controls: _controls,
                           toggleControls: _toggleControls,
+                          arrival: arrival,
                         ),
                       ),
                       if (_controls)
@@ -243,8 +255,10 @@ class _VisualizerStageState extends State<VisualizerStage> {
                             padding: EdgeInsets.symmetric(
                                 horizontal: inset + 12,
                                 vertical: compact ? 0 : 16),
-                            child:
-                                _NowPlaying(track: track, size: size.biggest),
+                            child: StageArrivalControls(
+                                enabled: arrival != null,
+                                child: _NowPlaying(
+                                    track: track, size: size.biggest)),
                           ),
                         ),
                     ],
@@ -310,12 +324,14 @@ class _Performance extends StatelessWidget {
     required this.showLyrics,
     required this.controls,
     required this.toggleControls,
+    this.arrival,
   });
 
   final Track track;
   final bool showLyrics;
   final bool controls;
   final VoidCallback toggleControls;
+  final StageArrival? arrival;
 
   @override
   Widget build(BuildContext context) {
@@ -353,7 +369,10 @@ class _Performance extends StatelessWidget {
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: toggleControls,
-                  child: const MusicVisualizer(surface: VisualSurface.stage),
+                  child: StageArrivalCanvas(
+                      arrival: arrival,
+                      child:
+                          const MusicVisualizer(surface: VisualSurface.stage)),
                 ),
               ),
             ),

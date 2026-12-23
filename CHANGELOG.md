@@ -1,3 +1,26 @@
+## [6.2.0] - 2026-12-23
+
+### Added
+- **Player lift**: On phones, opening the player grows the mini player into the full player. The same cover moves with the surface. Reduced motion or a missing cover uses the simpler open and close.
+- **Mini player tracks**: Swiping the mini player info slides the current song out and the next or previous song in. The card and play button stay in place.
+- **Cover to lyrics**: Moving between the cover and lyrics keeps the song identity. The cover or title stays as the anchor.
+- **Artwork flight**: Opening an album or playlist can carry that cover from the list into the detail page.
+- **Seek lyric preview**: Dragging the time bar can show the candidate lyric line when space allows. The real playback position stays marked.
+- **Letter preview**: The letter index preview stays in the middle of the index, away from the finger.
+- **Equalizer and volume**: Dragging an equalizer band shows the current gain and a mark for the starting value. Volume shows a mark for the starting level.
+- **Favorite**: The favorite button waits for the result, then briefly emphasizes a successful like.
+- **Visualizer stage**: Opening the stage from the player or settings can expand the current visual into the stage.
+- **Desktop queue**: The desktop queue opens by revealing a fixed-width panel. Closing it returns focus to the queue button.
+
+### Changed
+- **Queue**: The queue header shows a handle and the song count. Passing the remove distance emphasizes the remove action.
+- **Navigation**: The tab indicator stays visible and follows a tab drag.
+- **Lyrics follow**: Follow shows whether the current line is above or below. A nearby line returns with a short move. A far line jumps.
+- **Search**: Leaving Library or Local Music search returns to the previous browse position. Back first closes the keyboard, then search.
+- **Songs**: On non-iOS, the indexed Songs page uses one continuous backdrop, and the top blur fades earlier.
+- **Reorder**: Dragging a song or playlist lifts that row.
+- **Action sheets**: Opening more briefly emphasizes the button. Closing a sheet returns focus to the button that opened it.
+
 ## [6.1.0] - 2026-12-23
 
 ### Added

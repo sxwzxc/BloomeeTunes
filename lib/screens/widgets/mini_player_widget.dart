@@ -16,6 +16,7 @@ import 'package:Bloomee/screens/widgets/liquid_glass.dart';
 import 'package:Bloomee/screens/widgets/media_metadata_links.dart';
 import 'package:Bloomee/screens/widgets/player_view_activity.dart';
 import 'package:Bloomee/screens/widgets/player_overlay_wrapper.dart';
+import 'package:Bloomee/screens/widgets/player_lift_presentation.dart';
 import 'package:Bloomee/screens/widgets/interaction_motion.dart';
 import 'package:Bloomee/utils/load_image.dart';
 import 'package:flutter/material.dart';
@@ -167,7 +168,7 @@ class _MiniPlayerCardState extends State<MiniPlayerCard>
 
   MotionDrag? _beginTrackDrag(
       double direction, double width, BloomeeMusicPlayer player) {
-    if (width <= 0 || direction == 0) return null;
+    if (width <= 0 || direction == 0 || _commandPending) return null;
     final epoch = ++_gesture;
     final next = direction < 0;
     final candidate =
@@ -184,6 +185,15 @@ class _MiniPlayerCardState extends State<MiniPlayerCard>
     });
     void finish(double velocity, {required bool commit}) {
       if (!mounted || epoch != _gesture) return;
+      final reduced = MediaQuery.disableAnimationsOf(context);
+      void restore() {
+        if (!mounted || epoch != _gesture) return;
+        _trackPosition.settle(0, velocity: velocity, reduced: reduced,
+            onDone: () {
+          if (mounted && epoch == _gesture) setState(_invalidateTrack);
+        });
+      }
+
       if (commit &&
           candidate != null &&
           !_commandPending &&
@@ -197,13 +207,10 @@ class _MiniPlayerCardState extends State<MiniPlayerCard>
           decision.completes(velocity * direction)) {
         _commandPending = true;
         _commandSentForPreview = true;
-        unawaited(_sendTrackCommand(next, player));
+        unawaited(_sendTrackCommand(next, player).whenComplete(restore));
+        return;
       }
-      _trackPosition.settle(0,
-          velocity: velocity,
-          reduced: MediaQuery.disableAnimationsOf(context), onDone: () {
-        if (mounted && epoch == _gesture) setState(_invalidateTrack);
-      });
+      restore();
     }
 
     return MotionDrag((delta) {
@@ -234,175 +241,215 @@ class _MiniPlayerCardState extends State<MiniPlayerCard>
     final labels = AppLocalizations.of(context)!;
     final player = context.read<BloomeePlayerCubit>().bloomeePlayer;
     final lift = PlayerLift.of(context);
+    final scene = PlayerLiftPresentation.of(context);
 
     return RepaintBoundary(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 6, 14, 8),
-        child: _MiniPlayerMaterial(
-          key: const ValueKey('mini-player-glass'),
-          playing: widget.state.isPlaying,
-          child: Stack(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(10, 7, 6, 12),
-                child: LayoutBuilder(builder: (context, constraints) {
-                  final desktop = MediaQuery.sizeOf(context).width > 800 &&
-                      constraints.maxWidth >= 420;
-                  final compact = constraints.maxWidth < 290;
-                  return Row(
-                    children: [
-                      Expanded(
-                        child: LayoutBuilder(builder: (context, infoBox) {
-                          final width = infoBox.maxWidth;
-                          return MotionRegion(
-                              enabled: mobileMotionPlatform,
-                              horizontal: true,
-                              vertical: lift != null,
-                              axisOnHold: Axis.horizontal,
-                              hold: () => _trackPosition.settling &&
-                                      !_commandSentForPreview
-                                  ? _beginTrackDrag(_direction, width, player)
-                                  : null,
-                              direction: (axis, delta) =>
-                                  axis == Axis.horizontal || delta < 0,
-                              canStart: () =>
-                                  widget.state.isVisible &&
-                                  ModalRoute.isCurrentOf(context) != false,
-                              start: (axis, delta) => axis == Axis.vertical
-                                  ? lift?.start(true)
-                                  : _beginTrackDrag(delta.sign, width, player),
-                              child: Tooltip(
-                                message: labels.visualizerPlayer,
-                                child: InkWell(
-                                  borderRadius: BorderRadius.circular(12),
-                                  onTap: () => _openPlayer(context),
-                                  child: ConstrainedBox(
-                                    constraints:
-                                        const BoxConstraints(minHeight: 48),
-                                    child: ClipRect(
-                                        child: ListenableBuilder(
-                                            listenable: _trackPosition,
-                                            child: Row(children: [
-                                              if (constraints.maxWidth >=
-                                                  222) ...[
-                                                _Artwork(
-                                                  imageUrl:
-                                                      song.thumbnail.urlLow ??
-                                                          song.thumbnail.url,
-                                                  fallbackUrl:
-                                                      song.thumbnail.url,
-                                                  size: compact ? 38 : 46,
-                                                ),
-                                                SizedBox(
-                                                    width: compact ? 8 : 12),
-                                              ],
-                                              Expanded(
-                                                  child: _TrackInfo(
-                                                song: song,
-                                                waveController: _waveController,
-                                                isPlaying:
-                                                    widget.state.isPlaying,
-                                                showWave: !compact,
-                                              )),
-                                            ]),
-                                            builder: (context, child) => Stack(
-                                                  alignment: Alignment.center,
-                                                  children: [
-                                                    Transform.translate(
-                                                        offset: Offset(
-                                                            _trackPosition
-                                                                .value,
-                                                            0),
-                                                        transformHitTests:
-                                                            false,
-                                                        child: child),
-                                                    if (_candidate
-                                                        case final candidate?)
-                                                      if (_trackPosition
-                                                              .value !=
-                                                          0)
-                                                        Positioned.fill(
-                                                            child: IgnorePointer(
-                                                                child: ExcludeSemantics(
-                                                          child: Transform
-                                                              .translate(
-                                                            offset: Offset(
-                                                                _trackPosition
-                                                                        .value -
-                                                                    _direction *
-                                                                        width,
-                                                                0),
-                                                            child: Row(
-                                                                children: [
-                                                                  if (constraints
-                                                                          .maxWidth >=
-                                                                      222) ...[
-                                                                    _Artwork(
-                                                                        imageUrl: candidate.thumbnail.urlLow ??
-                                                                            candidate
-                                                                                .thumbnail.url,
-                                                                        fallbackUrl: candidate
-                                                                            .thumbnail
-                                                                            .url,
-                                                                        size: compact
-                                                                            ? 38
-                                                                            : 46),
-                                                                    SizedBox(
-                                                                        width: compact
-                                                                            ? 8
-                                                                            : 12),
-                                                                  ],
-                                                                  Expanded(
-                                                                      child: _TrackInfo(
-                                                                          song:
-                                                                              candidate,
-                                                                          waveController:
-                                                                              _waveController,
-                                                                          isPlaying:
-                                                                              false,
-                                                                          showWave:
-                                                                              false)),
-                                                                ]),
-                                                          ),
-                                                        ))),
-                                                  ],
-                                                ))),
-                                  ),
+        child: SizedBox(
+            key: scene?.anchor(PlayerLiftPart.miniSurface),
+            child: _MiniPlayerMaterial(
+              key: const ValueKey('mini-player-glass'),
+              playing: widget.state.isPlaying,
+              child: Stack(
+                children: [
+                  PlayerLiftPhase(
+                      alpha: (t) => 1 - motionInterval(t, .04, .32),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(10, 7, 6, 12),
+                        child: LayoutBuilder(builder: (context, constraints) {
+                          final desktop =
+                              MediaQuery.sizeOf(context).width > 800 &&
+                                  constraints.maxWidth >= 420;
+                          final compact = constraints.maxWidth < 290;
+                          return Row(
+                            children: [
+                              Expanded(
+                                child:
+                                    LayoutBuilder(builder: (context, infoBox) {
+                                  final width = infoBox.maxWidth;
+                                  return MotionRegion(
+                                      enabled: mobileMotionPlatform,
+                                      horizontal: true,
+                                      vertical: lift != null,
+                                      axisOnHold: Axis.horizontal,
+                                      hold: () => _trackPosition.settling &&
+                                              !_commandSentForPreview
+                                          ? _beginTrackDrag(
+                                              _direction, width, player)
+                                          : null,
+                                      direction: (axis, delta) =>
+                                          axis == Axis.horizontal || delta < 0,
+                                      canStart: () =>
+                                          widget.state.isVisible &&
+                                          ModalRoute.isCurrentOf(context) !=
+                                              false,
+                                      start: (axis, delta) =>
+                                          axis == Axis.vertical
+                                              ? lift?.start(true)
+                                              : _beginTrackDrag(
+                                                  delta.sign, width, player),
+                                      child: Tooltip(
+                                        message: labels.visualizerPlayer,
+                                        child: InkWell(
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                          onTap: () => _openPlayer(context),
+                                          child: ConstrainedBox(
+                                            constraints: const BoxConstraints(
+                                                minHeight: 48),
+                                            child: ClipRect(
+                                                child: ListenableBuilder(
+                                                    listenable: _trackPosition,
+                                                    child: Row(children: [
+                                                      if (constraints
+                                                              .maxWidth >=
+                                                          222) ...[
+                                                        PlayerLiftPhase(
+                                                            anchor:
+                                                                PlayerLiftPart
+                                                                    .miniCover,
+                                                            alpha: (_) => 0,
+                                                            child: _Artwork(
+                                                              imageUrl: song
+                                                                      .thumbnail
+                                                                      .urlLow ??
+                                                                  song.thumbnail
+                                                                      .url,
+                                                              fallbackUrl: song
+                                                                  .thumbnail
+                                                                  .url,
+                                                              size: compact
+                                                                  ? 38
+                                                                  : 46,
+                                                            )),
+                                                        SizedBox(
+                                                            width: compact
+                                                                ? 8
+                                                                : 12),
+                                                      ],
+                                                      Expanded(
+                                                          child: _TrackInfo(
+                                                        song: song,
+                                                        waveController:
+                                                            _waveController,
+                                                        isPlaying: widget
+                                                            .state.isPlaying,
+                                                        showWave: !compact,
+                                                      )),
+                                                    ]),
+                                                    builder:
+                                                        (context, child) =>
+                                                            Stack(
+                                                              alignment:
+                                                                  Alignment
+                                                                      .center,
+                                                              children: [
+                                                                Transform.translate(
+                                                                    offset: Offset(
+                                                                        _trackPosition
+                                                                            .value,
+                                                                        0),
+                                                                    transformHitTests:
+                                                                        false,
+                                                                    child:
+                                                                        child),
+                                                                if (_candidate
+                                                                    case final candidate?
+                                                                    when candidate
+                                                                            .id !=
+                                                                        song.id)
+                                                                  if (_trackPosition
+                                                                          .value !=
+                                                                      0)
+                                                                    Positioned.fill(
+                                                                        child: IgnorePointer(
+                                                                            child: ExcludeSemantics(
+                                                                      child: Transform
+                                                                          .translate(
+                                                                        offset: Offset(
+                                                                            _trackPosition.value -
+                                                                                _direction * (width + 8),
+                                                                            0),
+                                                                        child: Row(
+                                                                            children: [
+                                                                              if (constraints.maxWidth >= 222) ...[
+                                                                                _Artwork(imageUrl: candidate.thumbnail.urlLow ?? candidate.thumbnail.url, fallbackUrl: candidate.thumbnail.url, size: compact ? 38 : 46),
+                                                                                SizedBox(width: compact ? 8 : 12),
+                                                                              ],
+                                                                              Expanded(child: _TrackInfo(song: candidate, waveController: _waveController, isPlaying: false, previewStrength: motionInterval(_trackPosition.value.abs() / width, .35, .9), showWave: false)),
+                                                                            ]),
+                                                                      ),
+                                                                    ))),
+                                                                if (_trackPosition
+                                                                            .value !=
+                                                                        0 &&
+                                                                    (_candidate ==
+                                                                            null ||
+                                                                        _candidate?.id ==
+                                                                            song.id))
+                                                                  Positioned.fill(
+                                                                      child: IgnorePointer(
+                                                                          child: ExcludeSemantics(
+                                                                              child: Align(
+                                                                    alignment: _direction <
+                                                                            0
+                                                                        ? Alignment
+                                                                            .centerRight
+                                                                        : Alignment
+                                                                            .centerLeft,
+                                                                    child: Icon(
+                                                                        _direction < 0
+                                                                            ? Icons
+                                                                                .chevron_right_rounded
+                                                                            : Icons
+                                                                                .chevron_left_rounded,
+                                                                        size:
+                                                                            16,
+                                                                        color: AsterTuneTheme.of(context)
+                                                                            .miniSubtitle),
+                                                                  )))),
+                                                              ],
+                                                            ))),
+                                          ),
+                                        ),
+                                      ));
+                                }),
+                              ),
+                              if (desktop)
+                                _ControlButton(
+                                  icon: FontAwesome.backward_step_solid,
+                                  label: labels.trayPrevious,
+                                  size: 20,
+                                  onPressed: player.skipToPrevious,
                                 ),
-                              ));
+                              _PlayPauseButton(state: widget.state),
+                              _ControlButton(
+                                icon: FontAwesome.forward_step_solid,
+                                label: labels.trayNext,
+                                size: 20,
+                                onPressed: player.skipToNext,
+                              ),
+                              _ControlButton(
+                                icon: FontAwesome.plus_solid,
+                                label: labels.menuAddToPlaylist,
+                                size: 18,
+                                onPressed: () {
+                                  context
+                                      .read<AddToPlaylistCubit>()
+                                      .setTrack(song);
+                                  context.pushNamed(
+                                      RoutePaths.addToPlaylistScreen);
+                                },
+                              ),
+                            ],
+                          );
                         }),
-                      ),
-                      if (desktop)
-                        _ControlButton(
-                          icon: FontAwesome.backward_step_solid,
-                          label: labels.trayPrevious,
-                          size: 20,
-                          onPressed: player.skipToPrevious,
-                        ),
-                      _PlayPauseButton(state: widget.state),
-                      _ControlButton(
-                        icon: FontAwesome.forward_step_solid,
-                        label: labels.trayNext,
-                        size: 20,
-                        onPressed: player.skipToNext,
-                      ),
-                      _ControlButton(
-                        icon: FontAwesome.plus_solid,
-                        label: labels.menuAddToPlaylist,
-                        size: 18,
-                        onPressed: () {
-                          context.read<AddToPlaylistCubit>().setTrack(song);
-                          context.pushNamed(RoutePaths.addToPlaylistScreen);
-                        },
-                      ),
-                    ],
-                  );
-                }),
+                      )),
+                  if (!widget.state.isCompleted) const _GlowingProgressBar(),
+                ],
               ),
-              if (!widget.state.isCompleted) const _GlowingProgressBar(),
-            ],
-          ),
-        ),
+            )),
       ),
     );
   }
@@ -475,12 +522,14 @@ class _TrackInfo extends StatelessWidget {
   final AnimationController waveController;
   final bool isPlaying;
   final bool showWave;
+  final double? previewStrength;
 
   const _TrackInfo({
     required this.song,
     required this.waveController,
     required this.isPlaying,
     required this.showWave,
+    this.previewStrength,
   });
 
   @override
@@ -505,7 +554,12 @@ class _TrackInfo extends StatelessWidget {
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
                   height: 1.16,
-                  color: isPlaying ? theme.miniTitle : theme.colors.onSurface,
+                  color: previewStrength == null
+                      ? isPlaying
+                          ? theme.miniTitle
+                          : theme.colors.onSurface
+                      : Color.lerp(theme.colors.onSurfaceVariant,
+                          theme.miniTitle, previewStrength!),
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -737,34 +791,39 @@ class _GlowingProgressBar extends StatelessWidget {
       start: 18,
       end: 18,
       height: 8,
-      child: IgnorePointer(
-          child: StreamBuilder<ProgressBarStreams>(
-        stream: stream,
-        initialData: stream?.valueOrNull,
-        builder: (context, snapshot) {
-          final data = snapshot.data;
-          final duration = data?.duration.inMicroseconds ?? 0;
-          if (duration <= 0) return const SizedBox.shrink();
-          final fraction =
-              (data!.position.inMicroseconds / duration).clamp(0.0, 1.0);
-          return RepaintBoundary(
-            child: CustomPaint(
-              key: const ValueKey('mini-player-progress'),
-              painter: _ProgressPainter(
-                fraction: fraction,
-                track: theme.miniSubtitle
-                    .withValues(alpha: highContrast ? .45 : .18),
-                accent: highContrast
-                    ? LinearGradient(
-                        colors: [theme.colors.primary, theme.colors.primary])
-                    : theme.accent,
-                glow: theme.isDark && !highContrast,
-                rtl: rtl,
-              ),
-            ),
-          );
-        },
-      )),
+      child: PlayerLiftPhase(
+          anchor: PlayerLiftPart.miniTime,
+          alpha: (_) => 0,
+          child: IgnorePointer(
+              child: StreamBuilder<ProgressBarStreams>(
+            stream: stream,
+            initialData: stream?.valueOrNull,
+            builder: (context, snapshot) {
+              final data = snapshot.data;
+              final duration = data?.duration.inMicroseconds ?? 0;
+              if (duration <= 0) return const SizedBox.shrink();
+              final fraction =
+                  (data!.position.inMicroseconds / duration).clamp(0.0, 1.0);
+              return RepaintBoundary(
+                child: CustomPaint(
+                  key: const ValueKey('mini-player-progress'),
+                  painter: _ProgressPainter(
+                    fraction: fraction,
+                    track: theme.miniSubtitle
+                        .withValues(alpha: highContrast ? .45 : .18),
+                    accent: highContrast
+                        ? LinearGradient(colors: [
+                            theme.colors.primary,
+                            theme.colors.primary
+                          ])
+                        : theme.accent,
+                    glow: theme.isDark && !highContrast,
+                    rtl: rtl,
+                  ),
+                ),
+              );
+            },
+          ))),
     );
   }
 }

@@ -16,6 +16,7 @@ import 'package:Bloomee/screens/widgets/player_view_activity.dart';
 import 'package:Bloomee/utils/artwork_glow_color.dart';
 import 'package:Bloomee/utils/load_image.dart';
 import 'package:flutter/material.dart';
+import 'package:Bloomee/screens/widgets/player_lift_presentation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -107,7 +108,14 @@ class MusicVisualizer extends StatelessWidget {
           transparentBackground: !preview,
           frames: cubit.visualizerFrames,
           artwork: profile.params.palette == VisualPalette.artwork ? art : '',
-          cover: blend ? const PlayerCover() : null,
+          cover: !blend
+              ? null
+              : !preview && edgeToEdge
+                  ? PlayerLiftPhase(
+                      anchor: PlayerLiftPart.fullCover,
+                      alpha: (_) => 0,
+                      child: const PlayerCover())
+                  : const PlayerCover(),
         );
       },
     );

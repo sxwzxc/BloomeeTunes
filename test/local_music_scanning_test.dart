@@ -28,6 +28,7 @@ import 'package:Bloomee/services/local_music_service.dart';
 import 'package:Bloomee/src/rust/api/plugin/models.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -595,6 +596,84 @@ void _songToolsTests() {
         selected: 1, shuffled: 2, completed: 1, skipped: 1, listenedMs: 60000),
     SongPlaybackStats(song: (title: 'Alpha', artist: 'Artist'), plays: 1),
   ];
+
+  for (final (platform, size, mode, top) in [
+    (TargetPlatform.android, const Size(375, 812), ThemeMode.light, 24.0),
+    (TargetPlatform.android, const Size(740, 375), ThemeMode.dark, 24.0),
+    (TargetPlatform.windows, const Size(1100, 720), ThemeMode.light, 0.0),
+  ]) {
+    testWidgets('Songs keeps its top backdrop when indexed at $size $mode',
+        (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      tester.view.padding = FakeViewPadding(top: top);
+      tester.platformDispatcher.platformBrightnessTestValue =
+          mode == ThemeMode.light ? Brightness.dark : Brightness.light;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+
+      final service = _LocalMusicIndex(
+          autoScan: false, tracks: [track('Alpha'), track('Zulu')]);
+      final cubit = LocalMusicCubit(service: service);
+      final player = TestMusicPlayer();
+      final playback = BloomeePlayerCubit(player);
+      addTearDown(cubit.close);
+      addTearDown(() async {
+        await playback.close();
+        await player.closeStreams();
+      });
+      await cubit.load();
+
+      final capture = GlobalKey();
+      await tester.pumpWidget(MultiBlocProvider(
+        providers: [
+          BlocProvider.value(value: cubit),
+          BlocProvider.value(value: playback),
+        ],
+        child: MaterialApp(
+          locale: const Locale('en'),
+          theme: AppTheme().lightThemeData,
+          darkTheme: AppTheme().defaultThemeData,
+          themeMode: mode,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: RepaintBoundary(key: capture, child: const LocalMusicScreen()),
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      Future<int> sampleTop() async => (await tester.runAsync(() async {
+            final boundary = tester.renderObject<RenderRepaintBoundary>(
+                find.byKey(capture));
+            final image = await boundary.toImage();
+            try {
+              final pixels = (await image.toByteData())!;
+              return pixels.getUint32((8 * image.width + 4) * 4);
+            } finally {
+              image.dispose();
+            }
+          }))!;
+
+      final regularTop = await sampleTop();
+      await tester.tap(find.byTooltip('Sort'));
+      await tester.pumpAndSettle();
+      final sortByTitle = find.ancestor(
+        of: find.text('Song title'),
+        matching: find.byWidgetPredicate((widget) => widget is PopupMenuItem),
+      );
+      await tester.tap(sortByTitle);
+      await tester.pumpAndSettle();
+      expect(find.byType(SongAlphabetIndex), findsOneWidget);
+      final indexedTop = await sampleTop();
+      for (final shift in [24, 16, 8, 0]) {
+        expect((indexedTop >> shift) & 0xff,
+            closeTo((regularTop >> shift) & 0xff, 2),
+            reason: 'sorting must keep the backdrop behind the toolbar');
+      }
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    }, variant: TargetPlatformVariant({platform}));
+  }
 
   testWidgets('song sort supports tap and drag index, custom order and live counts', (tester) async {
     tester.view.devicePixelRatio = 1;

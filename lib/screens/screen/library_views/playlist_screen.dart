@@ -16,6 +16,7 @@ import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/screens/screen/library_views/playlist_options_sheet.dart';
 import 'package:Bloomee/screens/widgets/animated_list_item.dart';
 import 'package:Bloomee/screens/widgets/artwork_ambient_background.dart';
+import 'package:Bloomee/screens/widgets/artwork_flight.dart';
 import 'package:Bloomee/screens/widgets/more_bottom_sheet.dart';
 import 'package:Bloomee/screens/widgets/play_pause_widget.dart';
 import 'package:Bloomee/screens/widgets/sign_board_widget.dart';
@@ -43,8 +44,9 @@ const double _kDesktopBreakpoint = 850;
 /// * Header, background and list each rebuild only for their own data.
 class PlaylistView extends StatefulWidget {
   final String? initialPlaylistName;
+  final PlaylistArtworkEntry? artworkEntry;
 
-  const PlaylistView({super.key, this.initialPlaylistName});
+  const PlaylistView({super.key, this.initialPlaylistName, this.artworkEntry});
 
   @override
   State<PlaylistView> createState() => _PlaylistViewState();
@@ -259,6 +261,7 @@ class _PlaylistViewState extends State<PlaylistView> {
             child: Center(
               child: _Header(
                 targetName: _targetPlaylistName,
+                artworkEntry: widget.artworkEntry,
                 // The cover takes whatever height is left, as a square.
                 coverBuilder: (cover) => Flexible(
                   child: AspectRatio(aspectRatio: 1, child: cover),
@@ -314,6 +317,7 @@ class _PlaylistViewState extends State<PlaylistView> {
             padding: const EdgeInsets.fromLTRB(24, 96, 24, 24),
             child: _Header(
               targetName: _targetPlaylistName,
+              artworkEntry: widget.artworkEntry,
               coverBuilder: (cover) =>
                   SizedBox.square(dimension: coverSize, child: cover),
               actions: _buildActions(),
@@ -518,11 +522,13 @@ class _Header extends StatelessWidget {
   final String? targetName;
   final Widget Function(Widget cover) coverBuilder;
   final Widget actions;
+  final PlaylistArtworkEntry? artworkEntry;
 
   const _Header({
     required this.targetName,
     required this.coverBuilder,
     required this.actions,
+    this.artworkEntry,
   });
 
   @override
@@ -544,7 +550,12 @@ class _Header extends StatelessWidget {
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            coverBuilder(_Cover(imageUrl: cover)),
+            coverBuilder(ArtworkFlight(
+                tag: artworkEntry?.tag,
+                imageUrl: cover.isEmpty ? artworkEntry?.artwork ?? '' : cover,
+                child: _Cover(
+                    imageUrl:
+                        cover.isEmpty ? artworkEntry?.artwork ?? '' : cover))),
             const SizedBox(height: 28),
             Text(
               title,

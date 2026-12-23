@@ -29,6 +29,8 @@ class LibrarySearchCubit extends Cubit<LibrarySearchState> {
       return;
     }
 
+    emit(LibrarySearchLoading());
+
     _debounce = Timer(const Duration(milliseconds: 300),
         () => _performSearch(query, itemsState, request));
   }
@@ -48,8 +50,6 @@ class LibrarySearchCubit extends Cubit<LibrarySearchState> {
   Future<void> _performSearch(
       String query, LibraryItemsState itemsState, int request) async {
     if (isClosed || request != _request) return;
-    emit(LibrarySearchLoading());
-
     try {
       final filteredPlaylists =
           _filterList(itemsState.playlists, query, (p) => p.playlistName);
@@ -74,5 +74,4 @@ class LibrarySearchCubit extends Cubit<LibrarySearchState> {
       return getName(item).toLowerCase().contains(query.toLowerCase());
     }).toList();
   }
-
 }

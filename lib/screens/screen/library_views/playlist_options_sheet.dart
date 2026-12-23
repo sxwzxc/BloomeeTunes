@@ -256,8 +256,9 @@ class _PlaylistOptionsSheet extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _PlaylistSheetHeader(
-                  title: title, coverUrl: coverUrl, subtitle: subtitle),
+              SheetHeaderArrival(
+                  child: _PlaylistSheetHeader(
+                      title: title, coverUrl: coverUrl, subtitle: subtitle)),
               const Divider(height: 1, indent: 16, endIndent: 16),
               Flexible(
                 child: ScrollConfiguration(

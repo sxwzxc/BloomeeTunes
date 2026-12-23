@@ -139,10 +139,12 @@ void main() {
     bool supportsAppVolume = true,
     bool initiallyExpanded = true,
     bool showMini = false,
+    Track? initialTrack,
     ThemeMode themeMode = ThemeMode.dark,
     StemService? stemService,
   }) async {
     final player = TestMusicPlayer(stemService: stemService);
+    if (initialTrack != null) player.setCurrentTrack(initialTrack);
     (player.engine as TestPlayerEngine).supportsAppVolume = supportsAppVolume;
     final cubit = BloomeePlayerCubit(player);
     final timer = TimerBloc(ticker: const Ticker(), bloomeePlayer: cubit);
@@ -223,7 +225,13 @@ void main() {
         ),
       ),
     ));
-    await tester.pumpAndSettle();
+    if (showMini && !reduceMotion) {
+      for (var frame = 0; frame < 28; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+    } else {
+      await tester.pumpAndSettle();
+    }
     return player;
   }
 
@@ -333,6 +341,50 @@ void main() {
     await tester.pumpAndSettle();
     expect(calls, 0);
     expect(find.text('Up Next').hitTestable(), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('one lifted cover retraces its actual endpoint geometry',
+      (tester) async {
+    final artworkUrl =
+        File('assets/icons/astertune.png').absolute.uri.toString();
+    const title = 'A measured sleeve';
+    await mount(tester, const Size(375, 820),
+        initiallyExpanded: false,
+        showMini: true,
+        initialTrack: Track(
+            id: 'morph-test',
+            title: title,
+            artists: const [],
+            thumbnail: Artwork(url: artworkUrl, layout: ImageLayout.square),
+            isExplicit: false));
+    final label = find.text(title);
+    final visualizer = tester.element(label).read<VisualizerCubit>();
+    visualizer.update(
+        VisualSurface.player,
+        visualizer.state[VisualSurface.player]
+            .copyWith(playerMode: PlayerVisualMode.cover));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    final origin = tester.getCenter(label);
+    final flyer = find.byKey(const ValueKey('player-lift-shared-artwork'));
+    final drag = await tester.startGesture(origin);
+    await drag.moveBy(const Offset(0, -70));
+    await tester.pump();
+    expect(flyer, findsOneWidget);
+    final atSeventy = tester.getRect(flyer);
+    await drag.moveBy(const Offset(0, -85));
+    await tester.pump();
+    expect(tester.getSize(flyer).width, greaterThan(atSeventy.width));
+    await drag.moveBy(const Offset(0, 85));
+    await tester.pump();
+    expect(tester.getRect(flyer), atSeventy);
+    await drag.cancel();
+    for (var frame = 0; frame < 25; frame++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(flyer, findsNothing);
+    expect(label.hitTestable(), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 

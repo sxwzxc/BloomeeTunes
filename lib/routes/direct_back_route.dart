@@ -19,13 +19,16 @@ class DirectBackRoute<T> extends MaterialPageRoute<T> {
   DirectBackRoute(
       {required super.builder,
       super.settings,
+      super.allowSnapshotting,
       this.bodyGesture = true,
       this.backDirection,
-      this.instantEntrance = false});
+      this.instantEntrance = false,
+      this.decoratedEntrance = false});
 
   final bool bodyGesture;
   final double? backDirection;
   final bool instantEntrance;
+  final bool decoratedEntrance;
   late final MotionPosition _position;
   bool _preview = false;
   bool _committing = false;
@@ -115,8 +118,11 @@ class DirectBackRoute<T> extends MaterialPageRoute<T> {
   @override
   Widget buildTransitions(BuildContext context, Animation<double> animation,
       Animation<double> secondaryAnimation, Widget child) {
-    final route =
-        super.buildTransitions(context, animation, secondaryAnimation, child);
+    final route = super.buildTransitions(
+        context,
+        decoratedEntrance ? _EntranceOnCanvas(animation) : animation,
+        secondaryAnimation,
+        child);
     return _DirectBackSurface(
         route: this,
         child: ClipRect(
@@ -156,6 +162,16 @@ class DirectBackRoute<T> extends MaterialPageRoute<T> {
     _position.dispose();
     super.dispose();
   }
+}
+
+class _EntranceOnCanvas extends Animation<double>
+    with AnimationWithParentMixin<double> {
+  const _EntranceOnCanvas(this.parent);
+  @override
+  final Animation<double> parent;
+  @override
+  double get value =>
+      parent.status == AnimationStatus.forward ? 1 : parent.value;
 }
 
 class _DirectBackSurface extends StatefulWidget {

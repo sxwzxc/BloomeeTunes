@@ -8,6 +8,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:icons_plus/icons_plus.dart';
 
 import 'system_volume_edge.dart';
+import 'scrub_preview.dart';
 
 class PlayerVolumeEdge extends StatefulWidget {
   const PlayerVolumeEdge({
@@ -103,7 +104,9 @@ class _PlayerVolumeEdgeState extends State<PlayerVolumeEdge> {
   }
 
   void _endDrag() {
+    final hadBaseline = _dragBaseline != null;
     _dragBaseline = null;
+    if (hadBaseline && mounted) setState(() {});
     _scheduleHide();
   }
 
@@ -206,12 +209,26 @@ class _PlayerVolumeEdgeState extends State<PlayerVolumeEdge> {
                                       const RoundedRectSliderTrackShape(),
                                   trackHeight: 10,
                                 ),
-                                child: Slider(
-                                  value: _volume,
-                                  onChangeStart: (_) => _keepVisible(),
-                                  onChanged: _setVolume,
-                                  onChangeEnd: (_) => _scheduleHide(),
-                                ),
+                                child: Stack(
+                                    fit: StackFit.passthrough,
+                                    alignment: Alignment.center,
+                                    children: [
+                                      Slider(
+                                        value: _volume,
+                                        onChangeStart: (_) => _startDrag(),
+                                        onChanged: _setVolume,
+                                        onChangeEnd: (_) => _endDrag(),
+                                      ),
+                                      if (_dragBaseline case final start?)
+                                        Positioned.fill(
+                                            child: IgnorePointer(
+                                                child: CustomPaint(
+                                          painter: ScrubPositionTick(
+                                              fraction: start,
+                                              inset: 14,
+                                              color: colors.onSurface),
+                                        ))),
+                                    ]),
                               ),
                             ),
                           ],

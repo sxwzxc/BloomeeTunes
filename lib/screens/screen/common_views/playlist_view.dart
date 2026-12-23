@@ -18,6 +18,7 @@ import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:Bloomee/screens/widgets/song_tile.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/utils/load_image.dart';
+import 'package:Bloomee/screens/widgets/artwork_flight.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:icons_plus/icons_plus.dart';
@@ -26,7 +27,7 @@ import 'package:url_launcher/url_launcher.dart';
 class OnlPlaylistView extends StatefulWidget {
   final PlaylistSummary playlist;
   final String pluginId;
-  final String? heroTag;
+  final Object? heroTag;
 
   const OnlPlaylistView({
     super.key,
@@ -370,7 +371,7 @@ class _PlaylistHeaderContent extends StatelessWidget {
   final String? description;
   final String pluginId;
   final String playlistId;
-  final String? heroTag;
+  final Object? heroTag;
   final List<Track> tracks;
   final bool isSaved;
   final VoidCallback onToggleSave;
@@ -466,7 +467,7 @@ class _PlaylistHeaderContent extends StatelessWidget {
       ),
     );
 
-    return heroTag == null ? cover : Hero(tag: heroTag!, child: cover);
+    return ArtworkFlight(tag: heroTag, imageUrl: imageUrl, child: cover);
   }
 
   Widget _buildInfo(BuildContext context, {required bool isCentered}) {

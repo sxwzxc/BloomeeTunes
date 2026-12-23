@@ -206,8 +206,38 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
   }
 
   void _resume() {
-    if (!_following) setState(() => _following = true);
-    _scheduleScroll();
+    if (_following) return;
+    setState(() => _following = true);
+    if (!_scrollController.isAttached || _viewport == null) return;
+    final anchor = _itemPositions.itemPositions.value
+        .where((item) => item.index == _target)
+        .firstOrNull;
+    final nearby = anchor != null &&
+        anchor.itemTrailingEdge >= -.25 &&
+        anchor.itemLeadingEdge <= 1.25;
+    if (_reducedMotion || !nearby) {
+      _follow(jump: true, wave: false);
+    } else if ((anchor.itemLeadingEdge - _alignment).abs() *
+            _viewport!.height >=
+        1) {
+      unawaited(_scrollController.scrollTo(
+          index: _target,
+          alignment: _target == 0 ? 0 : _alignment,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic));
+    }
+  }
+
+  IconData _followIcon(Iterable<ItemPosition> positions) {
+    if (_currentIndex < 0) return Icons.my_location_rounded;
+    final visible = positions
+        .where((item) => item.itemTrailingEdge > 0 && item.itemLeadingEdge < 1);
+    if (visible.isEmpty) return Icons.my_location_rounded;
+    if (visible.every((item) => item.index > _currentIndex))
+      return Icons.arrow_upward_rounded;
+    if (visible.every((item) => item.index < _currentIndex))
+      return Icons.arrow_downward_rounded;
+    return Icons.my_location_rounded;
   }
 
   Future<void> _seek(int index) async {
@@ -384,11 +414,13 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
             PositionedDirectional(
               end: 24,
               bottom: 16,
-              child: IconButton.filledTonal(
-                onPressed: _resume,
-                icon: const Icon(Icons.my_location_rounded, size: 18),
-                tooltip: l10n.lyricsFollowPlayback,
-              ),
+              child: ValueListenableBuilder<Iterable<ItemPosition>>(
+                  valueListenable: _itemPositions.itemPositions,
+                  builder: (context, positions, _) => IconButton.filledTonal(
+                        onPressed: _resume,
+                        icon: Icon(_followIcon(positions), size: 18),
+                        tooltip: l10n.lyricsFollowPlayback,
+                      )),
             ),
         ],
       );

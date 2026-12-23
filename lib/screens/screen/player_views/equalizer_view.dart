@@ -209,14 +209,12 @@ class _EqualizerViewState extends State<EqualizerView>
   void _updateGainFromPan(double localY) {
     if (_draggingBandIndex == null || !_enabled) return;
     const topPad = 30.0;
-    const bottomPad = 50.0;
+    const bottomPad = 44.0;
     const availableHeight = _graphHeight - topPad - bottomPad;
 
     double fraction = 1.0 - ((localY - topPad) / availableHeight);
     fraction = fraction.clamp(0.0, 1.0);
     double newGain = _minGain + fraction * (_maxGain - _minGain);
-
-    if (newGain.abs() < 0.6) newGain = 0.0;
 
     _onBandChanged(_draggingBandIndex!, newGain);
   }
@@ -502,6 +500,11 @@ class _EqualizerViewState extends State<EqualizerView>
                                                   frequencies: frequencies
                                                       .map(_freqLabel)
                                                       .toList(),
+                                                  referenceValue:
+                                                      _draggingBandIndex == null
+                                                          ? null
+                                                          : _graphSource?[
+                                                              _draggingBandIndex!],
                                                   draggingIndex:
                                                       _draggingBandIndex,
                                                 ),
@@ -696,6 +699,7 @@ class _InteractiveEQPainter extends CustomPainter {
   final double animValue;
   final List<String> frequencies;
   final int? draggingIndex;
+  final double? referenceValue;
 
   _InteractiveEQPainter({
     required this.startGains,
@@ -707,6 +711,7 @@ class _InteractiveEQPainter extends CustomPainter {
     required this.animValue,
     required this.frequencies,
     this.draggingIndex,
+    this.referenceValue,
   });
 
   @override
@@ -771,17 +776,49 @@ class _InteractiveEQPainter extends CustomPainter {
 
     for (var i = 0; i < N; i++) {
       final isDragging = i == draggingIndex;
+      final bandColor = draggingIndex == null || isDragging
+          ? accentColor
+          : accentColor.withValues(alpha: .52);
       canvas.drawCircle(
           points[i], isDragging ? 10.0 : 8.5, Paint()..color = colors.surface);
       canvas.drawCircle(
           points[i],
           isDragging ? 8.0 : 6.5,
           Paint()
-            ..color = accentColor
+            ..color = bandColor
             ..style = PaintingStyle.stroke
             ..strokeWidth = 2.5);
       if (isDragging) {
         canvas.drawCircle(points[i], 3.0, Paint()..color = accentColor);
+        if (referenceValue case final reference? when w >= 160) {
+          final y = topPad +
+              (1 - (reference - minGain) / (maxGain - minGain))
+                      .clamp(0.0, 1.0) *
+                  availableHeight;
+          final x = points[i].dx;
+          canvas.drawLine(
+              Offset((x - 13).clamp(0.0, w), y),
+              Offset((x + 13).clamp(0.0, w), y),
+              Paint()
+                ..color = colors.onSurfaceVariant
+                ..strokeWidth = 1);
+          final label = TextPainter(
+              text: TextSpan(
+                  text: '${targetGains[i].toStringAsFixed(1)} dB',
+                  style: TextStyle(
+                      color: colors.onSurface,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700)),
+              textDirection: TextDirection.ltr)
+            ..layout();
+          label.paint(
+              canvas,
+              Offset(
+                  (x - label.width / 2)
+                      .clamp(0.0, (w - label.width).clamp(0.0, w)),
+                  4));
+          label.dispose();
+        }
       }
 
       final tp = TextPainter(
@@ -803,6 +840,7 @@ class _InteractiveEQPainter extends CustomPainter {
       old.animValue != animValue ||
       old.targetGains != targetGains ||
       old.draggingIndex != draggingIndex ||
+      old.referenceValue != referenceValue ||
       old.colors != colors ||
       old.accentColor != accentColor;
 }

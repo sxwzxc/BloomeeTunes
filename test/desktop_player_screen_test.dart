@@ -131,7 +131,8 @@ void main() {
     expect(find.byType(AudioPlayerView), findsOneWidget);
     await tester.tap(find.byTooltip(labels.playerPlaybackQueue));
     await tester.pumpAndSettle();
-    expectCurrentAtTop();
+    expect(queueController.offset, 0,
+        reason: 'reopening the same queue preserves the manual browse anchor');
 
     // Exercise the shared background fallback on desktop and mobile.
     player.mediaItem

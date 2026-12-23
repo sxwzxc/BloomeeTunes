@@ -1,11 +1,11 @@
-import 'dart:ui';
-
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/core/models/media_playlist_model.dart';
 import 'package:Bloomee/screens/screen/library_views/playlist_options_sheet.dart';
 import 'package:Bloomee/screens/widgets/more_bottom_sheet.dart';
 import 'package:Bloomee/screens/widgets/sign_board_widget.dart';
 import 'package:Bloomee/screens/widgets/interaction_motion.dart';
+import 'package:Bloomee/screens/widgets/artwork_flight.dart';
+import 'package:Bloomee/screens/widgets/reorder_motion_proxy.dart';
 import 'package:Bloomee/screens/widgets/song_tile.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -55,6 +55,9 @@ class _LibraryScreenViewState extends State<_LibraryScreenView> {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
   final FocusNode _reorderFocusNode = FocusNode(debugLabel: 'libraryReorder');
+  final _browseScroll = ScrollController();
+  final _resultsScroll = ScrollController(keepScrollOffset: false);
+  double _browseOffset = 0;
 
   @override
   void initState() {
@@ -69,12 +72,16 @@ class _LibraryScreenViewState extends State<_LibraryScreenView> {
     _searchFocusNode.dispose();
     _reorderFocusNode.dispose();
     _searchQuery.dispose();
+    _browseScroll.dispose();
+    _resultsScroll.dispose();
     super.dispose();
   }
 
   void _onSearchChanged() {
     final query = _searchController.text.trim();
     _searchQuery.value = query;
+    if (_isSearching)
+      _restoreOffset(_resultsScroll, query.isEmpty ? _browseOffset : 0);
 
     final itemsState = context.read<LibraryItemsCubit>().state;
     context.read<LibrarySearchCubit>().search(query, itemsState);
@@ -93,22 +100,45 @@ class _LibraryScreenViewState extends State<_LibraryScreenView> {
   }
 
   void _openSearch() {
+    if (_browseScroll.hasClients) _browseOffset = _browseScroll.offset;
     setState(() {
       _isReordering = false;
       _isSearching = true;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _searchFocusNode.requestFocus();
+      if (mounted && _isSearching) _searchFocusNode.requestFocus();
     });
   }
 
   void _closeSearch() {
+    _searchFocusNode.unfocus();
     _searchController.clear();
     _searchQuery.value = '';
     context.read<LibrarySearchCubit>().clearSearch();
     setState(() {
       _isSearching = false;
     });
+    _restoreOffset(_browseScroll, _browseOffset);
+  }
+
+  void _restoreOffset(ScrollController controller, double offset) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          !controller.hasClients ||
+          !controller.position.hasContentDimensions) return;
+      final position = controller.position;
+      controller.jumpTo(
+          offset.clamp(position.minScrollExtent, position.maxScrollExtent));
+    });
+  }
+
+  void _backSearch() {
+    if (MediaQuery.viewInsetsOf(context).bottom > 0 &&
+        _searchFocusNode.hasFocus) {
+      _searchFocusNode.unfocus();
+    } else {
+      _closeSearch();
+    }
   }
 
   /// Dismiss keyboard when interacting with search results
@@ -120,14 +150,19 @@ class _LibraryScreenViewState extends State<_LibraryScreenView> {
   Widget build(BuildContext context) {
     // While reordering, Back and Esc leave the mode instead of the screen.
     return PopScope(
-      canPop: !_isReordering,
+      canPop: !_isReordering && !_isSearching,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _exitReorder();
+        if (didPop) return;
+        if (_isReordering)
+          _exitReorder();
+        else if (_isSearching) _backSearch();
       },
       child: CallbackShortcuts(
         bindings: {
           if (_isReordering)
             const SingleActivator(LogicalKeyboardKey.escape): _exitReorder,
+          if (_isSearching)
+            const SingleActivator(LogicalKeyboardKey.escape): _backSearch,
         },
         child: Focus(
           focusNode: _reorderFocusNode,
@@ -180,6 +215,7 @@ class _LibraryScreenViewState extends State<_LibraryScreenView> {
               .toList();
           if (playlists.isEmpty && !_isSearching) {
             return CustomScrollView(
+              controller: _browseScroll,
               physics: const BouncingScrollPhysics(),
               slivers: [
                 customDiscoverBar(context),
@@ -205,7 +241,9 @@ class _LibraryScreenViewState extends State<_LibraryScreenView> {
                   ? searchState.filteredPlaylists
                       .where((item) => item.type == PlaylistType.userPlaylist)
                       .toList()
-                  : playlists;
+                  : isLoading
+                      ? <PlaylistItemProperties>[]
+                      : playlists;
               final filteredSongs =
                   isSearching ? searchState.songResults : <SongSearchResult>[];
 
@@ -213,13 +251,12 @@ class _LibraryScreenViewState extends State<_LibraryScreenView> {
                   filteredPlaylists.isNotEmpty || filteredSongs.isNotEmpty;
 
               return CustomScrollView(
+                key: ValueKey(
+                    _isSearching ? 'library-search-results' : 'library-list'),
+                controller: _isSearching ? _resultsScroll : _browseScroll,
                 physics: const BouncingScrollPhysics(),
                 slivers: [
                   customDiscoverBar(context),
-                  if (_isSearching)
-                    SliverToBoxAdapter(
-                      child: _buildSearchBar(),
-                    ),
                   if (isLoading)
                     SliverToBoxAdapter(
                       child: Padding(
@@ -260,6 +297,7 @@ class _LibraryScreenViewState extends State<_LibraryScreenView> {
                       _ListOfPlaylists(
                         playlists: filteredPlaylists,
                         isReorderable: _isReordering && !isSearching,
+                        animate: !_isSearching,
                         onEnterReorder: isSearching ? null : _enterReorder,
                       ),
                     ],
@@ -273,9 +311,7 @@ class _LibraryScreenViewState extends State<_LibraryScreenView> {
       );
 
   Widget _buildSearchBar() {
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      curve: Curves.easeOutCubic,
+    return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Container(
         decoration: BoxDecoration(
@@ -350,9 +386,8 @@ class _LibraryScreenViewState extends State<_LibraryScreenView> {
         final name = result.playlistName == SettingKeys.localMusicPlaylist
             ? labels.localMusicTitle
             : result.playlistName;
-        return AnimatedListItem(
+        return KeyedSubtree(
           key: ValueKey('song_${result.song.id}_${result.playlistName}'),
-          index: index,
           child: Padding(
             padding: const EdgeInsets.only(left: 4, right: 0),
             child: SongCardWidget(
@@ -379,7 +414,15 @@ class _LibraryScreenViewState extends State<_LibraryScreenView> {
   SliverAppBar customDiscoverBar(BuildContext context) {
     return SliverAppBar(
       floating: true,
-      pinned: false, // Set to false if you don't want it to stick at the top
+      pinned: _isSearching,
+      bottom: _isSearching
+          ? PreferredSize(
+              preferredSize: Size.fromHeight(
+                  MediaQuery.textScalerOf(context).scale(16).clamp(16.0, 40.0) +
+                      52),
+              child: _buildSearchBar(),
+            )
+          : null,
       forceMaterialTransparency: true,
       elevation: 0,
       scrolledUnderElevation: 0,
@@ -540,10 +583,12 @@ class _ListOfPlaylists extends StatefulWidget {
   final List<PlaylistItemProperties> playlists;
   final bool isReorderable;
   final VoidCallback? onEnterReorder;
+  final bool animate;
   const _ListOfPlaylists({
     required this.playlists,
     this.isReorderable = false,
     this.onEnterReorder,
+    this.animate = true,
   });
 
   @override
@@ -558,6 +603,11 @@ class _ListOfPlaylistsState extends State<_ListOfPlaylists> {
       items.map((p) => (p.playlistId, p.isPinned));
 
   Widget _buildTile(BuildContext context, PlaylistItemProperties playlist) {
+    final PlaylistArtworkEntry entry = (
+      storageKey: playlist.storageKey,
+      artwork: playlist.coverImgUrl ?? '',
+      tag: ('library-playlist', playlist.storageKey)
+    );
     final l10n = AppLocalizations.of(context)!;
     void openMenu() {
       showLibraryPlaylistOptions(context, playlist);
@@ -567,13 +617,19 @@ class _ListOfPlaylistsState extends State<_ListOfPlaylists> {
       onTap: isReorderable
           ? null
           : () => context.pushNamed(RoutePaths.playlistView,
-              extra: playlist.storageKey),
+              extra: entry.artwork.isEmpty
+                  ? entry.storageKey
+                  : <String, String>{
+                      'playlistKey': entry.storageKey,
+                      'artwork': entry.artwork,
+                    }),
       onSecondaryTap: isReorderable ? null : openMenu,
       onLongPress: isReorderable ? null : (widget.onEnterReorder ?? openMenu),
       onMenuTap: isReorderable ? null : openMenu,
       showMenuButton: !isReorderable,
       title: playlist.playlistName,
       coverArt: playlist.coverImgUrl ?? '',
+      artworkTag: isReorderable ? null : entry.tag,
       subtitle: switch (playlist.trackCount) {
         int count => l10n.playlistSongCount(count),
         null => playlist.subTitle ?? '',
@@ -589,6 +645,7 @@ class _ListOfPlaylistsState extends State<_ListOfPlaylists> {
       return SliverList.builder(
         itemCount: playlists.length,
         itemBuilder: (context, index) {
+          if (!widget.animate) return _buildTile(context, playlists[index]);
           return AnimatedListItem(
             index: index,
             child: _buildTile(context, playlists[index]),
@@ -673,34 +730,10 @@ class _ListOfPlaylistsState extends State<_ListOfPlaylists> {
         );
       },
       itemCount: playlists.length,
-      proxyDecorator: _proxyDecorator,
+      proxyDecorator: reorderMotionProxy,
       onReorderStart: (index) => _drag.begin(index, _order(playlists)),
       onReorderItem: (from, to) =>
           move(from, to > from ? to + 1 : to, drag: true),
     );
   }
-}
-
-/// The lifted row: a slightly raised surface with a soft neutral shadow.
-Widget _proxyDecorator(Widget child, int index, Animation<double> animation) {
-  return AnimatedBuilder(
-    animation: animation,
-    builder: (BuildContext context, Widget? child) {
-      if (MediaQuery.disableAnimationsOf(context)) return child!;
-      final t = Curves.easeOutCubic.transform(animation.value);
-      return Transform.scale(
-        scale: lerpDouble(1, 1.02, t)!,
-        child: Material(
-          elevation: lerpDouble(0, 10, t)!,
-          color: Color.lerp(AppTheme.colorsOf(context).surface,
-              AppTheme.colorsOf(context).surfaceContainerHighest, t),
-          shadowColor: Colors.black,
-          borderRadius: BorderRadius.circular(12),
-          clipBehavior: Clip.antiAlias,
-          child: child,
-        ),
-      );
-    },
-    child: child,
-  );
 }

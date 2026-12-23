@@ -1,5 +1,6 @@
 import 'package:Bloomee/core/constants/route_paths.dart';
 import 'package:Bloomee/screens/widgets/global_footer.dart';
+import 'package:Bloomee/screens/widgets/artwork_flight.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:Bloomee/routes/shell_branch_container.dart';
@@ -66,7 +67,10 @@ class AppRouter {
                       name: RoutePaths.playlistView,
                       path: RoutePaths.playlistView,
                       pageBuilder: (context, state) {
-                        final initialPlaylistName = state.extra as String?;
+                        final extra = state.extra;
+                        final artwork = playlistArtworkEntryFrom(extra);
+                        final initialPlaylistName = artwork?.storageKey ??
+                            (extra is String ? extra : null);
                         return DirectBackPage<void>(
                             key: state.pageKey,
                             name: state.name,
@@ -76,6 +80,7 @@ class AppRouter {
                               right: false,
                               child: PlaylistView(
                                 initialPlaylistName: initialPlaylistName,
+                                artworkEntry: artwork,
                               ),
                             ));
                       },

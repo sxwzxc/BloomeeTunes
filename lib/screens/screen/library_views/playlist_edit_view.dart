@@ -1,7 +1,7 @@
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/screens/widgets/interaction_motion.dart';
 // Page for editing and reordering playlist items.
-import 'dart:ui';
+import 'package:Bloomee/screens/widgets/reorder_motion_proxy.dart';
 import 'package:Bloomee/core/models/exported.dart';
 import 'package:Bloomee/blocs/current_playlist/cubit/current_playlist_cubit.dart';
 import 'package:Bloomee/screens/widgets/snackbar.dart';
@@ -265,7 +265,7 @@ class _SliverPlaylistItemsState extends State<SliverPlaylistItems> {
         key: _list,
         itemCount: _tracks.length,
         itemExtent: 70,
-        proxyDecorator: _proxyDecorator,
+        proxyDecorator: reorderMotionProxy,
         onReorderStart: (index) => _drag.begin(index, _order),
         onReorderItem: (from, to) {
           if (_drag.accept(from, _order)) _move(from, to > from ? to + 1 : to);
@@ -325,31 +325,4 @@ class _SliverPlaylistItemsState extends State<SliverPlaylistItems> {
       ),
     );
   }
-}
-
-Widget _proxyDecorator(Widget child, int index, Animation<double> animation) {
-  return AnimatedBuilder(
-    animation: animation,
-    builder: (BuildContext context, Widget? child) {
-      if (MediaQuery.disableAnimationsOf(context)) return child!;
-      final double animValue = Curves.easeInOut.transform(animation.value);
-      final double elevation = lerpDouble(0, 6, animValue)!;
-      return Material(
-        elevation: elevation,
-        color: AppTheme.colorsOf(context).surface,
-        borderRadius: BorderRadius.circular(12),
-        shadowColor: AppTheme.colorsOf(context).primary.withValues(alpha: 0.25),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: AppTheme.colorsOf(context).primary.withValues(alpha: 0.20),
-            ),
-          ),
-          child: child,
-        ),
-      );
-    },
-    child: child,
-  );
 }

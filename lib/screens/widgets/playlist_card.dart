@@ -1,7 +1,8 @@
-﻿import 'package:Bloomee/core/models/exported.dart';
+import 'package:Bloomee/core/models/exported.dart';
 import 'package:Bloomee/routes/direct_back_route.dart';
 import 'package:Bloomee/screens/screen/common_views/playlist_view.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
+import 'package:Bloomee/screens/widgets/artwork_flight.dart';
 import 'package:Bloomee/utils/load_image.dart';
 import 'package:flutter/material.dart';
 import 'package:icons_plus/icons_plus.dart';
@@ -35,6 +36,7 @@ class _PlaylistCardState extends State<PlaylistCard> {
 
   @override
   Widget build(BuildContext context) {
+    final tag = (widget.pluginId, widget.playlist.id, _heroTag);
     return SizedBox(
       width: widget.cardWidth,
       child: GestureDetector(
@@ -45,7 +47,7 @@ class _PlaylistCardState extends State<PlaylistCard> {
               builder: (_) => OnlPlaylistView(
                 playlist: widget.playlist,
                 pluginId: widget.pluginId,
-                heroTag: _heroTag,
+                heroTag: tag,
               ),
             ),
           );
@@ -58,7 +60,7 @@ class _PlaylistCardState extends State<PlaylistCard> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _buildThumbnail(),
+              _buildThumbnail(tag),
               const SizedBox(height: 8),
               _buildTitle(),
               if (widget.playlist.owner != null &&
@@ -71,43 +73,43 @@ class _PlaylistCardState extends State<PlaylistCard> {
     );
   }
 
-  Widget _buildThumbnail() {
-    return Hero(
-      tag: _heroTag,
-      child: AspectRatio(
-        aspectRatio: 1,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(10),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Container(
-                color: Default_Theme.primaryColor2.withValues(alpha: 0.04),
-              ),
-              LoadImageCached(
+  Widget _buildThumbnail(Object tag) {
+    return AspectRatio(
+      aspectRatio: 1,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(10),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Container(
+              color: Default_Theme.primaryColor2.withValues(alpha: 0.04),
+            ),
+            ArtworkFlight(
+                tag: tag,
                 imageUrl: widget.playlist.thumbnail.url,
-                fallbackUrl: widget.playlist.thumbnail.url,
-                fit: BoxFit.fitWidth,
-              ),
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
-                color: _isHovering
-                    ? Colors.black.withValues(alpha: 0.45)
-                    : Colors.transparent,
-                child: Center(
-                  child: AnimatedOpacity(
-                    opacity: _isHovering ? 1.0 : 0.0,
-                    duration: const Duration(milliseconds: 200),
-                    child: const Icon(
-                      MingCute.play_circle_line,
-                      color: Colors.white,
-                      size: 42,
-                    ),
+                child: LoadImageCached(
+                  imageUrl: widget.playlist.thumbnail.url,
+                  fallbackUrl: widget.playlist.thumbnail.url,
+                  fit: BoxFit.fitWidth,
+                )),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              color: _isHovering
+                  ? Colors.black.withValues(alpha: 0.45)
+                  : Colors.transparent,
+              child: Center(
+                child: AnimatedOpacity(
+                  opacity: _isHovering ? 1.0 : 0.0,
+                  duration: const Duration(milliseconds: 200),
+                  child: const Icon(
+                    MingCute.play_circle_line,
+                    color: Colors.white,
+                    size: 42,
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

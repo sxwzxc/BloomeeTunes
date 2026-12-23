@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'interaction_motion.dart';
@@ -37,6 +39,8 @@ Future<T?> showInteractionSheet<T>({
         sheetAnimationStyle: sheetAnimationStyle);
   }
   final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
+  final originRoute = ModalRoute.of(context);
+  final originFocus = FocusManager.instance.primaryFocus;
   final material = MaterialLocalizations.of(context);
   final theme = Theme.of(context).bottomSheetTheme;
   late final _InteractionSheetRoute<T> route;
@@ -60,7 +64,90 @@ Future<T?> showInteractionSheet<T>({
         ? AnimationStyle.noAnimation
         : sheetAnimationStyle,
   );
-  return navigator.push(route);
+  final selected = navigator.push(route);
+  unawaited(route.completed.then((_) {
+    if (originRoute?.isCurrent == false || !navigator.mounted) return;
+    final current = FocusManager.instance.primaryFocus?.context;
+    // A route normally restores its own FocusScope. Do not replace a valid
+    // restoration or reach through another sheet into a covered route.
+    if (current != null &&
+        current.mounted &&
+        ModalRoute.of(current) == originRoute) return;
+    final original = originFocus?.context;
+    if (original != null &&
+        original.mounted &&
+        ModalRoute.of(original) == originRoute &&
+        originFocus!.canRequestFocus &&
+        originRoute?.navigator == navigator) {
+      originFocus.requestFocus();
+    }
+  }));
+  return selected;
+}
+
+class SheetHeaderArrival extends StatelessWidget {
+  const SheetHeaderArrival({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final route = ModalRoute.of(context);
+    if (route is! ModalBottomSheetRoute ||
+        MediaQuery.disableAnimationsOf(context) ||
+        MediaQuery.highContrastOf(context)) return child;
+    return FadeTransition(
+        opacity: Tween(begin: .76, end: 1.0).animate(route.animation!),
+        child: child);
+  }
+}
+
+/// The button keeps its hit target and semantics; only its glyph is emphasized.
+class SheetTrigger extends StatefulWidget {
+  const SheetTrigger(
+      {super.key,
+      required this.activate,
+      required this.glyph,
+      required this.builder});
+  final VoidCallback? activate;
+  final Widget glyph;
+  final Widget Function(VoidCallback?, Widget) builder;
+
+  @override
+  State<SheetTrigger> createState() => _SheetTriggerState();
+}
+
+class _SheetTriggerState extends State<SheetTrigger>
+    with SingleTickerProviderStateMixin {
+  late final _pulse = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 175));
+  late final _scale = TweenSequence<double>([
+    TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.12), weight: 35),
+    TweenSequenceItem(
+        tween: Tween(begin: 1.12, end: 1.0)
+            .chain(CurveTween(curve: Curves.easeOut)),
+        weight: 65),
+  ]).animate(_pulse);
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    return widget.builder(
+        widget.activate == null
+            ? null
+            : () {
+                if (!reduced) _pulse.forward(from: 0);
+                widget.activate?.call();
+              },
+        reduced
+            ? widget.glyph
+            : ScaleTransition(scale: _scale, child: widget.glyph));
+  }
 }
 
 bool? interactionSheetPrimary(BuildContext context) =>

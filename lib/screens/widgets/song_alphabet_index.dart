@@ -57,7 +57,9 @@ class _SongAlphabetIndexState extends State<SongAlphabetIndex> {
         final room = math.max(0.0, constraints.maxHeight - _width);
         final labels = room >= all.length * 9 ? all : available;
         final height = math.min(room, labels.length * 16.0);
-        final showIndex = labels.isNotEmpty && height >= labels.length * 9;
+        final showIndex = labels.isNotEmpty &&
+            height >= math.max(48.0, labels.length * 9.0) &&
+            MediaQuery.textScalerOf(context).scale(12) < 21;
         final step = showIndex ? height / labels.length : 0.0;
 
         void selectAt(Offset offset) => _select(
@@ -117,11 +119,12 @@ class _SongAlphabetIndexState extends State<SongAlphabetIndex> {
                   ),
                   if (_active case final letter? when labels.contains(letter))
                     PositionedDirectional(
-                      end: _width,
-                      top: ((labels.indexOf(letter) + .5) * step - 24)
-                          .clamp(0.0, math.max(0.0, height - 48)),
+                      end: _width + 8,
+                      top: (height - 48) / 2,
                       child: IgnorePointer(
+                          child: ExcludeSemantics(
                         child: Material(
+                          key: const ValueKey('song-alphabet-preview'),
                           color: colors.primaryContainer,
                           borderRadius: BorderRadius.circular(8),
                           child: SizedBox.square(
@@ -135,7 +138,7 @@ class _SongAlphabetIndexState extends State<SongAlphabetIndex> {
                                         fontWeight: FontWeight.w700))),
                           ),
                         ),
-                      ),
+                      )),
                     ),
                 ],
               ),

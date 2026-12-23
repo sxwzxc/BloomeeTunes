@@ -1,6 +1,8 @@
 // ignore_for_file: public_member_api_docs, sort_constructors_first
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
+import 'package:Bloomee/screens/widgets/artwork_flight.dart';
+import 'package:Bloomee/screens/widgets/interaction_sheet.dart';
 import 'package:Bloomee/utils/load_image.dart';
 import 'package:flutter/material.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
@@ -25,6 +27,7 @@ class LibItemCard extends StatelessWidget {
   final VoidCallback? onMenuTap;
   final bool showMenuButton;
   final bool isPinned;
+  final Object? artworkTag;
   const LibItemCard({
     Key? key,
     required this.title,
@@ -37,6 +40,7 @@ class LibItemCard extends StatelessWidget {
     this.onMenuTap,
     this.showMenuButton = false,
     this.isPinned = false,
+    this.artworkTag,
   }) : super(key: key);
 
   Widget _cover() => LoadImageCached(
@@ -96,12 +100,15 @@ class LibItemCard extends StatelessWidget {
                   padding: const EdgeInsets.only(left: 10, right: 10),
                   child: SizedBox.square(
                     dimension: 70,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: type == LibItemTypes.artist
-                          ? ClipOval(child: _cover())
-                          : _cover(),
-                    ),
+                    child: ArtworkFlight(
+                        tag: artworkTag,
+                        imageUrl: coverArt,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: type == LibItemTypes.artist
+                              ? ClipOval(child: _cover())
+                              : _cover(),
+                        )),
                   ),
                 ),
                 Expanded(
@@ -152,21 +159,22 @@ class LibItemCard extends StatelessWidget {
                 if (showMenuButton)
                   Padding(
                     padding: const EdgeInsets.only(right: 2),
-                    child: IconButton(
-                      tooltip: AppLocalizations.of(context)?.buttonMore,
-                      onPressed: onMenuTap,
-                      visualDensity: VisualDensity.standard,
-                      constraints:
-                          const BoxConstraints.tightFor(width: 48, height: 48),
-                      splashRadius: 20,
-                      icon: Icon(
-                        Icons.more_vert_rounded,
-                        size: 20,
-                        color: AppTheme.colorsOf(context)
-                            .onSurface
-                            .withValues(alpha: 0.72),
-                      ),
-                    ),
+                    child: SheetTrigger(
+                        activate: onMenuTap,
+                        glyph: Icon(Icons.more_vert_rounded,
+                            size: 20,
+                            color: AppTheme.colorsOf(context)
+                                .onSurface
+                                .withValues(alpha: 0.72)),
+                        builder: (activate, glyph) => IconButton(
+                              tooltip: AppLocalizations.of(context)?.buttonMore,
+                              onPressed: activate,
+                              visualDensity: VisualDensity.standard,
+                              constraints: const BoxConstraints.tightFor(
+                                  width: 48, height: 48),
+                              splashRadius: 20,
+                              icon: glyph,
+                            )),
                   ),
               ],
             ),

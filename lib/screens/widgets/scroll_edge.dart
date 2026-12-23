@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:Bloomee/screens/widgets/astertune_surface.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -189,12 +190,19 @@ class _EdgeMaterialState extends State<_EdgeMaterial> {
     // Without shader filtering, preserve an explicitly requested scrim only.
     if (shader == null || (highContrast && tint != null)) return overlay;
 
+    // Feather the blur through the chrome instead of keeping a full-strength
+    // band until its lower edge. Keep the taper's end and iOS path unchanged.
+    final featherBlur =
+        tint == null && (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS);
+    final blurShoulder = featherBlur
+        ? math.min(shoulder, MediaQuery.viewPaddingOf(context).top / 3)
+        : shoulder;
     return ClipRect(
       child: _EdgeFilter(
         config: (
           shader: shader,
           dpr: View.of(context).devicePixelRatio,
-          shoulder: shoulder
+          shoulder: blurShoulder
         ),
         child: overlay,
       ),

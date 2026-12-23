@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:Bloomee/blocs/add_to_playlist/cubit/add_to_playlist_cubit.dart';
 import 'package:Bloomee/blocs/library/cubit/library_items_cubit.dart';
+import 'package:Bloomee/blocs/lyrics/lyrics_cubit.dart';
 import 'package:Bloomee/blocs/player_overlay/player_overlay_cubit.dart';
 import 'package:Bloomee/blocs/visualizer/visualizer_cubit.dart';
 import 'package:Bloomee/core/models/player_theme.dart';
@@ -19,9 +20,11 @@ import 'package:Bloomee/screens/screen/home_views/timer_view.dart';
 import 'package:Bloomee/screens/widgets/player_progress_bar.dart';
 import 'package:Bloomee/screens/widgets/interaction_motion.dart';
 import 'package:Bloomee/screens/widgets/player_overlay_wrapper.dart';
+import 'package:Bloomee/screens/widgets/player_lift_presentation.dart';
 import 'package:Bloomee/screens/widgets/player_view_activity.dart';
 import 'package:Bloomee/routes/direct_back_route.dart';
 import 'package:Bloomee/screens/widgets/desktop_player_layout.dart';
+import 'package:Bloomee/screens/widgets/desktop_queue_dock.dart';
 import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
 import 'package:Bloomee/core/theme/player_colors.dart';
 import 'package:Bloomee/screens/widgets/obsidian_glass.dart';
@@ -76,15 +79,20 @@ void _openLyrics(BuildContext context) {
 
 class _LyricsEntry extends InheritedWidget {
   const _LyricsEntry(
-      {required this.open, required this.drag, required super.child});
+      {required this.open,
+      required this.drag,
+      required this.handoff,
+      required super.child});
   final VoidCallback open;
   final MotionDrag? Function(double) drag;
+  final Animation<double>? handoff;
 
   static _LyricsEntry? of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_LyricsEntry>();
 
   @override
-  bool updateShouldNotify(_LyricsEntry oldWidget) => false;
+  bool updateShouldNotify(_LyricsEntry oldWidget) =>
+      handoff != oldWidget.handoff;
 }
 
 class AudioPlayerView extends StatefulWidget {
@@ -101,12 +109,15 @@ class _AudioPlayerViewState extends State<AudioPlayerView>
   final UpNextPanelController _upNextPanelController = UpNextPanelController();
   bool _desktopQueueOpen = true;
   bool _compactDesktopQueueOpen = false;
+  final _desktopQueueTrigger = FocusNode(debugLabel: 'Player queue button');
+  final _stageAnchor = GlobalKey();
   late final PlayerOverlayCubit _overlayCubit;
   late final MotionPosition _lyricsPosition;
   late final AppLifecycleListener _lifecycle;
   double? _lyricsDirection;
   Size? _window;
   bool _wasOverlayVisible = false;
+  String? _lyricsTrack;
 
   @override
   void initState() {
@@ -130,6 +141,7 @@ class _AudioPlayerViewState extends State<AudioPlayerView>
     _overlayCubit.cancelPlayerContentPreview = null;
     _overlayCubit.unregisterUpNextPanelCollapse();
     _upNextPanelController.dispose();
+    _desktopQueueTrigger.dispose();
     _lifecycle.dispose();
     _lyricsPosition.dispose();
     super.dispose();
@@ -154,11 +166,15 @@ class _AudioPlayerViewState extends State<AudioPlayerView>
       mounted &&
       ModalRoute.isCurrentOf(context) != false &&
       (!_wasOverlayVisible || _overlayCubit.state) &&
-      !_upNextPanelController.isCovering;
+      !_upNextPanelController.isCovering &&
+      PlayerLiftPresentation.of(context)?.progress.value == null;
 
   bool _cancelLyrics() {
     if (_lyricsDirection == null) return false;
-    setState(() => _lyricsDirection = null);
+    setState(() {
+      _lyricsDirection = null;
+      _lyricsTrack = null;
+    });
     _lyricsPosition.reset(0);
     return true;
   }
@@ -181,7 +197,7 @@ class _AudioPlayerViewState extends State<AudioPlayerView>
     if (!_canOpenLyrics || _lyricsDirection != null) return;
     final direction =
         Directionality.of(context) == TextDirection.ltr ? -1.0 : 1.0;
-    setState(() => _lyricsDirection = direction);
+    _beginLyricsHandoff(direction);
     _lyricsPosition.settle(_window!.width,
         reduced: MediaQuery.disableAnimationsOf(context),
         onDone: () => _pushLyrics(direction));
@@ -193,7 +209,7 @@ class _AudioPlayerViewState extends State<AudioPlayerView>
         _window!.width <= 0 ||
         (_lyricsDirection != null && _lyricsDirection != direction))
       return null;
-    if (_lyricsDirection == null) setState(() => _lyricsDirection = direction);
+    if (_lyricsDirection == null) _beginLyricsHandoff(direction);
     return _lyricsPosition.drag(
         source: 0,
         target: _window!.width,
@@ -204,6 +220,15 @@ class _AudioPlayerViewState extends State<AudioPlayerView>
         commit: () => _pushLyrics(direction),
         restored: _cancelLyrics);
   }
+
+  void _beginLyricsHandoff(double direction) => setState(() {
+        _lyricsDirection = direction;
+        _lyricsTrack = context
+            .read<BloomeePlayerCubit>()
+            .bloomeePlayer
+            .currentTrackInfo
+            .id;
+      });
 
   void _collapseOrHidePlayer() {
     if (!_upNextPanelController.collapse()) _overlayCubit.hidePlayer();
@@ -248,7 +273,9 @@ class _AudioPlayerViewState extends State<AudioPlayerView>
             IconButton(
               style: visualizerButtonStyle,
               tooltip: l10n.visualizerOpenStage,
-              onPressed: () => openVisualizerStage(context),
+              onPressed: () => openVisualizerStage(context,
+                  arrival: captureStageArrival(
+                      context, _stageAnchor, VisualSurface.player)),
               icon: const Icon(Icons.open_in_full_rounded, size: 22),
             ),
           IconButton(
@@ -367,11 +394,6 @@ class _AudioPlayerViewState extends State<AudioPlayerView>
                             : constraints.maxWidth >= 1100
                                 ? 370.0
                                 : 320.0;
-                    final reduceMotion =
-                        MediaQuery.disableAnimationsOf(context) || compactDock;
-                    final duration = reduceMotion
-                        ? Duration.zero
-                        : const Duration(milliseconds: 280);
                     void toggleQueue() => setState(() {
                           if (compactDock) {
                             _compactDesktopQueueOpen =
@@ -383,59 +405,27 @@ class _AudioPlayerViewState extends State<AudioPlayerView>
                     return Padding(
                       padding: EdgeInsets.fromLTRB(
                           wide ? 48 : 28, 8, wide ? 28 : 20, 24),
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          AnimatedPadding(
-                            duration: duration,
-                            curve: Curves.easeInOutCubic,
-                            padding: EdgeInsetsDirectional.only(
-                                end: queueOpen && !compactDock
-                                    ? queueWidth + (wide ? 36 : 24)
-                                    : 0),
-                            child: DesktopPlayerLayout(
-                              artwork: PlayerArtwork(
-                                  canClosePlayer: mobileMotionPlatform),
-                              controls: PlayerCtrlWidgets(
-                                musicPlayer: musicPlayer,
-                                onQueuePressed: toggleQueue,
-                              ),
-                            ),
-                          ),
-                          PositionedDirectional(
-                              end: 0,
-                              top: 0,
-                              bottom: 0,
-                              child: ClipRect(
-                                child: AnimatedContainer(
-                                  duration: duration,
-                                  curve: Curves.easeInOutCubic,
-                                  width: queueOpen ? queueWidth : 0,
-                                  child: Stack(
-                                    fit: StackFit.expand,
-                                    children: [
-                                      Visibility(
-                                        visible: queueOpen,
-                                        maintainState: true,
-                                        child: OverflowBox(
-                                          alignment: Alignment.centerRight,
-                                          minWidth: queueWidth,
-                                          maxWidth: queueWidth,
-                                          child: UpNextPanel(
-                                            peekHeight: 60,
-                                            parentHeight:
-                                                constraints.maxHeight - 32,
-                                            isDesktopMode: true,
-                                            desktopVisible: queueOpen,
-                                            onDesktopCollapse: toggleQueue,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              )),
-                        ],
+                      child: DesktopQueueDock(
+                        open: queueOpen,
+                        width: queueWidth,
+                        gap: wide ? 36 : 24,
+                        overlay: compactDock,
+                        returnFocus: _desktopQueueTrigger,
+                        primary: DesktopPlayerLayout(
+                          artwork: PlayerArtwork(
+                              canClosePlayer: mobileMotionPlatform,
+                              visualizerAnchor: _stageAnchor),
+                          controls: PlayerCtrlWidgets(
+                              musicPlayer: musicPlayer,
+                              onQueuePressed: toggleQueue,
+                              queueFocus: _desktopQueueTrigger),
+                        ),
+                        queue: UpNextPanel(
+                            peekHeight: 60,
+                            parentHeight: constraints.maxHeight - 32,
+                            isDesktopMode: true,
+                            desktopVisible: queueOpen,
+                            onDesktopCollapse: toggleQueue),
                       ),
                     );
                   }),
@@ -487,9 +477,23 @@ class _AudioPlayerViewState extends State<AudioPlayerView>
       ],
     );
 
+    final direction = _lyricsDirection;
+    final lyrics = context.watch<LyricsCubit?>()?.state;
+    final emphasized = direction != null &&
+        !_window!.isEmpty &&
+        !MediaQuery.disableAnimationsOf(context) &&
+        lyrics is LyricsLoaded &&
+        lyrics.track.id == _lyricsTrack &&
+        lyrics.track.id == musicPlayer.currentTrackInfo.id &&
+        (lyrics.lyrics.hasSyncedContent ||
+            lyrics.lyrics.lyricsPlain.trim().isNotEmpty);
+    final emphasis = emphasized
+        ? _LyricsIdentityAnimation(_lyricsPosition, _window!.width)
+        : null;
     final playback = _LyricsEntry(
         open: _openLyricsByTap,
         drag: _dragLyrics,
+        handoff: emphasis,
         child: _PlayerVerticalSwipe(
           canClosePlayer: mobileMotionPlatform,
           canStart: () => !_upNextPanelController.isCovering,
@@ -498,7 +502,6 @@ class _AudioPlayerViewState extends State<AudioPlayerView>
             child: PlayerBackdrop(bloomAtCover: true, child: player),
           ),
         ));
-    final direction = _lyricsDirection;
     if (_overlayCubit.state) _wasOverlayVisible = true;
     return Stack(fit: StackFit.expand, children: [
       ListenableBuilder(
@@ -519,7 +522,8 @@ class _AudioPlayerViewState extends State<AudioPlayerView>
                     active: false,
                     child: Theme(
                         data: AppTheme.playbackThemeOf(context),
-                        child: const FullscreenLyricsView(preview: true)),
+                        child: FullscreenLyricsView(
+                            preview: true, handoff: emphasis)),
                   )),
             ))),
             builder: (context, child) => Transform.translate(
@@ -538,6 +542,26 @@ class _AudioPlayerViewState extends State<AudioPlayerView>
       ],
     ]);
   }
+}
+
+class _LyricsIdentityAnimation extends Animation<double> {
+  const _LyricsIdentityAnimation(this.position, this.width);
+  final MotionPosition position;
+  final double width;
+  @override
+  double get value => motionInterval(position.value / width, .45, .92);
+  @override
+  AnimationStatus get status =>
+      value == 1 ? AnimationStatus.completed : AnimationStatus.forward;
+  @override
+  void addListener(VoidCallback listener) => position.addListener(listener);
+  @override
+  void removeListener(VoidCallback listener) =>
+      position.removeListener(listener);
+  @override
+  void addStatusListener(AnimationStatusListener listener) {}
+  @override
+  void removeStatusListener(AnimationStatusListener listener) {}
 }
 
 Widget _volumeEdge(bool appVolume, double edgeWidth,
@@ -681,11 +705,13 @@ class PlayerArtwork extends StatelessWidget {
     this.openQueue,
     this.canClosePlayer = false,
     this.volumeGutter = false,
+    this.visualizerAnchor,
   });
 
   final MotionDrag? Function()? openQueue;
   final bool canClosePlayer;
   final bool volumeGutter;
+  final GlobalKey? visualizerAnchor;
 
   @override
   Widget build(BuildContext context) {
@@ -695,7 +721,14 @@ class PlayerArtwork extends StatelessWidget {
     final bloom = PlayerLighting.modeOf(context) == PlayerFlowMode.bloom;
     final player = context.read<BloomeePlayerCubit>().bloomeePlayer;
     final lyricsEntry = _LyricsEntry.of(context);
-    final artwork = enabled ? const SizedBox.expand() : const PlayerCover();
+    final identity = lyricsEntry?.handoff;
+    final artwork = enabled
+        ? const SizedBox.expand()
+        : identity == null
+            ? const PlayerCover()
+            : FadeTransition(
+                opacity: Tween(begin: 1.0, end: .72).animate(identity),
+                child: const PlayerCover());
     Widget cover = Semantics(
       button: true,
       label: AppLocalizations.of(context)!.lyricsTitle,
@@ -726,12 +759,18 @@ class PlayerArtwork extends StatelessWidget {
               borderRadius: BorderRadius.circular(bloom ? 18 : 20),
               child: cover,
             )
-          : PlayerCoverFrame(child: cover),
+          : PlayerLiftPhase(
+              anchor: PlayerLiftPart.fullCover,
+              alpha: (_) => 0,
+              child: PlayerCoverFrame(child: cover)),
     );
     final lightBehindVisualizer =
         bloom && composition == PlayerVisualMode.visualizer;
-    const visualizer = IgnorePointer(
-      child: MusicVisualizer(surface: VisualSurface.player, edgeToEdge: true),
+    final visualizer = IgnorePointer(
+      child: MusicVisualizer(
+          key: visualizerAnchor,
+          surface: VisualSurface.player,
+          edgeToEdge: true),
     );
     if (!volumeGutter) {
       final centeredCover = Center(child: squareCover);
@@ -797,10 +836,12 @@ class PlayerCtrlWidgets extends StatelessWidget {
   final BloomeeMusicPlayer musicPlayer;
   final VoidCallback onQueuePressed;
   final bool compact;
+  final FocusNode? queueFocus;
   const PlayerCtrlWidgets(
       {super.key,
       required this.musicPlayer,
       required this.onQueuePressed,
+      this.queueFocus,
       this.compact = false});
 
   @override
@@ -808,19 +849,24 @@ class PlayerCtrlWidgets extends StatelessWidget {
     final controls = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const _SongInfoRow(),
+        PlayerLiftPhase(
+            alpha: (t) => motionInterval(t, .55, .83),
+            child: const _SongInfoRow()),
         SizedBox(height: compact ? 8 : 16),
-        PlayerProgressBar(compact: compact),
+        PlayerProgressBar(compact: compact, liftAnchor: true),
         SizedBox(height: compact ? 4 : 12),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 450),
-          child: _PlayerControlsRow(
-            musicPlayer: musicPlayer,
-            onQueuePressed: onQueuePressed,
-            rowGap: compact ? 4 : 8,
-            playSize: compact ? 60 : _playButtonSize,
-          ),
-        ),
+        PlayerLiftPhase(
+            alpha: (t) => motionInterval(t, .72, .98),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 450),
+              child: _PlayerControlsRow(
+                musicPlayer: musicPlayer,
+                onQueuePressed: onQueuePressed,
+                queueFocus: queueFocus,
+                rowGap: compact ? 4 : 8,
+                playSize: compact ? 60 : _playButtonSize,
+              ),
+            )),
       ],
     );
     if (PlayerLighting.modeOf(context) != PlayerFlowMode.obsidian) {
@@ -936,6 +982,8 @@ class _LikeButtonState extends State<_LikeButton> {
   StreamSubscription? _mediaSub;
   StreamSubscription<LibraryItemsState>? _likeSub;
   int _likeQuery = 0;
+  int _confirmation = 0;
+  final _pendingLikes = <String>{};
 
   @override
   void initState() {
@@ -985,17 +1033,29 @@ class _LikeButtonState extends State<_LikeButton> {
   }
 
   Future<void> _setLiked(MediaItem media, bool liked) async {
+    if (_lastTrackId != media.id || !_pendingLikes.add(media.id)) return;
+    setState(() {});
     final labels = AppLocalizations.of(context)!;
     try {
       await context
           .read<LibraryItemsCubit>()
           .setTrackLiked(mediaItemToTrack(media), liked);
-      if (mounted)
+      if (mounted && _lastTrackId == media.id) {
+        setState(() {
+          _isLiked = liked;
+          if (liked) _confirmation++;
+        });
         SnackbarService.showMessage(liked
             ? labels.playerLiked(media.title)
             : labels.playerUnliked(media.title));
+      }
     } catch (error) {
       debugPrint('Could not update like: $error');
+      if (mounted && _lastTrackId == media.id)
+        unawaited(_queryLikedState(media));
+    } finally {
+      _pendingLikes.remove(media.id);
+      if (mounted && _lastTrackId == media.id) setState(() {});
     }
   }
 
@@ -1011,9 +1071,13 @@ class _LikeButtonState extends State<_LikeButton> {
         if (currentMedia == null) return const SizedBox.shrink();
 
         return LikeBtnWidget(
+          key: ValueKey(currentMedia.id),
           isPlaying: isPlaying,
           isLiked: _isLiked,
           iconSize: 25,
+          pending: _pendingLikes.contains(currentMedia.id),
+          confirmation: _confirmation,
+          tooltip: AppLocalizations.of(context)?.playerAddToFavorites,
           onLiked: () => _setLiked(currentMedia, true),
           onDisliked: () => _setLiked(currentMedia, false),
         );
@@ -1027,9 +1091,11 @@ class _PlayerControlsRow extends StatelessWidget {
   final VoidCallback onQueuePressed;
   final double rowGap;
   final double playSize;
+  final FocusNode? queueFocus;
   const _PlayerControlsRow(
       {required this.musicPlayer,
       required this.onQueuePressed,
+      this.queueFocus,
       required this.rowGap,
       required this.playSize});
 
@@ -1113,6 +1179,7 @@ class _PlayerControlsRow extends StatelessWidget {
           top: const _ShuffleControl(),
           bottom: IconButton(
             tooltip: l10n.playerPlaybackQueue,
+            focusNode: queueFocus,
             constraints: const BoxConstraints.tightFor(width: 48, height: 48),
             icon: Icon(Icons.queue_music_rounded,
                 color: PlayerColors.of(context).ink, size: 24),

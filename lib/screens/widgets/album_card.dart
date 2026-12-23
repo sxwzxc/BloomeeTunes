@@ -3,6 +3,7 @@ import 'package:Bloomee/routes/direct_back_route.dart';
 import 'package:Bloomee/screens/screen/common_views/album_view.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/screens/widgets/media_metadata_links.dart';
+import 'package:Bloomee/screens/widgets/artwork_flight.dart';
 import 'package:Bloomee/utils/load_image.dart';
 import 'package:flutter/material.dart';
 import 'package:icons_plus/icons_plus.dart';
@@ -30,6 +31,9 @@ class _AlbumCardState extends State<AlbumCard> {
 
   @override
   Widget build(BuildContext context) {
+    final thumbnail = widget.album.thumbnail;
+    final imageUrl = thumbnail?.urlHigh ?? thumbnail?.url ?? '';
+    final tag = (widget.pluginId, widget.album.id, _heroTag);
     return Container(
       constraints: const BoxConstraints(maxWidth: 168),
       child: GestureDetector(
@@ -40,7 +44,7 @@ class _AlbumCardState extends State<AlbumCard> {
               builder: (context) => AlbumView(
                 album: widget.album,
                 pluginId: widget.pluginId,
-                heroTag: _heroTag,
+                heroTag: tag,
               ),
             ),
           );
@@ -78,11 +82,11 @@ class _AlbumCardState extends State<AlbumCard> {
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        Hero(
-                          tag: _heroTag,
+                        ArtworkFlight(
+                          tag: tag,
+                          imageUrl: imageUrl,
                           child: LoadImageCached(
-                            imageUrl: widget.album.thumbnail!.urlHigh ??
-                                widget.album.thumbnail!.url,
+                            imageUrl: imageUrl,
                             fallbackUrl: widget.album.thumbnail?.url,
                             fit: BoxFit.contain,
                           ),

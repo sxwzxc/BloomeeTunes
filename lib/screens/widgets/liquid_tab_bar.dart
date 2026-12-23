@@ -98,52 +98,52 @@ class LiquidTabBar extends StatelessWidget {
                         ),
                     ],
                   );
-                  if (!moving) return row;
                   final count = destinations.length;
                   final index = direction == TextDirection.rtl
-                      ? count - 1 - progress
-                      : progress;
+                      ? count - 1 - (progress ?? selectedIndex.toDouble())
+                      : (progress ?? selectedIndex.toDouble());
                   final slot = constraints.maxWidth / count;
                   final selectionWidth =
                       theme.isDark ? 46.0 : _TabButton._dotSize;
                   return Stack(fit: StackFit.expand, children: [
+                    if (moving)
+                      Positioned(
+                        left: (index + .5) * slot - selectionWidth / 2,
+                        top: theme.isDark
+                            ? (height -
+                                    labelHeight -
+                                    _TabButton.chromeHeight +
+                                    6) /
+                                2
+                            : null,
+                        bottom: theme.isDark
+                            ? null
+                            : (height -
+                                    labelHeight -
+                                    _TabButton.chromeHeight +
+                                    6) /
+                                2,
+                        width: selectionWidth,
+                        height: theme.isDark
+                            ? _TabButton._iconSlotHeight
+                            : _TabButton._dotSize,
+                        child: IgnorePointer(
+                            child: DecoratedBox(
+                          key: const ValueKey('navigation-preview-indicator'),
+                          decoration: BoxDecoration(
+                            color: theme.isDark
+                                ? theme.selectionFill
+                                : theme.colors.primary,
+                            border: theme.isDark
+                                ? Border.all(
+                                    color: theme.selectionEdge, width: .8)
+                                : null,
+                            borderRadius:
+                                BorderRadius.circular(theme.isDark ? 13 : 2),
+                          ),
+                        )),
+                      ),
                     row,
-                    Positioned(
-                      left: (index + .5) * slot - selectionWidth / 2,
-                      top: theme.isDark
-                          ? (height -
-                                  labelHeight -
-                                  _TabButton.chromeHeight +
-                                  6) /
-                              2
-                          : null,
-                      bottom: theme.isDark
-                          ? null
-                          : (height -
-                                  labelHeight -
-                                  _TabButton.chromeHeight +
-                                  6) /
-                              2,
-                      width: selectionWidth,
-                      height: theme.isDark
-                          ? _TabButton._iconSlotHeight
-                          : _TabButton._dotSize,
-                      child: IgnorePointer(
-                          child: DecoratedBox(
-                        key: const ValueKey('navigation-preview-indicator'),
-                        decoration: BoxDecoration(
-                          color: theme.isDark
-                              ? theme.selectionFill
-                              : theme.colors.primary,
-                          border: theme.isDark
-                              ? Border.all(
-                                  color: theme.selectionEdge, width: .8)
-                              : null,
-                          borderRadius:
-                              BorderRadius.circular(theme.isDark ? 13 : 2),
-                        ),
-                      )),
-                    ),
                   ]);
                 }
 
@@ -223,9 +223,10 @@ class _TabButton extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               AnimatedContainer(
-                duration: MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero
-                    : const Duration(milliseconds: 160),
+                duration:
+                    !showIndicator || MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 160),
                 height: _iconSlotHeight,
                 width: 46,
                 decoration: BoxDecoration(

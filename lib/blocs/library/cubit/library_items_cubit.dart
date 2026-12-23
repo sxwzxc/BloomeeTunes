@@ -153,7 +153,8 @@ class LibraryItemsCubit extends Cubit<LibraryItemsState> {
     SnackbarService.showMessage("Playlist '$name' created!");
   }
 
-  Future<String> importLocalPlaylist(String preferredName, List<Track> tracks) =>
+  Future<String> importLocalPlaylist(
+          String preferredName, List<Track> tracks) =>
       _playlistDao.importLocalPlaylist(preferredName, tracks);
 
   /// Delete a playlist by its Isar id.
@@ -187,6 +188,8 @@ class LibraryItemsCubit extends Cubit<LibraryItemsState> {
       if (showSnackbar) {
         SnackbarService.showMessage(
             'Failed to add to playlist: ${e.toString().split('\n').first}');
+      } else {
+        rethrow;
       }
     }
   }
@@ -224,17 +227,19 @@ class LibraryItemsCubit extends Cubit<LibraryItemsState> {
   }
 
   /// Like or unlike a track.
-  Future<void> setTrackLiked(Track track, bool liked) => _likes.run(() => _saveLike(track, liked));
+  Future<void> setTrackLiked(Track track, bool liked) =>
+      _likes.run(() => _saveLike(track, liked));
 
   Future<bool> toggleTrackLiked(Track track) => _likes.run(() async {
-    final liked = !await _playlistDao.isTrackLiked(track.id);
-    await _saveLike(track, liked);
-    return liked;
-  });
+        final liked = !await _playlistDao.isTrackLiked(track.id);
+        await _saveLike(track, liked);
+        return liked;
+      });
 
   Future<void> _saveLike(Track track, bool liked) async {
     await _playlistDao.setTrackLiked(track, liked);
-    if (!isClosed) emit(state.copyWith(likeChange: TrackLikeChange(track.id, liked)));
+    if (!isClosed)
+      emit(state.copyWith(likeChange: TrackLikeChange(track.id, liked)));
   }
 
   /// Get all playlist names containing a given track.
@@ -313,9 +318,12 @@ class LibraryItemsCubit extends Cubit<LibraryItemsState> {
   }
 
   Future<List<SongSearchResult>> searchMatches(String query) async {
-    if (_repository case final repository?) return repository.searchSongs(query);
-    return [for (final (track, name) in await _playlistDao.searchLibrary(query))
-      SongSearchResult(song: trackDBToTrack(track), playlistName: name)];
+    if (_repository case final repository?)
+      return repository.searchSongs(query);
+    return [
+      for (final (track, name) in await _playlistDao.searchLibrary(query))
+        SongSearchResult(song: trackDBToTrack(track), playlistName: name)
+    ];
   }
 
   // ── Library Arrangement ─────────────────────────────────────────────────

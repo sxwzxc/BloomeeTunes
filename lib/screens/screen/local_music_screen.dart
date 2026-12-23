@@ -11,6 +11,7 @@ import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/l10n/desktop_labels.dart';
 import 'package:Bloomee/l10n/song_library_labels.dart';
+import 'package:Bloomee/screens/widgets/astertune_surface.dart';
 import 'package:Bloomee/screens/widgets/desktop_files.dart';
 import 'package:Bloomee/screens/widgets/catalog_scan_status.dart';
 import 'package:Bloomee/screens/screen/library_views/music_tools.dart';
@@ -30,6 +31,7 @@ import 'package:Bloomee/services/local_music_service.dart';
 import 'package:Bloomee/services/ios_music_library.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:Bloomee/screens/widgets/scroll_edge.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:icons_plus/icons_plus.dart';
@@ -66,7 +68,11 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
   bool _iosImportPending = false;
   final TextEditingController _searchController = TextEditingController();
   final _songIndex = ItemScrollController();
+  final _songPositions = ItemPositionsListener.create();
   final _listScroll = ScrollController();
+  final _localSearchFocus = FocusNode();
+  (String, double)? _browseAnchor;
+  double? _browseOffset;
   LocalSongOrder _order = const LocalSongOrder();
   bool _changedOrder = false;
   LocalMusicLoaded? _sortedState;
@@ -92,6 +98,7 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
   void dispose() {
     _searchController.removeListener(_onQueryChange);
     _searchController.dispose();
+    _localSearchFocus.dispose();
     _listScroll.dispose();
     super.dispose();
   }
@@ -107,8 +114,15 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
   }
 
   void _onQueryChange() {
-    _jumpToTop();
     setState(() {});
+    if (_searchController.text.trim().isEmpty) {
+      _restoreBrowsePosition();
+    } else {
+      final query = _searchController.text;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _searchController.text == query) _jumpToTop();
+      });
+    }
   }
 
   void _jumpToTop() {
@@ -188,12 +202,53 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
   }
 
   void _toggleSearch() {
-    setState(() {
-      _isSearch = !_isSearch;
-      if (!_isSearch) {
-        _searchController.clear();
+    if (_isSearch) {
+      _localSearchFocus.unfocus();
+      setState(() => _isSearch = false);
+      _searchController.clear();
+      _restoreBrowsePosition();
+      return;
+    }
+    final anchor = _songPositions.itemPositions.value
+        .where((row) =>
+            row.itemLeadingEdge >= 0 &&
+            row.itemLeadingEdge < 1 &&
+            row.index < _sortedRows.length)
+        .fold<ItemPosition?>(
+            null,
+            (best, row) =>
+                best == null || row.itemLeadingEdge < best.itemLeadingEdge
+                    ? row
+                    : best);
+    _browseAnchor = anchor == null
+        ? null
+        : (_sortedRows[anchor.index].track.id, anchor.itemLeadingEdge);
+    _browseOffset = _listScroll.hasClients ? _listScroll.offset : null;
+    setState(() => _isSearch = true);
+  }
+
+  void _restoreBrowsePosition() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _searchController.text.trim().isNotEmpty) return;
+      if (_browseAnchor case (final id, final align)
+          when _songIndex.isAttached) {
+        final index = _sortedRows.indexWhere((row) => row.track.id == id);
+        if (index >= 0) _songIndex.jumpTo(index: index, alignment: align);
+      } else if (_browseOffset case final offset? when _listScroll.hasClients) {
+        final position = _listScroll.position;
+        _listScroll.jumpTo(
+            offset.clamp(position.minScrollExtent, position.maxScrollExtent));
       }
     });
+  }
+
+  void _backSearch() {
+    if (MediaQuery.viewInsetsOf(context).bottom > 0 &&
+        _localSearchFocus.hasFocus) {
+      _localSearchFocus.unfocus();
+    } else {
+      _toggleSearch();
+    }
   }
 
   Future<void> _handleDelete(Track track) async {
@@ -329,23 +384,33 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<LocalMusicCubit, LocalMusicState>(
-      builder: (context, state) {
-        if (_order.by == LocalSongSort.playCount) {
-          return StreamBuilder<Map<String, int>>(
-            stream: _playCounts ??= _watchStats()
-                .map((entries) => {
-                      for (final row in entries)
-                        songIdentityKey(row.song): row.plays,
-                    })
-                .distinct(mapEquals),
-            builder: (context, snapshot) =>
-                _buildPage(context, state, counts: snapshot.data ?? const {}),
-          );
-        }
-        return _buildPage(context, state);
-      },
-    );
+    return PopScope(
+        canPop: !_isSearch,
+        onPopInvokedWithResult: (popped, _) {
+          if (!popped && _isSearch) _backSearch();
+        },
+        child: CallbackShortcuts(
+            bindings: {
+              if (_isSearch)
+                const SingleActivator(LogicalKeyboardKey.escape): _backSearch,
+            },
+            child: BlocBuilder<LocalMusicCubit, LocalMusicState>(
+              builder: (context, state) {
+                if (_order.by == LocalSongSort.playCount) {
+                  return StreamBuilder<Map<String, int>>(
+                    stream: _playCounts ??= _watchStats()
+                        .map((entries) => {
+                              for (final row in entries)
+                                songIdentityKey(row.song): row.plays,
+                            })
+                        .distinct(mapEquals),
+                    builder: (context, snapshot) => _buildPage(context, state,
+                        counts: snapshot.data ?? const {}),
+                  );
+                }
+                return _buildPage(context, state);
+              },
+            )));
   }
 
   Widget _buildPage(BuildContext context, LocalMusicState state,
@@ -609,8 +674,11 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
   Widget _buildIndexedPage(
       BuildContext context, LocalMusicLoaded state, List<LocalSongRow> rows) {
     final tracks = rows.map((row) => row.track).toList();
-    return Scaffold(
-      backgroundColor: AppTheme.colorsOf(context).surface,
+    final usePageBackdrop = !_isIos;
+    final page = Scaffold(
+      backgroundColor: usePageBackdrop
+          ? Colors.transparent
+          : AppTheme.colorsOf(context).surface,
       appBar: AppBar(
         forceMaterialTransparency: true,
         systemOverlayStyle: ScrollEdgeBody.overlayStyleOf(context),
@@ -621,7 +689,7 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
         actions: _buildToolbarActions(context, state),
       ),
       body: ScrollEdgeBody(
-          ambientBackground: true,
+          ambientBackground: !usePageBackdrop,
           builder: (context) => SafeArea(
                 top: false,
                 bottom: false,
@@ -641,6 +709,9 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
                 }),
               )),
     );
+    // The indexed list starts below the toolbar. Place the wash behind both
+    // so the transparent toolbar cannot expose a separate scaffold color.
+    return usePageBackdrop ? AsterTuneBackdrop(child: page) : page;
   }
 
   Widget _buildIndexedTracks(
@@ -658,6 +729,7 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
       Expanded(
         child: ScrollablePositionedList.builder(
           itemScrollController: _songIndex,
+          itemPositionsListener: _songPositions,
           padding: EdgeInsets.only(bottom: 16 + bottom),
           itemCount: rows.length,
           itemBuilder: (context, index) {
@@ -996,7 +1068,7 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
   SliverAppBar _buildSliverAppBar(BuildContext context, LocalMusicState state) {
     return SliverAppBar(
       floating: true,
-      pinned: false,
+      pinned: _isSearch,
       forceMaterialTransparency: true,
       elevation: 0,
       scrolledUnderElevation: 0,
@@ -1013,39 +1085,35 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
 
   Widget _buildToolbarTitle(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    return AnimatedSwitcher(
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 250),
-      child: _isSearch
-          ? TextField(
-              key: const ValueKey('search'),
-              controller: _searchController,
-              autofocus: true,
-              cursorColor: AppTheme.colorsOf(context).onSurface,
-              decoration: InputDecoration(
-                hintText: l10n.localMusicSearchHint,
-                border: InputBorder.none,
-                hintStyle: TextStyle(
-                    color: AppTheme.colorsOf(context)
-                        .onSurface
-                        .withValues(alpha: 0.4)),
-              ),
-              style: Default_Theme.secondoryTextStyle.merge(TextStyle(
-                  color: AppTheme.colorsOf(context).onSurface, fontSize: 16.0)),
-            )
-          : Text(
-              l10n.navLocal,
-              key: const ValueKey('title'),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Default_Theme.primaryTextStyle.merge(TextStyle(
-                fontSize: _titleSize,
-                color: AppTheme.colorsOf(context).onSurface,
-                fontWeight: FontWeight.w700,
-              )),
+    return _isSearch
+        ? TextField(
+            key: const ValueKey('search'),
+            controller: _searchController,
+            focusNode: _localSearchFocus,
+            autofocus: true,
+            cursorColor: AppTheme.colorsOf(context).onSurface,
+            decoration: InputDecoration(
+              hintText: l10n.localMusicSearchHint,
+              border: InputBorder.none,
+              hintStyle: TextStyle(
+                  color: AppTheme.colorsOf(context)
+                      .onSurface
+                      .withValues(alpha: 0.4)),
             ),
-    );
+            style: Default_Theme.secondoryTextStyle.merge(TextStyle(
+                color: AppTheme.colorsOf(context).onSurface, fontSize: 16.0)),
+          )
+        : Text(
+            l10n.navLocal,
+            key: const ValueKey('title'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Default_Theme.primaryTextStyle.merge(TextStyle(
+              fontSize: _titleSize,
+              color: AppTheme.colorsOf(context).onSurface,
+              fontWeight: FontWeight.w700,
+            )),
+          );
   }
 
   List<Widget> _buildToolbarActions(
