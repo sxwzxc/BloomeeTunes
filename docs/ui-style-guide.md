@@ -14,10 +14,12 @@ app brightness. Settings routes still use the app palette.
 
 Use stronger ink colors for small labels over translucent surfaces. Reserve
 the exact saturated gradient for fills, the progress line, and visual detail.
-The mobile footer uses one clipped blur for the full-width navigation (24 px)
-and another for the floating mini player (20 px). High contrast uses opaque
-fills; static settings cards use tint, a hairline and a shadow without backdrop
-filtering. Use opaque raised surfaces for modal content and keep labels and
+The mobile footer uses a clipped blur for full-width navigation (24 px). The
+floating mini player defaults to liquid glass: native on iOS and a refractive
+lens with a 20 px blur where supported, with a frosted fallback otherwise.
+Player Theme Settings can switch the mini player to an opaque surface. High
+contrast uses opaque fills; static settings cards use tint, a hairline and a
+shadow without backdrop filtering. Use opaque raised surfaces for modal content and keep labels and
 controls outside any blur. Desktop keeps the side rail.
 
 | Surface | Reference | Pattern |

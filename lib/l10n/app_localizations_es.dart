@@ -50,6 +50,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get playerThemeTone => 'Apariencia';
 
   @override
+  String get playerThemeMiniPlayerGlass =>
+      'Cristal líquido del minirreproductor';
+
+  @override
   String get playerThemeSystem => 'Sistema';
 
   @override

@@ -48,6 +48,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get playerThemeTone => '화면 모드';
 
   @override
+  String get playerThemeMiniPlayerGlass => '미니 플레이어 리퀴드 글래스';
+
+  @override
   String get playerThemeSystem => '시스템';
 
   @override

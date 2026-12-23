@@ -163,6 +163,16 @@ class _PlayerThemeSettingsState extends State<PlayerThemeSettings> {
         onChanged: (tone) => _save(_theme.copyWith(tone: tone)),
       ),
       const SizedBox(height: 20),
+      SettingCard(children: [
+        SettingToggleTile(
+          icon: Icons.blur_on_rounded,
+          title: l.playerThemeMiniPlayerGlass,
+          value: _theme.miniPlayerLiquidGlass,
+          optimistic: false,
+          onChanged: (on) => _save(_theme.copyWith(miniPlayerLiquidGlass: on)),
+        ),
+      ]),
+      const SizedBox(height: 20),
       SettingSectionHeader(label: l.playerThemeSource),
       _Choices<PlayerBackgroundSource>(
         selected: _theme.source,

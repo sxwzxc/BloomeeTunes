@@ -1084,6 +1084,7 @@ class _PlayPauseButton extends StatelessWidget {
       builder: (context, state) {
         Widget child;
         final colors = PlayerColors.of(context);
+        final glowIntensity = colors.light ? 1.0 : .45;
         final playing =
             colors.light ? colors.accent : Default_Theme.accentColor1;
         final paused = colors.light ? colors.rose : Default_Theme.accentColor2;
@@ -1106,6 +1107,7 @@ class _PlayPauseButton extends StatelessWidget {
             onPause: musicPlayer.pause,
             onPlay: musicPlayer.play,
             isPlaying: state.isPlaying,
+            glowIntensity: glowIntensity,
           );
         } else {
           child = const SizedBox();
@@ -1129,7 +1131,11 @@ class _PlayPauseButton extends StatelessWidget {
               shape: BoxShape.circle,
               color: buttonColor,
               boxShadow: [
-                BoxShadow(color: buttonColor, spreadRadius: 1, blurRadius: 15)
+                BoxShadow(
+                  color: buttonColor.withValues(alpha: glowIntensity),
+                  spreadRadius: 1,
+                  blurRadius: 15,
+                ),
               ],
             ),
             child: Center(child: SizedBox(width: 32, height: 32, child: child)),

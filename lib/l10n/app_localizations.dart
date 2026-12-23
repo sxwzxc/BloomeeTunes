@@ -192,6 +192,12 @@ abstract class AppLocalizations {
   /// **'Appearance'**
   String get playerThemeTone;
 
+  /// No description provided for @playerThemeMiniPlayerGlass.
+  ///
+  /// In en, this message translates to:
+  /// **'Mini player liquid glass'**
+  String get playerThemeMiniPlayerGlass;
+
   /// No description provided for @playerThemeSystem.
   ///
   /// In en, this message translates to:

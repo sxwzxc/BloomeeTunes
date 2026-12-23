@@ -431,6 +431,12 @@ void main() {
 
     final rows = find.byType(SongCardWidget);
     final songs = find.byType(LocalMusicScreen);
+    final toolbar = tester.widget<SliverAppBar>(find.descendant(
+      of: songs, matching: find.byType(SliverAppBar),
+    ));
+    expect(toolbar.backgroundColor, Colors.transparent);
+    expect(toolbar.forceMaterialTransparency, isTrue);
+    expect(toolbar.scrolledUnderElevation, 0);
     final scrollable =
         find.descendant(of: songs, matching: find.byType(Scrollable));
     final scroll = tester.state<ScrollableState>(scrollable).position;

@@ -13,7 +13,9 @@ import 'package:Bloomee/core/theme/astertune_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/routes/shell_branch_container.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_view.dart';
+import 'package:Bloomee/screens/widgets/astertune_surface.dart';
 import 'package:Bloomee/screens/widgets/global_footer.dart';
+import 'package:Bloomee/screens/widgets/liquid_glass.dart';
 import 'package:Bloomee/screens/widgets/mini_player_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -110,7 +112,9 @@ void main() {
       final cubit = BloomeePlayerCubit(player);
       final mini = _Mini();
       final overlay = PlayerOverlayCubit();
+      final settingsCubit = TestSettingsCubit()..setThemeMode(mode);
       addTearDown(() async {
+        await settingsCubit.close();
         await mini.close();
         await overlay.close();
         await cubit.close();
@@ -142,8 +146,8 @@ void main() {
           BlocProvider.value(value: overlay),
           BlocProvider.value(value: cubit),
           BlocProvider<LibraryItemsCubit>(create: (_) => TestLibraryCubit()),
-          BlocProvider<SettingsCubit>(
-            create: (_) => TestSettingsCubit()..setThemeMode(mode),
+          BlocProvider<SettingsCubit>.value(
+            value: settingsCubit,
           ),
           BlocProvider(create: (_) => VisualizerCubit(null)),
         ],
@@ -217,6 +221,10 @@ void main() {
       await tester.pumpAndSettle();
       final card = find.byType(MiniPlayerCard);
       expect(card, findsOneWidget);
+      final lens =
+          find.descendant(of: card, matching: find.byType(LiquidGlassSurface));
+      expect(lens, findsOneWidget,
+          reason: 'liquid glass is enabled by default');
       final glass =
           find.descendant(of: card, matching: find.byType(BackdropFilter));
       expect(glass, findsOneWidget);
@@ -240,6 +248,31 @@ void main() {
           reason: 'the backdrop is visible through the tint');
       expect(blend.g, allOf(greaterThan(left.g), lessThan(right.g)),
           reason: 'the hard edge behind the card is blurred');
+
+      final halo = tester.widget<DecoratedBox>(
+          find.byKey(const ValueKey('mini-player-control-halo')));
+      final haloDecoration = halo.decoration as BoxDecoration;
+      expect(haloDecoration.shape, BoxShape.circle);
+      expect(haloDecoration.boxShadow, isNull);
+      expect((haloDecoration.gradient as RadialGradient).colors.last.a, 0);
+
+      final activeTheme = settingsCubit.state.playerTheme;
+      await settingsCubit
+          .setPlayerTheme(activeTheme.copyWith(miniPlayerLiquidGlass: false));
+      await tester.pumpAndSettle();
+      expect(lens, findsNothing);
+      expect(glass, findsNothing);
+      final matte =
+          find.descendant(of: card, matching: find.byType(AsterTuneGlassPanel));
+      expect(tester.widget<AsterTuneGlassPanel>(matte).solid, isTrue);
+      expect(tester.getRect(matte), rect);
+      if (nav.evaluate().isNotEmpty) {
+        expect(find.descendant(of: nav, matching: find.byType(BackdropFilter)),
+            findsOneWidget);
+      }
+      await settingsCubit.setPlayerTheme(activeTheme);
+      await tester.pumpAndSettle();
+      expect(lens, findsOneWidget);
 
       final progress = find.byKey(const ValueKey('mini-player-progress'));
       final progressBounds = tester.getRect(progress);

@@ -48,6 +48,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get playerThemeTone => '外観';
 
   @override
+  String get playerThemeMiniPlayerGlass => 'ミニプレーヤーのリキッドガラス';
+
+  @override
   String get playerThemeSystem => 'システム';
 
   @override

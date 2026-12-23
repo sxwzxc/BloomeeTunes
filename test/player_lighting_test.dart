@@ -27,6 +27,7 @@ void main() {
       Future<void> mount({
         required bool playing,
         bool reduced = false,
+        double glowIntensity = 1,
         List<int> colors = const [0x137662, 0x276cce, 0x695293],
       }) async {
         await tester.pumpWidget(MaterialApp(
@@ -71,6 +72,7 @@ void main() {
                             child: PlayPauseButton(
                               size: 70,
                               isPlaying: playing,
+                              glowIntensity: glowIntensity,
                               onPlay: () => plays++,
                             ),
                           ),
@@ -176,6 +178,18 @@ void main() {
       }
       expect(pixel(newPalette, 81, 32), isNot(pixel(staticFrame, 81, 32)),
           reason: 'the played track still follows the backdrop palette');
+
+      if (!light) {
+        await mount(playing: true, reduced: true, glowIntensity: .45);
+        await tester.pumpAndSettle();
+        final softened = await capture();
+        expect(
+            colorDelta(pixel(softened, 115, 107), background),
+            inExclusiveRange(
+                0, colorDelta(pixel(staticFrame, 115, 107), background)));
+        expect(pixel(softened, 160, 82), pixel(staticFrame, 160, 82),
+            reason: 'reducing the halo does not dim the button');
+      }
     });
   }
 }

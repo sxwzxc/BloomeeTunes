@@ -50,6 +50,9 @@ class AppLocalizationsHi extends AppLocalizations {
   String get playerThemeTone => 'रूप';
 
   @override
+  String get playerThemeMiniPlayerGlass => 'मिनी प्लेयर का लिक्विड ग्लास';
+
+  @override
   String get playerThemeSystem => 'सिस्टम';
 
   @override

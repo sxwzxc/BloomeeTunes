@@ -604,12 +604,14 @@ void main() {
       expect(state.eqSource, 'device');
       expect(state.homePluginId, 'home-plugin');
       expect(state.themeMode, ThemeMode.light);
+      expect(state.playerTheme.miniPlayerLiquidGlass, isTrue);
       final theme = PlayerTheme.defaults.copyWith(
         source: PlayerBackgroundSource.custom,
         tone: PlayerTone.dark,
         flowMode: PlayerFlowMode.bloom,
         colors: [0xff7700, 0x30aa00, 0x0000ee],
         animated: false,
+        miniPlayerLiquidGlass: false,
       );
       await cubit.setPlayerTheme(theme);
       expect(await settings.getSettingStr(SettingKeys.playerTheme), theme.toJson());

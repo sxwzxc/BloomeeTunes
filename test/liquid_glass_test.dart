@@ -153,7 +153,7 @@ void main() {
   });
 
   testWidgets(
-      'iOS uses flutter footer glass and keeps native glass on the lyrics page',
+      'iOS mini player restores native glass and removes it from covered composition',
       (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(375, 812);
@@ -230,12 +230,14 @@ void main() {
       of: find.byType(GlobalFooter),
       matching: find.byType(BackdropFilter),
     );
-    expect(footerFilters, findsNWidgets(2));
-    expect(created, isEmpty);
+    expect(footerFilters, findsOneWidget, reason: 'only the navigation uses Flutter blur');
+    expect(created, hasLength(1));
     Set<int> glassLayers() => tester.layers
         .whereType<PlatformViewLayer>()
         .map((layer) => layer.viewId)
         .toSet();
+    final miniLayers = glassLayers();
+    expect(miniLayers, hasLength(1));
 
     await tester.tap(find.text('Playlists'));
     await tester.pumpAndSettle();
@@ -243,7 +245,7 @@ void main() {
     router.go('/settings');
     await tester.pumpAndSettle();
     expect(find.text('settings page'), findsOneWidget);
-    expect(glassLayers(), isEmpty);
+    expect(glassLayers(), miniLayers);
 
     // Tapping mini player still opens the full player overlay through the glass.
     await tester.tap(find.byType(MiniPlayerCard));
@@ -264,6 +266,7 @@ void main() {
     expect(lyricsPage, findsOneWidget);
     expect(Theme.of(tester.element(lyricsPage)).extension<AsterTuneTheme>(), isNull);
     expect(glassLayers(), hasLength(1));
+    expect(glassLayers().intersection(miniLayers), isEmpty);
 
     Navigator.of(tester.element(lyricsPage)).pop();
     await tester.pumpAndSettle();
@@ -271,8 +274,8 @@ void main() {
 
     overlay.hidePlayer();
     await tester.pumpAndSettle();
-    expect(footerFilters, findsNWidgets(2));
-    expect(glassLayers(), isEmpty);
+    expect(footerFilters, findsOneWidget);
+    expect(glassLayers(), miniLayers);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));

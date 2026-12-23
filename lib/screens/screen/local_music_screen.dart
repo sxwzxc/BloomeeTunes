@@ -235,7 +235,6 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
       backgroundColor: AppTheme.colorsOf(context).surface,
       body: ScrollEdgeBody(
         ambientBackground: true,
-        tint: AppTheme.colorsOf(context).surface,
         fadeLength: 12,
         builder: (_) => SafeArea(
           top: false,
@@ -766,9 +765,12 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
     return SliverAppBar(
       floating: true,
       pinned: false,
+      forceMaterialTransparency: true,
+      elevation: 0,
+      scrolledUnderElevation: 0,
       surfaceTintColor: Colors.transparent,
       systemOverlayStyle: ScrollEdgeBody.overlayStyleOf(context),
-      backgroundColor: AppTheme.colorsOf(context).surface,
+      backgroundColor: Colors.transparent,
       automaticallyImplyLeading: false,
       toolbarHeight: toolbarHeight,
       titleSpacing: 16,

@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:Bloomee/routes/shell_branch_container.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
@@ -12,6 +15,7 @@ Future<GoRouter> _mount(
   Size size = const Size(375, 812),
   ScrollController? songs,
   ScrollController? shelf,
+  bool reducedMotion = true,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
@@ -74,7 +78,7 @@ Future<GoRouter> _mount(
     routerConfig: router,
     builder: (context, child) => MediaQuery(
       data: MediaQuery.of(context).copyWith(
-        disableAnimations: true,
+        disableAnimations: reducedMotion,
         textScaler: const TextScaler.linear(1.4),
       ),
       child: child!,
@@ -173,4 +177,47 @@ void main() {
     await _swipe(tester, const Offset(185, 250), const Offset(-125, 0));
     expect(_selected(tester), 2);
   }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
+
+  testWidgets('predictive back leaves the inactive tab history untouched',
+      (tester) async {
+    final router = await _mount(tester, reducedMotion: false);
+    router.go('/Library/playlist');
+    await tester.pumpAndSettle();
+    final playlist = find.text('Playlist detail');
+    final playlistElement = tester.element(playlist);
+    final libraryNavigator = Navigator.of(playlistElement);
+
+    await tester.tap(find.text('Songs'));
+    await tester.pumpAndSettle();
+    final songs = find.text('Songs page');
+    final songsNavigator = Navigator.of(tester.element(songs));
+    unawaited(songsNavigator.push<void>(MaterialPageRoute(
+      builder: (_) => const Center(child: Text('Song detail')),
+    )));
+    await tester.pumpAndSettle();
+
+    Future<void> send(MethodCall message) async {
+      await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        'flutter/backgesture',
+        const StandardMethodCodec().encodeMethodCall(message),
+        (_) {},
+      );
+    }
+
+    await send(const MethodCall('startBackGesture', {
+      'touchOffset': [5.0, 300.0],
+      'progress': 0.0,
+      'swipeEdge': 0,
+    }));
+    expect(songsNavigator.userGestureInProgress, isTrue);
+    expect(libraryNavigator.userGestureInProgress, isFalse);
+    await send(const MethodCall('commitBackGesture'));
+    await tester.pumpAndSettle();
+    expect(songs, findsOneWidget);
+    expect(find.text('Song detail'), findsNothing);
+
+    await tester.tap(find.text('Library'));
+    await tester.pumpAndSettle();
+    expect(tester.element(playlist), same(playlistElement));
+  }, variant: const TargetPlatformVariant({TargetPlatform.android}));
 }

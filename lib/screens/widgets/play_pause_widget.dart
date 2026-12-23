@@ -16,13 +16,15 @@ class PlayPauseButton extends StatefulWidget {
   final VoidCallback? onPlay;
   final VoidCallback? onPause;
   final bool isPlaying;
+  final double glowIntensity;
   const PlayPauseButton({
     super.key,
     this.size = 60,
     this.onPlay,
     this.onPause,
     this.isPlaying = false,
-  });
+    this.glowIntensity = 1,
+  }) : assert(glowIntensity >= 0 && glowIntensity <= 1);
   @override
   State<PlayPauseButton> createState() => _PlayPauseButtonState();
 }
@@ -108,7 +110,9 @@ class _PlayPauseButtonState extends State<PlayPauseButton>
               boxShadow: lighting == null
                   ? [
                       BoxShadow(
-                        color: color.withValues(alpha: colors.light ? .25 : .6),
+                        color: color.withValues(
+                            alpha: (colors.light ? .25 : .6) *
+                                widget.glowIntensity),
                         spreadRadius: 1,
                         blurRadius: 20,
                       )
@@ -173,8 +177,9 @@ class _PlayPauseButtonState extends State<PlayPauseButton>
           child: IgnorePointer(
             child: RepaintBoundary(
               child: CustomPaint(
-                  painter:
-                      _PlayHalo(lighting, buttonColor, colors.light, size / 2)),
+                painter: _PlayHalo(lighting, buttonColor, colors.light,
+                    size / 2, widget.glowIntensity),
+              ),
             ),
           ),
         ),
@@ -185,13 +190,15 @@ class _PlayPauseButtonState extends State<PlayPauseButton>
 }
 
 class _PlayHalo extends CustomPainter {
-  _PlayHalo(this.frame, this.buttonColor, this.isLight, this.radius)
+  _PlayHalo(
+      this.frame, this.buttonColor, this.isLight, this.radius, this.intensity)
       : super(repaint: Listenable.merge([frame, buttonColor]));
 
   final ValueListenable<PlayerLightFrame> frame;
   final Animation<Color?> buttonColor;
   final bool isLight;
   final double radius;
+  final double intensity;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -204,10 +211,11 @@ class _PlayHalo extends CustomPainter {
 
     // Broad feathered stops approximate a soft blur without an offscreen pass.
     void light(Offset origin, double extent, Color tint, double alpha) {
+      final opacity = alpha * intensity;
       paint.shader = ui.Gradient.radial(origin, extent, [
-        tint.withValues(alpha: alpha),
-        tint.withValues(alpha: alpha * .92),
-        tint.withValues(alpha: alpha * .39),
+        tint.withValues(alpha: opacity),
+        tint.withValues(alpha: opacity * .92),
+        tint.withValues(alpha: opacity * .39),
         tint.withValues(alpha: 0),
       ], const [
         0,
@@ -237,5 +245,6 @@ class _PlayHalo extends CustomPainter {
       frame != oldDelegate.frame ||
       buttonColor != oldDelegate.buttonColor ||
       isLight != oldDelegate.isLight ||
-      radius != oldDelegate.radius;
+      radius != oldDelegate.radius ||
+      intensity != oldDelegate.intensity;
 }

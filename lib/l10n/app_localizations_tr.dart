@@ -50,6 +50,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get playerThemeTone => 'Görünüm';
 
   @override
+  String get playerThemeMiniPlayerGlass => 'Mini oynatıcıda sıvı cam';
+
+  @override
   String get playerThemeSystem => 'Sistem';
 
   @override

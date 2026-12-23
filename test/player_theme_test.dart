@@ -14,6 +14,7 @@ import 'package:Bloomee/core/theme/player_colors.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/custom_switch.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/player_theme_settings.dart';
+import 'package:Bloomee/screens/screen/home_views/setting_views/setting_shared_widgets.dart';
 import 'package:Bloomee/screens/widgets/player_flow.dart';
 import 'package:Bloomee/screens/widgets/player_view_activity.dart';
 import 'package:Bloomee/services/player/player_wallpaper.dart';
@@ -124,6 +125,7 @@ void main() {
       animated: false,
       colors: [0xBB5500, 0x008877, 0x445566],
       wallpaperId: 123,
+      miniPlayerLiquidGlass: false,
     );
     expect(PlayerTheme.fromJson(theme.toJson()), theme);
     expect(PlayerTheme.fromJson('not JSON'), PlayerTheme.defaults);
@@ -131,6 +133,14 @@ void main() {
         PlayerTheme.fromJson(
             '{"source":1,"colors":[1,2,-1],"speed":999,"wallpaperId":"../file"}'),
         PlayerTheme.defaults.copyWith(speed: 200));
+  });
+
+  test('old themes and malformed values leave mini player glass enabled', () {
+    for (final json in [null, '{}', '{"miniPlayerLiquidGlass":"false"}']) {
+      expect(PlayerTheme.fromJson(json).miniPlayerLiquidGlass, isTrue);
+    }
+    expect(PlayerTheme.fromJson('{"miniPlayerLiquidGlass":false}').miniPlayerLiquidGlass,
+        isFalse);
   });
 
   test('older and unknown flow modes fall back without losing other options',
@@ -1084,10 +1094,17 @@ void main() {
   testWidgets('motion switch, speed slider and reset update the preview',
       (tester) async {
     final settings = await mountSettings(tester, const Size(1100, 900));
-    final toggle = find.byType(BloomeeSwitch);
+    final labels = AppLocalizations.of(tester.element(find.byType(PlayerThemeSettings)))!;
+    final toggle = find.descendant(
+      of: find.widgetWithText(SettingToggleTile, labels.playerThemeMotion),
+      matching: find.byType(BloomeeSwitch),
+    );
+    await tester.scrollUntilVisible(toggle, 100);
     await tester.tap(toggle);
     await tester.pump();
     expect(settings.state.playerTheme.animated, isTrue);
+    await tester.ensureVisible(find.byType(Slider));
+    await tester.pump();
     await tester
         .tapAt(tester.getCenter(find.byType(Slider)) + const Offset(140, 0));
     await tester.pump(const Duration(milliseconds: 300));
@@ -1125,6 +1142,15 @@ void main() {
       expect(settings.state.playerTheme.tone, PlayerTone.light);
       await tap(find.text(l.playerThemeDark));
       expect(settings.state.playerTheme.tone, PlayerTone.dark);
+      final glass = find.descendant(
+        of: find.widgetWithText(SettingToggleTile, l.playerThemeMiniPlayerGlass),
+        matching: find.byType(BloomeeSwitch),
+      );
+      expect(settings.state.playerTheme.miniPlayerLiquidGlass, isTrue);
+      await tap(glass);
+      expect(settings.state.playerTheme.miniPlayerLiquidGlass, isFalse);
+      await tap(glass);
+      expect(settings.state.playerTheme.miniPlayerLiquidGlass, isTrue);
       await tap(find.text(l.playerThemeCustom));
       expect(settings.state.playerTheme.source, PlayerBackgroundSource.custom);
       await tap(find.byTooltip('${l.playerThemeColor} 2'));
@@ -1134,8 +1160,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(settings.state.playerTheme.colors[1],
           isNot(PlayerTheme.defaults.colors[1]));
-      await tester.scrollUntilVisible(find.byType(BloomeeSwitch), 100);
-      final toggle = tester.widget<BloomeeSwitch>(find.byType(BloomeeSwitch));
+      final motion = find.descendant(
+        of: find.widgetWithText(SettingToggleTile, l.playerThemeMotion),
+        matching: find.byType(BloomeeSwitch),
+      );
+      await tester.scrollUntilVisible(motion, 100);
+      final toggle = tester.widget<BloomeeSwitch>(motion);
       expect(toggle.onChanged == null, size.width == 740);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());

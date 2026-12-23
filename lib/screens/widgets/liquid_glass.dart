@@ -51,6 +51,7 @@ class LiquidGlassSurface extends StatefulWidget {
     this.fallbackBlurSigma = 12.0,
     this.brightness,
     this.tintColor,
+    this.fallbackTintColor,
     this.iosTintColor,
     this.iosStyle = LiquidGlassIosStyle.regular,
     this.capsule = false,
@@ -84,6 +85,8 @@ class LiquidGlassSurface extends StatefulWidget {
   final double fallbackBlurSigma;
   final Brightness? brightness;
   final Color? tintColor;
+  /// A flat tint for the blur fallback, when a surface needs a fixed opacity.
+  final Color? fallbackTintColor;
   final Color? iosTintColor;
   final LiquidGlassIosStyle iosStyle;
   final bool capsule;
@@ -322,6 +325,9 @@ class _LiquidGlassSurfaceState extends State<LiquidGlassSurface> {
     required bool isLight,
     required Color? tintColor,
   }) {
+    if (widget.fallbackTintColor case final tint?) {
+      return BoxDecoration(borderRadius: radius, color: tint);
+    }
     if (tintColor != null) {
       final base = tintColor.withValues(alpha: 1.0);
       final topAlpha = (tintColor.a * 1.45).clamp(0.18, 0.72);

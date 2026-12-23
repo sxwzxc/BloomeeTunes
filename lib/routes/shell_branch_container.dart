@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 /// Container for the [StatefulShellRoute] branch navigators.
@@ -31,7 +31,7 @@ class ShellBranchContainer extends StatelessWidget {
     final mediaQuery = MediaQuery.of(context);
     final noInsets = mediaQuery.copyWith(viewInsets: EdgeInsets.zero);
 
-    final branches = LayoutBuilder(
+    Widget branches = LayoutBuilder(
       builder: (context, constraints) {
         // The shell body starts at the top of the screen, so whatever is
         // below it (the bottom bar) is the height the keyboard covers first.
@@ -46,7 +46,8 @@ class ShellBranchContainer extends StatelessWidget {
         final activeData = mediaQuery.copyWith(
           viewInsets: activeInsets,
           padding: mediaQuery.padding.copyWith(
-            bottom: math.max(0.0, mediaQuery.padding.bottom - activeInsets.bottom),
+            bottom:
+                math.max(0.0, mediaQuery.padding.bottom - activeInsets.bottom),
           ),
         );
 
@@ -70,6 +71,18 @@ class ShellBranchContainer extends StatelessWidget {
         );
       },
     );
+
+    final theme = Theme.of(context);
+    if (!kIsWeb && theme.platform == TargetPlatform.android) {
+      branches = Theme(
+        data: theme.copyWith(
+          pageTransitionsTheme: const PageTransitionsTheme(builders: {
+            TargetPlatform.android: _ShellPredictiveBackTransitions(),
+          }),
+        ),
+        child: branches,
+      );
+    }
 
     final supportsSwipe = !kIsWeb &&
         (defaultTargetPlatform == TargetPlatform.iOS ||
@@ -114,6 +127,30 @@ class ShellBranchContainer extends StatelessWidget {
       },
       child: branches,
     );
+  }
+}
+
+class _ShellPredictiveBackTransitions
+    extends PredictiveBackPageTransitionsBuilder {
+  const _ShellPredictiveBackTransitions();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    // A branch route is still current in its own Navigator when hidden under
+    // the player or another tab. Do not let it register a predictive gesture:
+    // the unclaimed commit reaches the shell's normal back handler instead.
+    if (!TickerMode.valuesOf(context).enabled) {
+      return const FadeForwardsPageTransitionsBuilder().buildTransitions(
+          route, context, animation, secondaryAnimation, child);
+    }
+    return super
+        .buildTransitions(route, context, animation, secondaryAnimation, child);
   }
 }
 

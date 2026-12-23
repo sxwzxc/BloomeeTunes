@@ -1,3 +1,20 @@
+## [6.0.2] - 2026-12-23
+
+### Added
+- **Mini player liquid glass**: Player Theme Settings can turn mini player liquid glass on or off. It is on by default. Off uses an opaque surface.
+
+### Changed
+- **Mini player**: The mini player uses liquid glass again: native on iOS, and a refractive lens on other platforms when supported.
+- **Library and Local Music**: The top bars stay transparent over the ambient background.
+- **Play button**: The glow around play and pause is softer on the dark player.
+- **Android back**: Predictive back applies to the current page. Hidden tabs and the player no longer take that gesture.
+- **Languages**: The new labels are translated.
+
+## [6.0.1] - 2026-12-23
+
+### Fixed
+- **iOS Steam Audio**: The iOS build checks the Steam Audio archive architecture in the order Xcode 26 expects.
+
 ## [6.0.0] - 2026-12-23
 
 ### Changed

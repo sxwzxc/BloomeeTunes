@@ -5,11 +5,13 @@ import 'package:Bloomee/blocs/add_to_playlist/cubit/add_to_playlist_cubit.dart';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/blocs/mini_player/mini_player_cubit.dart';
 import 'package:Bloomee/blocs/player_overlay/player_overlay_cubit.dart';
+import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
 import 'package:Bloomee/core/constants/route_paths.dart';
 import 'package:Bloomee/core/models/exported.dart';
 import 'package:Bloomee/core/theme/astertune_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/screens/widgets/astertune_surface.dart';
+import 'package:Bloomee/screens/widgets/liquid_glass.dart';
 import 'package:Bloomee/screens/widgets/media_metadata_links.dart';
 import 'package:Bloomee/screens/widgets/player_view_activity.dart';
 import 'package:Bloomee/utils/load_image.dart';
@@ -190,9 +192,6 @@ class _MiniPlayerCardState extends State<MiniPlayerCard>
   Widget build(BuildContext context) {
     final song = widget.state.track!;
     final labels = AppLocalizations.of(context)!;
-    final theme = AsterTuneTheme.of(context);
-    final glass = theme.miniPlayer;
-    final active = PlayerViewActivity.isActive(context);
     final player = context.read<BloomeePlayerCubit>().bloomeePlayer;
 
     return RepaintBoundary(
@@ -207,17 +206,9 @@ class _MiniPlayerCardState extends State<MiniPlayerCard>
           offset: Offset(_dragOffset, 0),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(14, 6, 14, 8),
-            child: AsterTuneGlassPanel(
+            child: _MiniPlayerMaterial(
               key: const ValueKey('mini-player-glass'),
-              glass: glass,
-              radius: AsterTuneTheme.miniRadius,
-              shadow: theme.floatingShadow,
-              edge: widget.state.isPlaying && theme.isDark
-                  ? Color.alphaBlend(
-                      theme.accent.colors.first.withValues(alpha: .30),
-                      glass.edge)
-                  : glass.edge,
-              blur: active,
+              playing: widget.state.isPlaying,
               child: Stack(
                 children: [
                   Padding(
@@ -292,6 +283,49 @@ class _MiniPlayerCardState extends State<MiniPlayerCard>
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _MiniPlayerMaterial extends StatelessWidget {
+  const _MiniPlayerMaterial(
+      {super.key, required this.playing, required this.child});
+
+  final bool playing;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = AsterTuneTheme.of(context);
+    final glass = theme.miniPlayer;
+    final liquidEnabled = context.select((SettingsCubit? settings) =>
+        settings?.state.playerTheme.miniPlayerLiquidGlass ?? true);
+    if (!liquidEnabled || MediaQuery.highContrastOf(context)) {
+      return AsterTuneGlassPanel(
+        glass: glass,
+        radius: AsterTuneTheme.miniRadius,
+        shadow: theme.floatingShadow,
+        edge: playing && theme.isDark ? theme.selectionEdge : glass.edge,
+        solid: true,
+        child: child,
+      );
+    }
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AsterTuneTheme.miniRadius),
+        boxShadow: [theme.floatingShadow],
+      ),
+      child: LiquidGlassSurface(
+        borderRadius: AsterTuneTheme.miniRadius,
+        blurSigma: glass.sigma,
+        fallbackBlurSigma: glass.sigma,
+        tintColor: glass.tint,
+        fallbackTintColor: glass.tint,
+        iosTintColor: glass.tint.withValues(alpha: theme.isDark ? .52 : .64),
+        enabled: PlayerViewActivity.isActive(context),
+        repaintBoundary: false,
+        child: Material(type: MaterialType.transparency, child: child),
       ),
     );
   }
@@ -514,33 +548,62 @@ class _ControlButton extends StatelessWidget {
       size: size,
       color: primary ? colors.onPrimary : colors.onSurface,
     );
+    final button = IconButton(
+      tooltip: label,
+      style: IconButton.styleFrom(
+        minimumSize: const Size.square(48),
+        padding: EdgeInsets.zero,
+        visualDensity: VisualDensity.standard,
+      ),
+      onPressed: () {
+        HapticFeedback.lightImpact();
+        onPressed();
+      },
+      icon: primary
+          ? Ink(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: theme.isDark && !highContrast ? null : colors.primary,
+                gradient: theme.isDark && !highContrast ? theme.accent : null,
+              ),
+              child: Center(child: glyph),
+            )
+          : glyph,
+    );
     return SizedBox.square(
       dimension: 48,
-      child: IconButton(
-        tooltip: label,
-        style: IconButton.styleFrom(
-          minimumSize: const Size.square(48),
-          padding: EdgeInsets.zero,
-          visualDensity: VisualDensity.standard,
-        ),
-        onPressed: () {
-          HapticFeedback.lightImpact();
-          onPressed();
-        },
-        icon: primary
-            ? Ink(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: theme.isDark && !highContrast ? null : colors.primary,
-                  gradient: theme.isDark && !highContrast ? theme.accent : null,
-                  boxShadow: highContrast ? null : [theme.accentGlow],
+      child: primary && !highContrast
+          ? Stack(
+              alignment: Alignment.center,
+              clipBehavior: Clip.none,
+              children: [
+                Positioned.fill(
+                  left: -4,
+                  top: -4,
+                  right: -4,
+                  bottom: -4,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      key: const ValueKey('mini-player-control-halo'),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: RadialGradient(
+                          colors: [
+                            theme.accentGlow.color,
+                            theme.accentGlow.color.withValues(alpha: 0),
+                          ],
+                          stops: const [.60, 1],
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-                child: Center(child: glyph),
-              )
-            : glyph,
-      ),
+                button,
+              ],
+            )
+          : button,
     );
   }
 }

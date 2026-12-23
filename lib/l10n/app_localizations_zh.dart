@@ -48,6 +48,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get playerThemeTone => '明暗模式';
 
   @override
+  String get playerThemeMiniPlayerGlass => '迷你播放条液态玻璃';
+
+  @override
   String get playerThemeSystem => '跟随系统';
 
   @override

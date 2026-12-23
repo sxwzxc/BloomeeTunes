@@ -141,7 +141,6 @@ class _LibraryScreenViewState extends State<_LibraryScreenView> {
       backgroundColor: AppTheme.colorsOf(context).surface,
       body: ScrollEdgeBody(
         ambientBackground: true,
-        tint: AppTheme.colorsOf(context).surface,
         fadeLength: 12,
         builder: (_) => SafeArea(
           top: false,
@@ -377,9 +376,12 @@ class _LibraryScreenViewState extends State<_LibraryScreenView> {
     return SliverAppBar(
       floating: true,
       pinned: false, // Set to false if you don't want it to stick at the top
+      forceMaterialTransparency: true,
+      elevation: 0,
+      scrolledUnderElevation: 0,
       surfaceTintColor: Colors.transparent,
       systemOverlayStyle: ScrollEdgeBody.overlayStyleOf(context),
-      backgroundColor: AppTheme.colorsOf(context).surface,
+      backgroundColor: Colors.transparent,
       title: Row(
         children: [
           Text(

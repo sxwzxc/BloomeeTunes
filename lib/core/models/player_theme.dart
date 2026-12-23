@@ -19,6 +19,7 @@ class PlayerTheme extends Equatable {
     this.animated = true,
     this.speed = 100,
     this.wallpaperId = 0,
+    this.miniPlayerLiquidGlass = true,
   });
 
   final PlayerBackgroundSource source;
@@ -28,6 +29,7 @@ class PlayerTheme extends Equatable {
   final bool animated;
   final int speed;
   final int wallpaperId;
+  final bool miniPlayerLiquidGlass;
 
   PlayerFlowMode get activeMode => source == PlayerBackgroundSource.wallpaper
       ? PlayerFlowMode.classic
@@ -41,6 +43,7 @@ class PlayerTheme extends Equatable {
     bool? animated,
     int? speed,
     int? wallpaperId,
+    bool? miniPlayerLiquidGlass,
   }) =>
       PlayerTheme._(
         source: source ?? this.source,
@@ -54,6 +57,8 @@ class PlayerTheme extends Equatable {
         animated: animated ?? this.animated,
         speed: (speed ?? this.speed).clamp(50, 200),
         wallpaperId: wallpaperId ?? this.wallpaperId,
+        miniPlayerLiquidGlass:
+            miniPlayerLiquidGlass ?? this.miniPlayerLiquidGlass,
       );
 
   String toJson() => jsonEncode({
@@ -64,6 +69,7 @@ class PlayerTheme extends Equatable {
         'animated': animated,
         'speed': speed,
         'wallpaperId': wallpaperId,
+        'miniPlayerLiquidGlass': miniPlayerLiquidGlass,
       });
 
   static PlayerTheme fromJson(String? raw) {
@@ -83,6 +89,9 @@ class PlayerTheme extends Equatable {
         animated: data['animated'] is bool ? data['animated'] : null,
         speed: data['speed'] is int ? data['speed'] : null,
         wallpaperId: id is int && id > 0 ? id : 0,
+        miniPlayerLiquidGlass: data['miniPlayerLiquidGlass'] is bool
+            ? data['miniPlayerLiquidGlass']
+            : null,
       );
     } on FormatException {
       return defaults;
@@ -90,6 +99,14 @@ class PlayerTheme extends Equatable {
   }
 
   @override
-  List<Object> get props =>
-      [source, tone, flowMode, colors, animated, speed, wallpaperId];
+  List<Object> get props => [
+        source,
+        tone,
+        flowMode,
+        colors,
+        animated,
+        speed,
+        wallpaperId,
+        miniPlayerLiquidGlass
+      ];
 }

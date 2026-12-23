@@ -35,6 +35,7 @@ class AsterTuneGlassPanel extends StatelessWidget {
     this.edge,
     this.topEdgeOnly = false,
     this.blur = true,
+    this.solid = false,
   });
 
   final AsterTuneGlass glass;
@@ -43,6 +44,7 @@ class AsterTuneGlassPanel extends StatelessWidget {
   final Color? edge;
   final bool topEdgeOnly;
   final bool blur;
+  final bool solid;
   final Widget child;
 
   @override
@@ -52,9 +54,10 @@ class AsterTuneGlassPanel extends StatelessWidget {
         ? Theme.of(context).colorScheme.outline
         : edge ?? glass.edge;
     final radii = BorderRadius.circular(radius);
+    final useOpaqueFill = solid || highContrast;
     Widget panel = DecoratedBox(
       decoration:
-          BoxDecoration(color: highContrast ? glass.opaque : glass.tint),
+          BoxDecoration(color: useOpaqueFill ? glass.opaque : glass.tint),
       child: DecoratedBox(
         position: DecorationPosition.foreground,
         decoration: BoxDecoration(
@@ -67,7 +70,7 @@ class AsterTuneGlassPanel extends StatelessWidget {
         child: Material(type: MaterialType.transparency, child: child),
       ),
     );
-    if (blur && !highContrast) {
+    if (blur && !useOpaqueFill) {
       panel = BackdropFilter(
         filter: ui.ImageFilter.blur(
           sigmaX: glass.sigma,
