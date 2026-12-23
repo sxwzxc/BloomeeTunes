@@ -1,4 +1,5 @@
 import 'package:Bloomee/core/theme/app_theme.dart';
+import 'package:Bloomee/screens/widgets/interaction_sheet.dart';
 import 'package:Bloomee/core/theme/astertune_theme.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/custom_switch.dart';
 import 'package:Bloomee/screens/widgets/astertune_surface.dart';
@@ -759,7 +760,7 @@ class SettingDropdownTile<T> extends StatelessWidget {
   }
 
   Future<void> _openSelector(BuildContext context) async {
-    final selected = await showModalBottomSheet<T>(
+    final selected = await showInteractionSheet<T>(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
@@ -903,8 +904,8 @@ class _DropdownBottomSheet<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = AsterTuneTheme.of(context);
     return Container(
-      margin: EdgeInsets.fromLTRB(12, 0, 12,
-          MediaQuery.paddingOf(context).bottom + 12),
+      margin: EdgeInsets.fromLTRB(
+          12, 0, 12, MediaQuery.paddingOf(context).bottom + 12),
       decoration: BoxDecoration(
         color: AppTheme.colorsOf(context).surfaceContainerHigh,
         borderRadius: BorderRadius.circular(AsterTuneTheme.dialogRadius),
@@ -946,7 +947,8 @@ class _DropdownBottomSheet<T> extends StatelessWidget {
           Flexible(
             child: ListView.separated(
               shrinkWrap: true,
-              physics: const BouncingScrollPhysics(),
+              primary: interactionSheetPrimary(context),
+              physics: interactionSheetPhysics(context),
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 20),
               itemCount: items.length,
               separatorBuilder: (_, __) => const SizedBox(height: 4),
@@ -983,7 +985,8 @@ class _DropdownOption<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = AsterTuneTheme.of(context);
     final duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero : const Duration(milliseconds: 160);
+        ? Duration.zero
+        : const Duration(milliseconds: 160);
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -997,9 +1000,7 @@ class _DropdownOption<T> extends StatelessWidget {
           curve: Curves.easeInOut,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           decoration: BoxDecoration(
-            color: isSelected
-                ? theme.selectionFill
-                : Colors.transparent,
+            color: isSelected ? theme.selectionFill : Colors.transparent,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: isSelected

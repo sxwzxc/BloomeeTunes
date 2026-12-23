@@ -1,6 +1,8 @@
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/setting_shared_widgets.dart';
 import 'package:flutter/material.dart';
+import 'package:Bloomee/screens/widgets/interaction_motion.dart';
+import 'package:Bloomee/screens/widgets/interaction_sheet.dart';
 
 class SettingSliderTile extends StatefulWidget {
   const SettingSliderTile({
@@ -39,6 +41,26 @@ class SettingSliderTile extends StatefulWidget {
 
 class _SettingSliderTileState extends State<SettingSliderTile> {
   double? _draft;
+  double? _source;
+  int? _pointer;
+
+  void _cancel() {
+    _pointer = null;
+    _source = null;
+    if (_draft != null) setState(() => _draft = null);
+  }
+
+  @override
+  void didUpdateWidget(covariant SettingSliderTile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.live &&
+        (_source != null && _source != widget.value ||
+            oldWidget.min != widget.min ||
+            oldWidget.max != widget.max ||
+            widget.onChanged == null)) {
+      _source = _draft = null;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -95,25 +117,47 @@ class _SettingSliderTileState extends State<SettingSliderTile> {
               child: Semantics(
                 label: widget.live ? null : widget.title,
                 hint: description,
-                child: Slider(
-                  min: widget.min,
-                  max: widget.max,
-                  divisions: widget.divisions,
-                  value: value,
-                  label: widget.live ? widget.title : widget.format(value),
-                  semanticFormatterCallback: widget.format,
-                  onChanged: widget.live || widget.onChanged == null
-                      ? widget.onChanged
-                      : (value) => setState(() => _draft = value),
-                  onChangeEnd: widget.live
-                      ? null
-                      : (value) {
-                          setState(() => _draft = null);
-                          if (value != widget.value) {
-                            widget.onChanged?.call(value);
-                          }
+                child: MotionBoundary(
+                    horizontal: true,
+                    vertical: interactionSheetPrimary(context) == true,
+                    child: Listener(
+                        onPointerDown: (event) => _pointer ??= event.pointer,
+                        onPointerUp: (event) {
+                          if (_pointer == event.pointer) _pointer = null;
                         },
-                ),
+                        onPointerCancel: (event) {
+                          if (_pointer == event.pointer) _cancel();
+                        },
+                        child: Slider(
+                          min: widget.min,
+                          max: widget.max,
+                          divisions: widget.divisions,
+                          value: value,
+                          label:
+                              widget.live ? widget.title : widget.format(value),
+                          semanticFormatterCallback: widget.format,
+                          onChangeStart: widget.live
+                              ? null
+                              : (_) => _source = widget.value,
+                          onChanged: widget.live || widget.onChanged == null
+                              ? widget.onChanged
+                              : (value) {
+                                  if (_source != null)
+                                    setState(() => _draft = value);
+                                },
+                          onChangeEnd: widget.live
+                              ? null
+                              : (value) {
+                                  final source = _source;
+                                  if (source == null) return;
+                                  _source = null;
+                                  setState(() => _draft = null);
+                                  if (source == widget.value &&
+                                      value != widget.value) {
+                                    widget.onChanged?.call(value);
+                                  }
+                                },
+                        ))),
               ),
             ),
           ),

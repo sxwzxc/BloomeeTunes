@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:Bloomee/core/theme/astertune_theme.dart';
 import 'package:Bloomee/screens/widgets/astertune_surface.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -19,12 +20,14 @@ class LiquidTabBar extends StatelessWidget {
     required this.selectedIndex,
     required this.onSelected,
     required this.enabled,
+    this.previewIndex,
   });
 
   final List<LiquidTabDestination> destinations;
   final int selectedIndex;
   final ValueChanged<int> onSelected;
   final bool enabled;
+  final ValueListenable<double?>? previewIndex;
 
   @override
   Widget build(BuildContext context) {
@@ -75,9 +78,11 @@ class LiquidTabBar extends StatelessWidget {
                   labelHeight = math.max(labelHeight, painter.height);
                 }
                 painter.dispose();
-                return SizedBox(
-                  height: math.max(52, labelHeight + _TabButton.chromeHeight),
-                  child: Row(
+                final height =
+                    math.max(52.0, labelHeight + _TabButton.chromeHeight);
+                Widget buttons(double? progress) {
+                  final moving = progress != null && progress != selectedIndex;
+                  final row = Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       for (final (i, item) in destinations.indexed)
@@ -85,13 +90,70 @@ class LiquidTabBar extends StatelessWidget {
                           child: _TabButton(
                             item: item,
                             selected: selectedIndex == i,
+                            showIndicator: !moving,
                             labelHeight: labelHeight,
                             labelStyle: labelStyle,
                             onTap: enabled ? () => onSelected(i) : null,
                           ),
                         ),
                     ],
-                  ),
+                  );
+                  if (!moving) return row;
+                  final count = destinations.length;
+                  final index = direction == TextDirection.rtl
+                      ? count - 1 - progress
+                      : progress;
+                  final slot = constraints.maxWidth / count;
+                  final selectionWidth =
+                      theme.isDark ? 46.0 : _TabButton._dotSize;
+                  return Stack(fit: StackFit.expand, children: [
+                    row,
+                    Positioned(
+                      left: (index + .5) * slot - selectionWidth / 2,
+                      top: theme.isDark
+                          ? (height -
+                                  labelHeight -
+                                  _TabButton.chromeHeight +
+                                  6) /
+                              2
+                          : null,
+                      bottom: theme.isDark
+                          ? null
+                          : (height -
+                                  labelHeight -
+                                  _TabButton.chromeHeight +
+                                  6) /
+                              2,
+                      width: selectionWidth,
+                      height: theme.isDark
+                          ? _TabButton._iconSlotHeight
+                          : _TabButton._dotSize,
+                      child: IgnorePointer(
+                          child: DecoratedBox(
+                        key: const ValueKey('navigation-preview-indicator'),
+                        decoration: BoxDecoration(
+                          color: theme.isDark
+                              ? theme.selectionFill
+                              : theme.colors.primary,
+                          border: theme.isDark
+                              ? Border.all(
+                                  color: theme.selectionEdge, width: .8)
+                              : null,
+                          borderRadius:
+                              BorderRadius.circular(theme.isDark ? 13 : 2),
+                        ),
+                      )),
+                    ),
+                  ]);
+                }
+
+                return SizedBox(
+                  height: height,
+                  child: previewIndex == null
+                      ? buttons(null)
+                      : ValueListenableBuilder<double?>(
+                          valueListenable: previewIndex!,
+                          builder: (context, progress, _) => buttons(progress)),
                 );
               }),
             ),
@@ -111,6 +173,7 @@ class _TabButton extends StatelessWidget {
   const _TabButton({
     required this.item,
     required this.selected,
+    required this.showIndicator,
     required this.labelHeight,
     required this.labelStyle,
     required this.onTap,
@@ -118,6 +181,7 @@ class _TabButton extends StatelessWidget {
 
   final LiquidTabDestination item;
   final bool selected;
+  final bool showIndicator;
   final double labelHeight;
   final TextStyle labelStyle;
   final VoidCallback? onTap;
@@ -166,13 +230,13 @@ class _TabButton extends StatelessWidget {
                 width: 46,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(13),
-                  gradient: darkSelection && !highContrast
+                  gradient: darkSelection && showIndicator && !highContrast
                       ? LinearGradient(colors: [
                           for (final color in theme.accent.colors)
                             color.withValues(alpha: .14),
                         ])
                       : null,
-                  border: darkSelection
+                  border: darkSelection && showIndicator
                       ? Border.all(color: theme.selectionEdge, width: .8)
                       : null,
                 ),
@@ -212,7 +276,7 @@ class _TabButton extends StatelessWidget {
               const SizedBox(height: _gap),
               SizedBox.square(
                 dimension: _dotSize,
-                child: selected && !theme.isDark
+                child: selected && showIndicator && !theme.isDark
                     ? DecoratedBox(
                         key: const ValueKey('navigation-selection-dot'),
                         decoration: BoxDecoration(

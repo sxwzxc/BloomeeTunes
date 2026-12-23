@@ -7,6 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:icons_plus/icons_plus.dart';
 
+import 'system_volume_edge.dart';
+
 class PlayerVolumeEdge extends StatefulWidget {
   const PlayerVolumeEdge({
     super.key,
@@ -27,6 +29,11 @@ class _PlayerVolumeEdgeState extends State<PlayerVolumeEdge> {
   late double _volume;
   bool _visible = false;
   Timer? _hideTimer;
+  late final AppLifecycleListener _lifecycle;
+  double? _dragBaseline, _pending;
+  double _dragDisplacement = 0;
+  bool _writing = false;
+  Size? _size;
 
   @override
   void initState() {
@@ -34,21 +41,70 @@ class _PlayerVolumeEdgeState extends State<PlayerVolumeEdge> {
     _player = context.read<BloomeePlayerCubit>();
     _volume = _player.volume;
     _volumeSubscription = _player.volumeStream.listen((volume) {
-      if (_volume != volume) setState(() => _volume = volume);
+      if (!_writing && _volume != volume) setState(() => _volume = volume);
     });
+    _lifecycle = AppLifecycleListener(onInactive: _endDrag);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final size = MediaQuery.sizeOf(context);
+    if ((_size != null && _size != size) ||
+        ModalRoute.isCurrentOf(context) == false) _endDrag();
+    _size = size;
   }
 
   @override
   void dispose() {
     _hideTimer?.cancel();
     _volumeSubscription.cancel();
+    _lifecycle.dispose();
     super.dispose();
   }
 
   void _setVolume(double volume) {
     if (_volume == volume) return;
     setState(() => _volume = volume);
-    unawaited(_player.setVolume(volume));
+    _pending = volume;
+    if (!_writing) unawaited(_writeVolume());
+  }
+
+  Future<void> _writeVolume() async {
+    _writing = true;
+    try {
+      while (mounted && _pending != null) {
+        final value = _pending!;
+        _pending = null;
+        try {
+          await _player.setVolume(value);
+        } catch (error) {
+          debugPrint('Set player volume: $error');
+        }
+      }
+    } finally {
+      _writing = false;
+      if (mounted && _volume != _player.volume)
+        setState(() => _volume = _player.volume);
+    }
+  }
+
+  void _startDrag() {
+    _dragBaseline = _volume;
+    _dragDisplacement = 0;
+    _keepVisible();
+  }
+
+  void _dragBy(double dy) {
+    if (_dragBaseline case final baseline?) {
+      _dragDisplacement -= dy / 200;
+      _setVolume((baseline + _dragDisplacement).clamp(0.0, 1.0));
+    }
+  }
+
+  void _endDrag() {
+    _dragBaseline = null;
+    _scheduleHide();
   }
 
   void _keepVisible() {
@@ -81,21 +137,22 @@ class _PlayerVolumeEdgeState extends State<PlayerVolumeEdge> {
             behavior: HitTestBehavior.opaque,
             excludeFromSemantics: true,
             gestures: {
-              VerticalDragGestureRecognizer:
-                  GestureRecognizerFactoryWithHandlers<
-                      VerticalDragGestureRecognizer>(
-                () => VerticalDragGestureRecognizer(debugOwner: this),
+              VolumeEdgeDragRecognizer: GestureRecognizerFactoryWithHandlers<
+                  VolumeEdgeDragRecognizer>(
+                () => VolumeEdgeDragRecognizer(
+                    debugOwner: this, touchOnly: false),
                 (recognizer) {
                   recognizer
                     // An uncontested recognizer can win before the first move.
                     ..onlyAcceptDragOnThreshold = true
                     ..dragStartBehavior = DragStartBehavior.down
                     ..gestureSettings = MediaQuery.gestureSettingsOf(context)
-                    ..onStart = ((_) => _keepVisible())
-                    ..onUpdate = ((details) => _setVolume(
-                        (_volume - details.delta.dy / 200).clamp(0.0, 1.0)))
-                    ..onEnd = ((_) => _scheduleHide())
-                    ..onCancel = _scheduleHide;
+                    ..allowStart =
+                        ((point) => volumeGestureStartAllowed(context, point))
+                    ..onStart = ((_) => _startDrag())
+                    ..onUpdate = ((details) => _dragBy(details.delta.dy))
+                    ..onEnd = ((_) => _endDrag())
+                    ..onCancel = _endDrag;
                 },
               ),
             },
@@ -115,7 +172,9 @@ class _PlayerVolumeEdgeState extends State<PlayerVolumeEdge> {
                 excluding: !interactive,
                 child: AnimatedOpacity(
                   opacity: _visible ? 1.0 : 0.0,
-                  duration: const Duration(milliseconds: 300),
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 300),
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Material(

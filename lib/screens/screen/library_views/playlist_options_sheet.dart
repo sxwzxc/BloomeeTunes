@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:Bloomee/screens/widgets/interaction_sheet.dart';
+import 'package:Bloomee/routes/direct_back_route.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:icons_plus/icons_plus.dart';
 
@@ -49,7 +51,7 @@ Future<void> showPlaylistOptions(
     await context.read<CurrentPlaylistCubit>().ensureAllTracksLoaded();
     if (!context.mounted) return;
     await Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => const PlaylistEditView()),
+      DirectBackRoute(builder: (_) => const PlaylistEditView()),
     );
   } else {
     await _export(context, action, playlist.title);
@@ -135,7 +137,7 @@ Future<_PlaylistAction?> _showOptionsSheet(
   bool isPinned = false,
 }) {
   final canShare = context.read<BackupCubit>().canShareFiles;
-  return showModalBottomSheet<_PlaylistAction>(
+  return showInteractionSheet<_PlaylistAction>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
@@ -265,6 +267,8 @@ class _PlaylistOptionsSheet extends StatelessWidget {
                     thumbVisibility: true,
                     child: SingleChildScrollView(
                       primary: true,
+                      physics: interactionSheetPhysics(context,
+                          fallback: const ScrollPhysics()),
                       padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
                       child: Column(
                         children: [

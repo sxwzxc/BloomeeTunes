@@ -1,6 +1,9 @@
 import 'dart:async';
 
 import 'package:Bloomee/blocs/visualizer/visualizer_cubit.dart';
+import 'package:Bloomee/screens/widgets/interaction_sheet.dart';
+import 'package:Bloomee/screens/widgets/interaction_motion.dart';
+import 'package:Bloomee/routes/direct_back_route.dart';
 import 'package:Bloomee/core/models/visualizer_settings.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
@@ -17,7 +20,7 @@ import 'visualizer_stage.dart';
 Future<void> openVisualizerStage(BuildContext context) async {
   if (ModalRoute.isCurrentOf(context) == false) return;
   await Navigator.of(context, rootNavigator: true).push<void>(
-    MaterialPageRoute(
+    DirectBackRoute(
         builder: (stageContext) => VisualizerStage(
               onSettings: () => showVisualizerSettings(
                   stageContext, VisualSurface.stage,
@@ -30,7 +33,7 @@ Future<void> showVisualizerSettings(BuildContext context, VisualSurface surface,
     {bool allowStage = true}) async {
   if (ModalRoute.isCurrentOf(context) == false) return;
   final cubit = context.read<VisualizerCubit>();
-  final openStage = await showModalBottomSheet<bool>(
+  final openStage = await showInteractionSheet<bool>(
     context: context,
     useRootNavigator: true,
     useSafeArea: true,
@@ -159,6 +162,9 @@ class _VisualizerSheetState extends State<_VisualizerSheet> {
                   ),
                   Expanded(
                       child: SingleChildScrollView(
+                    primary: interactionSheetPrimary(context),
+                    physics: interactionSheetPhysics(context,
+                        fallback: const ScrollPhysics()),
                     padding: const EdgeInsets.fromLTRB(14, 10, 14, 16),
                     child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -261,39 +267,45 @@ class _Segments<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: AppTheme.colorsOf(context).onSurface.withValues(alpha: .045),
-      borderRadius: BorderRadius.circular(14),
-      child: Row(children: [
-        for (final value in choices)
-          Expanded(
-              child: Semantics(
-            selected: selected == value,
-            child: TextButton(
-              style: TextButton.styleFrom(
-                backgroundColor: selected == value
-                    ? AppTheme.colorsOf(context).primary.withValues(alpha: .18)
-                    : null,
-                foregroundColor: selected == value
-                    ? AppTheme.colorsOf(context).onSurface
-                    : AppTheme.colorsOf(context).onSurfaceVariant,
-                textStyle: selected == value
-                    ? AppTheme.secondoryTextStyleMedium
-                    : AppTheme.secondoryTextStyle,
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 8),
-                minimumSize: const Size(48, 48),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14)),
-                side: selected == value
-                    ? BorderSide(color: AppTheme.colorsOf(context).primary)
-                    : null,
-              ),
-              onPressed: () => onSelect(value),
-              child: Text(label(value), textAlign: TextAlign.center),
-            ),
-          )),
-      ]),
-    );
+    return MotionBoundary(
+        horizontal: true,
+        vertical: true,
+        child: Material(
+          color: AppTheme.colorsOf(context).onSurface.withValues(alpha: .045),
+          borderRadius: BorderRadius.circular(14),
+          child: Row(children: [
+            for (final value in choices)
+              Expanded(
+                  child: Semantics(
+                selected: selected == value,
+                child: TextButton(
+                  style: TextButton.styleFrom(
+                    backgroundColor: selected == value
+                        ? AppTheme.colorsOf(context)
+                            .primary
+                            .withValues(alpha: .18)
+                        : null,
+                    foregroundColor: selected == value
+                        ? AppTheme.colorsOf(context).onSurface
+                        : AppTheme.colorsOf(context).onSurfaceVariant,
+                    textStyle: selected == value
+                        ? AppTheme.secondoryTextStyleMedium
+                        : AppTheme.secondoryTextStyle,
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 5, vertical: 8),
+                    minimumSize: const Size(48, 48),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14)),
+                    side: selected == value
+                        ? BorderSide(color: AppTheme.colorsOf(context).primary)
+                        : null,
+                  ),
+                  onPressed: () => onSelect(value),
+                  child: Text(label(value), textAlign: TextAlign.center),
+                ),
+              )),
+          ]),
+        ));
   }
 }
 

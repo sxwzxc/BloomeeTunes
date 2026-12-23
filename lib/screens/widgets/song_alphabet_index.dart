@@ -3,7 +3,10 @@ import 'dart:math' as math;
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/l10n/song_library_labels.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+
+import 'interaction_motion.dart';
 
 class SongAlphabetIndex extends StatefulWidget {
   const SongAlphabetIndex(
@@ -23,6 +26,13 @@ class SongAlphabetIndex extends StatefulWidget {
 class _SongAlphabetIndexState extends State<SongAlphabetIndex> {
   static const _width = 48.0;
   String? _active;
+
+  @override
+  void didUpdateWidget(covariant SongAlphabetIndex oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.sections.contains(_active) ||
+        oldWidget.ascending != widget.ascending) _active = null;
+  }
 
   void _select(String letter) {
     if (!widget.sections.contains(letter) || letter == _active) return;
@@ -61,49 +71,53 @@ class _SongAlphabetIndexState extends State<SongAlphabetIndex> {
                 clipBehavior: Clip.none,
                 children: [
                   ExcludeSemantics(
-                    child: GestureDetector(
-                      key: const ValueKey('song-alphabet-rail'),
-                      behavior: HitTestBehavior.opaque,
-                      onTapDown: (event) => selectAt(event.localPosition),
-                      onTapUp: (_) => _release(),
-                      onTapCancel: _release,
-                      onVerticalDragStart: (event) =>
-                          selectAt(event.localPosition),
-                      onVerticalDragUpdate: (event) =>
-                          selectAt(event.localPosition),
-                      onVerticalDragEnd: (_) => _release(),
-                      onVerticalDragCancel: _release,
-                      child: SizedBox(
-                        width: _width,
-                        height: height,
-                        child: Column(children: [
-                          for (final letter in labels)
-                            Expanded(
-                              child: Center(
-                                child: Text(
-                                  letter,
-                                  textScaler: TextScaler.noScaling,
-                                  style: TextStyle(
-                                    fontSize: math.min(12, step - 1),
-                                    height: 1,
-                                    fontWeight: FontWeight.w700,
-                                    color: letter == _active
-                                        ? colors.primary
-                                        : widget.sections.contains(letter)
-                                            ? colors.onSurface
-                                            : colors.onSurfaceVariant
-                                                .withValues(alpha: .5),
+                    child: MotionBoundary(
+                        horizontal: true,
+                        child: GestureDetector(
+                          key: const ValueKey('song-alphabet-rail'),
+                          behavior: HitTestBehavior.opaque,
+                          dragStartBehavior: DragStartBehavior.down,
+                          onTapUp: (event) {
+                            selectAt(event.localPosition);
+                            _release();
+                          },
+                          onVerticalDragStart: (event) =>
+                              selectAt(event.localPosition),
+                          onVerticalDragUpdate: (event) =>
+                              selectAt(event.localPosition),
+                          onVerticalDragEnd: (_) => _release(),
+                          onVerticalDragCancel: _release,
+                          child: SizedBox(
+                            width: _width,
+                            height: height,
+                            child: Column(children: [
+                              for (final letter in labels)
+                                Expanded(
+                                  child: Center(
+                                    child: Text(
+                                      letter,
+                                      textScaler: TextScaler.noScaling,
+                                      style: TextStyle(
+                                        fontSize: math.min(12, step - 1),
+                                        height: 1,
+                                        fontWeight: FontWeight.w700,
+                                        color: letter == _active
+                                            ? colors.primary
+                                            : widget.sections.contains(letter)
+                                                ? colors.onSurface
+                                                : colors.onSurfaceVariant
+                                                    .withValues(alpha: .5),
+                                      ),
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ),
-                        ]),
-                      ),
-                    ),
+                            ]),
+                          ),
+                        )),
                   ),
                   if (_active case final letter? when labels.contains(letter))
-                    Positioned(
-                      right: _width,
+                    PositionedDirectional(
+                      end: _width,
                       top: ((labels.indexOf(letter) + .5) * step - 24)
                           .clamp(0.0, math.max(0.0, height - 48)),
                       child: IgnorePointer(

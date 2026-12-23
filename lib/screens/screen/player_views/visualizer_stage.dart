@@ -52,10 +52,14 @@ class _VisualizerStageState extends State<VisualizerStage> {
   void initState() {
     super.initState();
     _visualizer = context.read<VisualizerCubit>();
+    _window.addListener(_fullscreenChanged);
   }
+
+  void _fullscreenChanged() => setState(() {});
 
   @override
   void dispose() {
+    _window.removeListener(_fullscreenChanged);
     _window.dispose();
     _focus.dispose();
     unawaited(_visualizer.flush());
@@ -83,9 +87,15 @@ class _VisualizerStageState extends State<VisualizerStage> {
     setState(() => _controls = !_controls);
   }
 
-  void _close() {
-    if (ModalRoute.isCurrentOf(context) ?? true) {
-      Navigator.of(context).maybePop();
+  void _close({bool explicit = false}) {
+    if (ModalRoute.isCurrentOf(context) == false) return;
+    final navigator = Navigator.of(context);
+    if (explicit) {
+      // Closing this window is distinct from stepping back through its modes.
+      // The window session restores its original state even during native entry.
+      navigator.pop();
+    } else {
+      navigator.maybePop();
     }
   }
 
@@ -131,8 +141,13 @@ class _VisualizerStageState extends State<VisualizerStage> {
         focusNode: _focus,
         autofocus: true,
         child: PopScope<void>(
+          canPop: _controls && !_window.enteredHere,
           onPopInvokedWithResult: (popped, _) {
-            if (popped) _window.release();
+            if (popped) {
+              _window.release();
+            } else if (current && (!_controls || _window.enteredHere)) {
+              _escape();
+            }
           },
           child: ImmersiveCaption(
             child: Semantics(
@@ -248,7 +263,7 @@ class _VisualizerStageState extends State<VisualizerStage> {
       children: [
         IconButton(
           tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-          onPressed: _close,
+          onPressed: () => _close(explicit: true),
           icon: const Icon(Icons.close_rounded),
         ),
         const Spacer(),

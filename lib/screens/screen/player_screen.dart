@@ -17,6 +17,10 @@ import 'package:Bloomee/screens/screen/home_views/setting_views/audio_effects_se
 import 'package:Bloomee/screens/screen/home_views/setting_views/player_setting.dart';
 import 'package:Bloomee/screens/screen/home_views/timer_view.dart';
 import 'package:Bloomee/screens/widgets/player_progress_bar.dart';
+import 'package:Bloomee/screens/widgets/interaction_motion.dart';
+import 'package:Bloomee/screens/widgets/player_overlay_wrapper.dart';
+import 'package:Bloomee/screens/widgets/player_view_activity.dart';
+import 'package:Bloomee/routes/direct_back_route.dart';
 import 'package:Bloomee/screens/widgets/desktop_player_layout.dart';
 import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
 import 'package:Bloomee/core/theme/player_colors.dart';
@@ -35,7 +39,6 @@ import 'package:Bloomee/services/player/music_haptics.dart';
 import 'package:Bloomee/services/player/player_engine.dart' show LoopMode;
 import 'package:Bloomee/services/bloomee_player.dart';
 import 'package:audio_service/audio_service.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -57,12 +60,31 @@ const _playButtonSize = 70.0;
 
 void _openLyrics(BuildContext context) {
   if (ModalRoute.of(context)?.isCurrent == false) return;
-  Navigator.of(context).push(MaterialPageRoute<void>(
+  final motion = _LyricsEntry.of(context);
+  if (motion != null) {
+    motion.open();
+    return;
+  }
+  Navigator.of(context).push(DirectBackRoute<void>(
+    bodyGesture: false,
     builder: (context) => Theme(
       data: AppTheme.playbackThemeOf(context),
       child: const FullscreenLyricsView(),
     ),
   ));
+}
+
+class _LyricsEntry extends InheritedWidget {
+  const _LyricsEntry(
+      {required this.open, required this.drag, required super.child});
+  final VoidCallback open;
+  final MotionDrag? Function(double) drag;
+
+  static _LyricsEntry? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_LyricsEntry>();
+
+  @override
+  bool updateShouldNotify(_LyricsEntry oldWidget) => false;
 }
 
 class AudioPlayerView extends StatefulWidget {
@@ -72,17 +94,28 @@ class AudioPlayerView extends StatefulWidget {
   State<AudioPlayerView> createState() => _AudioPlayerViewState();
 }
 
-class _AudioPlayerViewState extends State<AudioPlayerView> {
+class _AudioPlayerViewState extends State<AudioPlayerView>
+    with SingleTickerProviderStateMixin {
   static const _queueEdgeHeight = 48.0;
   static const _transportBottomGap = 16.0;
   final UpNextPanelController _upNextPanelController = UpNextPanelController();
   bool _desktopQueueOpen = true;
+  bool _compactDesktopQueueOpen = false;
   late final PlayerOverlayCubit _overlayCubit;
+  late final MotionPosition _lyricsPosition;
+  late final AppLifecycleListener _lifecycle;
+  double? _lyricsDirection;
+  Size? _window;
+  bool _wasOverlayVisible = false;
 
   @override
   void initState() {
     super.initState();
     _overlayCubit = context.read<PlayerOverlayCubit>();
+    _wasOverlayVisible = _overlayCubit.state;
+    _lyricsPosition = MotionPosition(this);
+    _lifecycle = AppLifecycleListener(onInactive: _cancelLyrics);
+    _overlayCubit.cancelPlayerContentPreview = _cancelLyrics;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _overlayCubit.registerUpNextPanelCollapse(
@@ -94,9 +127,82 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
 
   @override
   void dispose() {
+    _overlayCubit.cancelPlayerContentPreview = null;
     _overlayCubit.unregisterUpNextPanelCollapse();
     _upNextPanelController.dispose();
+    _lifecycle.dispose();
+    _lyricsPosition.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final window = MediaQuery.sizeOf(context);
+    if ((_window != null && _window != window) ||
+        ModalRoute.isCurrentOf(context) == false ||
+        !PlayerViewActivity.isActive(context)) {
+      if (_lyricsDirection != null) {
+        _lyricsDirection = null;
+        _lyricsPosition.reset(0);
+      }
+    }
+    _window = window;
+  }
+
+  bool get _canOpenLyrics =>
+      mounted &&
+      ModalRoute.isCurrentOf(context) != false &&
+      (!_wasOverlayVisible || _overlayCubit.state) &&
+      !_upNextPanelController.isCovering;
+
+  bool _cancelLyrics() {
+    if (_lyricsDirection == null) return false;
+    setState(() => _lyricsDirection = null);
+    _lyricsPosition.reset(0);
+    return true;
+  }
+
+  void _pushLyrics(double direction) {
+    final canOpen = _canOpenLyrics;
+    _cancelLyrics();
+    if (!canOpen) return;
+    Navigator.of(context).push(DirectBackRoute<void>(
+      bodyGesture: false,
+      backDirection: -direction,
+      instantEntrance: true,
+      builder: (context) => Theme(
+          data: AppTheme.playbackThemeOf(context),
+          child: const FullscreenLyricsView()),
+    ));
+  }
+
+  void _openLyricsByTap() {
+    if (!_canOpenLyrics || _lyricsDirection != null) return;
+    final direction =
+        Directionality.of(context) == TextDirection.ltr ? -1.0 : 1.0;
+    setState(() => _lyricsDirection = direction);
+    _lyricsPosition.settle(_window!.width,
+        reduced: MediaQuery.disableAnimationsOf(context),
+        onDone: () => _pushLyrics(direction));
+  }
+
+  MotionDrag? _dragLyrics(double direction) {
+    if (!_canOpenLyrics ||
+        _window == null ||
+        _window!.width <= 0 ||
+        (_lyricsDirection != null && _lyricsDirection != direction))
+      return null;
+    if (_lyricsDirection == null) setState(() => _lyricsDirection = direction);
+    return _lyricsPosition.drag(
+        source: 0,
+        target: _window!.width,
+        direction: direction,
+        rule: MotionRule.lyrics,
+        reduced: MediaQuery.disableAnimationsOf(context),
+        valid: () => _canOpenLyrics,
+        commit: () => _pushLyrics(direction),
+        restored: _cancelLyrics);
   }
 
   void _collapseOrHidePlayer() {
@@ -109,7 +215,8 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
     final bloomeePlayerCubit = context.read<BloomeePlayerCubit>();
     final musicPlayer = bloomeePlayerCubit.bloomeePlayer;
     final supportsAppVolume = musicPlayer.engine.supportsAppVolume;
-    final isMobile = MediaQuery.sizeOf(context).width <= 800;
+    final isMobile =
+        !desktopMotionPlatform && MediaQuery.sizeOf(context).width <= 800;
     final isLandscape =
         MediaQuery.orientationOf(context) == Orientation.landscape;
     final insets = MediaQuery.viewPaddingOf(context);
@@ -167,7 +274,7 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
                       tooltip: l10n.hapticsTitle,
                       onPressed: () => Navigator.push(
                         context,
-                        MaterialPageRoute(
+                        DirectBackRoute(
                           builder: (_) => const MusicHapticsView(),
                         ),
                       ),
@@ -194,10 +301,10 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
               showAddToFavorites: false,
               showStemActions: true,
               onPlayerSettings: () => Navigator.of(context).push<void>(
-                MaterialPageRoute(builder: (_) => const PlayerSettings()),
+                DirectBackRoute(builder: (_) => const PlayerSettings()),
               ),
               onSleepTimer: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const TimerView()),
+                DirectBackRoute<void>(builder: (_) => const TimerView()),
               ),
             ),
             icon: Icon(MingCute.more_2_fill, size: 25, color: colors.ink),
@@ -216,8 +323,8 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
                   bottom: insets.bottom,
                   height: _queueEdgeHeight,
                   child: _PlayerVerticalSwipe(
-                    onUp: _upNextPanelController.expand,
-                    onDown: _collapseOrHidePlayer,
+                    openQueue: _upNextPanelController.beginOpening,
+                    canClosePlayer: true,
                     onTap: _upNextPanelController.expand,
                     child: const SizedBox.expand(),
                   ),
@@ -227,8 +334,8 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
                   child: _PlayerUI(
                     musicPlayer: musicPlayer,
                     landscape: isLandscape,
-                    onArtworkSwipeUp: _upNextPanelController.expand,
-                    onArtworkSwipeDown: _collapseOrHidePlayer,
+                    openQueue: _upNextPanelController.beginOpening,
+                    canClosePlayer: true,
                     onQueuePressed: _upNextPanelController.toggle,
                   ),
                 ),
@@ -249,61 +356,85 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
                 children: [
                   LayoutBuilder(builder: (context, constraints) {
                     final wide = constraints.maxWidth >= 1240;
-                    final queueWidth = wide
-                        ? 420.0
-                        : constraints.maxWidth >= 1100
-                            ? 370.0
-                            : 320.0;
+                    final compactDock = constraints.maxWidth < 800;
+                    final queueOpen = compactDock
+                        ? _compactDesktopQueueOpen
+                        : _desktopQueueOpen;
+                    final queueWidth = compactDock
+                        ? math.min(constraints.maxWidth * .66, 320.0)
+                        : wide
+                            ? 420.0
+                            : constraints.maxWidth >= 1100
+                                ? 370.0
+                                : 320.0;
+                    final reduceMotion =
+                        MediaQuery.disableAnimationsOf(context) || compactDock;
+                    final duration = reduceMotion
+                        ? Duration.zero
+                        : const Duration(milliseconds: 280);
+                    void toggleQueue() => setState(() {
+                          if (compactDock) {
+                            _compactDesktopQueueOpen =
+                                !_compactDesktopQueueOpen;
+                          } else {
+                            _desktopQueueOpen = !_desktopQueueOpen;
+                          }
+                        });
                     return Padding(
                       padding: EdgeInsets.fromLTRB(
                           wide ? 48 : 28, 8, wide ? 28 : 20, 24),
-                      child: Row(
+                      child: Stack(
+                        fit: StackFit.expand,
                         children: [
-                          Expanded(
+                          AnimatedPadding(
+                            duration: duration,
+                            curve: Curves.easeInOutCubic,
+                            padding: EdgeInsetsDirectional.only(
+                                end: queueOpen && !compactDock
+                                    ? queueWidth + (wide ? 36 : 24)
+                                    : 0),
                             child: DesktopPlayerLayout(
-                              artwork: const PlayerArtwork(),
+                              artwork: PlayerArtwork(
+                                  canClosePlayer: mobileMotionPlatform),
                               controls: PlayerCtrlWidgets(
                                 musicPlayer: musicPlayer,
-                                onQueuePressed: () => setState(() =>
-                                    _desktopQueueOpen = !_desktopQueueOpen),
+                                onQueuePressed: toggleQueue,
                               ),
                             ),
                           ),
-                          AnimatedContainer(
-                            duration: const Duration(milliseconds: 280),
-                            curve: Curves.easeInOutCubic,
-                            width: _desktopQueueOpen ? (wide ? 36 : 24) : 0,
-                          ),
-                          ClipRect(
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 280),
-                              curve: Curves.easeInOutCubic,
-                              width: _desktopQueueOpen ? queueWidth : 0,
-                              child: Stack(
-                                fit: StackFit.expand,
-                                children: [
-                                  Visibility(
-                                    visible: _desktopQueueOpen,
-                                    maintainState: true,
-                                    child: OverflowBox(
-                                      alignment: Alignment.centerRight,
-                                      minWidth: queueWidth,
-                                      maxWidth: queueWidth,
-                                      child: UpNextPanel(
-                                        peekHeight: 60,
-                                        parentHeight:
-                                            constraints.maxHeight - 32,
-                                        isDesktopMode: true,
-                                        desktopVisible: _desktopQueueOpen,
-                                        onDesktopCollapse: () => setState(
-                                            () => _desktopQueueOpen = false),
+                          PositionedDirectional(
+                              end: 0,
+                              top: 0,
+                              bottom: 0,
+                              child: ClipRect(
+                                child: AnimatedContainer(
+                                  duration: duration,
+                                  curve: Curves.easeInOutCubic,
+                                  width: queueOpen ? queueWidth : 0,
+                                  child: Stack(
+                                    fit: StackFit.expand,
+                                    children: [
+                                      Visibility(
+                                        visible: queueOpen,
+                                        maintainState: true,
+                                        child: OverflowBox(
+                                          alignment: Alignment.centerRight,
+                                          minWidth: queueWidth,
+                                          maxWidth: queueWidth,
+                                          child: UpNextPanel(
+                                            peekHeight: 60,
+                                            parentHeight:
+                                                constraints.maxHeight - 32,
+                                            isDesktopMode: true,
+                                            desktopVisible: queueOpen,
+                                            onDesktopCollapse: toggleQueue,
+                                          ),
+                                        ),
                                       ),
-                                    ),
+                                    ],
                                   ),
-                                ],
-                              ),
-                            ),
-                          ),
+                                ),
+                              )),
                         ],
                       ),
                     );
@@ -320,7 +451,7 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
             listenable: _upNextPanelController,
             child: scaffold,
             builder: (context, child) {
-              final covered = _upNextPanelController.isExpanded;
+              final covered = _upNextPanelController.isCovering;
               return ExcludeFocus(
                 excluding: covered,
                 child: ExcludeSemantics(
@@ -356,13 +487,56 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
       ],
     );
 
-    return _PlayerVerticalSwipe(
-      onDown: _collapseOrHidePlayer,
-      child: PlayerColorScope(
-        colors: colors,
-        child: PlayerBackdrop(bloomAtCover: true, child: player),
-      ),
-    );
+    final playback = _LyricsEntry(
+        open: _openLyricsByTap,
+        drag: _dragLyrics,
+        child: _PlayerVerticalSwipe(
+          canClosePlayer: mobileMotionPlatform,
+          canStart: () => !_upNextPanelController.isCovering,
+          child: PlayerColorScope(
+            colors: colors,
+            child: PlayerBackdrop(bloomAtCover: true, child: player),
+          ),
+        ));
+    final direction = _lyricsDirection;
+    if (_overlayCubit.state) _wasOverlayVisible = true;
+    return Stack(fit: StackFit.expand, children: [
+      ListenableBuilder(
+          listenable: _lyricsPosition,
+          child: playback,
+          builder: (context, child) => Transform.translate(
+              offset: Offset((direction ?? 0) * _lyricsPosition.value, 0),
+              child: child)),
+      if (direction != null) ...[
+        ListenableBuilder(
+            listenable: _lyricsPosition,
+            child: IgnorePointer(
+                child: ExcludeSemantics(
+                    child: ExcludeFocus(
+              child: TickerMode(
+                  enabled: false,
+                  child: PlayerViewActivity(
+                    active: false,
+                    child: Theme(
+                        data: AppTheme.playbackThemeOf(context),
+                        child: const FullscreenLyricsView(preview: true)),
+                  )),
+            ))),
+            builder: (context, child) => Transform.translate(
+                offset: Offset(
+                    direction * (_lyricsPosition.value - _window!.width), 0),
+                child: child)),
+        Positioned.fill(
+            child: MotionRegion(
+                horizontal: true,
+                axisOnHold: Axis.horizontal,
+                hold: () =>
+                    _lyricsPosition.settling ? _dragLyrics(direction) : null,
+                start: (_, __) => null,
+                behavior: HitTestBehavior.opaque,
+                child: const SizedBox.expand())),
+      ],
+    ]);
   }
 }
 
@@ -373,74 +547,64 @@ Widget _volumeEdge(bool appVolume, double edgeWidth,
             edgeWidth: edgeWidth, interactiveSlider: interactiveSlider)
         : SystemVolumeEdge(edgeWidth: edgeWidth);
 
-class _PlayerVerticalSwipe extends StatefulWidget {
+class _PlayerVerticalSwipe extends StatelessWidget {
   const _PlayerVerticalSwipe(
-      {this.onUp, this.onDown, this.onTap, required this.child});
+      {this.openQueue,
+      this.canClosePlayer = false,
+      this.canStart,
+      this.onTap,
+      required this.child});
 
-  final VoidCallback? onUp;
-  final VoidCallback? onDown;
+  final MotionDrag? Function()? openQueue;
+  final bool canClosePlayer;
+  final bool Function()? canStart;
   final VoidCallback? onTap;
   final Widget child;
 
   @override
-  State<_PlayerVerticalSwipe> createState() => _PlayerVerticalSwipeState();
-}
-
-class _PlayerVerticalSwipeState extends State<_PlayerVerticalSwipe> {
-  Offset? _origin;
-
-  void _finish(DragEndDetails details) {
-    final origin = _origin;
-    _origin = null;
-    if (origin == null) return;
-
-    final offset = details.globalPosition - origin;
-    if (offset.dy.abs() < 64 || offset.dy.abs() <= offset.dx.abs()) return;
-    if (offset.dy < 0) {
-      widget.onUp?.call();
-    } else {
-      widget.onDown?.call();
-    }
+  Widget build(BuildContext context) {
+    final lift = PlayerLift.of(context);
+    return MotionRegion(
+      enabled: mobileMotionPlatform,
+      vertical: true,
+      behavior: HitTestBehavior.opaque,
+      canStart: () =>
+          ModalRoute.isCurrentOf(context) != false &&
+          (canStart?.call() ?? true),
+      direction: (_, delta) =>
+          delta > 0 ? canClosePlayer && lift != null : openQueue != null,
+      start: (_, delta) => delta > 0 ? lift?.start(false) : openQueue?.call(),
+      child: onTap == null
+          ? child
+          : GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onTap,
+              child: child,
+            ),
+    );
   }
-
-  @override
-  Widget build(BuildContext context) => Listener(
-        // A system-cancelled pointer can still end an accepted Flutter drag.
-        onPointerCancel: (_) => _origin = null,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          excludeFromSemantics: true,
-          supportedDevices: const {PointerDeviceKind.touch},
-          dragStartBehavior: DragStartBehavior.down,
-          onTap: widget.onTap,
-          onVerticalDragStart: (details) => _origin = details.globalPosition,
-          onVerticalDragEnd: _finish,
-          onVerticalDragCancel: () => _origin = null,
-          child: widget.child,
-        ),
-      );
 }
 
 class _PlayerUI extends StatelessWidget {
   final BloomeeMusicPlayer musicPlayer;
   final bool landscape;
-  final VoidCallback onArtworkSwipeUp;
-  final VoidCallback onArtworkSwipeDown;
+  final MotionDrag? Function() openQueue;
+  final bool canClosePlayer;
   final VoidCallback onQueuePressed;
 
   const _PlayerUI({
     required this.musicPlayer,
     required this.landscape,
-    required this.onArtworkSwipeUp,
-    required this.onArtworkSwipeDown,
+    required this.openQueue,
+    required this.canClosePlayer,
     required this.onQueuePressed,
   });
 
   @override
   Widget build(BuildContext context) {
     final artwork = PlayerArtwork(
-      onSwipeUp: onArtworkSwipeUp,
-      onSwipeDown: onArtworkSwipeDown,
+      openQueue: openQueue,
+      canClosePlayer: canClosePlayer,
       volumeGutter: !landscape,
     );
     if (landscape) {
@@ -511,25 +675,17 @@ class _PlayerUI extends StatelessWidget {
   }
 }
 
-class PlayerArtwork extends StatefulWidget {
+class PlayerArtwork extends StatelessWidget {
   const PlayerArtwork({
     super.key,
-    this.onSwipeUp,
-    this.onSwipeDown,
+    this.openQueue,
+    this.canClosePlayer = false,
     this.volumeGutter = false,
   });
 
-  final VoidCallback? onSwipeUp;
-  final VoidCallback? onSwipeDown;
+  final MotionDrag? Function()? openQueue;
+  final bool canClosePlayer;
   final bool volumeGutter;
-
-  @override
-  State<PlayerArtwork> createState() => _PlayerArtworkState();
-}
-
-class _PlayerArtworkState extends State<PlayerArtwork> {
-  static const _lyricsSwipeDistance = 36.0;
-  double _horizontalDistance = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -538,32 +694,28 @@ class _PlayerArtworkState extends State<PlayerArtwork> {
     final enabled = composition != PlayerVisualMode.cover;
     final bloom = PlayerLighting.modeOf(context) == PlayerFlowMode.bloom;
     final player = context.read<BloomeePlayerCubit>().bloomeePlayer;
+    final lyricsEntry = _LyricsEntry.of(context);
     final artwork = enabled ? const SizedBox.expand() : const PlayerCover();
     Widget cover = Semantics(
       button: true,
       label: AppLocalizations.of(context)!.lyricsTitle,
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          dragStartBehavior: DragStartBehavior.down,
-          onTap: () => _openLyrics(context),
-          onHorizontalDragStart: (_) => _horizontalDistance = 0,
-          onHorizontalDragUpdate: (details) =>
-              _horizontalDistance += details.delta.dx,
-          onHorizontalDragEnd: (_) {
-            if (_horizontalDistance.abs() >= _lyricsSwipeDistance) {
-              _openLyrics(context);
-            }
-          },
-          child: artwork,
-        ),
+        child: MotionRegion(
+            enabled: mobileMotionPlatform && lyricsEntry != null,
+            horizontal: true,
+            start: (_, delta) => lyricsEntry?.drag(delta.sign),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => _openLyrics(context),
+              child: artwork,
+            )),
       ),
     );
-    if (widget.onSwipeUp != null || widget.onSwipeDown != null) {
+    if (openQueue != null || canClosePlayer) {
       cover = _PlayerVerticalSwipe(
-        onUp: widget.onSwipeUp,
-        onDown: widget.onSwipeDown,
+        openQueue: openQueue,
+        canClosePlayer: canClosePlayer,
         child: cover,
       );
     }
@@ -581,7 +733,7 @@ class _PlayerArtworkState extends State<PlayerArtwork> {
     const visualizer = IgnorePointer(
       child: MusicVisualizer(surface: VisualSurface.player, edgeToEdge: true),
     );
-    if (!widget.volumeGutter) {
+    if (!volumeGutter) {
       final centeredCover = Center(child: squareCover);
       return enabled
           ? Stack(fit: StackFit.expand, children: [
@@ -751,7 +903,7 @@ class _SongInfoRow extends StatelessWidget {
                   visualDensity: VisualDensity.standard,
                 ),
                 onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
+                  DirectBackRoute<void>(
                     builder: (_) => SongInfoScreen(
                       song: currentTrack,
                       localPlayback: true,
@@ -951,7 +1103,7 @@ class _PlayerControlsRow extends StatelessWidget {
             icon: Icon(Icons.graphic_eq_rounded,
                 color: PlayerColors.of(context).ink, size: 24),
             onPressed: () => Navigator.of(context).push<void>(
-              MaterialPageRoute(
+              DirectBackRoute(
                 builder: (_) => AudioEffectsSettings(player: musicPlayer),
               ),
             ),

@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:Bloomee/core/adapters/track_adapter.dart';
+import 'package:Bloomee/routes/direct_back_route.dart';
+import 'package:Bloomee/screens/widgets/interaction_motion.dart';
 import 'package:Bloomee/core/models/exported.dart'
     show Artwork, ImageLayout, Track;
 import 'package:Bloomee/core/theme/app_theme.dart';
@@ -18,6 +20,7 @@ import 'package:Bloomee/services/stems/stem_library.dart';
 import 'package:Bloomee/services/stems/stem_models.dart';
 import 'package:Bloomee/services/stems/stem_service.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:rxdart/rxdart.dart';
 
 import 'stem_playback_control.dart';
@@ -27,7 +30,7 @@ Future<void> openStemQueue(
     BuildContext context, BloomeeMusicPlayer player) async {
   final service = player.stemService;
   if (service == null) return;
-  await Navigator.of(context).push(MaterialPageRoute<void>(
+  await Navigator.of(context).push(DirectBackRoute<void>(
     builder: (_) => StemQueueView(player: player, service: service),
   ));
 }
@@ -189,7 +192,7 @@ class _StemQueueViewState extends State<StemQueueView> {
           return a.title.toLowerCase().compareTo(b.title.toLowerCase());
         });
       final selection = await Navigator.of(context).push<List<Track>>(
-        MaterialPageRoute(builder: (_) => _TrackPicker(tracks: sorted)),
+        DirectBackRoute(builder: (_) => _TrackPicker(tracks: sorted)),
       );
       if (selection != null && selection.isNotEmpty) {
         await _service.requestBatch(selection, notice: _notice(l10n));
@@ -334,18 +337,20 @@ class _StemQueueViewState extends State<StemQueueView> {
               _QueueTabs(
                   waiting: l10n.stemQueueWaiting, ready: l10n.stemQueueReady),
               Expanded(
-                child: TabBarView(children: [
-                  StreamBuilder<StemQueueState>(
-                    stream: _service.queueState,
-                    initialData: _service.queueState.value,
-                    builder: (context, snapshot) => _WaitingList(
-                      state: snapshot.requireData,
-                      service: _service,
-                      onAdd: _adding ? null : _addTracks,
-                    ),
-                  ),
-                  _buildResults(l10n),
-                ]),
+                child: MotionBoundary(
+                    horizontal: true,
+                    child: TabBarView(children: [
+                      StreamBuilder<StemQueueState>(
+                        stream: _service.queueState,
+                        initialData: _service.queueState.value,
+                        builder: (context, snapshot) => _WaitingList(
+                          state: snapshot.requireData,
+                          service: _service,
+                          onAdd: _adding ? null : _addTracks,
+                        ),
+                      ),
+                      _buildResults(l10n),
+                    ])),
               ),
             ],
           ),
@@ -462,12 +467,27 @@ enum _ResultAction { vocals, instrumental, delete }
 
 enum _WaitingAction { up, down, remove }
 
-class _WaitingList extends StatelessWidget {
+class _WaitingList extends StatefulWidget {
   final StemQueueState state;
   final StemService service;
   final VoidCallback? onAdd;
 
   const _WaitingList({required this.state, required this.service, this.onAdd});
+
+  @override
+  State<_WaitingList> createState() => _WaitingListState();
+}
+
+class _WaitingListState extends State<_WaitingList> {
+  final _drag = ReorderSnapshot<String>();
+  StemQueueState get state => widget.state;
+  StemService get service => widget.service;
+
+  Iterable<String> _order(StemQueueState state) => state.waiting
+      .where((item) =>
+          item.track.id != state.currentTrackId &&
+          item.job.priority == StemPriority.manual)
+      .map((item) => item.job.id);
 
   @override
   Widget build(BuildContext context) {
@@ -481,7 +501,7 @@ class _WaitingList extends StatelessWidget {
         l10n.stemQueueWaitingEmpty,
         action: FilledButton.icon(
           style: _queueActionStyle,
-          onPressed: onAdd,
+          onPressed: widget.onAdd,
           icon: const Icon(Icons.playlist_add_rounded),
           label: Text(l10n.stemQueueAdd),
         ),
@@ -497,7 +517,11 @@ class _WaitingList extends StatelessWidget {
         item.track.id != current &&
         item.job.priority == StemPriority.lookahead);
 
-    void move(int from, int to) {
+    void move(int from, int to, {bool drag = false}) {
+      final live = service.queueState.value;
+      if (drag
+          ? !_drag.accept(from, _order(live))
+          : !listEquals(_order(state).toList(), _order(live).toList())) return;
       if (from == to ||
           from < 0 ||
           to < 0 ||
@@ -531,7 +555,8 @@ class _WaitingList extends StatelessWidget {
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.only(top: 12, bottom: 24),
       buildDefaultDragHandles: false,
-      onReorderItem: move,
+      onReorderStart: (index) => _drag.begin(index, _order(state)),
+      onReorderItem: (from, to) => move(from, to, drag: true),
       header: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

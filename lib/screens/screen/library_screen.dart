@@ -5,6 +5,7 @@ import 'package:Bloomee/core/models/media_playlist_model.dart';
 import 'package:Bloomee/screens/screen/library_views/playlist_options_sheet.dart';
 import 'package:Bloomee/screens/widgets/more_bottom_sheet.dart';
 import 'package:Bloomee/screens/widgets/sign_board_widget.dart';
+import 'package:Bloomee/screens/widgets/interaction_motion.dart';
 import 'package:Bloomee/screens/widgets/song_tile.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -130,7 +131,10 @@ class _LibraryScreenViewState extends State<_LibraryScreenView> {
         },
         child: Focus(
           focusNode: _reorderFocusNode,
-          child: _buildScaffold(context),
+          child: MotionBoundary(
+              horizontal: true,
+              enabled: _isReordering,
+              child: _buildScaffold(context)),
         ),
       ),
     );
@@ -532,7 +536,7 @@ class _ReorderHint extends StatelessWidget {
   }
 }
 
-class _ListOfPlaylists extends StatelessWidget {
+class _ListOfPlaylists extends StatefulWidget {
   final List<PlaylistItemProperties> playlists;
   final bool isReorderable;
   final VoidCallback? onEnterReorder;
@@ -541,6 +545,17 @@ class _ListOfPlaylists extends StatelessWidget {
     this.isReorderable = false,
     this.onEnterReorder,
   });
+
+  @override
+  State<_ListOfPlaylists> createState() => _ListOfPlaylistsState();
+}
+
+class _ListOfPlaylistsState extends State<_ListOfPlaylists> {
+  final _drag = ReorderSnapshot<Object>();
+  List<PlaylistItemProperties> get playlists => widget.playlists;
+  bool get isReorderable => widget.isReorderable;
+  Iterable<Object> _order(List<PlaylistItemProperties> items) =>
+      items.map((p) => (p.playlistId, p.isPinned));
 
   Widget _buildTile(BuildContext context, PlaylistItemProperties playlist) {
     final l10n = AppLocalizations.of(context)!;
@@ -554,7 +569,7 @@ class _ListOfPlaylists extends StatelessWidget {
           : () => context.pushNamed(RoutePaths.playlistView,
               extra: playlist.storageKey),
       onSecondaryTap: isReorderable ? null : openMenu,
-      onLongPress: isReorderable ? null : (onEnterReorder ?? openMenu),
+      onLongPress: isReorderable ? null : (widget.onEnterReorder ?? openMenu),
       onMenuTap: isReorderable ? null : openMenu,
       showMenuButton: !isReorderable,
       title: playlist.playlistName,
@@ -592,6 +607,19 @@ class _ListOfPlaylists extends StatelessWidget {
       _ => false,
     };
     final pinnedCount = playlists.where((p) => p.isPinned).length;
+    final cubit = context.read<LibraryItemsCubit>();
+    void move(int from, int slot, {bool drag = false}) {
+      final live = cubit.state.playlists;
+      if (from < 0 ||
+          from >= playlists.length ||
+          !listEquals(_order(live).toList(), _order(playlists).toList()) ||
+          (drag && !_drag.accept(from, _order(live)))) return;
+      final target = playlists[from].isPinned
+          ? slot.clamp(0, pinnedCount)
+          : slot.clamp(pinnedCount, playlists.length);
+      if (from != target && from + 1 != target)
+        cubit.reorderLibrary(from, target);
+    }
 
     return SliverReorderableList(
       itemBuilder: (context, index) {
@@ -611,12 +639,26 @@ class _ListOfPlaylists extends StatelessWidget {
               child: SizedBox(
                 width: 48,
                 height: 80,
-                child: Icon(
-                  Icons.drag_handle_rounded,
-                  size: 22,
-                  color: AppTheme.colorsOf(context)
-                      .onSurface
-                      .withValues(alpha: 0.45),
+                child: PopupMenuButton<int>(
+                  tooltip: AppLocalizations.of(context)!.libraryReorderHint,
+                  icon: const Icon(Icons.drag_handle_rounded, size: 22),
+                  onSelected: (slot) => move(index, slot),
+                  itemBuilder: (context) => [
+                    if (index > 0 &&
+                        playlists[index - 1].isPinned ==
+                            playlists[index].isPinned)
+                      PopupMenuItem(
+                          value: index - 1,
+                          child: Text(
+                              AppLocalizations.of(context)!.stemQueueMoveUp)),
+                    if (index + 1 < playlists.length &&
+                        playlists[index + 1].isPinned ==
+                            playlists[index].isPinned)
+                      PopupMenuItem(
+                          value: index + 2,
+                          child: Text(
+                              AppLocalizations.of(context)!.stemQueueMoveDown)),
+                  ],
                 ),
               ),
             ),
@@ -632,15 +674,9 @@ class _ListOfPlaylists extends StatelessWidget {
       },
       itemCount: playlists.length,
       proxyDecorator: _proxyDecorator,
-      onReorder: (oldIndex, newIndex) {
-        // Pinned items always sort first, so keep each item in its group;
-        // a drop across the boundary would be undone on the next load.
-        final pinned = playlists[oldIndex].isPinned;
-        final target = pinned
-            ? newIndex.clamp(0, pinnedCount)
-            : newIndex.clamp(pinnedCount, playlists.length);
-        context.read<LibraryItemsCubit>().reorderLibrary(oldIndex, target);
-      },
+      onReorderStart: (index) => _drag.begin(index, _order(playlists)),
+      onReorderItem: (from, to) =>
+          move(from, to > from ? to + 1 : to, drag: true),
     );
   }
 }
@@ -650,6 +686,7 @@ Widget _proxyDecorator(Widget child, int index, Animation<double> animation) {
   return AnimatedBuilder(
     animation: animation,
     builder: (BuildContext context, Widget? child) {
+      if (MediaQuery.disableAnimationsOf(context)) return child!;
       final t = Curves.easeOutCubic.transform(animation.value);
       return Transform.scale(
         scale: lerpDouble(1, 1.02, t)!,

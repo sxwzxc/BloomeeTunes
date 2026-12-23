@@ -1,4 +1,7 @@
 import 'package:file_picker/file_picker.dart';
+import 'package:Bloomee/screens/widgets/interaction_sheet.dart';
+import 'package:Bloomee/screens/widgets/interaction_motion.dart';
+import 'package:Bloomee/routes/direct_back_route.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -67,7 +70,7 @@ Future<void> showMoreBottomSheet(
           .switchMap((_) => Stream.fromFuture(service.availability(song)))
       : null;
 
-  final action = await showModalBottomSheet<_TrackMenuAction>(
+  final action = await showInteractionSheet<_TrackMenuAction>(
     context: context,
     isScrollControlled: true,
     useSafeArea: !edgeToEdgeGlass,
@@ -79,10 +82,9 @@ Future<void> showMoreBottomSheet(
         : Theme.of(context).bottomSheetTheme.modalBarrierColor ??
             Colors.black.withValues(alpha: .72),
     elevation: 0,
-    sheetAnimationStyle:
-        MediaQuery.disableAnimationsOf(context)
-            ? AnimationStyle.noAnimation
-            : null,
+    sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
+        ? AnimationStyle.noAnimation
+        : null,
     // FIX: Apply max width constraint directly to the bottom sheet
     // so outside tap gestures aren't swallowed by an invisible wide container.
     constraints:
@@ -116,7 +118,7 @@ Future<void> showMoreBottomSheet(
   if (!context.mounted || action == null) return;
   if (action == _TrackMenuAction.files) {
     await Navigator.of(context)
-        .push<void>(MaterialPageRoute(builder: (_) => FileTools(track: song)));
+        .push<void>(DirectBackRoute(builder: (_) => FileTools(track: song)));
     return;
   }
   if (action == _TrackMenuAction.reveal ||
@@ -247,7 +249,8 @@ class _TrackOptionsBottomSheet extends StatelessWidget {
               ),
               Flexible(
                 child: SingleChildScrollView(
-                  physics: const BouncingScrollPhysics(),
+                  primary: interactionSheetPrimary(context),
+                  physics: interactionSheetPhysics(context),
                   padding: const EdgeInsets.fromLTRB(10, 0, 10, 12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -546,18 +549,21 @@ class _ActionRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      physics: const BouncingScrollPhysics(),
-      child: Row(
-        children: [
-          for (int i = 0; i < children.length; i++) ...[
-            if (i != 0) const SizedBox(width: 8),
-            children[i],
-          ],
-        ],
-      ),
-    );
+    return MotionBoundary(
+        horizontal: true,
+        vertical: true,
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          child: Row(
+            children: [
+              for (int i = 0; i < children.length; i++) ...[
+                if (i != 0) const SizedBox(width: 8),
+                children[i],
+              ],
+            ],
+          ),
+        ));
   }
 }
 

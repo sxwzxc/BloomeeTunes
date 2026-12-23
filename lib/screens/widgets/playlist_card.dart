@@ -1,4 +1,5 @@
 ﻿import 'package:Bloomee/core/models/exported.dart';
+import 'package:Bloomee/routes/direct_back_route.dart';
 import 'package:Bloomee/screens/screen/common_views/playlist_view.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/utils/load_image.dart';
@@ -40,7 +41,7 @@ class _PlaylistCardState extends State<PlaylistCard> {
         onTap: () {
           Navigator.push(
             context,
-            MaterialPageRoute(
+            DirectBackRoute(
               builder: (_) => OnlPlaylistView(
                 playlist: widget.playlist,
                 pluginId: widget.pluginId,

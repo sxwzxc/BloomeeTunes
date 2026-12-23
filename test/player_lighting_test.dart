@@ -56,7 +56,7 @@ void main() {
                           Positioned(
                             left: railOrigin.dx,
                             width: railWidth,
-                            top: railOrigin.dy - 16,
+                            top: railOrigin.dy - 24,
                             child: GradientProgressBar(
                               progress: const Duration(seconds: 48),
                               total: const Duration(minutes: 2),

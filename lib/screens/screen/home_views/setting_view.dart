@@ -1,5 +1,6 @@
 // ignore_for_file: public_member_api_docs, sort_constructors_first
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
+import 'package:Bloomee/routes/direct_back_route.dart';
 import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
 import 'package:Bloomee/core/models/visualizer_settings.dart';
 import 'package:Bloomee/screens/screen/player_views/visualizer_settings_sheet.dart';
@@ -177,7 +178,7 @@ class SettingsView extends StatelessWidget {
   void _navigate(BuildContext context, Widget screen) {
     Navigator.push(
       context,
-      MaterialPageRoute(
+      DirectBackRoute(
         builder: (_) => SafeArea(
           top: false,
           left: false,

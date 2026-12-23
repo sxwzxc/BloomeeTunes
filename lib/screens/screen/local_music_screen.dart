@@ -1,6 +1,8 @@
 import 'dart:developer';
 
 import 'package:Bloomee/blocs/local_music/cubit/local_music_cubit.dart';
+import 'package:Bloomee/screens/widgets/interaction_sheet.dart';
+import 'package:Bloomee/routes/direct_back_route.dart';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/core/models/exported.dart';
 import 'package:Bloomee/core/models/media_playlist_model.dart';
@@ -135,6 +137,7 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
   }
 
   Future<void> _editOrder(LocalMusicLoaded state) async {
+    final originalOrder = _order;
     final ascending =
         _order.by == LocalSongSort.custom ? _order.ascending : true;
     final seed = _order.copyWith(
@@ -144,11 +147,19 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
             ? _sortedRows.map((row) => row.track.id).toList()
             : null);
     final tracks = seed.sort(state.tracks).map((row) => row.track).toList();
-    final ids =
-        await Navigator.of(context).push<List<String>>(MaterialPageRoute(
+    final ids = await Navigator.of(context).push<List<String>>(DirectBackRoute(
       builder: (_) => LocalSongOrderView(tracks: tracks),
     ));
     if (!mounted || ids == null) return;
+    final live = context.read<LocalMusicCubit>().state;
+    if (live is! LocalMusicLoaded ||
+        !identical(_order, originalOrder) ||
+        !setEquals(tracks.map((track) => track.id).toSet(),
+            seed.sort(live.tracks).map((row) => row.track.id).toSet())) {
+      SnackbarService.showMessage(
+          AppLocalizations.of(context)!.songOrderFailed);
+      return;
+    }
     await _setOrder(
         seed.copyWith(customIds: ascending ? ids : ids.reversed.toList()));
   }
@@ -238,7 +249,7 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
       case _MusicAction.openPlaylist:
         await DesktopFilesHost.importPlaylist(context);
       case _MusicAction.musicTools:
-        await Navigator.of(context).push<void>(MaterialPageRoute(
+        await Navigator.of(context).push<void>(DirectBackRoute(
           builder: (_) => const SafeArea(
             top: false,
             left: false,
@@ -247,7 +258,7 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
           ),
         ));
       case _MusicAction.playbackStats:
-        await Navigator.of(context).push<void>(MaterialPageRoute(
+        await Navigator.of(context).push<void>(DirectBackRoute(
           builder: (_) => PlaybackStatsView(watch: _watchStats),
         ));
       case _MusicAction.importFiles:
@@ -820,7 +831,7 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
 
   Future<void> _showMusicFolders() async {
     final cubit = context.read<LocalMusicCubit>();
-    await showModalBottomSheet<void>(
+    await showInteractionSheet<void>(
       context: context,
       useRootNavigator: true,
       useSafeArea: true,
@@ -836,6 +847,9 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
             builder: (context, state) {
               final l10n = AppLocalizations.of(context)!;
               return SingleChildScrollView(
+                primary: interactionSheetPrimary(context),
+                physics: interactionSheetPhysics(context,
+                    fallback: const ScrollPhysics()),
                 padding: const EdgeInsets.only(bottom: 16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,

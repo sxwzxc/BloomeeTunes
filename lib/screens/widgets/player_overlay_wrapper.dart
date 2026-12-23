@@ -10,6 +10,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'interaction_motion.dart';
+
+class PlayerLift extends InheritedWidget {
+  const PlayerLift({super.key, required this.start, required super.child});
+  final MotionDrag? Function(bool opening) start;
+
+  static PlayerLift? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<PlayerLift>();
+
+  @override
+  bool updateShouldNotify(PlayerLift oldWidget) => false;
+}
+
 /// Owns player preparation and transitions independently of navigation rebuilds.
 /// The screen stays mounted after preparation; only its composited layer moves.
 class PlayerOverlayWrapper extends StatefulWidget {
@@ -22,9 +35,16 @@ class PlayerOverlayWrapper extends StatefulWidget {
 
 class _PlayerOverlayWrapperState extends State<PlayerOverlayWrapper>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _animation;
-  late final Animation<Offset> _slide;
+  late final MotionPosition _position;
   late final PlayerOverlayCubit _overlay;
+  late final AppLifecycleListener _lifecycle;
+  double _height = 0;
+  double _width = 0;
+  bool _preview = false;
+  bool _reduced = false;
+  final _playerFocus = FocusScopeNode(debugLabel: 'Player');
+  FocusNode? _sourceFocus;
+  FocusNode? _previewFocus;
   final SnapshotController _transitionSnapshot = SnapshotController();
   StreamSubscription<MiniPlayerState>? _miniSubscription;
   bool _prepared = false;
@@ -44,14 +64,9 @@ class _PlayerOverlayWrapperState extends State<PlayerOverlayWrapper>
     _overlay = context.read<PlayerOverlayCubit>();
     _requested = _overlay.state;
     _prepared = _rendered = _immersive = _requested;
-    _animation = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 300),
-      value: _requested ? 1 : 0,
-    )..addStatusListener(_onStatus);
-    _slide = Tween(begin: const Offset(0, 1), end: Offset.zero)
-        .chain(CurveTween(curve: Curves.easeOutCubic))
-        .animate(_animation);
+    _position = MotionPosition(this);
+    _overlay.cancelPlayerPreview = _cancelPreview;
+    _lifecycle = AppLifecycleListener(onInactive: _cancelPreview);
     final mini = context.read<MiniPlayerCubit>();
     if (mini.state.isVisible) {
       _prepareAfterPlaybackSettles();
@@ -79,57 +94,123 @@ class _PlayerOverlayWrapperState extends State<PlayerOverlayWrapper>
     });
   }
 
-  void _onStatus(AnimationStatus status) {
-    // Match native route transitions: freeze painting only while moving.
-    // In particular, a retained layer is not sufficient on renderers that
-    // re-rasterize its children at each fractional translation.
-    _transitionSnapshot.allowSnapshotting = !kIsWeb &&
-        (status == AnimationStatus.forward ||
-            status == AnimationStatus.reverse);
-    if (status == AnimationStatus.dismissed && !_requested && _rendered) {
-      setState(() => _rendered = false);
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduced = MediaQuery.disableAnimationsOf(context);
+    final size = MediaQuery.sizeOf(context);
+    if (_height != size.height || _width != size.width) {
+      _height = size.height;
+      _width = size.width;
+      _transitionSnapshot.allowSnapshotting = false;
+      if (_preview) _restorePreviewFocus();
+      _preview = false;
+      _rendered = _immersive = _requested;
+      _position.reset(_requested ? 0 : _height);
     }
-    if (status == AnimationStatus.completed && _requested && !_immersive) {
-      setState(() => _immersive = true);
+    if (ModalRoute.isCurrentOf(context) == false && _preview) _cancelPreview();
+  }
+
+  bool _cancelPreview() {
+    if (!_preview) return false;
+    setState(() {
+      _preview = false;
+      _rendered = _immersive = _requested;
+    });
+    _position.reset(_requested ? 0 : _height);
+    _restorePreviewFocus();
+    return true;
+  }
+
+  void _restorePreviewFocus() {
+    final focus = _previewFocus;
+    final shown = _requested;
+    _previewFocus = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted &&
+          !_preview &&
+          _requested == shown &&
+          focus?.context != null &&
+          ModalRoute.isCurrentOf(context) != false) focus?.requestFocus();
+    });
+  }
+
+  bool _canLift(bool opening) =>
+      mounted &&
+      _overlay.state != opening &&
+      ModalRoute.isCurrentOf(context) != false &&
+      (!opening || context.read<MiniPlayerCubit>().state.isVisible);
+
+  MotionDrag? _startLift(bool opening) {
+    if (_requested == opening || !_canLift(opening) || _height <= 0) {
+      return null;
     }
+    _transitionSnapshot.allowSnapshotting = false;
+    if (!_preview) {
+      _previewFocus = FocusManager.instance.primaryFocus;
+      _preparationTimer?.cancel();
+      setState(() => _prepared = _rendered = _preview = true);
+    }
+    final drag = _position.drag(
+      source: opening ? _height : 0,
+      target: opening ? 0 : _height,
+      direction: opening ? -1 : 1,
+      rule: MotionRule.panel,
+      reduced: _reduced,
+      valid: () => _canLift(opening),
+      commit: opening ? _overlay.showPlayer : _overlay.hidePlayer,
+      restored: () {
+        if (!mounted) return;
+        setState(() {
+          _preview = false;
+          _rendered = _requested;
+        });
+        _restorePreviewFocus();
+      },
+    );
+    return drag;
   }
 
   void _onVisibility(bool visible) {
-    final wasPrepared = _prepared;
     _preparationTimer?.cancel();
+    if (visible) {
+      _sourceFocus =
+          _preview ? _previewFocus : FocusManager.instance.primaryFocus;
+      _sourceFocus?.unfocus();
+    }
+    final target = visible ? 0.0 : _height;
+    _previewFocus = null;
+    final snapshot =
+        !_preview && !kIsWeb && !_reduced && _position.value != target;
     setState(() {
       _requested = visible;
+      _preview = false;
       if (visible) _prepared = _rendered = true;
       if (!visible) _immersive = false;
     });
-    _animation.duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 300);
-    if (visible) {
-      FocusManager.instance.primaryFocus?.unfocus();
-      if (!wasPrepared) {
-        // Lay out a cold screen before starting its animation, rather than
-        // doing both in the first animated frame.
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && _requested) _animation.forward();
-        });
-      } else {
-        _animation.forward();
-      }
-    } else {
-      _animation.reverse();
-      if (_animation.isDismissed && _rendered) {
-        setState(() => _rendered = false);
-      }
-    }
+    _transitionSnapshot.allowSnapshotting = snapshot;
+    _position.settle(target, reduced: _reduced, onDone: () {
+      _transitionSnapshot.allowSnapshotting = false;
+      setState(() => _rendered = _immersive = visible);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _requested != visible || _preview) return;
+        if (visible) {
+          _playerFocus.requestFocus();
+        } else if (_sourceFocus?.context != null) {
+          _sourceFocus?.requestFocus();
+        }
+      });
+    });
   }
 
   @override
   void dispose() {
     _preparationTimer?.cancel();
     _miniSubscription?.cancel();
-    _animation.removeStatusListener(_onStatus);
-    _animation.dispose();
+    _overlay.cancelPlayerPreview = null;
+    _lifecycle.dispose();
+    _position.dispose();
+    _playerFocus.dispose();
     _transitionSnapshot.dispose();
     super.dispose();
   }
@@ -138,65 +219,88 @@ class _PlayerOverlayWrapperState extends State<PlayerOverlayWrapper>
   Widget build(BuildContext context) {
     return BlocListener<PlayerOverlayCubit, bool>(
       listener: (context, visible) => _onVisibility(visible),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          // A covered library/mini player must not keep ticking behind the
-          // moving screen. Its state and navigation remain intact.
-          IgnorePointer(
-            ignoring: _rendered,
-            child: ExcludeFocus(
-              excluding: _rendered,
-              child: ExcludeSemantics(
-                excluding: _rendered,
-                child: TickerMode(
-                  enabled: !_rendered,
-                  child: PlayerViewActivity(
-                    active: !_rendered,
-                    child: RepaintBoundary(child: widget.child),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          if (_prepared)
-            Offstage(
-              offstage: !_rendered,
-              child: IgnorePointer(
-                ignoring: !_requested,
+      child: PlayerLift(
+          start: _startLift,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // A covered library/mini player must not keep ticking behind the
+              // moving screen. Its state and navigation remain intact.
+              IgnorePointer(
+                ignoring: _rendered,
                 child: ExcludeFocus(
-                  excluding: !_requested,
-                  child: TickerMode(
-                    enabled: _rendered,
-                    child: PlayerViewActivity(
-                      active: _rendered,
-                      child: ImmersiveCaption(
-                        enabled: _immersive,
-                        child: SlideTransition(
-                          position: _slide,
-                          // No full-screen opacity layer. The opaque player
-                          // can be retained and composited as one translated
-                          // layer.
-                          child: SnapshotWidget(
-                            controller: _transitionSnapshot,
-                            mode: SnapshotMode.permissive,
-                            autoresize: true,
-                            child: RepaintBoundary(
-                              child: Theme(
-                                data: AppTheme.playbackThemeOf(context),
-                                child: const AudioPlayerView(),
-                              ),
-                            ),
-                          ),
-                        ),
+                  excluding: _rendered,
+                  child: ExcludeSemantics(
+                    excluding: _rendered,
+                    child: TickerMode(
+                      enabled: !_rendered,
+                      child: PlayerViewActivity(
+                        active: !_rendered,
+                        child: RepaintBoundary(child: widget.child),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-        ],
-      ),
+              if (_prepared)
+                Offstage(
+                  offstage: !_rendered,
+                  child: IgnorePointer(
+                    ignoring: !_requested || _preview,
+                    child: ExcludeFocus(
+                      excluding: !_requested || _preview,
+                      child: ExcludeSemantics(
+                          excluding: !_requested || _preview,
+                          child: FocusScope(
+                              node: _playerFocus,
+                              child: TickerMode(
+                                enabled: _rendered,
+                                child: PlayerViewActivity(
+                                  active: _rendered,
+                                  child: ImmersiveCaption(
+                                    enabled: _immersive,
+                                    child: ListenableBuilder(
+                                      listenable: _position,
+                                      builder: (context, child) =>
+                                          Transform.translate(
+                                              offset:
+                                                  Offset(0, _position.value),
+                                              child: child),
+                                      // No full-screen opacity layer. The opaque player
+                                      // can be retained and composited as one translated
+                                      // layer.
+                                      child: SnapshotWidget(
+                                        controller: _transitionSnapshot,
+                                        mode: SnapshotMode.permissive,
+                                        autoresize: true,
+                                        child: RepaintBoundary(
+                                          child: Theme(
+                                            data: AppTheme.playbackThemeOf(
+                                                context),
+                                            child: const AudioPlayerView(),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ))),
+                    ),
+                  ),
+                ),
+              if (_preview)
+                Positioned.fill(
+                    child: MotionRegion(
+                  vertical: true,
+                  axisOnHold: Axis.vertical,
+                  hold: () =>
+                      _position.settling ? _startLift(!_requested) : null,
+                  start: (_, __) => null,
+                  behavior: HitTestBehavior.opaque,
+                  child: const SizedBox.expand(),
+                )),
+            ],
+          )),
     );
   }
 }

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:Bloomee/core/models/exported.dart' show Track;
+import 'package:Bloomee/routes/direct_back_route.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/l10n/stem_inference_labels.dart';
 import 'package:Bloomee/services/stems/stem_benchmark.dart';
@@ -15,7 +16,8 @@ import 'package:share_plus/share_plus.dart';
 
 import 'stem_playback_control.dart' show stemIssueLabel;
 
-export 'package:Bloomee/services/stems/stem_library.dart' show StemBenchmarkPlaylist;
+export 'package:Bloomee/services/stems/stem_library.dart'
+    show StemBenchmarkPlaylist;
 
 class StemBenchmarkView extends StatefulWidget {
   final StemService service;
@@ -49,10 +51,11 @@ class _StemBenchmarkViewState extends State<StemBenchmarkView> {
     super.initState();
     _report = widget.service.lastBenchmarkReport;
     unawaited(widget.service.inferenceModes().then((modes) {
-      if (mounted) setState(() {
-        _modes = modes;
-        _selected.retainAll(modes);
-      });
+      if (mounted)
+        setState(() {
+          _modes = modes;
+          _selected.retainAll(modes);
+        });
     }));
   }
 
@@ -64,9 +67,10 @@ class _StemBenchmarkViewState extends State<StemBenchmarkView> {
 
   Future<void> _pickTrack() async {
     final l10n = AppLocalizations.of(context)!;
-    final result = await Navigator.of(context).push<Track>(MaterialPageRoute(
+    final result = await Navigator.of(context).push<Track>(DirectBackRoute(
       builder: (_) => _PlaylistPicker(
-        load: widget.loadPlaylists ?? () => StemLibrary.playlists(l10n.localMusicTitle),
+        load: widget.loadPlaylists ??
+            () => StemLibrary.playlists(l10n.localMusicTitle),
         eligible: widget.service.supports,
       ),
     ));
@@ -406,7 +410,7 @@ class _PlaylistPickerState extends State<_PlaylistPicker> {
                           trailing: const Icon(Icons.chevron_right_rounded),
                           onTap: () async {
                             final track = await Navigator.of(context)
-                                .push<Track>(MaterialPageRoute(
+                                .push<Track>(DirectBackRoute(
                                     builder: (_) => _SongPicker(
                                         list: list,
                                         eligible: widget.eligible)));

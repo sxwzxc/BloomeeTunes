@@ -39,6 +39,13 @@ controls outside any blur. Desktop keeps the side rail.
 - Use `settingsPagePadding` or `kSettingsContentMaxWidth` for centered tool content on wide screens. Match existing sheet limits for contextual actions. Preserve safe areas and keep tap targets at least 48 logical pixels.
 - On scroll-under pages, use [ScrollEdgeBody](../lib/screens/widgets/scroll_edge.dart) for the top fade. Keep the header outside the blur and place the leading inset in the scrollable content, so the first item clears the toolbar at rest but can scroll behind it. See [scroll-edge research](scroll-edge-effect-research.md) for platform behavior.
 
+## Gestures and Motion
+
+Use the [interaction rules](gesture-motion.md) for swipes, back navigation,
+panel handoffs, scrolling and precision controls. In the [gesture rollout](gesture-rollout.md#workflow),
+implement the selected scenarios and optional [motion storyboards](motion-stories.md)
+first. Run the applicable delivery checks below once in [G13](gesture-rollout.md#checks).
+
 ## Delivery Checks
 
 1. Compare the new surface with its reference above: app bar, typography, spacing, state colors, and control placement should tell the same story.

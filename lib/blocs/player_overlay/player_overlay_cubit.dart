@@ -6,6 +6,8 @@ class PlayerOverlayCubit extends Cubit<bool> {
 
   /// Callback to collapse the UpNext panel, returns true if panel was expanded
   bool Function()? _collapseUpNextPanel;
+  bool Function()? cancelPlayerPreview;
+  bool Function()? cancelPlayerContentPreview;
 
   /// Register a callback to collapse the UpNext panel
   void registerUpNextPanelCollapse(bool Function() collapse) {

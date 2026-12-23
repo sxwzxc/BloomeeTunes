@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
+import 'package:Bloomee/routes/direct_back_route.dart';
 import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
@@ -284,7 +285,7 @@ class _MusicHapticsViewState extends State<MusicHapticsView> {
                     roundBottom: true,
                     onTap: () {
                       final player = context.read<BloomeePlayerCubit>();
-                      Navigator.of(context).push(MaterialPageRoute<void>(
+                      Navigator.of(context).push(DirectBackRoute<void>(
                         builder: (_) => HapticMonitorView(
                           readFrame: (known) => MusicHaptics.readMonitor(
                             player.position,

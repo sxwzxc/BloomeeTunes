@@ -7,6 +7,7 @@ import 'package:Bloomee/core/models/lyrics_models.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/screens/widgets/snackbar.dart';
+import 'package:Bloomee/screens/widgets/player_view_activity.dart';
 import 'package:Bloomee/utils/lyrics_timing.dart';
 import 'package:flutter/material.dart';
 import 'package:Bloomee/screens/widgets/scroll_edge.dart';
@@ -47,8 +48,8 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
   late final _wave =
       AnimationController(vsync: this, duration: _followDuration);
   late final AnimationController _clock;
-  late final StreamSubscription<Duration> _positionSubscription;
-  late final StreamSubscription<bool> _playingSubscription;
+  StreamSubscription<Duration>? _positionSubscription;
+  StreamSubscription<bool>? _playingSubscription;
   late List<ParsedLyric> _lines;
   late Duration _rawPosition;
   late int _currentIndex;
@@ -77,18 +78,26 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
       vsync: this,
       value: _milliseconds(position),
     );
-    _positionSubscription = player.positionStream.listen(_onPosition);
-    _playingSubscription = player.playingStream.distinct().listen((playing) {
-      _playing = playing;
-      if (!playing) {
-        _clock.value = _milliseconds(_rawPosition + widget.lyricOffset);
-      }
-    });
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (PlayerViewActivity.isActive(context)) {
+      final player = context.read<BloomeePlayerCubit>();
+      if (_positionSubscription == null) {
+        _onPosition(player.position, snap: true);
+        _positionSubscription = player.positionStream.listen(_onPosition);
+        _playingSubscription =
+            player.playingStream.distinct().listen((playing) {
+          _playing = playing;
+          if (!playing)
+            _clock.value = _milliseconds(_rawPosition + widget.lyricOffset);
+        });
+      }
+    } else {
+      _disconnectPlayback();
+    }
     final reducedMotion = MediaQuery.disableAnimationsOf(context);
     if (reducedMotion == _reducedMotion) return;
     _reducedMotion = reducedMotion;
@@ -203,12 +212,20 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
 
   Future<void> _seek(int index) async {
     final player = context.read<BloomeePlayerCubit>().bloomeePlayer;
+    final taggedDuration = player.mediaItem.valueOrNull?.duration;
+    final duration = taggedDuration != null && taggedDuration > Duration.zero
+        ? taggedDuration
+        : player.engine.duration;
+    if (player.currentTrackInfo.id != widget.state.track.id ||
+        player.seekSource == null ||
+        duration <= Duration.zero) {
+      return;
+    }
     final position = lyricSeekPosition(
       _lines[index].start,
       widget.lyricOffset,
-      player.mediaItem.valueOrNull?.duration ?? Duration.zero,
+      duration,
     );
-    _resume();
     await player.seek(position);
   }
 
@@ -234,11 +251,33 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
 
   @override
   void dispose() {
-    _positionSubscription.cancel();
-    _playingSubscription.cancel();
+    _disconnectPlayback();
     _clock.dispose();
     _wave.dispose();
     super.dispose();
+  }
+
+  void _disconnectPlayback() {
+    _positionSubscription?.cancel();
+    _playingSubscription?.cancel();
+    _positionSubscription = null;
+    _playingSubscription = null;
+    _clock.stop();
+    _wave.stop();
+  }
+
+  bool _onScroll(ScrollNotification notification) {
+    if (notification.depth != 0 || !_following) return false;
+    final directDrag = notification is ScrollStartNotification &&
+        notification.dragDetails != null;
+    final userScroll = notification is UserScrollNotification &&
+        notification.direction != ScrollDirection.idle;
+    if (directDrag || userScroll) {
+      _wave.stop();
+      _pendingJump = _pendingWave = false;
+      setState(() => _following = false);
+    }
+    return false;
   }
 
   @override
@@ -322,15 +361,7 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
         fit: StackFit.expand,
         children: [
           NotificationListener<ScrollNotification>(
-            onNotification: (notification) {
-              if (notification.depth == 0 &&
-                  notification is UserScrollNotification &&
-                  notification.direction != ScrollDirection.idle &&
-                  _following) {
-                setState(() => _following = false);
-              }
-              return false;
-            },
+            onNotification: _onScroll,
             child: ShaderMask(
               blendMode: _following && !_reducedMotion && !highContrast
                   ? BlendMode.dstIn

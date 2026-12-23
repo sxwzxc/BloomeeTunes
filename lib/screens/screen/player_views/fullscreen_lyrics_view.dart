@@ -1,4 +1,5 @@
 import 'package:Bloomee/blocs/lyrics/lyrics_cubit.dart';
+import 'package:Bloomee/screens/widgets/interaction_sheet.dart';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/blocs/mini_player/mini_player_cubit.dart';
 import 'package:Bloomee/blocs/visualizer/visualizer_cubit.dart';
@@ -21,6 +22,8 @@ import 'package:Bloomee/screens/widgets/play_pause_widget.dart';
 import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:Bloomee/screens/widgets/up_next_panel.dart';
 import 'package:Bloomee/screens/widgets/window_frame.dart';
+import 'package:Bloomee/screens/widgets/interaction_motion.dart';
+import 'package:Bloomee/routes/direct_back_route.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
 import 'package:Bloomee/screens/widgets/scroll_edge.dart';
@@ -34,7 +37,8 @@ import 'visualizer_settings_sheet.dart';
 export 'synced_lyrics_view.dart' show FullscreenSyncedLyrics;
 
 class FullscreenLyricsView extends StatefulWidget {
-  const FullscreenLyricsView({super.key});
+  const FullscreenLyricsView({super.key, this.preview = false});
+  final bool preview;
 
   @override
   State<FullscreenLyricsView> createState() => _FullscreenLyricsViewState();
@@ -53,6 +57,7 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
   @override
   void initState() {
     super.initState();
+    _queueController.addListener(_queueChanged);
     _trackId =
         context.read<BloomeePlayerCubit>().bloomeePlayer.currentTrackInfo.id;
     final state = context.read<LyricsCubit>().state;
@@ -64,6 +69,14 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
         state.lyrics.lyricsSynced ?? state.lyrics.lyricsPlain
       );
     }
+  }
+
+  void _queueChanged() => setState(() {});
+
+  @override
+  void dispose() {
+    _queueController.dispose();
+    super.dispose();
   }
 
   void _onLyricsChanged(LyricsState state) {
@@ -131,7 +144,7 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
     final player = context.read<BloomeePlayerCubit>().bloomeePlayer;
     final track = player.currentTrackInfo;
     final loaded = state is LyricsLoaded && state.track.id == track.id;
-    final action = await showModalBottomSheet<_LyricsAction>(
+    final action = await showInteractionSheet<_LyricsAction>(
       context: context,
       showDragHandle: true,
       useSafeArea: true,
@@ -189,7 +202,20 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
     final l10n = AppLocalizations.of(context)!;
     final colors = PlayerColors.resolve(
         context, context.select((SettingsCubit c) => c.state.playerTheme.tone));
-    final desktop = MediaQuery.sizeOf(context).width > 800;
+    final desktop =
+        desktopMotionPlatform || MediaQuery.sizeOf(context).width > 800;
+    final dockWidth = (MediaQuery.sizeOf(context).width * .5).clamp(0.0, 360.0);
+    final mobileQueue = !desktop && !_lyricsOnly;
+    final queueCovers = mobileQueue && _queueController.isCovering;
+    final route = ModalRoute.of(context);
+    final backRoute = route is DirectBackRoute<void> ? route : null;
+    final canDragBack = !widget.preview &&
+        !_saving &&
+        !_editingTiming &&
+        !_lyricsOnly &&
+        !_queueOpen &&
+        !queueCovers &&
+        backRoute != null;
     final showStrip = context.select(
             (VisualizerCubit c) => c.state[VisualSurface.lyrics].enabled) &&
         !_lyricsOnly &&
@@ -197,175 +223,268 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
     final page = CallbackShortcuts(
         bindings: {const SingleActivator(LogicalKeyboardKey.escape): _back},
         child: Focus(
-            autofocus: true,
+            autofocus: !widget.preview,
             child: PopScope(
-              canPop: !_lyricsOnly && !_editingTiming && !_queueOpen,
-              onPopInvokedWithResult: (didPop, result) {
-                if (!didPop) _back();
-              },
+              canPop: !_saving &&
+                  !_lyricsOnly &&
+                  !_editingTiming &&
+                  !_queueOpen &&
+                  !queueCovers,
+              onPopInvokedWithResult: widget.preview
+                  ? null
+                  : (didPop, result) {
+                      if (!didPop) _back();
+                    },
               child: ImmersiveCaption(
+                enabled: !widget.preview,
                 child: PlayerBackdrop(
-                  child: Scaffold(
-                    backgroundColor: Colors.transparent,
-                    extendBodyBehindAppBar: true,
-                    appBar: _lyricsOnly
-                        ? null
-                        : ScrollEdgeAppBar(
-                            context,
-                            foregroundColor: colors.ink,
-                            iconTheme: IconThemeData(color: colors.ink),
-                            actionsIconTheme: IconThemeData(color: colors.ink),
-                            overlayStyle: colors.overlay,
-                            leading: IconButton(
-                              tooltip: MaterialLocalizations.of(context)
-                                  .backButtonTooltip,
-                              onPressed: _saving ? null : _back,
-                              icon: const Icon(
-                                  Icons.keyboard_arrow_down_rounded,
-                                  size: 30),
-                            ),
-                            title: _LyricsTrackHeader(title: l10n.lyricsTitle),
-                            actions: [
-                              IconButton(
-                                tooltip: l10n.lyricsEnterFullscreen,
-                                icon: const Icon(Icons.fullscreen_rounded),
-                                onPressed: () {
-                                  _queueController.collapse();
-                                  setState(() {
-                                    _lyricsOnly = true;
-                                    _queueOpen = false;
-                                  });
-                                },
-                              ),
-                              IconButton(
-                                tooltip: l10n.upNextTitle,
-                                icon: const Icon(Icons.queue_music_rounded),
-                                onPressed: () {
-                                  if (desktop) {
-                                    setState(() => _queueOpen = !_queueOpen);
-                                  } else {
-                                    _queueController.toggle();
-                                  }
-                                },
-                              ),
-                              IconButton(
-                                tooltip: l10n.tooltipMoreOptions,
-                                onPressed: _saving ? null : _openSettings,
-                                icon: const Icon(MingCute.more_2_fill),
-                              ),
-                              const SizedBox(width: 8),
-                            ],
-                          ),
-                    body: BlocListener<LyricsCubit, LyricsState>(
-                      listener: (context, state) => _onLyricsChanged(state),
-                      child: LayoutBuilder(builder: (context, viewport) {
-                        final insets = MediaQuery.paddingOf(context);
-                        final safeHeight =
-                            (viewport.maxHeight - insets.top - insets.bottom)
-                                .clamp(0.0, double.infinity);
-                        return Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            ScrollEdgeBody(
-                              overlayStyle: colors.overlay
-                                  .copyWith(statusBarColor: Colors.transparent),
-                              builder: (_) => Column(
-                                children: [
-                                  Expanded(
-                                    child: SafeArea(
-                                      top: false,
-                                      bottom: _lyricsOnly,
-                                      child: Row(
+                  child: Stack(fit: StackFit.expand, children: [
+                    ExcludeSemantics(
+                        excluding: queueCovers,
+                        child: ExcludeFocus(
+                            excluding: queueCovers,
+                            child: IgnorePointer(
+                                ignoring: queueCovers,
+                                child: Scaffold(
+                                  backgroundColor: Colors.transparent,
+                                  extendBodyBehindAppBar: true,
+                                  appBar: _lyricsOnly
+                                      ? null
+                                      : ScrollEdgeAppBar(
+                                          context,
+                                          foregroundColor: colors.ink,
+                                          iconTheme:
+                                              IconThemeData(color: colors.ink),
+                                          actionsIconTheme:
+                                              IconThemeData(color: colors.ink),
+                                          overlayStyle: colors.overlay,
+                                          leading: IconButton(
+                                            tooltip: MaterialLocalizations.of(
+                                                    context)
+                                                .backButtonTooltip,
+                                            onPressed: _saving ? null : _back,
+                                            icon: const Icon(
+                                                Icons
+                                                    .keyboard_arrow_down_rounded,
+                                                size: 30),
+                                          ),
+                                          title: Stack(
+                                              alignment: AlignmentDirectional
+                                                  .centerStart,
+                                              children: [
+                                                if (canDragBack)
+                                                  const SizedBox(
+                                                      width: double.infinity,
+                                                      height: 48),
+                                                if (canDragBack)
+                                                  Positioned.fill(
+                                                      child: MotionRegion(
+                                                    enabled:
+                                                        mobileMotionPlatform,
+                                                    horizontal: true,
+                                                    direction: (_, delta) =>
+                                                        delta.sign ==
+                                                        backRoute.directionOf(
+                                                            context),
+                                                    start: (_, delta) =>
+                                                        backRoute.beginBack(
+                                                            context, delta),
+                                                    behavior:
+                                                        HitTestBehavior.opaque,
+                                                    child:
+                                                        const SizedBox.expand(),
+                                                  )),
+                                                _LyricsTrackHeader(
+                                                    title: l10n.lyricsTitle),
+                                              ]),
+                                          actions: [
+                                            IconButton(
+                                              tooltip:
+                                                  l10n.lyricsEnterFullscreen,
+                                              icon: const Icon(
+                                                  Icons.fullscreen_rounded),
+                                              onPressed: () {
+                                                _queueController.collapse();
+                                                setState(() {
+                                                  _lyricsOnly = true;
+                                                  _queueOpen = false;
+                                                });
+                                              },
+                                            ),
+                                            IconButton(
+                                              tooltip: l10n.upNextTitle,
+                                              icon: const Icon(
+                                                  Icons.queue_music_rounded),
+                                              onPressed: () {
+                                                if (desktop) {
+                                                  setState(() =>
+                                                      _queueOpen = !_queueOpen);
+                                                } else {
+                                                  _queueController.toggle();
+                                                }
+                                              },
+                                            ),
+                                            IconButton(
+                                              tooltip: l10n.tooltipMoreOptions,
+                                              onPressed: _saving
+                                                  ? null
+                                                  : _openSettings,
+                                              icon: const Icon(
+                                                  MingCute.more_2_fill),
+                                            ),
+                                            const SizedBox(width: 8),
+                                          ],
+                                        ),
+                                  body: BlocListener<LyricsCubit, LyricsState>(
+                                    listener: (context, state) =>
+                                        _onLyricsChanged(state),
+                                    child: LayoutBuilder(
+                                        builder: (context, viewport) {
+                                      final insets =
+                                          MediaQuery.paddingOf(context);
+                                      final safeHeight = (viewport.maxHeight -
+                                              insets.top -
+                                              insets.bottom)
+                                          .clamp(0.0, double.infinity);
+                                      return Stack(
+                                        fit: StackFit.expand,
                                         children: [
-                                          Expanded(
-                                              child: _lyricsPane(
-                                                  desktop, showStrip)),
-                                          if (desktop && !_lyricsOnly)
-                                            ClipRect(
-                                              child: AnimatedContainer(
-                                                duration: const Duration(
-                                                    milliseconds: 240),
-                                                curve: Curves.easeInOutCubic,
-                                                width: _queueOpen ? 360 : 0,
-                                                child: Visibility(
-                                                  visible: _queueOpen,
-                                                  maintainState: true,
-                                                  child: OverflowBox(
-                                                    alignment:
-                                                        Alignment.centerRight,
-                                                    minWidth: 360,
-                                                    maxWidth: 360,
-                                                    child: Padding(
-                                                      padding: const EdgeInsets
-                                                              .fromLTRB(
-                                                              0, 12, 16, 12)
-                                                          .add(EdgeInsets.only(
-                                                              top: insets.top)),
-                                                      child: UpNextPanel(
-                                                        peekHeight: 60,
-                                                        parentHeight:
-                                                            safeHeight,
-                                                        isDesktopMode: true,
-                                                        desktopVisible: _queueOpen,
-                                                        onDesktopCollapse: () =>
-                                                            setState(() =>
-                                                                _queueOpen =
-                                                                    false),
-                                                      ),
+                                          ScrollEdgeBody(
+                                            overlayStyle: colors.overlay
+                                                .copyWith(
+                                                    statusBarColor:
+                                                        Colors.transparent),
+                                            builder: (_) => Column(
+                                              children: [
+                                                Expanded(
+                                                  child: SafeArea(
+                                                    top: false,
+                                                    bottom: _lyricsOnly,
+                                                    child: Row(
+                                                      children: [
+                                                        Expanded(
+                                                            child: _lyricsPane(
+                                                                desktop,
+                                                                showStrip)),
+                                                        if (desktop &&
+                                                            !_lyricsOnly)
+                                                          ClipRect(
+                                                            child:
+                                                                AnimatedContainer(
+                                                              duration: MediaQuery
+                                                                      .disableAnimationsOf(
+                                                                          context)
+                                                                  ? Duration
+                                                                      .zero
+                                                                  : const Duration(
+                                                                      milliseconds:
+                                                                          240),
+                                                              curve: Curves
+                                                                  .easeInOutCubic,
+                                                              width: _queueOpen
+                                                                  ? dockWidth
+                                                                  : 0,
+                                                              child: Visibility(
+                                                                visible:
+                                                                    _queueOpen,
+                                                                maintainState:
+                                                                    true,
+                                                                child:
+                                                                    OverflowBox(
+                                                                  alignment:
+                                                                      Alignment
+                                                                          .centerRight,
+                                                                  minWidth:
+                                                                      dockWidth,
+                                                                  maxWidth:
+                                                                      dockWidth,
+                                                                  child:
+                                                                      Padding(
+                                                                    padding: const EdgeInsets
+                                                                            .fromLTRB(
+                                                                            0,
+                                                                            12,
+                                                                            16,
+                                                                            12)
+                                                                        .add(EdgeInsets.only(
+                                                                            top:
+                                                                                insets.top)),
+                                                                    child:
+                                                                        UpNextPanel(
+                                                                      peekHeight:
+                                                                          60,
+                                                                      parentHeight:
+                                                                          safeHeight,
+                                                                      isDesktopMode:
+                                                                          true,
+                                                                      desktopVisible:
+                                                                          _queueOpen,
+                                                                      onDesktopCollapse: () =>
+                                                                          setState(() =>
+                                                                              _queueOpen = false),
+                                                                    ),
+                                                                  ),
+                                                                ),
+                                                              ),
+                                                            ),
+                                                          ),
+                                                      ],
                                                     ),
                                                   ),
                                                 ),
+                                                if (_editingTiming &&
+                                                    !_lyricsOnly)
+                                                  ConstrainedBox(
+                                                    constraints: BoxConstraints(
+                                                        maxHeight:
+                                                            safeHeight * 0.45),
+                                                    child:
+                                                        SingleChildScrollView(
+                                                      child: SafeArea(
+                                                        top: false,
+                                                        bottom: false,
+                                                        child:
+                                                            _buildTimingControls(),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                if (!_lyricsOnly)
+                                                  const _LyricsTransport(),
+                                              ],
+                                            ),
+                                          ),
+                                          if (_lyricsOnly)
+                                            Positioned(
+                                              top: insets.top + 8,
+                                              right: insets.right + 16,
+                                              child: IconButton(
+                                                color: colors.ink,
+                                                tooltip:
+                                                    l10n.lyricsExitFullscreen,
+                                                onPressed: () => setState(
+                                                    () => _lyricsOnly = false),
+                                                icon: const Icon(Icons
+                                                    .fullscreen_exit_rounded),
                                               ),
                                             ),
                                         ],
-                                      ),
-                                    ),
+                                      );
+                                    }),
                                   ),
-                                  if (_editingTiming && !_lyricsOnly)
-                                    ConstrainedBox(
-                                      constraints: BoxConstraints(
-                                          maxHeight: safeHeight * 0.45),
-                                      child: SingleChildScrollView(
-                                        child: SafeArea(
-                                          top: false,
-                                          bottom: false,
-                                          child: _buildTimingControls(),
-                                        ),
-                                      ),
-                                    ),
-                                  if (!_lyricsOnly) const _LyricsTransport(),
-                                ],
-                              ),
+                                )))),
+                    if (mobileQueue)
+                      SafeArea(
+                          bottom: false,
+                          child: LayoutBuilder(
+                            builder: (context, constraints) => UpNextPanel(
+                              controller: _queueController,
+                              peekHeight: 60,
+                              parentHeight: constraints.maxHeight,
+                              canBeHidden: true,
+                              fillAvailableHeight: true,
                             ),
-                            if (!desktop && !_lyricsOnly)
-                              Positioned.fill(
-                                child: SafeArea(
-                                  child: UpNextPanel(
-                                    controller: _queueController,
-                                    peekHeight: 60,
-                                    parentHeight: safeHeight,
-                                    canBeHidden: true,
-                                  ),
-                                ),
-                              ),
-                            if (_lyricsOnly)
-                              Positioned(
-                                top: insets.top + 8,
-                                right: insets.right + 16,
-                                child: IconButton(
-                                  color: colors.ink,
-                                  tooltip: l10n.lyricsExitFullscreen,
-                                  onPressed: () =>
-                                      setState(() => _lyricsOnly = false),
-                                  icon:
-                                      const Icon(Icons.fullscreen_exit_rounded),
-                                ),
-                              ),
-                          ],
-                        );
-                      }),
-                    ),
-                  ),
+                          )),
+                  ]),
                 ),
               ),
             )));
@@ -716,6 +835,9 @@ class _LyricsSettingsMenu extends StatelessWidget {
     return SafeArea(
       top: false,
       child: SingleChildScrollView(
+        primary: interactionSheetPrimary(context),
+        physics:
+            interactionSheetPhysics(context, fallback: const ScrollPhysics()),
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,

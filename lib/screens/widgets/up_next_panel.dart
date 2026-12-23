@@ -6,7 +6,6 @@ import 'package:Bloomee/core/adapters/track_adapter.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:audio_service/audio_service.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:icons_plus/icons_plus.dart';
@@ -15,6 +14,8 @@ import 'package:Bloomee/screens/widgets/media_metadata_links.dart';
 import 'package:Bloomee/utils/load_image.dart';
 
 import 'more_bottom_sheet.dart';
+import 'interaction_motion.dart';
+import 'panel_scroll_handoff.dart';
 import 'player_view_activity.dart';
 
 class _UpNextStyles {
@@ -39,8 +40,12 @@ class UpNextPanelController extends ChangeNotifier {
   VoidCallback? _expandListener;
   VoidCallback? _collapseListener;
   bool Function()? _isExpandedGetter;
+  bool Function()? _isCoveringGetter;
+  MotionDrag? Function()? _openDrag;
 
   bool get isExpanded => _isExpandedGetter?.call() ?? false;
+  bool get isCovering => _isCoveringGetter?.call() ?? false;
+  MotionDrag? beginOpening() => _openDrag?.call();
 
   void toggle() => _toggleListener?.call();
 
@@ -49,7 +54,7 @@ class UpNextPanelController extends ChangeNotifier {
   void _expansionChanged() => notifyListeners();
 
   bool collapse() {
-    if (isExpanded) {
+    if (isCovering) {
       _collapseListener?.call();
       return true;
     }
@@ -60,11 +65,15 @@ class UpNextPanelController extends ChangeNotifier {
       {required VoidCallback toggle,
       required VoidCallback expand,
       required VoidCallback collapse,
-      required bool Function() isExpanded}) {
+      required bool Function() isExpanded,
+      required bool Function() isCovering,
+      required MotionDrag? Function() openDrag}) {
     _toggleListener = toggle;
     _expandListener = expand;
     _collapseListener = collapse;
     _isExpandedGetter = isExpanded;
+    _isCoveringGetter = isCovering;
+    _openDrag = openDrag;
   }
 
   void _detach() {
@@ -72,6 +81,8 @@ class UpNextPanelController extends ChangeNotifier {
     _expandListener = null;
     _collapseListener = null;
     _isExpandedGetter = null;
+    _isCoveringGetter = null;
+    _openDrag = null;
   }
 }
 
@@ -103,107 +114,156 @@ class UpNextPanel extends StatefulWidget {
   State<UpNextPanel> createState() => _UpNextPanelState();
 }
 
-class _UpNextPanelState extends State<UpNextPanel> {
-  final DraggableScrollableController _sheetController =
-      DraggableScrollableController();
+class _UpNextPanelState extends State<UpNextPanel>
+    with SingleTickerProviderStateMixin {
+  late final MotionPosition _position;
+  late final PanelScrollController _scroll;
+  late final AppLifecycleListener _lifecycle;
+  final _focus = FocusScopeNode(debugLabel: 'Playback queue');
+  FocusNode? _sourceFocus;
+  FocusNode? _previewFocus;
   late bool _isExpanded;
-  double _minSheetSize = 0.1;
-  double _maxSheetSize = 0.9;
+  bool _moving = false;
+  double _height = 0;
+  double _travel = 0;
+  Size? _window;
   late final BloomeePlayerCubit _playerCubit;
+  bool get _covering => !widget.isDesktopMode && (_isExpanded || _moving);
 
   @override
   void initState() {
     super.initState();
     _playerCubit = context.read<BloomeePlayerCubit>();
     _isExpanded = widget.startExpanded;
-
-    widget.controller?._attach(
-      toggle: _toggleSheet,
-      expand: _expandSheet,
-      collapse: _collapseSheet,
-      isExpanded: () => _isExpanded,
+    _position = MotionPosition(this);
+    _scroll = PanelScrollController(
+      panelOffset: () => _position.value,
+      startPanelDrag: () => _isExpanded && !_moving ? _beginDrag(false) : null,
     );
-
-    _sheetController.addListener(_updateExpandedState);
+    _lifecycle = AppLifecycleListener(onInactive: _abort);
+    _attach();
   }
+
+  void _attach() => widget.controller?._attach(
+        toggle: _toggleSheet,
+        expand: _expandSheet,
+        collapse: _collapseSheet,
+        isExpanded: () => _isExpanded,
+        isCovering: () => _covering,
+        openDrag: () => _isExpanded || _moving ? null : _beginDrag(true),
+      );
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _updateSheetSizes();
+    if (_moving && ModalRoute.isCurrentOf(context) == false) _abortLater();
   }
 
   @override
   void didUpdateWidget(UpNextPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.parentHeight != widget.parentHeight ||
-        oldWidget.peekHeight != widget.peekHeight ||
-        oldWidget.fillAvailableHeight != widget.fillAvailableHeight) {
-      _updateSheetSizes();
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller?._detach();
+      _attach();
     }
+    _updateSheetSizes();
   }
 
   void _updateSheetSizes() {
-    final minSize = widget.canBeHidden
-        ? 0.0
-        : (widget.parentHeight > 0
-            ? (widget.peekHeight / widget.parentHeight)
-            : 0.1);
-
-    final safeTopOffset = MediaQuery.of(context).padding.top + 8.0;
-    final maxSize = widget.fillAvailableHeight
-        ? 1.0
-        : widget.parentHeight > 0
-            ? ((widget.parentHeight - safeTopOffset) / widget.parentHeight)
-                .clamp(minSize + 0.1, math.max<double>(0.98, minSize + 0.15))
-            : 0.95;
-
-    if (minSize != _minSheetSize || maxSize != _maxSheetSize) {
-      setState(() {
-        _minSheetSize = minSize;
-        _maxSheetSize = maxSize;
-      });
-    }
+    final window = MediaQuery.sizeOf(context);
+    final parent = math.max(0.0, widget.parentHeight);
+    final peek = widget.canBeHidden ? 0.0 : math.min(widget.peekHeight, parent);
+    final height = widget.fillAvailableHeight
+        ? parent
+        : math.max(peek, parent - MediaQuery.paddingOf(context).top - 8);
+    if (_height == height && _travel == height - peek && _window == window)
+      return;
+    _window = window;
+    _height = height;
+    _travel = height - peek;
+    if (_moving)
+      _abortLater();
+    else
+      _position.reset(_isExpanded ? 0 : _travel);
   }
 
-  void _updateExpandedState() {
-    final nowExpanded = _sheetController.size > _minSheetSize + 0.1;
-    if (nowExpanded != _isExpanded) {
-      setState(() => _isExpanded = nowExpanded);
-      widget.controller?._expansionChanged();
-    }
+  void _abortLater() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _abort();
+      });
+
+  void _abort() {
+    if (!_moving) return;
+    _position.reset(_isExpanded ? 0 : _travel);
+    _finish(_isExpanded);
   }
 
   @override
   void dispose() {
     widget.controller?._detach();
-    _sheetController.removeListener(_updateExpandedState);
-    _sheetController.dispose();
+    _position.dispose();
+    _scroll.dispose();
+    _lifecycle.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
-  void _toggleSheet() {
-    if (!_sheetController.isAttached) return;
-    if (_sheetController.size < _minSheetSize + 0.1) {
-      _expandSheet();
-    } else {
-      _collapseSheet();
-    }
+  void _toggleSheet() => _isExpanded ? _collapseSheet() : _expandSheet();
+  void _expandSheet() => _moveSheet(true);
+  void _collapseSheet() => _moving ? _abort() : _moveSheet(false);
+
+  void _begin() {
+    if (_moving) return;
+    _previewFocus = FocusManager.instance.primaryFocus;
+    if (!_isExpanded) _sourceFocus = _previewFocus;
+    setState(() => _moving = true);
+    widget.controller?._expansionChanged();
   }
 
-  void _expandSheet() => _moveSheet(_maxSheetSize);
+  void _finish(bool open) {
+    final changed = open != _isExpanded;
+    final destination = !changed
+        ? _previewFocus
+        : open
+            ? _focus
+            : _sourceFocus;
+    _previewFocus = null;
+    setState(() {
+      _moving = false;
+      _isExpanded = open;
+    });
+    widget.controller?._expansionChanged();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          _moving ||
+          _isExpanded != open ||
+          ModalRoute.isCurrentOf(context) == false) return;
+      if (destination?.context != null) destination?.requestFocus();
+    });
+  }
 
-  void _collapseSheet() => _moveSheet(_minSheetSize);
+  void _moveSheet(bool open) {
+    if (_travel <= 0 || open == _isExpanded) return;
+    _begin();
+    _position.settle(open ? 0 : _travel,
+        reduced: MediaQuery.disableAnimationsOf(context),
+        onDone: () => _finish(open));
+  }
 
-  void _moveSheet(double size) {
-    if (!_sheetController.isAttached) return;
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _sheetController.jumpTo(size);
-    } else {
-      _sheetController.animateTo(size,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOutExpo);
-    }
+  MotionDrag? _beginDrag(bool opening) {
+    if (opening == _isExpanded ||
+        _travel <= 0 ||
+        ModalRoute.isCurrentOf(context) == false) return null;
+    _begin();
+    return _position.drag(
+        source: opening ? _travel : 0,
+        target: opening ? 0 : _travel,
+        direction: opening ? -1 : 1,
+        rule: MotionRule.panel,
+        reduced: MediaQuery.disableAnimationsOf(context),
+        commit: () => _finish(opening),
+        restored: () => _finish(!opening),
+        valid: () => mounted && ModalRoute.isCurrentOf(context) != false);
   }
 
   @override
@@ -219,24 +279,62 @@ class _UpNextPanelState extends State<UpNextPanel> {
     return MediaQuery.removeViewInsets(
       context: context,
       removeBottom: true,
-      child: DraggableScrollableSheet(
-        controller: _sheetController,
-        initialChildSize: widget.startExpanded ? _maxSheetSize : _minSheetSize,
-        minChildSize: _minSheetSize,
-        maxChildSize: _maxSheetSize,
-        snap: true,
-        snapAnimationDuration: const Duration(milliseconds: 250),
-        builder: (context, scrollController) {
-          return _PanelContent(
-            peekHeight: widget.peekHeight,
-            isExpanded: _isExpanded,
-            onHeaderTap: _toggleSheet,
-            onHeaderExpand: _expandSheet,
-            onHeaderCollapse: _collapseSheet,
-            scrollController: scrollController,
-            playerCubit: _playerCubit,
-          );
-        },
+      child: Offstage(
+        offstage: !_covering && widget.canBeHidden,
+        child: ClipRect(
+            child: Stack(fit: StackFit.expand, children: [
+          if (_covering)
+            IgnorePointer(
+                child: ListenableBuilder(
+              listenable: _position,
+              builder: (context, _) => ColoredBox(
+                  color: Colors.black.withValues(
+                      alpha: _travel == 0
+                          ? 0
+                          : .20 *
+                              (1 -
+                                  (_position.value / _travel)
+                                      .clamp(0.0, 1.0)))),
+            )),
+          Positioned(
+            bottom: 0,
+            left: 0,
+            right: 0,
+            height: _height,
+            child: ListenableBuilder(
+                listenable: _position,
+                builder: (context, child) => Transform.translate(
+                    offset: Offset(0, _position.value.clamp(0.0, _travel)),
+                    child: child),
+                child: ExcludeSemantics(
+                    excluding: !_isExpanded || _moving,
+                    child: ExcludeFocus(
+                        excluding: !_isExpanded || _moving,
+                        child: FocusScope(
+                            node: _focus,
+                            child: _PanelContent(
+                              peekHeight: widget.peekHeight,
+                              isExpanded: _covering,
+                              onHeaderTap: _toggleSheet,
+                              onHeaderDrag: (delta) =>
+                                  delta.sign == (_isExpanded ? 1 : -1)
+                                      ? _beginDrag(!_isExpanded)
+                                      : null,
+                              scrollController: _scroll,
+                              playerCubit: _playerCubit,
+                            ))))),
+          ),
+          if (_moving)
+            Positioned.fill(
+                child: MotionRegion(
+              vertical: true,
+              axisOnHold: Axis.vertical,
+              hold: () => _position.settling ? _beginDrag(!_isExpanded) : null,
+              start: (_, __) => null,
+              behavior: HitTestBehavior.opaque,
+              child: const SizedBox.expand(),
+            )),
+        ])),
       ),
     );
   }
@@ -246,8 +344,7 @@ class _PanelContent extends StatelessWidget {
   final double peekHeight;
   final bool isExpanded;
   final VoidCallback onHeaderTap;
-  final VoidCallback onHeaderExpand;
-  final VoidCallback onHeaderCollapse;
+  final MotionDrag? Function(double) onHeaderDrag;
   final ScrollController scrollController;
   final BloomeePlayerCubit playerCubit;
 
@@ -255,8 +352,7 @@ class _PanelContent extends StatelessWidget {
     required this.peekHeight,
     required this.isExpanded,
     required this.onHeaderTap,
-    required this.onHeaderExpand,
-    required this.onHeaderCollapse,
+    required this.onHeaderDrag,
     required this.scrollController,
     required this.playerCubit,
   });
@@ -292,24 +388,27 @@ class _PanelContent extends StatelessWidget {
                     math.min(peekHeight - 0.5, constraints.maxHeight);
                 return Column(
                   children: [
-                    _QueueHeaderGesture(
-                      onTap: onHeaderTap,
-                      onExpand: isExpanded ? null : onHeaderExpand,
-                      onCollapse: isExpanded ? onHeaderCollapse : null,
-                      child: Semantics(
-                        button: true,
-                        expanded: isExpanded,
-                        child: SizedBox(
-                          height: headerHeight,
-                          child: _CompactHeader(isExpanded: isExpanded),
-                        ),
-                      ),
+                    MotionRegion(
+                      vertical: true,
+                      enabled: mobileMotionPlatform,
+                      start: (_, delta) => onHeaderDrag(delta),
+                      child: InkWell(
+                          onTap: onHeaderTap,
+                          child: Semantics(
+                            button: true,
+                            expanded: isExpanded,
+                            child: SizedBox(
+                              height: headerHeight,
+                              child: _CompactHeader(isExpanded: isExpanded),
+                            ),
+                          )),
                     ),
                     Expanded(
                       child: RepaintBoundary(
                         child: CustomScrollView(
                           controller: scrollController,
-                          physics: const ClampingScrollPhysics(),
+                          physics: const AlwaysScrollableScrollPhysics(
+                              parent: ClampingScrollPhysics()),
                           slivers: [
                             SliverToBoxAdapter(
                                 child: _QueueInfoRow(playerCubit: playerCubit)),
@@ -327,59 +426,6 @@ class _PanelContent extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _QueueHeaderGesture extends StatefulWidget {
-  const _QueueHeaderGesture({
-    required this.child,
-    this.onTap,
-    this.onExpand,
-    this.onCollapse,
-  });
-
-  final Widget child;
-  final VoidCallback? onTap;
-  final VoidCallback? onExpand;
-  final VoidCallback? onCollapse;
-
-  @override
-  State<_QueueHeaderGesture> createState() => _QueueHeaderGestureState();
-}
-
-class _QueueHeaderGestureState extends State<_QueueHeaderGesture> {
-  Offset? _origin;
-
-  void _onDragEnd(DragEndDetails details) {
-    final origin = _origin;
-    _origin = null;
-    if (origin == null) return;
-    final delta = details.globalPosition - origin;
-    if (delta.dy.abs() < 40 || delta.dy.abs() <= delta.dx.abs()) return;
-    if (delta.dy < 0) {
-      widget.onExpand?.call();
-    } else {
-      widget.onCollapse?.call();
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final canSwipe = widget.onExpand != null || widget.onCollapse != null;
-    return Listener(
-      onPointerCancel: (_) => _origin = null,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        dragStartBehavior: DragStartBehavior.down,
-        onVerticalDragStart:
-            canSwipe ? (details) => _origin = details.globalPosition : null,
-        onVerticalDragEnd: canSwipe ? _onDragEnd : null,
-        onVerticalDragCancel: canSwipe ? () => _origin = null : null,
-        child: widget.onTap == null
-            ? widget.child
-            : InkWell(onTap: widget.onTap, child: widget.child),
       ),
     );
   }
@@ -791,7 +837,22 @@ class _DesktopHeader extends StatelessWidget {
         ],
       ),
     );
-    return _QueueHeaderGesture(onCollapse: onCollapse, child: header);
+    if (onCollapse == null) return header;
+    return MotionRegion(
+      vertical: true,
+      direction: (_, delta) => delta > 0,
+      start: (_, __) {
+        final decision = MotionDecision(40);
+        return MotionDrag(
+          (dy) => decision.update(math.max(0, decision.distance + dy)),
+          (velocity) {
+            if (decision.completes(velocity, fling: false)) onCollapse?.call();
+          },
+          () {},
+        );
+      },
+      child: header,
+    );
   }
 }
 
@@ -868,6 +929,7 @@ class _DesktopSongListState extends State<_DesktopSongList> {
   bool _alignOnOpen = true;
 
   late final _player = widget.playerCubit.bloomeePlayer;
+  late final _reorder = _QueueReorderSession(widget.playerCubit);
 
   // Ignore metadata refreshes, but rebuild when a temporary song becomes
   // the actual queue entry with the same id.
@@ -939,7 +1001,8 @@ class _DesktopSongListState extends State<_DesktopSongList> {
                         constraints.maxHeight, queue.length, anchor, 12)),
                 itemCount: queue.length,
                 itemExtent: _queueItemHeight,
-                onReorder: widget.playerCubit.bloomeePlayer.moveQueueItem,
+                onReorderStart: (index) => _reorder.begin(index, queue),
+                onReorderItem: _reorder.move,
                 buildDefaultDragHandles: false,
                 proxyDecorator: _queueProxyDecorator,
                 itemBuilder: (context, index) {
@@ -979,12 +1042,8 @@ class _SongListSliver extends StatefulWidget {
 class _SongListSliverState extends State<_SongListSliver> {
   String? _lastAnchorId;
   bool _alignOnOpen = true;
-
-  @override
-  void didUpdateWidget(_SongListSliver oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (!oldWidget.isExpanded && widget.isExpanded) _alignOnOpen = true;
-  }
+  late final _reorder = _QueueReorderSession(widget.playerCubit);
+  final _reorderKey = GlobalKey<SliverReorderableListState>();
 
   @override
   Widget build(BuildContext context) {
@@ -1011,9 +1070,11 @@ class _SongListSliverState extends State<_SongListSliver> {
             final keys = _queueKeys(queue);
             final bottom = MediaQuery.paddingOf(context).bottom + 20;
             final rows = SliverReorderableList(
+              key: _reorderKey,
               itemCount: queue.length,
               itemExtent: _queueItemHeight,
-              onReorder: widget.playerCubit.bloomeePlayer.moveQueueItem,
+              onReorderStart: (index) => _reorder.begin(index, queue),
+              onReorderItem: _reorder.move,
               proxyDecorator: _queueProxyDecorator,
               itemBuilder: (context, index) {
                 return _QueueItem(
@@ -1029,8 +1090,8 @@ class _SongListSliverState extends State<_SongListSliver> {
               },
             );
             return SliverLayoutBuilder(builder: (context, constraints) {
-              if (widget.isExpanded &&
-                  (_alignOnOpen || anchorId != _lastAnchorId)) {
+              if (_alignOnOpen ||
+                  (widget.isExpanded && anchorId != _lastAnchorId)) {
                 final jump = _alignOnOpen;
                 _alignOnOpen = false;
                 _lastAnchorId = anchorId;
@@ -1039,7 +1100,7 @@ class _SongListSliverState extends State<_SongListSliver> {
                     : constraints.precedingScrollExtent +
                         anchor * _queueItemHeight;
                 WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (!mounted || !widget.isExpanded) return;
+                  if (!mounted || (!jump && !widget.isExpanded)) return;
                   if (anchorId == null && !jump) return;
                   _positionQueue(context, widget.scrollController, target,
                       opening: jump);
@@ -1062,6 +1123,36 @@ class _SongListSliverState extends State<_SongListSliver> {
         );
       },
     );
+  }
+}
+
+class _QueueReorderSession {
+  _QueueReorderSession(this.cubit);
+  final BloomeePlayerCubit cubit;
+  List<MediaItem>? _snapshot;
+  int? _origin;
+
+  void begin(int index, List<MediaItem> renderedQueue) {
+    _snapshot = identical(renderedQueue, cubit.bloomeePlayer.queue.valueOrNull)
+        ? renderedQueue
+        : null;
+    _origin = index;
+  }
+
+  void move(int from, int to) {
+    final queue = _snapshot;
+    final origin = _origin;
+    _snapshot = null;
+    _origin = null;
+    final player = cubit.bloomeePlayer;
+    if (queue == null ||
+        from != origin ||
+        !identical(queue, player.queue.valueOrNull) ||
+        from < 0 ||
+        from >= queue.length ||
+        to < 0 ||
+        to >= queue.length) return;
+    unawaited(player.moveQueueItem(from, to > from ? to + 1 : to));
   }
 }
 
@@ -1113,6 +1204,7 @@ Widget _queueProxyDecorator(
   return AnimatedBuilder(
     animation: animation,
     builder: (context, child) {
+      if (MediaQuery.disableAnimationsOf(context)) return child!;
       final t = Curves.easeOutCubic.transform(animation.value);
       return Transform.scale(
         scale: 1 + 0.02 * t,
@@ -1160,8 +1252,45 @@ class _QueueItem extends StatefulWidget {
   State<_QueueItem> createState() => _QueueItemState();
 }
 
-class _QueueItemState extends State<_QueueItem> {
+class _QueueItemState extends State<_QueueItem>
+    with SingleTickerProviderStateMixin {
   bool _hovered = false;
+  MotionPosition? _position;
+  int _swipe = 0;
+  Size? _size;
+  bool _removing = false;
+  bool _removeSent = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final size = MediaQuery.sizeOf(context);
+    if ((_size != null && _size != size) ||
+        ModalRoute.isCurrentOf(context) == false) _cancelSwipe();
+    _size = size;
+  }
+
+  @override
+  void didUpdateWidget(covariant _QueueItem oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.mediaItem, widget.mediaItem) ||
+        oldWidget.nextIndex != widget.nextIndex ||
+        oldWidget.isPlaying != widget.isPlaying) {
+      _cancelSwipe();
+    }
+  }
+
+  void _cancelSwipe() {
+    _swipe++;
+    _removeSent = false;
+    if (_position?.value != 0) _position?.reset(0);
+  }
+
+  @override
+  void dispose() {
+    _position?.dispose();
+    super.dispose();
+  }
 
   void _setHovered(bool value) {
     if (_hovered != value) setState(() => _hovered = value);
@@ -1175,15 +1304,70 @@ class _QueueItemState extends State<_QueueItem> {
         showSinglePlay: true,
       );
 
-  void _remove() =>
-      widget.playerCubit.bloomeePlayer.removeQueueItemAt(widget.index);
+  Future<void> _remove({List<MediaItem>? expected}) async {
+    final player = widget.playerCubit.bloomeePlayer;
+    final queue = player.queue.valueOrNull;
+    if (_removing ||
+        queue == null ||
+        (expected != null && !identical(queue, expected))) return;
+    final index = _liveIndex(queue);
+    if (index < 0 ||
+        index == player.temporaryQueueAnchorIndex ||
+        (player.temporaryQueueAnchorIndex == null &&
+            queue[index].id == player.mediaItem.valueOrNull?.id)) return;
+    _removing = true;
+    try {
+      await player.removeQueueItemAt(index);
+    } catch (error) {
+      debugPrint('Queue removal: $error');
+    } finally {
+      _removing = false;
+    }
+  }
 
   int _liveIndex(List<MediaItem> queue) {
     final index = widget.index;
-    if (index < queue.length && queue[index].id == widget.mediaItem.id) {
+    if (index < queue.length && identical(queue[index], widget.mediaItem)) {
       return index;
     }
-    return queue.indexWhere((item) => item.id == widget.mediaItem.id);
+    final exact = queue.indexWhere((item) => identical(item, widget.mediaItem));
+    if (exact >= 0) return exact;
+    final first = queue.indexWhere((item) => item.id == widget.mediaItem.id);
+    return first ==
+            queue.lastIndexWhere((item) => item.id == widget.mediaItem.id)
+        ? first
+        : -1;
+  }
+
+  MotionDrag? _beginRemove(double sign, double width) {
+    final position = _position;
+    if (position == null || width <= 0 || _removing || _removeSent) return null;
+    final player = widget.playerCubit.bloomeePlayer;
+    final queue = player.queue.valueOrNull;
+    if (queue == null || _liveIndex(queue) < 0) return null;
+    final epoch = ++_swipe;
+    final decision = MotionDecision(
+        MotionRule.remove.threshold(width), position.value.abs());
+    position.reset(position.value);
+    void finish(double velocity, {required bool commit}) {
+      if (epoch != _swipe || !mounted) return;
+      if (commit &&
+          decision.completes(velocity * sign, fling: false) &&
+          ModalRoute.isCurrentOf(context) != false) {
+        _removeSent = true;
+        unawaited(_remove(expected: queue));
+      }
+      position.settle(0,
+          reduced: MediaQuery.disableAnimationsOf(context),
+          onDone: () => _removeSent = false);
+    }
+
+    return MotionDrag((delta) {
+      if (epoch != _swipe) return;
+      decision.update((decision.distance + delta * sign).clamp(0.0, width));
+      position.reset(sign * decision.distance);
+    }, (velocity) => finish(velocity, commit: true),
+        () => finish(0, commit: false));
   }
 
   void _moveNext() {
@@ -1242,8 +1426,12 @@ class _QueueItemState extends State<_QueueItem> {
         ),
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: () =>
-              widget.playerCubit.bloomeePlayer.skipToQueueItem(widget.index),
+          onTap: () {
+            final player = widget.playerCubit.bloomeePlayer;
+            final queue = player.queue.valueOrNull;
+            final index = queue == null ? -1 : _liveIndex(queue);
+            if (index >= 0) unawaited(player.skipToQueueItem(index));
+          },
           onSecondaryTap: () => _openOptions(track),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(8, 0, 4, 0),
@@ -1262,7 +1450,7 @@ class _QueueItemState extends State<_QueueItem> {
                       child: _QueueAction(
                         icon: Icons.close_rounded,
                         tooltip: l10n.tooltipRemoveFromQueue,
-                        onTap: _remove,
+                        onTap: () => unawaited(_remove()),
                       ),
                     ),
                   ),
@@ -1297,7 +1485,9 @@ class _QueueItemState extends State<_QueueItem> {
                         tooltip: '',
                         icon: Icon(Icons.drag_handle_rounded,
                             size: 20, color: colors.onSurfaceVariant),
-                        onSelected: _moveBy,
+                        onSelected: (offset) => offset == 0
+                            ? unawaited(_remove())
+                            : _moveBy(offset),
                         itemBuilder: (context) => [
                           if (widget.index > 0)
                             PopupMenuItem(
@@ -1305,6 +1495,10 @@ class _QueueItemState extends State<_QueueItem> {
                           if (widget.index + 1 < widget.queueLength)
                             PopupMenuItem(
                                 value: 1, child: Text(l10n.stemQueueMoveDown)),
+                          if (canRemove)
+                            PopupMenuItem(
+                                value: 0,
+                                child: Text(l10n.tooltipRemoveFromQueue)),
                         ],
                       ),
                     ),
@@ -1325,30 +1519,78 @@ class _QueueItemState extends State<_QueueItem> {
       );
     }
 
-    return Dismissible(
-      key: ValueKey('dismiss_${widget.key}'),
-      direction:
-          canRemove ? DismissDirection.startToEnd : DismissDirection.none,
-      onDismissed: (_) => _remove(),
-      background: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2),
-        child: Container(
-          alignment: Alignment.centerLeft,
-          padding: const EdgeInsets.only(left: 20),
-          decoration: BoxDecoration(
-            color: AppTheme.colorsOf(context).primary.withValues(alpha: 0.14),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Icon(
-            Icons.remove_circle_outline_rounded,
-            size: 20,
-            color: AppTheme.colorsOf(context).primary.withValues(alpha: 0.9),
-          ),
+    if (!canRemove || !mobileMotionPlatform) return row;
+    final position = _position ??= MotionPosition(this);
+    final sign = Directionality.of(context) == TextDirection.ltr ? 1.0 : -1.0;
+    final background = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Container(
+        alignment: AlignmentDirectional.centerStart,
+        padding: const EdgeInsetsDirectional.only(start: 20, end: 12),
+        decoration: BoxDecoration(
+          color: AppTheme.colorsOf(context).primary.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(12),
         ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.remove_circle_outline_rounded,
+              size: 20, color: colors.error),
+          const SizedBox(width: 8),
+          Flexible(
+              child: Text(l10n.tooltipRemoveFromQueue,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: colors.error))),
+        ]),
       ),
-      child: row,
     );
+    return LayoutBuilder(
+        builder: (context, box) => MotionRegion(
+              horizontal: true,
+              axisOnHold: Axis.horizontal,
+              canStart: () =>
+                  !_removeSent && ModalRoute.isCurrentOf(context) != false,
+              positionAllowed: (global) {
+                final render = context.findRenderObject()! as RenderBox;
+                final x = render.globalToLocal(global).dx;
+                return (sign > 0 ? x : box.maxWidth - x) < box.maxWidth - 148;
+              },
+              direction: (_, delta) => delta.sign == sign,
+              hold: () =>
+                  position.settling ? _beginRemove(sign, box.maxWidth) : null,
+              start: (_, __) => _beginRemove(sign, box.maxWidth),
+              child: ClipRect(
+                  child: ListenableBuilder(
+                listenable: position,
+                child: row,
+                builder: (context, child) =>
+                    Stack(fit: StackFit.passthrough, children: [
+                  if (position.value != 0)
+                    Positioned.fill(
+                        child: IgnorePointer(
+                            child: ExcludeSemantics(
+                      child: ClipRect(
+                          clipper: _RemovalReveal(position.value),
+                          child: background),
+                    ))),
+                  Transform.translate(
+                      offset: Offset(position.value, 0),
+                      transformHitTests: false,
+                      child: child),
+                ]),
+              )),
+            ));
   }
+}
+
+class _RemovalReveal extends CustomClipper<Rect> {
+  const _RemovalReveal(this.offset);
+  final double offset;
+  @override
+  Rect getClip(Size size) => offset >= 0
+      ? Rect.fromLTWH(0, 0, offset, size.height)
+      : Rect.fromLTWH(size.width + offset, 0, -offset, size.height);
+  @override
+  bool shouldReclip(_RemovalReveal oldClipper) => oldClipper.offset != offset;
 }
 
 class _QueueArtwork extends StatelessWidget {

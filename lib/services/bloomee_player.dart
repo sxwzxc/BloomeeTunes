@@ -613,6 +613,12 @@ class BloomeeMusicPlayer extends BaseAudioHandler
 
   // ─── Public Playback Controls ─────────────────────────────────────────────
 
+  /// Changes as soon as playback starts resolving a different input, including
+  /// another play of the same track. A visual scrub never owns that new input.
+  Object? get seekSource => _isDisposed || _isLoadingTrack || _replacingStem
+      ? null
+      : (engine, _playCompleter, currentTrackInfo.id);
+
   @override
   Future<void> play() async {
     if (_isDisposed) return;
@@ -1468,6 +1474,14 @@ class BloomeeMusicPlayer extends BaseAudioHandler
     _shouldResumeAfterInterruption = false;
     await _skipToFollowing(userInitiated: true);
   }
+
+  /// Read-only transport preview; never advances shuffle or loads audio.
+  Track? adjacentTransportTrack({required bool next}) =>
+      _isDisposed || _isAdvancing || _isLoadingTrack
+          ? null
+          : next
+              ? _queueManager.peekNext(loopMode: loopMode.value)
+              : _queueManager.peekPrevious(loopMode: loopMode.value);
 
   Future<void> _internalSkipToNext() => _skipToFollowing(userInitiated: false);
 

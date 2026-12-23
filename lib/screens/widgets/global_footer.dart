@@ -1,4 +1,6 @@
 import 'package:Bloomee/blocs/player_overlay/player_overlay_cubit.dart';
+import 'package:Bloomee/routes/shell_branch_container.dart';
+import 'package:Bloomee/screens/widgets/interaction_motion.dart';
 import 'package:Bloomee/screens/widgets/player_overlay_wrapper.dart';
 import 'package:Bloomee/screens/widgets/liquid_tab_bar.dart';
 import 'package:Bloomee/screens/widgets/mini_player_widget.dart';
@@ -55,73 +57,105 @@ bool _useBottomNav(BuildContext context) {
   }
 }
 
-class GlobalFooter extends StatelessWidget {
+class GlobalFooter extends StatefulWidget {
   const GlobalFooter({super.key, required this.navigationShell});
   final StatefulNavigationShell navigationShell;
+
+  @override
+  State<GlobalFooter> createState() => _GlobalFooterState();
+}
+
+class _GlobalFooterState extends State<GlobalFooter> {
+  final _motion = TabMotionController();
+  StatefulNavigationShell get navigationShell => widget.navigationShell;
+
+  @override
+  void dispose() {
+    _motion.indicator.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final isMobile = _useBottomNav(context);
 
-    return PlayerOverlayWrapper(
-      child: BackButtonListener(
-        // Player pages pushed onto the shell's navigator are above the
-        // overlay. Branch routes (such as Settings subpages) are below it.
-        onBackButtonPressed: () async {
-          if (ModalRoute.isCurrentOf(context) != true) return false;
-          return _dismissPlayer(context);
-        },
-        child: PopScope(
-          canPop: false,
-          onPopInvokedWithResult: (didPop, _) async {
-            if (didPop) return;
-            await _handleHardwareBackPress(context);
-          },
-          child: Scaffold(
-            backgroundColor: AppTheme.colorsOf(context).surface,
-            drawerScrimColor: AppTheme.colorsOf(context).surface,
-            // The shell must not resize for the keyboard: its body holds every
-            // tab, so each keyboard frame would relayout all of them. The
-            // active tab handles insets itself (see ShellBranchContainer).
-            resizeToAvoidBottomInset: false,
-            extendBody: true,
-            // Tabs switch instantly. A fade/scale transition here wrapped the
-            // whole page in an offscreen layer for every frame of the switch,
-            // which measured at 25-115ms raster frames per tab change.
-            body: isMobile
-                ? navigationShell
-                : Row(
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(left: 4),
-                        child: VerticalNavBar(navigationShell: navigationShell),
-                      ),
-                      Expanded(
-                        child: navigationShell,
-                      ),
-                    ],
-                  ),
-            bottomNavigationBar: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SafeArea(
-                  top: false,
-                  bottom: !isMobile,
-                  child: const MiniPlayerWidget(),
-                ),
-                if (isMobile)
-                  HorizontalNavBar(navigationShell: navigationShell),
-              ],
+    return TabMotionScope(
+        controller: _motion,
+        enabled: mobileMotionPlatform,
+        child: PlayerOverlayWrapper(
+          child: BackButtonListener(
+            // Player pages pushed onto the shell's navigator are above the
+            // overlay. Branch routes (such as Settings subpages) are below it.
+            onBackButtonPressed: () async {
+              if (ModalRoute.isCurrentOf(context) != true) return false;
+              return _dismissPlayer(context);
+            },
+            child: PopScope(
+              canPop: false,
+              onPopInvokedWithResult: (didPop, _) async {
+                if (didPop) return;
+                await _handleHardwareBackPress(context);
+              },
+              child: Focus(
+                  canRequestFocus: false,
+                  onKeyEvent: (_, event) {
+                    if (event is KeyDownEvent &&
+                        event.logicalKey == LogicalKeyboardKey.escape &&
+                        ModalRoute.isCurrentOf(context) != false &&
+                        (_motion.cancelPreview?.call() ?? false)) {
+                      return KeyEventResult.handled;
+                    }
+                    return KeyEventResult.ignored;
+                  },
+                  child: Scaffold(
+                    backgroundColor: AppTheme.colorsOf(context).surface,
+                    drawerScrimColor: AppTheme.colorsOf(context).surface,
+                    // The shell must not resize for the keyboard: its body holds every
+                    // tab, so each keyboard frame would relayout all of them. The
+                    // active tab handles insets itself (see ShellBranchContainer).
+                    resizeToAvoidBottomInset: false,
+                    extendBody: true,
+                    // Tabs switch instantly. A fade/scale transition here wrapped the
+                    // whole page in an offscreen layer for every frame of the switch,
+                    // which measured at 25-115ms raster frames per tab change.
+                    body: isMobile
+                        ? navigationShell
+                        : Row(
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.only(left: 4),
+                                child: VerticalNavBar(
+                                    navigationShell: navigationShell),
+                              ),
+                              Expanded(
+                                child: navigationShell,
+                              ),
+                            ],
+                          ),
+                    bottomNavigationBar: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SafeArea(
+                          top: false,
+                          bottom: !isMobile,
+                          child: const MiniPlayerWidget(),
+                        ),
+                        if (isMobile)
+                          HorizontalNavBar(navigationShell: navigationShell),
+                      ],
+                    ),
+                  )),
             ),
           ),
-        ),
-      ),
-    );
+        ));
   }
 
   bool _dismissPlayer(BuildContext context) {
     final overlayC = context.read<PlayerOverlayCubit>();
+    if (overlayC.cancelPlayerPreview?.call() ?? false) return true;
+    if (overlayC.cancelPlayerContentPreview?.call() ?? false) return true;
+    if (_motion.cancelPreview?.call() ?? false) return true;
     if (!overlayC.state) return false;
     if (!overlayC.collapseUpNextPanel()) overlayC.hidePlayer();
     return true;
@@ -140,9 +174,33 @@ class GlobalFooter extends StatelessWidget {
   }
 }
 
-class VerticalNavBar extends StatelessWidget {
+class VerticalNavBar extends StatefulWidget {
   const VerticalNavBar({super.key, required this.navigationShell});
   final StatefulNavigationShell navigationShell;
+
+  @override
+  State<VerticalNavBar> createState() => _VerticalNavBarState();
+}
+
+class _VerticalNavBarState extends State<VerticalNavBar> {
+  final _railBox = GlobalKey();
+  final _icons = List.generate(_branchIcons.length, (_) => GlobalKey());
+  final _selectedIcons = List.generate(_branchIcons.length, (_) => GlobalKey());
+
+  Offset? _center(int index) {
+    final entry = (index == widget.navigationShell.currentIndex
+            ? _selectedIcons[index]
+            : _icons[index])
+        .currentContext;
+    final rail = _railBox.currentContext?.findRenderObject();
+    final icon = entry?.findRenderObject();
+    if (icon is! RenderBox ||
+        rail is! RenderBox ||
+        !icon.hasSize ||
+        !rail.hasSize) return null;
+    return rail
+        .globalToLocal(icon.localToGlobal(icon.size.center(Offset.zero)));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -150,27 +208,66 @@ class VerticalNavBar extends StatelessWidget {
     final theme = AsterTuneTheme.of(context);
     final colors = theme.colors;
 
-    return NavigationRail(
-      backgroundColor: colors.surfaceContainerLow,
-      destinations: [
-        for (var branch = 0; branch < labels.length; branch++)
-          NavigationRailDestination(
-            icon: Icon(_branchIcons[branch]),
-            selectedIcon: Icon(_selectedBranchIcons[branch]),
-            label: Text(labels[branch]),
+    final scope = TabMotionScope.of(context);
+    final motion = scope?.enabled == true ? scope!.controller : null;
+    final navigationShell = widget.navigationShell;
+    Widget rail({required bool indicator}) => NavigationRail(
+          backgroundColor: colors.surfaceContainerLow,
+          useIndicator: indicator ? null : false,
+          destinations: [
+            for (var branch = 0; branch < labels.length; branch++)
+              NavigationRailDestination(
+                icon: Icon(_branchIcons[branch],
+                    key: motion == null ? null : _icons[branch]),
+                selectedIcon: Icon(_selectedBranchIcons[branch],
+                    key: motion == null ? null : _selectedIcons[branch]),
+                label: Text(labels[branch]),
+              ),
+          ],
+          selectedIndex: navigationShell.currentIndex,
+          minWidth: 70,
+          onDestinationSelected: (index) {
+            motion?.cancelPreview?.call();
+            navigationShell.goBranch(index);
+          },
+          groupAlignment: 0.0,
+          unselectedIconTheme: IconThemeData(color: colors.onSurfaceVariant),
+          selectedIconTheme: IconThemeData(color: colors.primary),
+          indicatorColor: theme.selectionFill,
+          indicatorShape: StadiumBorder(
+            side: BorderSide(color: theme.selectionEdge),
           ),
-      ],
-      selectedIndex: navigationShell.currentIndex,
-      minWidth: 70,
-      onDestinationSelected: (index) => navigationShell.goBranch(index),
-      groupAlignment: 0.0,
-      unselectedIconTheme: IconThemeData(color: colors.onSurfaceVariant),
-      selectedIconTheme: IconThemeData(color: colors.primary),
-      indicatorColor: theme.selectionFill,
-      indicatorShape: StadiumBorder(
-        side: BorderSide(color: theme.selectionEdge),
-      ),
-    );
+        );
+    if (motion == null) return rail(indicator: true);
+    return ValueListenableBuilder<double?>(
+        valueListenable: motion.indicator,
+        builder: (context, preview, _) {
+          Offset? center;
+          if (preview != null && preview != navigationShell.currentIndex) {
+            final from = preview.floor();
+            final a = _center(from), b = _center(preview.ceil());
+            if (a != null && b != null)
+              center = Offset.lerp(a, b, preview - from);
+          }
+          return Stack(key: _railBox, children: [
+            rail(indicator: center == null),
+            if (center != null)
+              Positioned(
+                left: center.dx - 28,
+                top: center.dy - 16,
+                width: 56,
+                height: 32,
+                child: IgnorePointer(
+                    child: DecoratedBox(
+                  key: const ValueKey('navigation-rail-preview-indicator'),
+                  decoration: ShapeDecoration(
+                      color: theme.selectionFill,
+                      shape: StadiumBorder(
+                          side: BorderSide(color: theme.selectionEdge))),
+                )),
+              ),
+          ]);
+        });
   }
 }
 
@@ -181,6 +278,7 @@ class HorizontalNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final labels = _branchLabels(AppLocalizations.of(context)!);
+    final motion = TabMotionScope.of(context)?.controller;
     return LiquidTabBar(
       destinations: [
         for (var index = 0; index < labels.length; index++)
@@ -192,7 +290,11 @@ class HorizontalNavBar extends StatelessWidget {
       ],
       selectedIndex: navigationShell.currentIndex,
       enabled: PlayerViewActivity.isActive(context),
-      onSelected: navigationShell.goBranch,
+      previewIndex: motion?.indicator,
+      onSelected: (index) {
+        motion?.cancelPreview?.call();
+        navigationShell.goBranch(index);
+      },
     );
   }
 }

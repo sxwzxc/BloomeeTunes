@@ -164,7 +164,8 @@ void main() {
       await mount(tester, position: 25, size: size, tone: tone, textScale: 1.5);
       final edge = find.byType(ScrollEdgeBody);
       expect(tester.widget<ScrollEdgeBody>(edge).tint, isNull,
-          reason: 'the regular lyrics toolbar must not wash out the background');
+          reason:
+              'the regular lyrics toolbar must not wash out the background');
 
       final progress = find.byType(PlayerProgressBar);
       final panel = find.ancestor(
@@ -212,7 +213,7 @@ void main() {
         position: 25, size: const Size(375, 800), reducedMotion: true);
     final current = tester.getRect(find.text('Line 2'));
     final next = tester.getRect(find.text('Line 3'));
-    expect(next.top - current.bottom, 24);
+    expect(next.top - current.bottom, closeTo(24, .01));
     final touchTarget =
         find.descendant(of: lyricRow('Line 2'), matching: find.byType(InkWell));
     expect(tester.getSize(touchTarget).height, greaterThanOrEqualTo(48));

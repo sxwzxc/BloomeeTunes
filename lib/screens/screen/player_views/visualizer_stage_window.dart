@@ -90,6 +90,7 @@ class _StageWindow extends ValueNotifier<bool?> with WindowListener {
 
   Future<void> _set(bool fullscreen) async {
     _target = fullscreen;
+    if (!_released) notifyListeners();
     try {
       if (_desktop) {
         final settled = _settled = Completer<void>();
@@ -118,6 +119,7 @@ class _StageWindow extends ValueNotifier<bool?> with WindowListener {
     } finally {
       _target = null;
       _settled = null;
+      if (!_released) notifyListeners();
     }
   }
 

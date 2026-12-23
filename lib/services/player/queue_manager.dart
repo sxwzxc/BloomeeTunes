@@ -66,6 +66,11 @@ class QueueManager {
     return next == null ? null : _queue.value[next];
   }
 
+  Track? peekPrevious({LoopMode loopMode = LoopMode.off}) {
+    final previous = _previousIndex(loopMode);
+    return previous == null ? null : _queue.value[previous];
+  }
+
   // ─── Navigation ────────────────────────────────────────────────────────────
 
   /// Selects the next queue track, including after a one-off selection.
@@ -79,21 +84,11 @@ class QueueManager {
 
   /// Selects the previous track, or the interrupted track after a one-off.
   bool advanceToPrevious({LoopMode loopMode = LoopMode.off}) {
-    if (_temporaryTrack != null) {
-      _temporaryTrack = null;
-      return true;
-    }
-    final length = _queue.value.length;
-    if (length == 0) return false;
-    if (_currentIndex > 0) {
-      _currentIndex--;
-      return true;
-    }
-    if (loopMode == LoopMode.all) {
-      _currentIndex = length - 1;
-      return true;
-    }
-    return false;
+    final previous = _previousIndex(loopMode);
+    if (previous == null) return false;
+    _temporaryTrack = null;
+    _currentIndex = previous;
+    return true;
   }
 
   void jumpTo(int index) {
@@ -111,6 +106,13 @@ class QueueManager {
     if (length == 0) return null;
     if (_currentIndex < length - 1) return _currentIndex + 1;
     return loopMode == LoopMode.all ? 0 : null;
+  }
+
+  int? _previousIndex(LoopMode loopMode) {
+    if (isEmpty) return null;
+    if (_temporaryTrack != null) return _currentIndex;
+    if (_currentIndex > 0) return _currentIndex - 1;
+    return loopMode == LoopMode.all ? length - 1 : null;
   }
 
   // ─── Loading ───────────────────────────────────────────────────────────────

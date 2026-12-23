@@ -54,5 +54,20 @@ void main() {
     await drag.up();
     await tester.pumpAndSettle();
     expect(player.lastSeek!, greaterThan(const Duration(seconds: 90)));
+
+    final committed = player.lastSeek;
+    final cancelled = await tester.startGesture(tester.getCenter(bar));
+    await cancelled.moveBy(const Offset(-120, 0));
+    await cancelled.cancel();
+    await tester.pumpAndSettle();
+    expect(player.lastSeek, committed);
+
+    final stale = await tester.startGesture(tester.getCenter(bar));
+    await stale.moveBy(const Offset(-140, 0));
+    player.setCurrentTrack(player.currentTrackInfo); // New play, same track id.
+    await tester.pump();
+    await stale.up();
+    await tester.pumpAndSettle();
+    expect(player.lastSeek, committed);
   });
 }

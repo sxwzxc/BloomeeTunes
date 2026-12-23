@@ -19,6 +19,7 @@
     <application
         android:label="AsterTune"
         android:name="${applicationName}"
+        android:enableOnBackInvokedCallback="true"
         android:fullBackupContent="@xml/stem_backup_rules"
         android:dataExtractionRules="@xml/stem_data_extraction_rules"
         android:usesCleartextTraffic="true"

@@ -1,6 +1,7 @@
 import 'dart:io' as io;
 import 'dart:async';
 import 'package:Bloomee/blocs/library/cubit/library_items_cubit.dart';
+import 'package:Bloomee/routes/direct_back_route.dart';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/blocs/player_overlay/player_overlay_cubit.dart';
 import 'package:Bloomee/screens/screen/home_views/timer_view.dart';
@@ -51,8 +52,10 @@ class _KeyboardShortcutsHandlerState extends State<KeyboardShortcutsHandler> {
     FocusManager.instance.addEarlyKeyEventHandler(_onGlobalKeyEvent);
     if (io.Platform.isWindows) {
       _desktop.addAll([
-        DesktopControls.commands.listen((command) => unawaited(_desktopCommand(command))),
-        DesktopSurfaces.commands.listen((command) => unawaited(_desktopCommand(command))),
+        DesktopControls.commands
+            .listen((command) => unawaited(_desktopCommand(command))),
+        DesktopSurfaces.commands
+            .listen((command) => unawaited(_desktopCommand(command))),
       ]);
       DesktopControls.available.addListener(_attachTransport);
       _attachTransport();
@@ -63,10 +66,17 @@ class _KeyboardShortcutsHandlerState extends State<KeyboardShortcutsHandler> {
     if (!DesktopControls.available.value || !mounted) return;
     final player = context.read<BloomeePlayerCubit>().bloomeePlayer;
     void sendTransport() => unawaited(DesktopControls.transport(
-        player.playbackState.value.playing, player.mediaItem.valueOrNull != null));
+        player.playbackState.value.playing,
+        player.mediaItem.valueOrNull != null));
     _desktop.addAll([
-      player.playbackState.map((state) => state.playing).distinct().listen((_) => sendTransport()),
-      player.mediaItem.map((item) => item != null).distinct().listen((_) => sendTransport()),
+      player.playbackState
+          .map((state) => state.playing)
+          .distinct()
+          .listen((_) => sendTransport()),
+      player.mediaItem
+          .map((item) => item != null)
+          .distinct()
+          .listen((_) => sendTransport()),
     ]);
   }
 
@@ -245,7 +255,7 @@ class _KeyboardShortcutsHandlerState extends State<KeyboardShortcutsHandler> {
       final playerOverlayCubit = context.read<PlayerOverlayCubit>();
       if (playerOverlayCubit.state) {
         GlobalRoutes.globalRouterKey.currentState?.push(
-          MaterialPageRoute(builder: (_) => const TimerView()),
+          DirectBackRoute(builder: (_) => const TimerView()),
         );
         return true;
       }
@@ -258,6 +268,10 @@ class _KeyboardShortcutsHandlerState extends State<KeyboardShortcutsHandler> {
         return false;
       }
       final playerOverlayCubit = context.read<PlayerOverlayCubit>();
+      if ((playerOverlayCubit.cancelPlayerPreview?.call() ?? false) ||
+          (playerOverlayCubit.cancelPlayerContentPreview?.call() ?? false)) {
+        return true;
+      }
       if (playerOverlayCubit.state) {
         if (playerOverlayCubit.collapseUpNextPanel()) {
           return true;
@@ -320,7 +334,10 @@ class _KeyboardShortcutsHandlerState extends State<KeyboardShortcutsHandler> {
     final cubit = context.read<BloomeePlayerCubit>();
     try {
       await cubit.toggleMute();
-      if (mounted) context.read<ShortcutIndicatorCubit>().showMute(cubit.volume == 0, cubit.volume);
+      if (mounted)
+        context
+            .read<ShortcutIndicatorCubit>()
+            .showMute(cubit.volume == 0, cubit.volume);
     } catch (error) {
       debugPrint('Could not change mute state: $error');
     }
@@ -337,11 +354,15 @@ class _KeyboardShortcutsHandlerState extends State<KeyboardShortcutsHandler> {
     if (isTrackNull(currentMedia)) return;
 
     try {
-      final newLikeState = await context.read<LibraryItemsCubit>().toggleTrackLiked(currentMedia);
+      final newLikeState = await context
+          .read<LibraryItemsCubit>()
+          .toggleTrackLiked(currentMedia);
       if (!mounted) return;
       context.read<ShortcutIndicatorCubit>().showLike(newLikeState);
       final l = AppLocalizations.of(context) ?? DesktopWindow.labels();
-      SnackbarService.showMessage(newLikeState ? l.playerLiked(currentMedia.title) : l.playerUnliked(currentMedia.title));
+      SnackbarService.showMessage(newLikeState
+          ? l.playerLiked(currentMedia.title)
+          : l.playerUnliked(currentMedia.title));
     } catch (error) {
       debugPrint('Could not update like: $error');
     }
@@ -356,7 +377,8 @@ class _KeyboardShortcutsHandlerState extends State<KeyboardShortcutsHandler> {
   void dispose() {
     FocusManager.instance.removeEarlyKeyEventHandler(_onGlobalKeyEvent);
     _volumeAdjustTimer?.cancel();
-    if (io.Platform.isWindows) DesktopControls.available.removeListener(_attachTransport);
+    if (io.Platform.isWindows)
+      DesktopControls.available.removeListener(_attachTransport);
     for (final subscription in _desktop) unawaited(subscription.cancel());
     super.dispose();
   }

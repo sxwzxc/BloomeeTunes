@@ -1,4 +1,5 @@
 ﻿import 'package:Bloomee/core/models/exported.dart';
+import 'package:Bloomee/routes/direct_back_route.dart';
 import 'package:Bloomee/screens/screen/common_views/album_view.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/screens/widgets/media_metadata_links.dart';
@@ -35,7 +36,7 @@ class _AlbumCardState extends State<AlbumCard> {
         onTap: () {
           Navigator.push(
             context,
-            MaterialPageRoute(
+            DirectBackRoute(
               builder: (context) => AlbumView(
                 album: widget.album,
                 pluginId: widget.pluginId,

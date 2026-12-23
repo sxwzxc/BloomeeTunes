@@ -97,10 +97,11 @@ class TestPlayerEngine implements PlayerEngine {
   @override
   Duration get position => positions.value;
   @override
+  Duration get duration => const Duration(minutes: 3);
+  @override
   Stream<Duration> get positionStream => positions.stream;
   @override
-  Stream<Duration> get durationStream =>
-      Stream.value(const Duration(minutes: 3));
+  Stream<Duration> get durationStream => Stream.value(duration);
   @override
   Stream<Duration> get bufferedStream =>
       Stream.value(const Duration(minutes: 1));
@@ -144,6 +145,12 @@ class TestMusicPlayer implements BloomeeMusicPlayer {
   @override
   Stream<StemMode> get stemModeStream => _stemModes.stream;
   Duration? lastSeek;
+  int _playInstance = 0;
+  int nextCommands = 0;
+  int previousCommands = 0;
+
+  @override
+  Object get seekSource => (engine, _playInstance, currentTrackInfo.id);
   @override
   final mediaItem = BehaviorSubject<MediaItem?>();
   @override
@@ -188,6 +195,7 @@ class TestMusicPlayer implements BloomeeMusicPlayer {
   }
 
   void setCurrentTrack(Track track) {
+    _playInstance++;
     currentTrackInfo = track;
     mediaItem.add(trackToMediaItem(track));
   }
@@ -197,9 +205,37 @@ class TestMusicPlayer implements BloomeeMusicPlayer {
   @override
   void setLoopMode(LoopMode mode) => loopMode.add(mode);
   @override
-  Future<void> skipToPrevious() async {}
+  Future<void> skipToPrevious() async {
+    previousCommands++;
+  }
+
   @override
-  Future<void> skipToNext() async {}
+  Future<void> skipToNext() async {
+    nextCommands++;
+  }
+
+  @override
+  Track? adjacentTransportTrack({required bool next}) {
+    final entries = queue.value;
+    final index = entries.indexWhere((item) => item.id == currentTrackInfo.id);
+    if (index < 0 || entries.isEmpty) return null;
+    var target = index + (next ? 1 : -1);
+    if (loopMode.value == LoopMode.all) target %= entries.length;
+    return target < 0 || target >= entries.length
+        ? null
+        : mediaItemToTrack(entries[target]);
+  }
+
+  @override
+  Future<void> removeQueueItemAt(int index) async {
+    final items = [...queue.value];
+    if (index < 0 ||
+        index >= items.length ||
+        index == temporaryQueueAnchorIndex ||
+        items[index].id == mediaItem.valueOrNull?.id) return;
+    queue.add(items..removeAt(index));
+  }
+
   @override
   Future<void> moveQueueItem(int oldIndex, int newIndex) async {
     final items = [...queue.value];

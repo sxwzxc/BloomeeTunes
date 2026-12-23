@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:Bloomee/blocs/local_music/cubit/local_music_cubit.dart';
+import 'package:Bloomee/routes/direct_back_route.dart';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/core/models/exported.dart' show Track;
 import 'package:Bloomee/core/models/media_playlist_model.dart';
@@ -288,7 +289,7 @@ class _MusicToolsState extends State<MusicTools> {
               IconButton(tooltip: l10n.desktopFileTools, icon: const Icon(Icons.edit_outlined),
                 onPressed: selectedInResults == 0 ? null : () {
                   final selected = _activeTracks;
-                  Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => FileTools(selection: selected)));
+                  Navigator.of(context).push<void>(DirectBackRoute(builder: (_) => FileTools(selection: selected)));
                 }),
             ]),
             if (_reading || _findingDuplicates) const LinearProgressIndicator(),

@@ -2,6 +2,7 @@
 import 'dart:io';
 
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
+import 'package:Bloomee/routes/direct_back_route.dart';
 import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
 import 'package:Bloomee/core/di/service_locator.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
@@ -75,7 +76,7 @@ class PlayerSettings extends StatelessWidget {
                           title: l10n.playerThemeTitle,
                           subtitle: l10n.playerThemeSummary,
                           onTap: () => Navigator.of(context).push<void>(
-                            MaterialPageRoute(
+                            DirectBackRoute(
                               builder: (_) => const PlayerThemeSettings(),
                             ),
                           ),
@@ -114,7 +115,7 @@ class PlayerSettings extends StatelessWidget {
                                     ? l10n.playerSettingMusicHapticsActive
                                     : null,
                                 onTap: () => Navigator.of(context).push<void>(
-                                  MaterialPageRoute(
+                                  DirectBackRoute(
                                     builder: (_) => const MusicHapticsView(),
                                   ),
                                 ),
@@ -159,11 +160,13 @@ class PlayerSettings extends StatelessWidget {
                                         .bloomeePlayer;
                                     Navigator.push<void>(
                                         context,
-                                        MaterialPageRoute(
+                                        DirectBackRoute(
                                             builder: (_) => StemExpertSettings(
                                                 service: service,
                                                 isPlaying: () => player
-                                                    .playbackState.value.playing)));
+                                                    .playbackState
+                                                    .value
+                                                    .playing)));
                                   },
                                 ),
                               ] else if (capabilities.connectionState ==

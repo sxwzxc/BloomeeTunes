@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:Bloomee/core/theme/player_colors.dart';
+import 'package:Bloomee/screens/widgets/interaction_sheet.dart';
 import 'package:Bloomee/core/models/exported.dart' show Track;
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
@@ -27,7 +28,7 @@ class StemPlaybackButton extends StatelessWidget {
 
   void _showOptions(BuildContext context, StemService? service) {
     final l10n = AppLocalizations.of(context)!;
-    showModalBottomSheet<void>(
+    showInteractionSheet<void>(
       context: context,
       useSafeArea: true,
       isScrollControlled: true,
@@ -94,7 +95,8 @@ class StemPlaybackButton extends StatelessWidget {
               ),
               Flexible(
                 child: SingleChildScrollView(
-                  physics: const BouncingScrollPhysics(),
+                  primary: interactionSheetPrimary(context),
+                  physics: interactionSheetPhysics(context),
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
                   child: service != null
                       ? Theme.of(context).platform == TargetPlatform.windows

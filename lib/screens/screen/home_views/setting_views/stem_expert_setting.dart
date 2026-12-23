@@ -1,4 +1,5 @@
 import 'package:Bloomee/core/theme/app_theme.dart';
+import 'package:Bloomee/routes/direct_back_route.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/l10n/stem_inference_labels.dart';
 import 'package:Bloomee/screens/screen/player_views/stem_benchmark_view.dart';
@@ -113,7 +114,7 @@ class _StemExpertSettingsState extends State<StemExpertSettings> {
                         subtitle: l10n.stemBenchmarkReport,
                         onTap: () => Navigator.push<void>(
                           context,
-                          MaterialPageRoute(
+                          DirectBackRoute(
                             builder: (_) => StemBenchmarkView(
                                 service: widget.service,
                                 isPlaying: widget.isPlaying),

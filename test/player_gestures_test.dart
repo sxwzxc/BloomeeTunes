@@ -38,6 +38,7 @@ import 'package:Bloomee/screens/widgets/desktop_player_layout.dart';
 import 'package:Bloomee/screens/widgets/liquid_glass.dart';
 import 'package:Bloomee/screens/widgets/more_bottom_sheet.dart';
 import 'package:Bloomee/screens/widgets/gradient_progress_bar.dart';
+import 'package:Bloomee/screens/widgets/mini_player_widget.dart';
 import 'package:Bloomee/screens/widgets/media_metadata_links.dart';
 import 'package:Bloomee/screens/widgets/player_overlay_wrapper.dart';
 import 'package:Bloomee/screens/widgets/snackbar.dart';
@@ -136,6 +137,8 @@ void main() {
     bool reduceMotion = false,
     TargetPlatform platform = TargetPlatform.android,
     bool supportsAppVolume = true,
+    bool initiallyExpanded = true,
+    bool showMini = false,
     ThemeMode themeMode = ThemeMode.dark,
     StemService? stemService,
   }) async {
@@ -144,7 +147,8 @@ void main() {
     final cubit = BloomeePlayerCubit(player);
     final timer = TimerBloc(ticker: const Ticker(), bloomeePlayer: cubit);
     final mini = MiniPlayerCubit(playerCubit: cubit);
-    final overlay = PlayerOverlayCubit()..showPlayer();
+    final overlay = PlayerOverlayCubit();
+    if (initiallyExpanded) overlay.showPlayer();
     final lyrics = _Lyrics(LyricsNoPlugin(player.currentTrackInfo));
     final addToPlaylist = AddToPlaylistCubit();
     final library = _Library();
@@ -152,8 +156,11 @@ void main() {
     final router = GoRouter(routes: [
       GoRoute(
         path: '/',
-        builder: (_, __) => const PlayerOverlayWrapper(
-          child: Scaffold(body: Center(child: Text('Previous page'))),
+        builder: (_, __) => PlayerOverlayWrapper(
+          child: Scaffold(
+            body: const Center(child: Text('Previous page')),
+            bottomNavigationBar: showMini ? const MiniPlayerWidget() : null,
+          ),
         ),
       ),
       GoRoute(
@@ -236,6 +243,79 @@ void main() {
     matching: find.byType(RotatedBox),
   );
 
+  testWidgets('the player layer follows and only commits a completed settle',
+      (tester) async {
+    await mount(tester, const Size(375, 800));
+    final overlay = tester.element(playerScreen).read<PlayerOverlayCubit>();
+    var changes = 0;
+    final listener = overlay.stream.listen((_) => changes++);
+    addTearDown(listener.cancel);
+    final initial = tester.getCenter(artwork);
+
+    final first = await tester.startGesture(initial);
+    await first.moveBy(const Offset(0, 64));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tester.getTopLeft(playerScreen).dy, 64);
+    expect(overlay.state, isTrue);
+    await first.up();
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(playerScreen).dy, 0);
+    expect(changes, 0);
+
+    final second = await tester.startGesture(initial);
+    await second.moveBy(const Offset(0, 180));
+    await second.up();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(changes, 0);
+    final displaced = tester.getTopLeft(playerScreen).dy;
+    final takeover = await tester.startGesture(initial);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tester.getTopLeft(playerScreen).dy, displaced);
+    await takeover.moveBy(Offset(0, -displaced));
+    await takeover.up();
+    await tester.pumpAndSettle();
+    expect(changes, 0);
+
+    final third = await tester.startGesture(initial);
+    await third.moveBy(const Offset(0, 100));
+    await third.up();
+    await tester.pumpAndSettle();
+    expect(changes, 1);
+    expect(overlay.state, isFalse);
+    expect(find.text('Previous page').hitTestable(), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets(
+      'mini gestures lift the player or preview a single transport command',
+      (tester) async {
+    final player = await mount(tester, const Size(375, 800),
+        initiallyExpanded: false, showMini: true, reduceMotion: true);
+    final title = find.text(player.currentTrackInfo.title);
+    final origin = tester.getCenter(title);
+    final overlay = tester.element(title).read<PlayerOverlayCubit>();
+    final vertical = await tester.startGesture(origin);
+    await vertical.moveBy(const Offset(0, -120));
+    await tester.pump();
+    expect(tester.getTopLeft(playerScreen).dy, 680);
+    expect(overlay.state, isFalse);
+    await vertical.cancel();
+    await tester.pumpAndSettle();
+    expect(playerScreen, findsNothing);
+
+    final horizontal = await tester.startGesture(tester.getCenter(title));
+    await horizontal.moveBy(const Offset(-92, 0));
+    await tester.pump();
+    expect(player.nextCommands, 0);
+    expect(find.text('Queue track 1'), findsOneWidget);
+    await horizontal.up();
+    await tester.pumpAndSettle();
+    expect(player.nextCommands, 1);
+    expect(overlay.state, isFalse);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('a vertical drag inside the cover does not read system volume',
       (tester) async {
     var calls = 0;
@@ -249,10 +329,45 @@ void main() {
     await mount(tester, const Size(375, 812), supportsAppVolume: false);
     final rect = tester.getRect(artwork);
     await tester.dragFrom(
-        Offset(rect.right - 4, rect.center.dy), const Offset(0, -80));
+        Offset(rect.right - 12, rect.center.dy), const Offset(0, -112));
     await tester.pumpAndSettle();
     expect(calls, 0);
     expect(find.text('Up Next').hitTestable(), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('queue removal waits for half a row and honors a reversal',
+      (tester) async {
+    final player =
+        await mount(tester, const Size(375, 800), reduceMotion: true);
+    await tester.tap(find.byTooltip('Playback queue'));
+    await tester.pumpAndSettle();
+    final song = find.text('Queue track 1');
+    final origin = tester.getTopLeft(song) + const Offset(16, 10);
+    final count = player.queue.value.length;
+
+    final short = await tester.startGesture(origin);
+    await short.moveBy(const Offset(135, 0));
+    await short.up();
+    await tester.pumpAndSettle();
+    expect(player.queue.value, hasLength(count));
+
+    final reversed = await tester.startGesture(origin);
+    await reversed.moveBy(const Offset(230, 0));
+    await tester.pump();
+    expect(player.queue.value, hasLength(count));
+    await reversed.moveBy(const Offset(-75, 0));
+    await reversed.up();
+    await tester.pumpAndSettle();
+    expect(player.queue.value, hasLength(count));
+
+    final completed = await tester.startGesture(origin);
+    await completed.moveBy(const Offset(230, 0));
+    await completed.up();
+    await tester.pumpAndSettle();
+    expect(player.queue.value, hasLength(count - 1));
+    expect(player.queue.value.any((item) => item.id == 'song_0'), isFalse);
+    expect(player.mediaItem.valueOrNull?.id, 'current');
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -351,11 +466,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(writes, hasLength(writeCount));
       if (size.width > 800) {
-        // The wide layout scrolls the cover and controls together.
-        expect(playerScreen, findsOneWidget);
-        await tester.dragFrom(
-            Offset(12, size.height / 2), const Offset(0, 110));
-        await tester.pumpAndSettle();
+        // Wide mobile layouts still close from the unobstructed cover.
+        expect(playerScreen, findsNothing);
       }
       expect(playerScreen, findsNothing);
       expect(tester.takeException(), isNull);
@@ -1270,14 +1382,13 @@ void main() {
           reduceMotion: true);
       final playerContext = tester.element(playerScreen);
       final scheme = Theme.of(playerContext).colorScheme;
-      final settingsScheme = (light
-              ? AppTheme().lightThemeData
-              : AppTheme().defaultThemeData)
-          .colorScheme;
+      final settingsScheme =
+          (light ? AppTheme().lightThemeData : AppTheme().defaultThemeData)
+              .colorScheme;
       expect(PlayerColors.of(tester.element(find.byType(PlayerFlow))).light,
           isFalse);
-      final queueSurface =
-          tester.widget(find.byKey(const ValueKey('up-next-surface')));
+      final queueSurface = tester.widget(
+          find.byKey(const ValueKey('up-next-surface'), skipOffstage: false));
       if (queueSurface is ColoredBox) {
         expect(queueSurface.color, scheme.surfaceContainerLow);
       } else {
@@ -1288,8 +1399,9 @@ void main() {
       }
       expect(
           tester
-              .widget<Text>(
-                  find.text(AppLocalizations.of(playerContext)!.upNextTitle))
+              .widget<Text>(find.text(
+                  AppLocalizations.of(playerContext)!.upNextTitle,
+                  skipOffstage: false))
               .style
               ?.color,
           scheme.onSurface);
@@ -1682,9 +1794,14 @@ void main() {
       // Previously played entries are still reachable above the opening anchor.
       final desktop = size.width >= 800;
       final scroll = desktop
-          ? tester.widget<ReorderableListView>(find.byType(ReorderableListView)).scrollController!
-          : tester.widget<CustomScrollView>(find.descendant(
-              of: find.byType(UpNextPanel), matching: find.byType(CustomScrollView))).controller!;
+          ? tester
+              .widget<ReorderableListView>(find.byType(ReorderableListView))
+              .scrollController!
+          : tester
+              .widget<CustomScrollView>(find.descendant(
+                  of: find.byType(UpNextPanel),
+                  matching: find.byType(CustomScrollView)))
+              .controller!;
       scroll.jumpTo(0);
       await tester.pumpAndSettle();
       await tester.tap(pin(1));

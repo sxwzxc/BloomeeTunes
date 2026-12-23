@@ -1,5 +1,6 @@
 // ignore_for_file: public_member_api_docs, sort_constructors_first
 import 'package:flutter/material.dart';
+import 'package:Bloomee/routes/direct_back_route.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:icons_plus/icons_plus.dart';
@@ -81,10 +82,12 @@ class SongCardWidget extends StatelessWidget {
     final supportingInk = theme == null
         ? colors.onSurfaceVariant.withValues(alpha: .65)
         : colors.onSurfaceVariant;
-    final reducedMotion = theme != null && MediaQuery.disableAnimationsOf(context);
+    final reducedMotion =
+        theme != null && MediaQuery.disableAnimationsOf(context);
 
     return AnimatedContainer(
-      duration: reducedMotion ? Duration.zero : const Duration(milliseconds: 350),
+      duration:
+          reducedMotion ? Duration.zero : const Duration(milliseconds: 350),
       curve: Curves.easeOutCubic,
       height: growToFitText ? null : 66,
       constraints: const BoxConstraints(minHeight: 66),
@@ -121,7 +124,9 @@ class SongCardWidget extends StatelessWidget {
                     width: 36,
                     child: Center(
                       child: AnimatedSwitcher(
-                        duration: reducedMotion ? Duration.zero : const Duration(milliseconds: 300),
+                        duration: reducedMotion
+                            ? Duration.zero
+                            : const Duration(milliseconds: 300),
                         switchInCurve: Curves.easeOutBack,
                         switchOutCurve: Curves.easeIn,
                         transitionBuilder: (child, animation) => FadeTransition(
@@ -141,7 +146,8 @@ class SongCardWidget extends StatelessWidget {
                                 key: const ValueKey('index_text'),
                                 style: TextStyle(
                                   color: theme == null
-                                      ? colors.onSurfaceVariant.withValues(alpha: .5)
+                                      ? colors.onSurfaceVariant
+                                          .withValues(alpha: .5)
                                       : colors.onSurfaceVariant,
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
@@ -175,7 +181,9 @@ class SongCardWidget extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       AnimatedDefaultTextStyle(
-                        duration: reducedMotion ? Duration.zero : const Duration(milliseconds: 300),
+                        duration: reducedMotion
+                            ? Duration.zero
+                            : const Duration(milliseconds: 300),
                         curve: Curves.easeOutCubic,
                         style: TextStyle(
                           color: isPlaying
@@ -251,7 +259,7 @@ class SongCardWidget extends StatelessWidget {
                           } else {
                             Navigator.push(
                                 context,
-                                MaterialPageRoute(
+                                DirectBackRoute(
                                     builder: (context) =>
                                         SongInfoScreen(song: song)));
                           }

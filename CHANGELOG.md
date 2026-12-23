@@ -1,3 +1,22 @@
+## [6.1.0] - 2026-12-23
+
+### Added
+- **Player drag**: On phones, drag up on the mini player to open the full player, and drag down on the player to collapse it. The page follows the finger. Playback continues, and a cancelled drag returns to the previous page.
+- **Mini player tracks**: Swipe left or right on the mini player info to preview the next or previous song. The card and play button stay in place. The song changes only after a completed swipe.
+- **Main tabs**: On phones, drag sideways between Local Music, Library, and Settings. Adjacent pages move together, and the tab indicator follows the drag.
+- **Back swipe**: Returnable pages can be dragged back from the content area. Android predictive back is on.
+- **Lyrics swipe**: Swipe the cover to open lyrics. Drag back from the lyrics title area to return.
+- **Queue drag**: Drag the queue title or handle to close the queue, even when the list is not at the top. Pulling past the top of the list hands the remaining drag to the panel.
+- **Queue remove**: Swipe a queue row far enough to remove it from the queue. A fast flick alone does not remove the song.
+- **Seek preview**: Dragging the time bar shows the candidate time. The song seeks when you release.
+- **Letter index**: Dragging the letter index shows the current letter and jumps as the finger moves.
+- **Action sheets**: Song, playlist, lyrics, and similar sheets follow the finger when you drag them closed.
+
+### Changed
+- **Lyrics**: Manual scrolling keeps the reading position until you use Follow.
+- **Sliders**: Volume, equalizer, and settings sliders follow the finger without extra fling.
+- **Desktop**: The side rail and desktop queue keep their existing controls.
+
 ## [6.0.3] - 2026-12-23
 
 ### Added

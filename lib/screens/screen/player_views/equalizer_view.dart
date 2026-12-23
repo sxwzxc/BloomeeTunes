@@ -5,6 +5,9 @@ import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
 import 'package:Bloomee/core/constants/setting_keys.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
+import 'package:Bloomee/screens/widgets/interaction_motion.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/custom_switch.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -67,6 +70,9 @@ class _EqualizerViewState extends State<EqualizerView>
   static const double _graphHeight = 280.0;
 
   int? _draggingBandIndex;
+  int? _graphPointer;
+  List<double>? _graphSource;
+  late final AppLifecycleListener _lifecycle;
   bool _isGraphInteractive = false;
 
   StreamSubscription<SettingsState>? _settingsSub;
@@ -75,6 +81,8 @@ class _EqualizerViewState extends State<EqualizerView>
   void initState() {
     super.initState();
     _settingsCubit = context.read<SettingsCubit>();
+    _lifecycle =
+        AppLifecycleListener(onInactive: () => _finishGraph(commit: false));
     _currentGains = List.of(_settingsCubit.state.eqBandGains);
     _animStartGains = List.filled(_currentGains.length, 0.0);
 
@@ -107,6 +115,7 @@ class _EqualizerViewState extends State<EqualizerView>
   @override
   void dispose() {
     _settingsSub?.cancel();
+    _lifecycle.dispose();
     _fadeCtrl.dispose();
     _curveCtrl.dispose();
     super.dispose();
@@ -187,30 +196,18 @@ class _EqualizerViewState extends State<EqualizerView>
     return hz.toInt().toString();
   }
 
-  void _handleGraphPanStart(
-      DragDownDetails details, BoxConstraints constraints) {
-    if (!_enabled) return;
-    _updateDragInteraction(details.localPosition, constraints.maxWidth);
-  }
-
-  void _handleGraphPanUpdate(
-      DragUpdateDetails details, BoxConstraints constraints) {
-    if (!_enabled) return;
-    _updateDragInteraction(details.localPosition, constraints.maxWidth);
-  }
-
-  void _updateDragInteraction(Offset localPosition, double width) {
+  void _beginGraph(Offset localPosition, double width) {
+    if (!_enabled || width <= 0 || _currentGains.isEmpty) return;
     final N = _currentGains.length;
     final bandWidth = width / (N > 1 ? N - 1 : 1);
     final index = (localPosition.dx / bandWidth).round().clamp(0, N - 1);
-
-    if (_draggingBandIndex != index) {
-      setState(() => _draggingBandIndex = index);
-    }
+    _graphSource = List.of(_settingsCubit.state.eqBandGains);
+    _draggingBandIndex = index;
     _updateGainFromPan(localPosition.dy);
   }
 
   void _updateGainFromPan(double localY) {
+    if (_draggingBandIndex == null || !_enabled) return;
     const topPad = 30.0;
     const bottomPad = 50.0;
     const availableHeight = _graphHeight - topPad - bottomPad;
@@ -219,20 +216,32 @@ class _EqualizerViewState extends State<EqualizerView>
     fraction = fraction.clamp(0.0, 1.0);
     double newGain = _minGain + fraction * (_maxGain - _minGain);
 
-    if (newGain.abs() < 0.6) {
-      if (_currentGains[_draggingBandIndex!] != 0.0) {
-        HapticFeedback.selectionClick();
-      }
-      newGain = 0.0;
-    }
+    if (newGain.abs() < 0.6) newGain = 0.0;
 
     _onBandChanged(_draggingBandIndex!, newGain);
   }
 
-  void _handleGraphPanEnd(DragEndDetails details) {
-    if (_draggingBandIndex != null) {
+  void _finishGraph({required bool commit}) {
+    final source = _graphSource;
+    _graphSource = null;
+    _graphPointer = null;
+    if (!mounted || (_draggingBandIndex == null && !_isGraphInteractive))
+      return;
+    setState(() {
+      _draggingBandIndex = null;
+      _isGraphInteractive = false;
+    });
+    if (commit &&
+        source != null &&
+        _enabled &&
+        listEquals(source, _settingsCubit.state.eqBandGains)) {
       _commitCurve();
-      setState(() => _draggingBandIndex = null);
+    } else {
+      setState(() {
+        _currentGains = List.of(_settingsCubit.state.eqBandGains);
+        _animStartGains = List.of(_currentGains);
+        _selectedPreset = _matchingPreset();
+      });
     }
   }
 
@@ -433,52 +442,75 @@ class _EqualizerViewState extends State<EqualizerView>
                               duration: const Duration(milliseconds: 300),
                               child: SizedBox(
                                 height: _graphHeight,
-                                child: Listener(
-                                  onPointerDown: (_) => isEnabled
-                                      ? setState(
-                                          () => _isGraphInteractive = true)
-                                      : null,
-                                  onPointerUp: (_) => setState(
-                                      () => _isGraphInteractive = false),
-                                  onPointerCancel: (_) => setState(
-                                      () => _isGraphInteractive = false),
-                                  child: LayoutBuilder(
-                                    builder: (context, constraints) {
-                                      return GestureDetector(
-                                        behavior: HitTestBehavior.opaque,
-                                        onPanDown: (d) => _handleGraphPanStart(
-                                            d, constraints),
-                                        onPanUpdate: (d) =>
-                                            _handleGraphPanUpdate(
-                                                d, constraints),
-                                        onPanEnd: _handleGraphPanEnd,
-                                        onPanCancel: () => setState(
-                                            () => _draggingBandIndex = null),
-                                        child: AnimatedBuilder(
-                                          animation: _curveAnim,
-                                          builder: (context, _) => CustomPaint(
-                                            size: Size(constraints.maxWidth,
-                                                constraints.maxHeight),
-                                            painter: _InteractiveEQPainter(
-                                              startGains: _animStartGains,
-                                              targetGains: _currentGains,
-                                              minGain: _minGain,
-                                              maxGain: _maxGain,
-                                              accentColor: accent,
-                                              colors:
-                                                  AppTheme.colorsOf(context),
-                                              animValue: _curveAnim.value,
-                                              frequencies: frequencies
-                                                  .map(_freqLabel)
-                                                  .toList(),
-                                              draggingIndex: _draggingBandIndex,
+                                child: MotionBoundary(
+                                    horizontal: true,
+                                    child: Listener(
+                                      onPointerDown: (event) {
+                                        if (!isEnabled || _graphPointer != null)
+                                          return;
+                                        _graphPointer = event.pointer;
+                                        setState(
+                                            () => _isGraphInteractive = true);
+                                      },
+                                      onPointerUp: (event) {
+                                        if (_graphPointer != event.pointer)
+                                          return;
+                                        _graphPointer = null;
+                                        setState(
+                                            () => _isGraphInteractive = false);
+                                      },
+                                      onPointerCancel: (event) {
+                                        if (_graphPointer == event.pointer)
+                                          _finishGraph(commit: false);
+                                      },
+                                      child: LayoutBuilder(
+                                        builder: (context, constraints) {
+                                          return GestureDetector(
+                                            behavior: HitTestBehavior.opaque,
+                                            dragStartBehavior:
+                                                DragStartBehavior.down,
+                                            onTapUp: (d) {
+                                              _beginGraph(d.localPosition,
+                                                  constraints.maxWidth);
+                                              _finishGraph(commit: true);
+                                            },
+                                            onPanStart: (d) => _beginGraph(
+                                                d.localPosition,
+                                                constraints.maxWidth),
+                                            onPanUpdate: (d) =>
+                                                _updateGainFromPan(
+                                                    d.localPosition.dy),
+                                            onPanEnd: (_) =>
+                                                _finishGraph(commit: true),
+                                            onPanCancel: () =>
+                                                _finishGraph(commit: false),
+                                            child: AnimatedBuilder(
+                                              animation: _curveAnim,
+                                              builder: (context, _) =>
+                                                  CustomPaint(
+                                                size: Size(constraints.maxWidth,
+                                                    constraints.maxHeight),
+                                                painter: _InteractiveEQPainter(
+                                                  startGains: _animStartGains,
+                                                  targetGains: _currentGains,
+                                                  minGain: _minGain,
+                                                  maxGain: _maxGain,
+                                                  accentColor: accent,
+                                                  colors: AppTheme.colorsOf(
+                                                      context),
+                                                  animValue: _curveAnim.value,
+                                                  frequencies: frequencies
+                                                      .map(_freqLabel)
+                                                      .toList(),
+                                                  draggingIndex:
+                                                      _draggingBandIndex,
+                                                ),
+                                              ),
                                             ),
-                                          ),
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                ),
+                                          );
+                                        },
+                                      ),
+                                    )),
                               ),
                             ),
                           ],

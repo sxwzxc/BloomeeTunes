@@ -1,4 +1,5 @@
 import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
+import 'package:Bloomee/routes/direct_back_route.dart';
 import 'package:Bloomee/core/models/catalog_effect_settings.dart';
 import 'package:Bloomee/core/models/effect_catalog.dart';
 import 'package:Bloomee/core/models/playback_audio_settings.dart';
@@ -86,7 +87,7 @@ class _AudioEffectsSettingsState extends State<AudioEffectsSettings> {
   }
 
   void _open(Widget page) => Navigator.of(context).push<void>(
-        MaterialPageRoute(builder: (_) => page),
+        DirectBackRoute(builder: (_) => page),
       );
 
   void _edit(CatalogEffect effect) => _open(_EffectSettings(
@@ -638,7 +639,7 @@ class _GeneralAudioSettings extends StatelessWidget {
                     title: l10n.playerSettingEqualizer,
                     subtitle: l10n.playerSettingEqualizerSubtitle,
                     onTap: () => Navigator.of(context).push<void>(
-                      MaterialPageRoute(builder: (_) => const EqualizerView()),
+                      DirectBackRoute(builder: (_) => const EqualizerView()),
                     ),
                   ),
                   const SettingDivider(),

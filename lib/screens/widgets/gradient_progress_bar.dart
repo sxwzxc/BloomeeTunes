@@ -4,7 +4,11 @@ import 'dart:ui' as ui;
 import 'package:Bloomee/core/theme/player_colors.dart';
 import 'package:Bloomee/screens/widgets/player_lighting.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import 'interaction_motion.dart';
 
 /// Defines the style of gradient generation
 enum GradientStyle {
@@ -198,6 +202,7 @@ class GradientProgressBar extends StatefulWidget {
 
   /// Curve for the color transition animation
   final Curve animationCurve;
+  final String? semanticLabel;
 
   const GradientProgressBar({
     super.key,
@@ -205,6 +210,7 @@ class GradientProgressBar extends StatefulWidget {
     required this.total,
     this.buffered = Duration.zero,
     this.onSeek,
+    this.semanticLabel,
     this.activeGradientColors = const [Color(0xFFFF6B8B), Color(0xFFFF2E63)],
     this.inactiveGradientColors = const [Colors.white, Color(0xFF0EA5E0)],
     this.isPlaying = true,
@@ -286,10 +292,14 @@ class _GradientProgressBarState extends State<GradientProgressBar>
   double _dragValue = 0.0;
   late AnimationController _animationController;
   late Animation<double> _colorAnimation;
+  late final AppLifecycleListener _lifecycle;
+  int? _pointer;
+  Size? _window;
 
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(onInactive: _cancelDrag);
     _animationController = AnimationController(
       vsync: this,
       duration: widget.animationDuration,
@@ -306,6 +316,8 @@ class _GradientProgressBarState extends State<GradientProgressBar>
   @override
   void didUpdateWidget(covariant GradientProgressBar oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.total != widget.total || widget.onSeek == null)
+      _isDragging = false;
     if (oldWidget.isPlaying != widget.isPlaying) {
       if (MediaQuery.disableAnimationsOf(context)) {
         _animationController.value = widget.isPlaying ? 1 : 0;
@@ -321,7 +333,25 @@ class _GradientProgressBarState extends State<GradientProgressBar>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final size = MediaQuery.sizeOf(context);
+    if ((_window != null && _window != size) ||
+        ModalRoute.isCurrentOf(context) == false) {
+      _isDragging = false;
+    }
+    _window = size;
+  }
+
+  void _cancelDrag() {
+    _pointer = null;
+    if (_isDragging) setState(() => _isDragging = false);
+  }
+
+  @override
   void dispose() {
+    _lifecycle.dispose();
+    (_colorAnimation as CurvedAnimation).dispose();
     _animationController.dispose();
     super.dispose();
   }
@@ -356,6 +386,9 @@ class _GradientProgressBarState extends State<GradientProgressBar>
   }
 
   void _handleDragStart(DragStartDetails details, BoxConstraints constraints) {
+    if (widget.onSeek == null ||
+        widget.total <= Duration.zero ||
+        constraints.maxWidth <= 0) return;
     final trackWidth = constraints.maxWidth;
     final localX = details.localPosition.dx;
     final newValue = (localX / trackWidth).clamp(0.0, 1.0);
@@ -387,14 +420,16 @@ class _GradientProgressBarState extends State<GradientProgressBar>
           .round()
           .clamp(0, widget.total.inMilliseconds),
     );
-    widget.onSeek?.call(seekPosition);
-
     setState(() {
       _isDragging = false;
     });
+    widget.onSeek?.call(seekPosition);
   }
 
   void _handleTap(TapUpDetails details, BoxConstraints constraints) {
+    if (widget.onSeek == null ||
+        widget.total <= Duration.zero ||
+        constraints.maxWidth <= 0) return;
     final trackWidth = constraints.maxWidth;
     final localX = details.localPosition.dx;
     final tapValue = (localX / trackWidth).clamp(0.0, 1.0);
@@ -481,74 +516,153 @@ class _GradientProgressBarState extends State<GradientProgressBar>
   Widget _buildProgressBar(BoxConstraints constraints, TextStyle labelStyle) {
     final lighting = PlayerLighting.maybeOf(context);
     final tone = PlayerColors.of(context);
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onHorizontalDragStart: (details) =>
-          _handleDragStart(details, constraints),
-      onHorizontalDragUpdate: (details) =>
-          _handleDragUpdate(details, constraints),
-      onHorizontalDragEnd: _handleDragEnd,
-      onHorizontalDragCancel: () {
-        if (_isDragging) {
-          setState(() {
-            _isDragging = false;
-          });
-        }
-      },
-      onTapUp: (details) => _handleTap(details, constraints),
-      child: Container(
-        height: widget.thumbRadius * 2 + 16,
-        width: double.infinity,
-        color: Colors.transparent,
-        alignment: Alignment.center,
-        child: AnimatedBuilder(
-          animation: _colorAnimation,
-          builder: (context, child) {
-            final currentGradient = _lerpColorList(
-              widget.inactiveGradientColors,
-              widget.activeGradientColors,
-              _colorAnimation.value,
-            );
-            final currentThumbColor = Color.lerp(
-              widget.inactiveGradientColors.last,
-              widget.activeGradientColors.last,
-              _colorAnimation.value,
-            )!;
-            final currentColor = Color.lerp(
-              widget.inactiveGradientColors.last,
-              widget.activeGradientColors.last,
-              _colorAnimation.value,
-            )!;
-            final currentBufferedColor = Color.lerp(
-              Colors.white.withValues(alpha: 0.1),
-              currentColor.withValues(alpha: 0.02),
-              0.08, // Mostly white with subtle color hint
-            );
+    final enabled = widget.onSeek != null && widget.total > Duration.zero;
+    Duration shift(int seconds) => Duration(
+        milliseconds: (_displayProgress.inMilliseconds + seconds * 1000)
+            .clamp(0, widget.total.inMilliseconds));
+    void adjust(int seconds) => widget.onSeek?.call(shift(seconds));
+    return MotionBoundary(
+        horizontal: true,
+        vertical: true,
+        child: Semantics(
+            slider: true,
+            enabled: enabled,
+            label: widget.semanticLabel,
+            value:
+                '${_formatDuration(_displayProgress)} / ${_formatDuration(widget.total)}',
+            increasedValue: enabled ? _formatDuration(shift(5)) : null,
+            decreasedValue: enabled ? _formatDuration(shift(-5)) : null,
+            onIncrease: enabled ? () => adjust(5) : null,
+            onDecrease: enabled ? () => adjust(-5) : null,
+            child: CallbackShortcuts(
+                bindings: enabled
+                    ? {
+                        const SingleActivator(LogicalKeyboardKey.arrowRight):
+                            () => adjust(5),
+                        const SingleActivator(LogicalKeyboardKey.arrowLeft):
+                            () => adjust(-5),
+                      }
+                    : {},
+                child: Focus(
+                    canRequestFocus: enabled,
+                    child: Listener(
+                        onPointerDown: (event) => _pointer ??= event.pointer,
+                        onPointerUp: (event) {
+                          if (_pointer == event.pointer) _pointer = null;
+                        },
+                        onPointerCancel: (event) {
+                          if (_pointer == event.pointer) _cancelDrag();
+                        },
+                        child: RawGestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            excludeFromSemantics: true,
+                            gestures: enabled
+                                ? {
+                                    _SeekDragRecognizer:
+                                        GestureRecognizerFactoryWithHandlers<
+                                            _SeekDragRecognizer>(
+                                      _SeekDragRecognizer.new,
+                                      (r) => r
+                                        ..gestureSettings =
+                                            MediaQuery.gestureSettingsOf(
+                                                context)
+                                        ..dragStartBehavior =
+                                            DragStartBehavior.down
+                                        ..onStart = ((details) =>
+                                            _handleDragStart(
+                                                details, constraints))
+                                        ..onUpdate = ((details) =>
+                                            _handleDragUpdate(
+                                                details, constraints))
+                                        ..onEnd = _handleDragEnd
+                                        ..onCancel = _cancelDrag,
+                                    ),
+                                  }
+                                : {},
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              excludeFromSemantics: true,
+                              onTapUp: enabled
+                                  ? (details) =>
+                                      _handleTap(details, constraints)
+                                  : null,
+                              child: Container(
+                                height:
+                                    math.max(48.0, widget.thumbRadius * 2 + 16),
+                                width: double.infinity,
+                                color: Colors.transparent,
+                                alignment: Alignment.center,
+                                child: AnimatedBuilder(
+                                  animation: _colorAnimation,
+                                  builder: (context, child) {
+                                    final currentGradient = _lerpColorList(
+                                      widget.inactiveGradientColors,
+                                      widget.activeGradientColors,
+                                      _colorAnimation.value,
+                                    );
+                                    final currentThumbColor = Color.lerp(
+                                      widget.inactiveGradientColors.last,
+                                      widget.activeGradientColors.last,
+                                      _colorAnimation.value,
+                                    )!;
+                                    final currentColor = Color.lerp(
+                                      widget.inactiveGradientColors.last,
+                                      widget.activeGradientColors.last,
+                                      _colorAnimation.value,
+                                    )!;
+                                    final currentBufferedColor = Color.lerp(
+                                      Colors.white.withValues(alpha: 0.1),
+                                      currentColor.withValues(alpha: 0.02),
+                                      0.08, // Mostly white with subtle color hint
+                                    );
 
-            return RepaintBoundary(
-              child: CustomPaint(
-                size: Size(constraints.maxWidth, widget.thumbRadius * 2 + 16),
-                painter: _GradientProgressBarPainter(
-                  progressRatio: _progressRatio,
-                  bufferedRatio: _bufferedRatio,
-                  gradientColors: currentGradient,
-                  thumbInnerColor: currentThumbColor,
-                  trackHeight: widget.trackHeight,
-                  thumbRadius: widget.thumbRadius,
-                  inactiveTrackColor:
-                      widget.inactiveTrackColor ?? const Color(0xFF252525),
-                  bufferedTrackColor:
-                      widget.bufferedTrackColor ?? currentBufferedColor!,
-                  isDragging: _isDragging,
-                  lighting: lighting,
-                  tone: tone,
-                ),
-              ),
-            );
-          },
-        ),
-      ),
-    );
+                                    return RepaintBoundary(
+                                      child: CustomPaint(
+                                        size: Size(constraints.maxWidth,
+                                            widget.thumbRadius * 2 + 16),
+                                        painter: _GradientProgressBarPainter(
+                                          progressRatio: _progressRatio,
+                                          bufferedRatio: _bufferedRatio,
+                                          gradientColors: currentGradient,
+                                          thumbInnerColor: currentThumbColor,
+                                          trackHeight: widget.trackHeight,
+                                          thumbRadius: widget.thumbRadius,
+                                          inactiveTrackColor:
+                                              widget.inactiveTrackColor ??
+                                                  const Color(0xFF252525),
+                                          bufferedTrackColor:
+                                              widget.bufferedTrackColor ??
+                                                  currentBufferedColor!,
+                                          isDragging: _isDragging,
+                                          lighting: lighting,
+                                          tone: tone,
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                            )))))));
+  }
+}
+
+class _SeekDragRecognizer extends HorizontalDragGestureRecognizer {
+  int? _pointer;
+
+  @override
+  bool isPointerAllowed(PointerEvent event) =>
+      _pointer == null && super.isPointerAllowed(event);
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    _pointer = event.pointer;
+    super.addAllowedPointer(event);
+  }
+
+  @override
+  void didStopTrackingLastPointer(int pointer) {
+    _pointer = null;
+    super.didStopTrackingLastPointer(pointer);
   }
 }
 

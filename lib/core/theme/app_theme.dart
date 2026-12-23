@@ -1,5 +1,6 @@
 import 'package:Bloomee/core/theme/astertune_theme.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/services.dart';
 
 /// Canonical app theme.
@@ -102,6 +103,11 @@ class AppTheme {
     );
     return ThemeData(
       useMaterial3: true,
+      pageTransitionsTheme: const PageTransitionsTheme(builders: {
+        TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+      }),
       colorScheme: scheme,
       extensions: [if (appearance != null) appearance],
       scaffoldBackgroundColor: scheme.surface,

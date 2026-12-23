@@ -21,6 +21,7 @@ import 'package:Bloomee/screens/widgets/song_tile.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/utils/load_image.dart';
 import 'package:flutter/material.dart';
+import 'package:Bloomee/screens/widgets/interaction_motion.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:icons_plus/icons_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -352,12 +353,14 @@ class _ArtistViewState extends State<ArtistView> {
         final albums = details?.albums.items ?? [];
         final artistName = details?.summary.name ?? widget.artist.name;
 
-        return TabBarView(
-          children: [
-            _buildTopTracksTab(topTracks, artistName),
-            _buildAlbumsTab(albums, state.artistDetailStatus),
-          ],
-        );
+        return MotionBoundary(
+            horizontal: true,
+            child: TabBarView(
+              children: [
+                _buildTopTracksTab(topTracks, artistName),
+                _buildAlbumsTab(albums, state.artistDetailStatus),
+              ],
+            ));
       },
     );
   }

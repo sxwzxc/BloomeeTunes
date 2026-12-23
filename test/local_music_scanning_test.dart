@@ -543,6 +543,21 @@ void main() {
     expect(nav, findsOneWidget,
         reason: 'settings is a tab, not a pushed route');
     expect(find.byType(BackButton), findsNothing);
+
+    tester.view.physicalSize = const Size(960, 800);
+    await tester.pumpAndSettle();
+    final rail = find.byType(NavigationRail);
+    expect(tester.widget<NavigationRail>(rail).selectedIndex, 2);
+    final gesture = await tester.startGesture(const Offset(450, 320));
+    await gesture.moveBy(const Offset(140, 0));
+    await tester.pump();
+    final preview = find.byKey(const ValueKey('navigation-rail-preview-indicator'));
+    expect(preview, findsOneWidget);
+    expect(tester.widget<NavigationRail>(rail).selectedIndex, 2);
+    await gesture.cancel();
+    await tester.pumpAndSettle();
+    expect(preview, findsNothing);
+    expect(find.byType(SettingsView), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });

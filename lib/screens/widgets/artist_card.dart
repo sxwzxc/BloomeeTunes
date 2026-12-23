@@ -1,4 +1,5 @@
 ﻿// ignore_for_file: public_member_api_docs, sort_constructors_first
+import 'package:Bloomee/routes/direct_back_route.dart';
 import 'package:Bloomee/core/models/exported.dart';
 import 'package:Bloomee/screens/screen/common_views/artist_view.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
@@ -42,7 +43,7 @@ class _ArtistCardState extends State<ArtistCard> {
           onTap: () {
             Navigator.push(
               context,
-              MaterialPageRoute(
+              DirectBackRoute(
                 builder: (context) => ArtistView(
                   artist: widget.artist,
                   pluginId: widget.pluginId,

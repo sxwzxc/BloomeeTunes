@@ -3,6 +3,7 @@ import 'package:Bloomee/screens/widgets/global_footer.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:Bloomee/routes/shell_branch_container.dart';
+import 'package:Bloomee/routes/direct_back_route.dart';
 import 'package:Bloomee/screens/screen/common_views/add_to_playlist_screen.dart';
 import 'package:Bloomee/screens/screen/library_screen.dart';
 import 'package:Bloomee/screens/screen/library_views/playlist_screen.dart';
@@ -34,7 +35,10 @@ class AppRouter {
         path: '/AddToPlaylist',
         parentNavigatorKey: globalRouterKey,
         name: RoutePaths.addToPlaylistScreen,
-        builder: (context, state) => const AddToPlaylistScreen(),
+        pageBuilder: (context, state) => DirectBackPage<void>(
+            key: state.pageKey,
+            name: state.name,
+            child: const AddToPlaylistScreen()),
       ),
       StatefulShellRoute(
           builder: (context, state, navigationShell) =>
@@ -61,16 +65,19 @@ class AppRouter {
                     GoRoute(
                       name: RoutePaths.playlistView,
                       path: RoutePaths.playlistView,
-                      builder: (context, state) {
+                      pageBuilder: (context, state) {
                         final initialPlaylistName = state.extra as String?;
-                        return SafeArea(
-                          top: false,
-                          left: false,
-                          right: false,
-                          child: PlaylistView(
-                            initialPlaylistName: initialPlaylistName,
-                          ),
-                        );
+                        return DirectBackPage<void>(
+                            key: state.pageKey,
+                            name: state.name,
+                            child: SafeArea(
+                              top: false,
+                              left: false,
+                              right: false,
+                              child: PlaylistView(
+                                initialPlaylistName: initialPlaylistName,
+                              ),
+                            ));
                       },
                     ),
                   ]),

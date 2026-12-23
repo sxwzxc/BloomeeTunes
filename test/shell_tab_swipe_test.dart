@@ -98,6 +98,28 @@ Future<void> _swipe(WidgetTester tester, Offset start, Offset delta,
 }
 
 void main() {
+  testWidgets('a held tab drag moves one joint without selecting the neighbor',
+      (tester) async {
+    await _mount(tester, reducedMotion: false);
+    await tester.tap(find.text('Library'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Songs'));
+    await tester.pumpAndSettle();
+    final page = find.text('Songs page');
+    final original = tester.getTopLeft(page);
+    final pointer = await tester.startGesture(const Offset(180, 275));
+    await pointer.moveBy(const Offset(-85, 0));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tester.getTopLeft(page), original - const Offset(85, 0));
+    expect(find.text('Library page'), findsOneWidget);
+    expect(_selected(tester), 0);
+    await pointer.moveBy(const Offset(85, 0));
+    await pointer.up();
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(page), original);
+    expect(_selected(tester), 0);
+  }, variant: const TargetPlatformVariant({TargetPlatform.android}));
+
   testWidgets('touch swipes switch one tab and sync the bottom bar',
       (tester) async {
     final size = defaultTargetPlatform == TargetPlatform.iOS

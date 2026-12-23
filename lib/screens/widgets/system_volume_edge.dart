@@ -15,23 +15,19 @@ class SystemVolumeEdge extends StatefulWidget {
 }
 
 class _VolumeSwipe {
-  double offsetBeforeRead = 0;
-  double? target;
+  double displacement = 0;
+  double? baseline;
   double? sent;
   bool ended = false;
+  double? get target =>
+      baseline == null ? null : (baseline! + displacement).clamp(0.0, 1.0);
 
-  void move(double delta) {
-    if (target case final level?) {
-      target = (level + delta).clamp(0.0, 1.0);
-    } else {
-      offsetBeforeRead += delta;
-    }
-  }
+  void move(double delta) => displacement += delta;
 
   void initialize(double level) {
     // Keep fractional drag movement even when the output has discrete steps.
     sent = level;
-    target = (level + offsetBeforeRead).clamp(0.0, 1.0);
+    baseline = level;
   }
 }
 
@@ -42,6 +38,23 @@ class _SystemVolumeEdgeState extends State<SystemVolumeEdge> {
   bool _sending = false;
   double? _volume;
   Timer? _hide;
+  late final AppLifecycleListener _lifecycle;
+  Size? _size;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onInactive: _cancel);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final size = MediaQuery.sizeOf(context);
+    if ((_size != null && _size != size) ||
+        ModalRoute.isCurrentOf(context) == false) _cancel();
+    _size = size;
+  }
 
   void _start() {
     _hide?.cancel();
@@ -112,6 +125,7 @@ class _SystemVolumeEdgeState extends State<SystemVolumeEdge> {
   void dispose() {
     _hide?.cancel();
     _swipe = null;
+    _lifecycle.dispose();
     super.dispose();
   }
 
@@ -129,15 +143,18 @@ class _SystemVolumeEdgeState extends State<SystemVolumeEdge> {
                 behavior: HitTestBehavior.opaque,
                 excludeFromSemantics: true,
                 gestures: {
-                  _VolumeDragRecognizer: GestureRecognizerFactoryWithHandlers<
-                      _VolumeDragRecognizer>(
-                    () => _VolumeDragRecognizer(debugOwner: this),
+                  VolumeEdgeDragRecognizer:
+                      GestureRecognizerFactoryWithHandlers<
+                          VolumeEdgeDragRecognizer>(
+                    () => VolumeEdgeDragRecognizer(debugOwner: this),
                     (recognizer) {
                       recognizer
                         ..onlyAcceptDragOnThreshold = true
                         ..dragStartBehavior = DragStartBehavior.down
                         ..gestureSettings =
                             MediaQuery.gestureSettingsOf(context)
+                        ..allowStart = ((point) =>
+                            volumeGestureStartAllowed(context, point))
                         ..onStart = ((_) => _start())
                         ..onUpdate = ((details) => _move(-details.delta.dy /
                             constraints.maxHeight.clamp(180.0, 360.0)))
@@ -172,9 +189,26 @@ class _SystemVolumeEdgeState extends State<SystemVolumeEdge> {
       );
 }
 
-class _VolumeDragRecognizer extends VerticalDragGestureRecognizer {
-  _VolumeDragRecognizer({super.debugOwner})
-      : super(supportedDevices: const {PointerDeviceKind.touch});
+bool volumeGestureStartAllowed(BuildContext context, Offset point) {
+  final media = MediaQuery.of(context);
+  final safe = media.viewPadding;
+  final gesture = media.systemGestureInsets;
+  return point.dx <
+          media.size.width -
+              (safe.right > gesture.right ? safe.right : gesture.right) &&
+      point.dy >= (safe.top > gesture.top ? safe.top : gesture.top) &&
+      point.dy <
+          media.size.height -
+              (safe.bottom > gesture.bottom ? safe.bottom : gesture.bottom);
+}
+
+class VolumeEdgeDragRecognizer extends VerticalDragGestureRecognizer {
+  VolumeEdgeDragRecognizer({super.debugOwner, bool touchOnly = true})
+      : super(
+            supportedDevices:
+                touchOnly ? const {PointerDeviceKind.touch} : null);
+
+  bool Function(Offset)? allowStart;
 
   int? _pointer;
   Offset _origin = Offset.zero;
@@ -182,7 +216,9 @@ class _VolumeDragRecognizer extends VerticalDragGestureRecognizer {
 
   @override
   bool isPointerAllowed(PointerEvent event) =>
-      _pointer == null && super.isPointerAllowed(event);
+      _pointer == null &&
+      (allowStart?.call(event.position) ?? true) &&
+      super.isPointerAllowed(event);
 
   @override
   void addAllowedPointer(PointerDownEvent event) {
@@ -195,6 +231,8 @@ class _VolumeDragRecognizer extends VerticalDragGestureRecognizer {
   @override
   void handleEvent(PointerEvent event) {
     if (event is PointerMoveEvent) _travel = event.position - _origin;
+    if (event is PointerCancelEvent && event.pointer == _pointer)
+      onCancel?.call();
     super.handleEvent(event);
   }
 
@@ -202,7 +240,7 @@ class _VolumeDragRecognizer extends VerticalDragGestureRecognizer {
   bool hasSufficientGlobalDistanceToAccept(
           PointerDeviceKind pointerDeviceKind, double? deviceTouchSlop) =>
       // Do not treat a mostly horizontal or system-edge swipe as volume.
-      _travel.dy.abs() > _travel.dx.abs() &&
+      _travel.dy.abs() >= _travel.dx.abs() * 1.35 &&
       super.hasSufficientGlobalDistanceToAccept(
           pointerDeviceKind, deviceTouchSlop);
 
