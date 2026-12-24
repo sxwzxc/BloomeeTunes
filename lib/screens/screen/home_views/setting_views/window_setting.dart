@@ -24,32 +24,36 @@ class WindowSettings extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     return Scaffold(
       backgroundColor: AppTheme.colorsOf(context).surface,
-      appBar: AppBar(
-        backgroundColor: AppTheme.colorsOf(context).surface,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        leadingWidth: 64,
-        leading: Padding(
-          padding: const EdgeInsets.only(left: 12.0),
-          child: Center(
-            child: IconButton(
-              icon: Icon(Icons.arrow_back_rounded,
-                  color: AppTheme.colorsOf(context).onSurface, size: 24),
-              onPressed: () => Navigator.pop(context),
+      appBar: SettingsPane.appBar(context, l10n.settingsWindow) ??
+          AppBar(
+            backgroundColor: AppTheme.colorsOf(context).surface,
+            surfaceTintColor: Colors.transparent,
+            elevation: 0,
+            leadingWidth: 64,
+            leading: Padding(
+              padding: const EdgeInsets.only(left: 12.0),
+              child: Center(
+                child: IconButton(
+                  icon: Icon(Icons.arrow_back_rounded,
+                      color: AppTheme.colorsOf(context).onSurface, size: 24),
+                  onPressed: () => Navigator.pop(context),
+                ),
+              ),
+            ),
+            title: Text(
+              l10n.settingsWindow,
+              style: TextStyle(
+                color: AppTheme.colorsOf(context).onSurface,
+                fontSize: 22,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.5,
+              ).merge(Default_Theme.secondoryTextStyleMedium),
             ),
           ),
-        ),
-        title: Text(
-          l10n.settingsWindow,
-          style: TextStyle(
-            color: AppTheme.colorsOf(context).onSurface,
-            fontSize: 22,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.5,
-          ).merge(Default_Theme.secondoryTextStyleMedium),
-        ),
-      ),
-      body: Center(
+      body: Align(
+        alignment: SettingsPane.maybeOf(context) == null
+            ? Alignment.center
+            : AlignmentDirectional.topStart,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
           child: ValueListenableBuilder<DesktopCloseAction>(

@@ -62,12 +62,6 @@ final _ttmlOffset = RegExp(r'^(\d+(?:\.\d+)?)(ms|s|m|h)?$');
     final supplements = [
       ...line.supplements,
       ...?sidecar[lineKey],
-      if (line.hasRuby)
-        LyricSupplement(
-          LyricSupplementKind.pronunciation,
-          line.reading.toString().trim(),
-          language: _ttmlLanguage(element),
-        ),
     ].where((value) =>
         value.text.isNotEmpty &&
         value.text != original &&
@@ -80,6 +74,7 @@ final _ttmlOffset = RegExp(r'^(\d+(?:\.\d+)?)(ms|s|m|h)?$');
         end: end != null && end > start ? end : null,
         words: List.unmodifiable(line.trimmedWords(original)),
         supplements: List.unmodifiable(supplements),
+        ruby: List.unmodifiable(line.ruby),
       )
     ));
   }
@@ -168,23 +163,30 @@ class _TtmlLine {
 
   final bool absolute;
   final original = StringBuffer();
-  final reading = StringBuffer();
   final words = <ParsedLyricWord>[];
   final supplements = <LyricSupplement>[];
-  bool hasRuby = false;
+  final ruby = <ParsedLyricRuby>[];
   bool _endsInSpace = false;
   int _characterCount = 0;
 
-  void _append(String raw, {String? ruby}) {
+  void _append(String raw) {
     // Indentation between XML elements is not part of a sung lyric.
     if (raw.contains('\n') && raw.trim().isEmpty) return;
     var text = raw.replaceAll(_xmlWhitespace, ' ');
     if (original.isEmpty || _endsInSpace) text = text.trimLeft();
     if (text.isEmpty) return;
     original.write(text);
-    reading.write(ruby ?? text);
     _endsInSpace = text.endsWith(' ');
     _characterCount += text.trim().length;
+  }
+
+  void _appendRuby(String text, String reading) {
+    final start = original.length;
+    _append(text);
+    if (original.length > start && reading.isNotEmpty && reading != text) {
+      ruby.add(ParsedLyricRuby(
+          textStart: start, textEnd: original.length, reading: reading));
+    }
   }
 
   void read(XmlNode node, Duration base, int depth) {
@@ -219,13 +221,18 @@ class _TtmlLine {
     final previousWordCount = words.length;
     if (_rubyRole(node) == 'container') {
       final elements = node.descendants.whereType<XmlElement>();
-      final bases = elements.where((element) => _rubyRole(element) == 'base');
+      final bases =
+          elements.where((element) => _rubyRole(element) == 'base').toList();
       final phonetics =
-          elements.where((element) => _rubyRole(element) == 'text');
-      final text = bases.map(_ttmlText).join();
-      final pronounced = phonetics.map(_ttmlText).join();
-      if (pronounced.isNotEmpty && text.isNotEmpty) hasRuby = true;
-      _append(text, ruby: pronounced.isEmpty ? null : pronounced);
+          elements.where((element) => _rubyRole(element) == 'text').toList();
+      if (bases.length > 1 && bases.length == phonetics.length) {
+        for (var i = 0; i < bases.length; i++) {
+          _appendRuby(_ttmlText(bases[i]), _ttmlText(phonetics[i]));
+        }
+      } else {
+        _appendRuby(
+            bases.map(_ttmlText).join(), phonetics.map(_ttmlText).join());
+      }
       for (final span in [...bases, ...phonetics]) {
         begin ??= _ttmlBoundary(span, 'begin', base, absolute);
         if (node.getAttribute('end') == null &&

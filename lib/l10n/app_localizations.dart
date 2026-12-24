@@ -5490,6 +5490,12 @@ abstract class AppLocalizations {
   /// **'Word-by-word lyrics'**
   String get lyricsWordByWord;
 
+  /// No description provided for @lyricsShowPronunciation.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyric pronunciation'**
+  String get lyricsShowPronunciation;
+
   /// No description provided for @lyricsSettingsSaveTitle.
   ///
   /// In en, this message translates to:

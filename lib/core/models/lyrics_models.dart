@@ -131,12 +131,22 @@ class LyricSupplement {
   const LyricSupplement(this.kind, this.text, {this.language});
 }
 
+class ParsedLyricRuby {
+  const ParsedLyricRuby(
+      {required this.textStart, required this.textEnd, required this.reading});
+
+  final int textStart;
+  final int textEnd;
+  final String reading;
+}
+
 class ParsedLyric {
   final String text;
   final Duration start;
   final Duration? end;
   final List<ParsedLyricWord> words;
   final List<LyricSupplement> supplements;
+  final List<ParsedLyricRuby> ruby;
 
   const ParsedLyric({
     required this.text,
@@ -144,14 +154,38 @@ class ParsedLyric {
     this.end,
     this.words = const [],
     this.supplements = const [],
+    this.ruby = const [],
   });
 
-  String get textWithSupplements => [
-        text,
-        for (final kind in LyricSupplementKind.values)
-          for (final supplement in supplements)
-            if (supplement.kind == kind) supplement.text,
-      ].join('\n');
+  String? get _rubyReading {
+    if (ruby.isEmpty) return null;
+    final reading = StringBuffer();
+    var cursor = 0;
+    for (final entry in ruby) {
+      reading
+        ..write(text.substring(cursor, entry.textStart))
+        ..write(entry.reading);
+      cursor = entry.textEnd;
+    }
+    reading.write(text.substring(cursor));
+    return reading.toString();
+  }
+
+  String get textWithSupplements {
+    final reading = _rubyReading;
+    return [
+      text,
+      if (reading != null &&
+          reading != text &&
+          !supplements.any((entry) =>
+              entry.kind == LyricSupplementKind.pronunciation &&
+              entry.text == reading))
+        reading,
+      for (final kind in LyricSupplementKind.values)
+        for (final supplement in supplements)
+          if (supplement.kind == kind) supplement.text,
+    ].join('\n');
+  }
 
   @override
   String toString() {
@@ -162,6 +196,9 @@ class ParsedLyric {
 class ParsedLyrics {
   static final _lineTimestamp = RegExp(r'\s*\[(\d+):(\d{2})(?:\.(\d{1,3}))?\]');
   static final _wordTimestamp = RegExp(r'<(\d+):(\d{2})(?:\.(\d{1,3}))?>');
+  static const _translationSeparator = '\u2009';
+  static final _kana = RegExp(r'[\u3041-\u3096\u30a1-\u30fa]');
+  static final _han = RegExp(r'[\u3400-\u4dbf\u4e00-\u9fff]');
 
   List<ParsedLyric> lyrics = List.empty(growable: true);
   bool hasTiming = true;
@@ -184,8 +221,12 @@ class ParsedLyrics {
       return;
     }
     hasTiming = true;
+    final sources = syncedLyrics.split('\n');
+    final hasInlineTranslations =
+        syncedLyrics.contains(_translationSeparator) &&
+            _usesInlineTranslations(sources);
     final groups = <Duration, List<ParsedLyric>>{};
-    for (final source in syncedLyrics.split('\n')) {
+    for (final source in sources) {
       final line = source.trim();
       final starts = <Duration>[];
       var cursor = 0;
@@ -197,7 +238,10 @@ class ParsedLyrics {
         cursor = tag.end;
       }
       if (starts.isEmpty) continue;
-      final (text, words) = _parseWords(line.substring(cursor), starts.first);
+      final body = line.substring(cursor);
+      final inline =
+          hasInlineTranslations ? _splitInlineTranslation(body) : null;
+      final (text, words) = _parseWords(inline?.$1 ?? body, starts.first);
       for (final start in starts) {
         final shift = start - starts.first;
         (groups[start] ??= []).add(ParsedLyric(
@@ -211,6 +255,9 @@ class ParsedLyrics {
                     start: word.start + shift,
                     end: word.end == null ? null : word.end! + shift,
                   ))),
+          supplements: inline == null
+              ? const []
+              : [LyricSupplement(LyricSupplementKind.translation, inline.$2)],
         ));
       }
     }
@@ -219,7 +266,9 @@ class ParsedLyrics {
       final unique = <String, ParsedLyric>{};
       for (final line in group) {
         final previous = unique[line.text];
-        if (previous == null || previous.words.isEmpty) {
+        if (previous == null ||
+            (previous.words.isEmpty &&
+                (line.words.isNotEmpty || previous.supplements.isEmpty))) {
           unique[line.text] = line;
         }
       }
@@ -231,14 +280,21 @@ class ParsedLyrics {
       }
       // Bilingual LRC repeats the cue time for its translation. Keep word
       // timing on the original even when the translation was listed first.
-      final original = timed.firstOrNull ?? nonEmpty.first;
+      final original = timed.firstOrNull ??
+          nonEmpty.firstWhere((line) => line.supplements.isNotEmpty,
+              orElse: () => nonEmpty.first);
+      final included = <String>{original.text};
       lyrics.add(ParsedLyric(
         text: original.text,
         start: original.start,
         words: original.words,
         supplements: List.unmodifiable([
+          for (final line in group)
+            if (line.text == original.text)
+              for (final supplement in line.supplements)
+                if (included.add(supplement.text)) supplement,
           for (final line in nonEmpty)
-            if (line != original)
+            if (included.add(line.text))
               LyricSupplement(LyricSupplementKind.translation, line.text),
         ]),
       ));
@@ -250,6 +306,38 @@ class ParsedLyrics {
 
   static bool looksLikeTtml(String text) =>
       _ttmlStart.hasMatch(text.trimLeft());
+
+  // An isolated thin space may be typography. Require a repeated two-column
+  // pattern in at least half of the timed rows before treating it as markup.
+  static bool _usesInlineTranslations(List<String> sources) {
+    var cues = 0;
+    var pairs = 0;
+    for (final source in sources) {
+      final line = source.trimLeft();
+      final time = _lineTimestamp.matchAsPrefix(line);
+      if (time == null) continue;
+      cues++;
+      if (_splitInlineTranslation(line.substring(time.end)) != null) pairs++;
+    }
+    return pairs >= 2 && pairs * 2 >= cues;
+  }
+
+  static (String, String)? _splitInlineTranslation(String line) {
+    final separator = line.indexOf(_translationSeparator);
+    if (separator < 0 ||
+        line.indexOf(_translationSeparator, separator + 1) >= 0) {
+      return null;
+    }
+    final original = line.substring(0, separator);
+    final translation = line.substring(separator + 1).trim();
+    if (!_kana.hasMatch(original) ||
+        !_han.hasMatch(translation) ||
+        _kana.hasMatch(translation) ||
+        _wordTimestamp.hasMatch(translation)) {
+      return null;
+    }
+    return (original, translation);
+  }
 
   static Duration? _parseTimestamp(Match tag) {
     final minutes = int.tryParse(tag.group(1)!);

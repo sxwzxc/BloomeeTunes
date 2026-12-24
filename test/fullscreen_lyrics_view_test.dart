@@ -374,6 +374,54 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets(
+      'pronunciation setting hides readings but keeps lyrics and translation',
+      (tester) async {
+    final (player, _) = await mount(tester,
+        position: 10,
+        synced: annotatedTtml,
+        size: const Size(375, 812),
+        textScale: 1.5,
+        reducedMotion: true);
+    final translation = find.text('The sky & stars');
+    final reading = find.text('sora to hoshi');
+    final ruby = find.text('\u3088\u308b');
+    final synced = find.byType(FullscreenSyncedLyrics);
+    final state = tester.state(synced);
+    final settings = tester.element(synced).read<SettingsCubit>();
+    expect(translation, findsOneWidget);
+    expect(reading, findsOneWidget);
+    expect(ruby, findsOneWidget);
+
+    Future<void> toggle(bool prior) async {
+      await tester.tap(find.byTooltip('More Options'));
+      await tester.pumpAndSettle();
+      final switchTile =
+          find.widgetWithText(SwitchListTile, 'Lyric pronunciation');
+      await tester.ensureVisible(switchTile);
+      expect(tester.widget<SwitchListTile>(switchTile).value, prior);
+      await tester.tap(switchTile);
+      await tester.pumpAndSettle();
+      expect(settings.state.playerTheme.lyricsShowPronunciation, !prior);
+      Navigator.of(tester.element(switchTile)).pop();
+      await tester.pumpAndSettle();
+    }
+
+    await toggle(true);
+    expect(translation, findsOneWidget);
+    expect(reading, findsNothing);
+    expect(ruby, findsNothing);
+    expect(tester.state(synced), same(state));
+    await tester.tap(translation);
+    await tester.pumpAndSettle();
+    expect(player.lastSeek, const Duration(seconds: 10));
+    await toggle(false);
+    expect(reading, findsOneWidget);
+    expect(ruby, findsOneWidget);
+    expect(translation, findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('untimed annotations are readable in plain lyrics',
       (tester) async {
     await mount(tester,
@@ -523,8 +571,7 @@ void main() {
     });
   }
 
-  testWidgets(
-      'the 36-pixel lyric gaps follow the active row; others stay at 28',
+  testWidgets('lyric groups keep a 28-pixel gap when the active row changes',
       (tester) async {
     final (player, _) = await mount(tester,
         position: 25, size: const Size(375, 800), reducedMotion: true);
@@ -532,8 +579,8 @@ void main() {
         tester.getTopLeft(find.text('Line ${line + 1}')).dy -
         tester.getBottomLeft(find.text('Line $line')).dy;
 
-    expect(gapAfter(1), closeTo(36, .01));
-    expect(gapAfter(2), closeTo(36, .01));
+    expect(gapAfter(1), closeTo(28, .01));
+    expect(gapAfter(2), closeTo(28, .01));
     expect(gapAfter(3), closeTo(28, .01));
     final touchTarget =
         find.descendant(of: lyricRow('Line 2'), matching: find.byType(InkWell));
@@ -544,8 +591,8 @@ void main() {
         .add(const Duration(seconds: 30));
     await tester.pumpAndSettle();
     expect(gapAfter(1), closeTo(28, .01));
-    expect(gapAfter(2), closeTo(36, .01));
-    expect(gapAfter(3), closeTo(36, .01));
+    expect(gapAfter(2), closeTo(28, .01));
+    expect(gapAfter(3), closeTo(28, .01));
     expect(gapAfter(4), closeTo(28, .01));
     await tester.pumpWidget(const SizedBox());
   });
@@ -652,17 +699,51 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('following keeps the active lyric sharp and blurs distant rows',
+  testWidgets('following applies a graduated depth of field to whole groups',
       (tester) async {
-    await mount(tester, position: 25, size: const Size(375, 812));
-    expect(lyricFilter(tester, 'Line 2').enabled, isFalse);
-    final nearby = lyricFilter(tester, 'Line 3');
-    final distant = lyricFilter(tester, 'Line 6');
-    final maxBlur = ui.ImageFilter.blur(sigmaX: 1.5, sigmaY: 1.5);
-    expect(nearby.enabled, isTrue);
-    expect(nearby.imageFilter, isNot(maxBlur));
-    expect(distant.enabled, isTrue);
-    expect(distant.imageFilter, maxBlur);
+    await mount(tester,
+        position: 25,
+        size: const Size(375, 1000),
+        transport: LyricsTransportStyle.none);
+    for (final (name, blur, opacity) in [
+      ('Line 2', 0.0, 1.0),
+      ('Line 1', 1.0, .79),
+      ('Line 3', 1.0, .79),
+      ('Line 6', 4.2, .35),
+      ('Line 8', 5.6, .18),
+    ]) {
+      final filter = lyricFilter(tester, name);
+      expect(filter.enabled, blur != 0);
+      expect(
+          filter.imageFilter, ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur));
+      final alpha =
+          find.descendant(of: lyricRow(name), matching: find.byType(Opacity));
+      expect(tester.widget<Opacity>(alpha).opacity, closeTo(opacity, .001));
+    }
+    final activeScale = lyricFilter(tester, 'Line 2').child! as Transform;
+    expect(activeScale.transform.getMaxScaleOnAxis(), closeTo(1.08, .001));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('first and last rows center on the 36 percent reading anchor',
+      (tester) async {
+    const last =
+        'The last line is long enough to wrap and still center as a group';
+    final (player, _) = await mount(tester,
+        position: 1,
+        size: const Size(375, 812),
+        reducedMotion: true,
+        synced: '[00:01]First line\n[00:02]Middle\n[00:03]$last');
+    final viewport = tester.getRect(find.byType(ScrollablePositionedList));
+    final toolbar = tester.getRect(find.byType(ScrollEdgeAppBar)).bottom;
+    final anchor = toolbar + (viewport.bottom - toolbar) * .36;
+    expect(tester.getCenter(lyricRow('First line')).dy, closeTo(anchor, 2));
+    (player.engine as TestPlayerEngine)
+        .positions
+        .add(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.text(last)).height, greaterThan(60));
+    expect(tester.getCenter(lyricRow(last)).dy, closeTo(anchor, 2));
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -680,7 +761,7 @@ void main() {
     await tester.pump();
     await tester.pump();
     await tester.pump();
-    // Measure the scroll separately from the row padding change on cue switch.
+    // Measure both rows while the follow wave is in progress.
     final activeY = tester.getTopLeft(active).dy;
     final upcomingY = tester.getTopLeft(upcoming).dy;
     await tester.pump(const Duration(milliseconds: 135));
@@ -718,8 +799,17 @@ void main() {
     final viewport = tester.getRect(find.byType(ScrollablePositionedList));
     final current = lyricRow('Following line');
     final toolbarBottom = tester.getRect(find.byType(ScrollEdgeAppBar)).bottom;
-    expect(tester.getTopLeft(current).dy,
-        closeTo(toolbarBottom + (viewport.bottom - toolbarBottom) * 0.32, 2));
+    final row = tester.getRect(current);
+    final readableHeight = viewport.bottom - toolbarBottom;
+    if (row.height > readableHeight) {
+      expect(row.top, closeTo(toolbarBottom, 2),
+          reason: 'an oversized row begins below the toolbar');
+    } else {
+      final anchor = toolbarBottom + readableHeight * .36;
+      final expectedTop = (anchor - row.height / 2)
+          .clamp(toolbarBottom, viewport.bottom - row.height);
+      expect(row.top, closeTo(expectedTop, 2));
+    }
     final filters =
         find.descendant(of: current, matching: find.byType(ImageFiltered));
     expect(tester.widget<ImageFiltered>(filters).enabled, isFalse);

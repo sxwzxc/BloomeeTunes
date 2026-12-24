@@ -6,6 +6,10 @@ import 'package:Bloomee/screens/widgets/astertune_surface.dart';
 import 'package:Bloomee/screens/widgets/scroll_edge.dart';
 import 'package:flutter/material.dart';
 
+import 'settings_pane.dart';
+
+export 'settings_pane.dart';
+
 class SettingSectionHeader extends StatelessWidget {
   final String label;
   const SettingSectionHeader({required this.label, super.key});
@@ -38,6 +42,18 @@ class SettingCard extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: children,
     );
+    if (SettingsPane.maybeOf(context) != null) {
+      final colors = AppTheme.colorsOf(context);
+      return Material(
+        color: colors.surfaceContainerLow,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+          side: BorderSide(color: colors.outlineVariant),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: content,
+      );
+    }
     final appearance = Theme.of(context).extension<AsterTuneTheme>();
     if (appearance != null) {
       return AsterTuneGlassPanel(
@@ -760,6 +776,30 @@ class SettingDropdownTile<T> extends StatelessWidget {
   }
 
   Future<void> _openSelector(BuildContext context) async {
+    if (SettingsPane.maybeOf(context) != null) {
+      final selected = await showDialog<T>(
+        context: context,
+        builder: (dialogContext) => SimpleDialog(
+          title: Text(title),
+          children: [
+            for (final item in items)
+              Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                child: _DropdownOption(
+                  item: item,
+                  isSelected: item.value == value,
+                  onTap: () => Navigator.of(dialogContext).pop(item.value),
+                ),
+              ),
+          ],
+        ),
+      );
+      if (context.mounted && selected != null && selected != value) {
+        onChanged?.call(selected);
+      }
+      return;
+    }
     final selected = await showInteractionSheet<T>(
       context: context,
       backgroundColor: Colors.transparent,
@@ -780,6 +820,12 @@ class SettingDropdownTile<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final embedded = SettingsPane.maybeOf(context) != null;
+    final selected = _selectedLabel();
+    final details = subtitle;
+    final summary = !embedded || details == null || details == selected
+        ? selected
+        : '$details\n$selected';
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -791,11 +837,11 @@ class SettingDropdownTile<T> extends StatelessWidget {
             AppTheme.colorsOf(context).onSurfaceVariant.withValues(alpha: 0.05),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-          child: subtitle == null
+          child: embedded || subtitle == null
               ? SettingControlHeader(
                   icon: icon,
                   title: title,
-                  subtitle: _selectedLabel(),
+                  subtitle: summary,
                   trailing: Icon(
                     Icons.unfold_more_rounded,
                     size: 20,
@@ -858,7 +904,7 @@ class SettingDropdownTile<T> extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            _selectedLabel(),
+                            selected,
                             style:
                                 Default_Theme.secondoryTextStyleMedium.copyWith(
                               color: AppTheme.colorsOf(context).primary,
@@ -1120,6 +1166,17 @@ EdgeInsets settingsPagePadding(
   double vertical = 16,
 }) {
   final width = MediaQuery.sizeOf(context).width;
+  if (SettingsPane.maybeOf(context) != null) {
+    final insets = MediaQuery.paddingOf(context);
+    final start = width < 520 ? 16.0 : 24.0;
+    final end = (width - kSettingsContentMaxWidth - start)
+        .clamp(start, double.infinity)
+        .toDouble();
+    return EdgeInsetsDirectional.fromSTEB(
+                start, vertical, end, vertical + insets.bottom)
+            .resolve(Directionality.of(context)) +
+        EdgeInsets.only(left: insets.left, right: insets.right);
+  }
   final side = ((width - kSettingsContentMaxWidth) / 2)
       .clamp(minHorizontal, double.infinity)
       .toDouble();

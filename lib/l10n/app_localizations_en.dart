@@ -2940,6 +2940,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsWordByWord => 'Word-by-word lyrics';
 
   @override
+  String get lyricsShowPronunciation => 'Lyric pronunciation';
+
+  @override
   String get lyricsSettingsSaveTitle => 'Save Offline';
 
   @override

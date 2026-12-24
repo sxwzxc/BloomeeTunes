@@ -2825,6 +2825,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lyricsWordByWord => '単語ごとの歌詞表示';
 
   @override
+  String get lyricsShowPronunciation => '歌詞の読み仮名';
+
+  @override
   String get lyricsSettingsSaveTitle => 'オフライン保存';
 
   @override

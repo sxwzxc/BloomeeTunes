@@ -90,10 +90,51 @@ Future<void> showVisualizerSettings(BuildContext context, VisualSurface surface,
     await openVisualizerStage(context, arrival: openStage.arrival);
 }
 
+/// The Windows settings category hosts the same controls without a sheet.
+class VisualizerSettingsPane extends StatelessWidget {
+  const VisualizerSettingsPane({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = AppLocalizations.of(context)!;
+    return Scaffold(
+      backgroundColor: AppTheme.colorsOf(context).surface,
+      appBar: SettingsPane.appBar(context, labels.visualizerTitle, actions: [
+        IconButton(
+          tooltip: labels.visualizerOpenStage,
+          onPressed: () => openVisualizerStage(context),
+          icon: const Icon(Icons.open_in_full_rounded),
+        ),
+        const SizedBox(width: 12),
+      ]),
+      body: Align(
+        alignment: AlignmentDirectional.topStart,
+        child: ConstrainedBox(
+          constraints:
+              const BoxConstraints(maxWidth: kSettingsContentMaxWidth + 48),
+          child: const Padding(
+            padding: EdgeInsetsDirectional.only(start: 10, end: 10, top: 12),
+            child: SafeArea(
+              top: false,
+              child: _VisualizerSheet(
+                initial: VisualSurface.player,
+                allowStage: true,
+                embedded: true,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _VisualizerSheet extends StatefulWidget {
-  const _VisualizerSheet({required this.initial, required this.allowStage});
+  const _VisualizerSheet(
+      {required this.initial, required this.allowStage, this.embedded = false});
   final VisualSurface initial;
   final bool allowStage;
+  final bool embedded;
 
   @override
   State<_VisualizerSheet> createState() => _VisualizerSheetState();
@@ -127,6 +168,141 @@ class _VisualizerSheetState extends State<_VisualizerSheet> {
     final stage = _surface == VisualSurface.stage;
     final coverOnly = _surface == VisualSurface.player &&
         profile.playerMode == PlayerVisualMode.cover;
+    void openStage() {
+      if (widget.embedded) {
+        openVisualizerStage(context);
+      } else {
+        Navigator.pop(context,
+            (arrival: captureStageArrival(context, _previewBounds, _surface),));
+      }
+    }
+
+    final content = LayoutBuilder(builder: (context, box) {
+      final compact = box.maxHeight < 460;
+      final tabs = _Segments<VisualSurface>(
+        choices: VisualSurface.values,
+        label: (s) => s.label(l),
+        selected: _surface,
+        onSelect: (s) => setState(() => _surface = s),
+      );
+      final pinTabs =
+          !compact && MediaQuery.textScalerOf(context).scale(14) <= 20;
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (!widget.embedded)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 4, 6, 4),
+            child: Row(children: [
+              Expanded(
+                  child: Text(l.visualizerTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTheme.secondoryTextStyleMedium.copyWith(
+                          fontSize: 20,
+                          color: AppTheme.colorsOf(context).onSurfaceVariant))),
+              if (widget.allowStage)
+                IconButton(
+                  tooltip: l.visualizerOpenStage,
+                  icon: Icon(Icons.open_in_full_rounded,
+                      color: AppTheme.colorsOf(context).primary),
+                  onPressed: openStage,
+                ),
+              CloseButton(color: AppTheme.colorsOf(context).onSurfaceVariant),
+            ]),
+          ),
+        if (pinTabs)
+          Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 10), child: tabs),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: ColoredBox(
+              color: const Color(0xFF100E17),
+              child: SizedBox(
+                height: (box.maxHeight * .24).clamp(42.0, 190.0),
+                child: coverOnly
+                    ? const Center(
+                        child:
+                            AspectRatio(aspectRatio: 1, child: PlayerCover()))
+                    : MusicVisualizer(
+                        key: _previewBounds, surface: _surface, preview: true),
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+            child: SingleChildScrollView(
+          primary: interactionSheetPrimary(context),
+          physics:
+              interactionSheetPhysics(context, fallback: const ScrollPhysics()),
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 16),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (!pinTabs) tabs,
+            if (state.saveFailed)
+              Semantics(
+                  liveRegion: true,
+                  child: Text(l.visualizerSaveFailed,
+                      style: TextStyle(
+                          color: Theme.of(context).colorScheme.error))),
+            if (MediaQuery.disableAnimationsOf(context))
+              Text(l.visualizerReducedMotion,
+                  style: AppTheme.secondoryTextStyle.copyWith(
+                      fontSize: 13,
+                      color: AppTheme.colorsOf(context).onSurfaceVariant)),
+            if (stage && widget.allowStage)
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                    backgroundColor: AppTheme.colorsOf(context).primary,
+                    foregroundColor: AppTheme.colorsOf(context).onPrimary,
+                    minimumSize: const Size(48, 48)),
+                onPressed: openStage,
+                icon: const Icon(Icons.open_in_full_rounded),
+                label: Text(l.visualizerOpenStage, textAlign: TextAlign.center),
+              ),
+            if (_surface == VisualSurface.player) ...[
+              _Segments<PlayerVisualMode>(
+                choices: PlayerVisualMode.values,
+                selected: profile.playerMode,
+                label: (mode) => mode.label(l),
+                onSelect: (mode) => update(profile.copyWith(playerMode: mode)),
+              ),
+              const SizedBox(height: 16),
+            ] else
+              SettingToggleTile(
+                optimistic: false,
+                icon: stage ? Icons.lyrics_outlined : Icons.waves_rounded,
+                title: stage ? l.visualizerShowLyrics : l.visualizerLyricsStrip,
+                value: stage ? profile.showLyrics : profile.enabled,
+                onChanged: (v) => update(stage
+                    ? profile.copyWith(showLyrics: v)
+                    : profile.copyWith(enabled: v)),
+              ),
+            if (!coverOnly) ...[
+              _StylePicker(
+                  selected: profile.style,
+                  onSelect: (style) => update(profile.copyWith(style: style))),
+              const SizedBox(height: 20),
+              _Parameters(
+                  profile: profile,
+                  onChanged: (p) => update(profile.copyWith(params: p))),
+              TextButton.icon(
+                style: TextButton.styleFrom(
+                    foregroundColor:
+                        AppTheme.colorsOf(context).onSurfaceVariant,
+                    minimumSize: const Size(48, 48)),
+                icon: const Icon(Icons.restart_alt_rounded),
+                label:
+                    Text(l.visualizerResetStyle, textAlign: TextAlign.center),
+                onPressed: () => update(profile.copyWith(
+                    params: VisualParams.defaults(profile.style))),
+              ),
+            ],
+          ]),
+        )),
+      ]);
+    });
+    if (widget.embedded) return content;
     return SafeArea(
       top: false,
       minimum: const EdgeInsets.fromLTRB(8, 0, 8, 8),
@@ -139,159 +315,7 @@ class _VisualizerSheetState extends State<_VisualizerSheet> {
             borderRadius: BorderRadius.circular(24),
             side: BorderSide(color: AppTheme.colorsOf(context).outlineVariant),
           ),
-          child: LayoutBuilder(builder: (context, box) {
-            final compact = box.maxHeight < 460;
-            final tabs = _Segments<VisualSurface>(
-              choices: VisualSurface.values,
-              label: (s) => s.label(l),
-              selected: _surface,
-              onSelect: (s) => setState(() => _surface = s),
-            );
-            final pinTabs =
-                !compact && MediaQuery.textScalerOf(context).scale(14) <= 20;
-            return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 4, 6, 4),
-                    child: Row(children: [
-                      Expanded(
-                          child: Text(l.visualizerTitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTheme.secondoryTextStyleMedium.copyWith(
-                                  fontSize: 20,
-                                  color: AppTheme.colorsOf(context)
-                                      .onSurfaceVariant))),
-                      if (widget.allowStage)
-                        IconButton(
-                          tooltip: l.visualizerOpenStage,
-                          icon: Icon(Icons.open_in_full_rounded,
-                              color: AppTheme.colorsOf(context).primary),
-                          onPressed: () => Navigator.pop(context, (
-                            arrival: captureStageArrival(
-                                context, _previewBounds, _surface),
-                          )),
-                        ),
-                      CloseButton(
-                          color: AppTheme.colorsOf(context).onSurfaceVariant),
-                    ]),
-                  ),
-                  if (pinTabs)
-                    Padding(
-                        padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-                        child: tabs),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(14),
-                      child: ColoredBox(
-                        color: const Color(0xFF100E17),
-                        child: SizedBox(
-                          height: (box.maxHeight * .24).clamp(42.0, 190.0),
-                          child: coverOnly
-                              ? const Center(
-                                  child: AspectRatio(
-                                      aspectRatio: 1, child: PlayerCover()))
-                              : MusicVisualizer(
-                                  key: _previewBounds,
-                                  surface: _surface,
-                                  preview: true),
-                        ),
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                      child: SingleChildScrollView(
-                    primary: interactionSheetPrimary(context),
-                    physics: interactionSheetPhysics(context,
-                        fallback: const ScrollPhysics()),
-                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 16),
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (!pinTabs) tabs,
-                          if (state.saveFailed)
-                            Semantics(
-                                liveRegion: true,
-                                child: Text(l.visualizerSaveFailed,
-                                    style: TextStyle(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .error))),
-                          if (MediaQuery.disableAnimationsOf(context))
-                            Text(l.visualizerReducedMotion,
-                                style: AppTheme.secondoryTextStyle.copyWith(
-                                    fontSize: 13,
-                                    color: AppTheme.colorsOf(context)
-                                        .onSurfaceVariant)),
-                          if (stage && widget.allowStage)
-                            FilledButton.icon(
-                              style: FilledButton.styleFrom(
-                                  backgroundColor:
-                                      AppTheme.colorsOf(context).primary,
-                                  foregroundColor:
-                                      AppTheme.colorsOf(context).onPrimary,
-                                  minimumSize: const Size(48, 48)),
-                              onPressed: () => Navigator.pop(context, (
-                                arrival: captureStageArrival(
-                                    context, _previewBounds, _surface),
-                              )),
-                              icon: const Icon(Icons.open_in_full_rounded),
-                              label: Text(l.visualizerOpenStage,
-                                  textAlign: TextAlign.center),
-                            ),
-                          if (_surface == VisualSurface.player) ...[
-                            _Segments<PlayerVisualMode>(
-                              choices: PlayerVisualMode.values,
-                              selected: profile.playerMode,
-                              label: (mode) => mode.label(l),
-                              onSelect: (mode) =>
-                                  update(profile.copyWith(playerMode: mode)),
-                            ),
-                            const SizedBox(height: 16),
-                          ] else
-                            SettingToggleTile(
-                              optimistic: false,
-                              icon: stage
-                                  ? Icons.lyrics_outlined
-                                  : Icons.waves_rounded,
-                              title: stage
-                                  ? l.visualizerShowLyrics
-                                  : l.visualizerLyricsStrip,
-                              value:
-                                  stage ? profile.showLyrics : profile.enabled,
-                              onChanged: (v) => update(stage
-                                  ? profile.copyWith(showLyrics: v)
-                                  : profile.copyWith(enabled: v)),
-                            ),
-                          if (!coverOnly) ...[
-                            _StylePicker(
-                                selected: profile.style,
-                                onSelect: (style) =>
-                                    update(profile.copyWith(style: style))),
-                            const SizedBox(height: 20),
-                            _Parameters(
-                                profile: profile,
-                                onChanged: (p) =>
-                                    update(profile.copyWith(params: p))),
-                            TextButton.icon(
-                              style: TextButton.styleFrom(
-                                  foregroundColor: AppTheme.colorsOf(context)
-                                      .onSurfaceVariant,
-                                  minimumSize: const Size(48, 48)),
-                              icon: const Icon(Icons.restart_alt_rounded),
-                              label: Text(l.visualizerResetStyle,
-                                  textAlign: TextAlign.center),
-                              onPressed: () => update(profile.copyWith(
-                                  params:
-                                      VisualParams.defaults(profile.style))),
-                            ),
-                          ],
-                        ]),
-                  )),
-                ]);
-          }),
+          child: content,
         ),
       ),
     );

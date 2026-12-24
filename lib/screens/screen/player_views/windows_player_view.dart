@@ -1,0 +1,321 @@
+part of '../player_screen.dart';
+
+class _WindowsPlayerContent extends StatelessWidget {
+  const _WindowsPlayerContent(
+      {required this.player,
+      required this.stageAnchor,
+      required this.lyricsOpen,
+      required this.queueOpen,
+      required this.queueTrigger,
+      required this.onCloseQueue});
+
+  final BloomeeMusicPlayer player;
+  final GlobalKey stageAnchor;
+  final bool lyricsOpen, queueOpen;
+  final FocusNode queueTrigger;
+  final VoidCallback onCloseQueue;
+
+  @override
+  Widget build(BuildContext context) {
+    final mode = context.select(
+        (VisualizerCubit c) => c.state[VisualSurface.player].playerMode);
+    final art = mode == PlayerVisualMode.visualizer
+        ? Stack(fit: StackFit.expand, children: [
+            if (PlayerLighting.modeOf(context) == PlayerFlowMode.bloom)
+              const PlayerBloom(subdued: true),
+            MusicVisualizer(
+                key: stageAnchor,
+                surface: VisualSurface.player,
+                edgeToEdge: true),
+          ])
+        : const PlayerLiftPhase(
+            anchor: PlayerLiftPart.fullCover,
+            alpha: _windowsCoverAlpha,
+            child: PlayerCoverFrame(child: PlayerCover()),
+          );
+    return WindowsPlayerStage(
+      artwork: Stack(fit: StackFit.expand, children: [
+        IgnorePointer(child: art),
+        Material(
+          type: MaterialType.transparency,
+          child: Tooltip(
+            message: AppLocalizations.of(context)!.lyricsTitle,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: () => _openLyrics(context),
+            ),
+          ),
+        ),
+      ]),
+      metadata: const Center(child: _SongInfoRow()),
+      visualizer: mode == PlayerVisualMode.both
+          ? IgnorePointer(
+              child: MusicVisualizer(
+              key: stageAnchor,
+              surface: VisualSurface.player,
+              edgeToEdge: true,
+              includeCover: false,
+            ))
+          : null,
+      lyrics: _WindowsInlineLyrics(player: player),
+      queue: LayoutBuilder(
+          builder: (context, constraints) => UpNextPanel(
+                peekHeight: 60,
+                parentHeight: constraints.maxHeight,
+                isDesktopMode: true,
+                adaptiveDesktopRows: true,
+                desktopVisible: queueOpen,
+                onDesktopCollapse: onCloseQueue,
+              )),
+      lyricsOpen: lyricsOpen,
+      queueOpen: queueOpen,
+      queueTrigger: queueTrigger,
+      onCloseQueue: onCloseQueue,
+    );
+  }
+}
+
+double _windowsCoverAlpha(double _) => 0;
+
+class _WindowsTransport extends StatelessWidget {
+  const _WindowsTransport(
+      {required this.player,
+      required this.lyricsOpen,
+      required this.queueOpen,
+      required this.queueTrigger,
+      required this.onLyrics,
+      required this.onQueue});
+
+  final BloomeeMusicPlayer player;
+  final bool lyricsOpen, queueOpen;
+  final FocusNode queueTrigger;
+  final VoidCallback onLyrics, onQueue;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final colors = PlayerColors.of(context);
+    final modeButtons = [
+      _LoopControl(musicPlayer: player),
+      const _ShuffleControl(labelled: true),
+      if (player.stemService != null) StemPlaybackButton(player: player),
+      _AddToPlaylistControl(musicPlayer: player),
+      IconButton(
+        tooltip: l10n.audioSettingsTitle,
+        color: colors.ink,
+        icon: const Icon(Icons.graphic_eq_rounded),
+        onPressed: () => Navigator.of(context).push<void>(DirectBackRoute(
+          builder: (_) => AudioEffectsSettings(player: player),
+        )),
+      ),
+    ];
+    Widget row(List<Widget> children) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final child in children)
+              SizedBox.square(dimension: 48, child: child)
+          ],
+        );
+    return SizedBox(
+      height: _windowsTransportHeight,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color:
+              MediaQuery.highContrastOf(context) ? colors.base : colors.panel,
+          border:
+              Border(top: BorderSide(color: colors.ink.withValues(alpha: .13))),
+        ),
+        child: LayoutBuilder(builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          final wide = width >= 720;
+          final padding = width >= 820
+              ? 32.0
+              : width >= 370
+                  ? 12.0
+                  : 4.0;
+          final volume =
+              player.engine.supportsAppVolume ? const _WindowsVolume() : null;
+          return Padding(
+            padding: EdgeInsets.symmetric(horizontal: padding),
+            child: Column(
+              children: [
+                const PlayerProgressBar(
+                    windowsRail: true, compact: true, liftAnchor: true),
+                PlayerLiftPhase(
+                  alpha: (t) => motionInterval(t, .72, .98),
+                  child: Row(children: [
+                    Expanded(
+                        child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: row([
+                        if (wide)
+                          ...modeButtons
+                        else
+                          MenuAnchor(
+                            style: MenuStyle(
+                              backgroundColor:
+                                  WidgetStatePropertyAll(colors.base),
+                            ),
+                            menuChildren: [row(modeButtons)],
+                            builder: (context, controller, _) => IconButton(
+                              tooltip: MaterialLocalizations.of(context)
+                                  .moreButtonTooltip,
+                              icon: const Icon(Icons.tune_rounded),
+                              color: colors.ink,
+                              onPressed: () => controller.isOpen
+                                  ? controller.close()
+                                  : controller.open(),
+                            ),
+                          ),
+                        if (!wide && volume != null) volume,
+                      ]),
+                    )),
+                    row([
+                      IconButton(
+                        tooltip: l10n.trayPrevious,
+                        color: colors.ink,
+                        onPressed: player.skipToPrevious,
+                        icon: const Icon(MingCute.skip_previous_fill, size: 30),
+                      ),
+                      const _PlayPauseButton(size: 48),
+                      IconButton(
+                        tooltip: l10n.trayNext,
+                        color: colors.ink,
+                        onPressed: player.skipToNext,
+                        icon: const Icon(MingCute.skip_forward_fill, size: 30),
+                      ),
+                    ]),
+                    Expanded(
+                        child: Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: row([
+                        if (wide && volume != null) volume,
+                        IconButton(
+                          tooltip: lyricsOpen
+                              ? l10n.visualizerHideLyrics
+                              : l10n.visualizerShowLyrics,
+                          isSelected: lyricsOpen,
+                          color: lyricsOpen ? colors.accent : colors.ink,
+                          icon: const Icon(Icons.lyrics_outlined),
+                          selectedIcon: const Icon(Icons.lyrics_rounded),
+                          onPressed: onLyrics,
+                        ),
+                        IconButton(
+                          tooltip: l10n.playerPlaybackQueue,
+                          isSelected: queueOpen,
+                          color: queueOpen ? colors.accent : colors.ink,
+                          focusNode: queueTrigger,
+                          icon: const Icon(Icons.queue_music_rounded),
+                          onPressed: onQueue,
+                        ),
+                      ]),
+                    )),
+                  ]),
+                ),
+              ],
+            ),
+          );
+        }),
+      ),
+    );
+  }
+}
+
+class _WindowsVolume extends StatelessWidget {
+  const _WindowsVolume();
+
+  @override
+  Widget build(BuildContext context) {
+    final player = context.read<BloomeePlayerCubit>();
+    final label = AppLocalizations.of(context)!.playerVolume;
+    return StreamBuilder<double>(
+      stream: player.volumeStream,
+      initialData: player.volume,
+      builder: (context, snapshot) => MenuAnchor(
+        menuChildren: [
+          SizedBox(
+            width: 180,
+            child: Semantics(
+              label: label,
+              child: Slider(
+                value: snapshot.requireData,
+                onChanged: (value) =>
+                    unawaited(player.setVolume(value).catchError(
+                          (Object error) =>
+                              debugPrint('Set player volume: $error'),
+                        )),
+              ),
+            ),
+          ),
+        ],
+        builder: (context, controller, _) => IconButton(
+          tooltip: label,
+          icon: Icon(snapshot.requireData == 0
+              ? Icons.volume_off_rounded
+              : Icons.volume_up_rounded),
+          color: PlayerColors.of(context).ink,
+          onPressed: () =>
+              controller.isOpen ? controller.close() : controller.open(),
+        ),
+      ),
+    );
+  }
+}
+
+class _WindowsInlineLyrics extends StatelessWidget {
+  const _WindowsInlineLyrics({required this.player});
+
+  final BloomeeMusicPlayer player;
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<MediaItem?>(
+        stream: player.mediaItem,
+        initialData: player.mediaItem.valueOrNull,
+        builder: (context, snapshot) {
+          final state = context.watch<LyricsCubit?>()?.state;
+          final l10n = AppLocalizations.of(context)!;
+          final track = player.currentTrackInfo;
+          if (state is LyricsLoaded && state.track.id == track.id) {
+            final doc = state.lyrics;
+            final key = ValueKey(
+                (track.id, doc.id, doc.lyricsSynced ?? doc.lyricsPlain));
+            if (doc.hasSyncedContent) {
+              return FullscreenSyncedLyrics(
+                key: key,
+                state: state,
+                lyricOffset: Duration(milliseconds: doc.offset ?? 0),
+                isDesktop: true,
+                inline: true,
+                wordByWord: context.select(
+                    (SettingsCubit c) => c.state.playerTheme.lyricsWordByWord),
+              );
+            }
+            if (doc.hasContent) {
+              return PlainLyrics(
+                key: key,
+                text: doc.lyricsPlain,
+                lines: doc.parsedLyrics?.lyrics ?? const [],
+                desktop: false,
+                minimalTransport: false,
+              );
+            }
+          }
+          final loading = !isTrackNull(track) &&
+              state != null &&
+              (state is LyricsInitial ||
+                  state is LyricsLoading ||
+                  state.track.id != track.id);
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Text(
+                loading ? l10n.searchSearching : l10n.playerNoLyricsFound,
+                textAlign: TextAlign.center,
+                style: AppTheme.secondoryTextStyle
+                    .copyWith(color: PlayerColors.of(context).secondary),
+              ),
+            ),
+          );
+        },
+      );
+}

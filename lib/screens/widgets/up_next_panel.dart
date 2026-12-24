@@ -131,6 +131,7 @@ class UpNextPanel extends StatefulWidget {
     required this.peekHeight,
     required this.parentHeight,
     this.isDesktopMode = false,
+    this.adaptiveDesktopRows = false,
     this.desktopVisible = true,
     this.startExpanded = false,
     this.canBeHidden = false,
@@ -142,6 +143,7 @@ class UpNextPanel extends StatefulWidget {
   final double peekHeight;
   final double parentHeight;
   final bool isDesktopMode;
+  final bool adaptiveDesktopRows;
   final bool desktopVisible;
   final bool startExpanded;
   final bool canBeHidden;
@@ -328,6 +330,7 @@ class _UpNextPanelState extends State<UpNextPanel>
       child: widget.isDesktopMode
           ? _DesktopLayout(
               playerCubit: _playerCubit,
+              adaptiveRows: widget.adaptiveDesktopRows,
               visible: widget.desktopVisible && _onScreen,
               onCollapse: widget.onDesktopCollapse,
             )
@@ -653,9 +656,13 @@ class _ClearQueueButton extends StatelessWidget {
 class _DesktopLayout extends StatelessWidget {
   final BloomeePlayerCubit playerCubit;
   final bool visible;
+  final bool adaptiveRows;
   final VoidCallback? onCollapse;
   const _DesktopLayout(
-      {required this.playerCubit, required this.visible, this.onCollapse});
+      {required this.playerCubit,
+      required this.visible,
+      required this.adaptiveRows,
+      this.onCollapse});
 
   @override
   Widget build(BuildContext context) {
@@ -670,7 +677,9 @@ class _DesktopLayout extends StatelessWidget {
               const _HairlineDivider(),
               Expanded(
                   child: _DesktopSongList(
-                      playerCubit: playerCubit, visible: visible)),
+                      playerCubit: playerCubit,
+                      visible: visible,
+                      adaptiveRows: adaptiveRows)),
             ],
           ),
         ),
@@ -1016,7 +1025,11 @@ class _HairlineDivider extends StatelessWidget {
 class _DesktopSongList extends StatefulWidget {
   final BloomeePlayerCubit playerCubit;
   final bool visible;
-  const _DesktopSongList({required this.playerCubit, required this.visible});
+  final bool adaptiveRows;
+  const _DesktopSongList(
+      {required this.playerCubit,
+      required this.visible,
+      required this.adaptiveRows});
 
   @override
   State<_DesktopSongList> createState() => _DesktopSongListState();
@@ -1047,6 +1060,11 @@ class _DesktopSongListState extends State<_DesktopSongList> {
 
   @override
   Widget build(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final itemHeight = widget.adaptiveRows
+        ? math.max(_queueItemHeight,
+            (scaler.scale(14.5) + scaler.scale(12.5)) * 1.5 + 10)
+        : _queueItemHeight;
     return StreamBuilder<List<MediaItem>>(
       stream: _queueUpdates,
       builder: (context, _) {
@@ -1078,7 +1096,7 @@ class _DesktopSongListState extends State<_DesktopSongList> {
                 if (!mounted || !widget.visible || !_demand.value) return;
                 if (anchorId == null && !jump) return;
                 _positionQueue(context, _scrollController,
-                    anchorId == null ? 0 : top + anchor * _queueItemHeight,
+                    anchorId == null ? 0 : top + anchor * itemHeight,
                     opening: jump);
               });
             }
@@ -1090,10 +1108,10 @@ class _DesktopSongListState extends State<_DesktopSongList> {
                     6,
                     top,
                     6,
-                    _queueBottomSpace(
-                        constraints.maxHeight, queue.length, anchor, 12)),
+                    _queueBottomSpace(constraints.maxHeight, queue.length,
+                        anchor, 12, itemHeight)),
                 itemCount: queue.length,
-                itemExtent: _queueItemHeight,
+                itemExtent: itemHeight,
                 onReorderStart: (index) => _reorder.begin(index, queue),
                 onReorderItem: _reorder.move,
                 buildDefaultDragHandles: false,
@@ -1107,6 +1125,8 @@ class _DesktopSongListState extends State<_DesktopSongList> {
                     nextIndex: anchor + 1,
                     playerCubit: widget.playerCubit,
                     isDesktop: true,
+                    compactActions:
+                        widget.adaptiveRows && constraints.maxWidth < 340,
                     isPlaying: queue[index].id == currentId,
                   );
                 },
@@ -1260,11 +1280,11 @@ class _QueueReorderSession {
 
 const _queueItemHeight = 70.0;
 
-double _queueBottomSpace(
-    double viewport, int count, int index, double minimum) {
+double _queueBottomSpace(double viewport, int count, int index, double minimum,
+    [double itemHeight = _queueItemHeight]) {
   if (index < 0 || index >= count) return minimum;
   // Even the last row must be able to reach the top of the viewport.
-  return math.max(minimum, viewport - (count - index) * _queueItemHeight);
+  return math.max(minimum, viewport - (count - index) * itemHeight);
 }
 
 void _positionQueue(
@@ -1313,6 +1333,7 @@ class _QueueItem extends StatefulWidget {
   final BloomeePlayerCubit playerCubit;
   final bool isDesktop;
   final bool isPlaying;
+  final bool compactActions;
 
   const _QueueItem({
     super.key,
@@ -1323,6 +1344,7 @@ class _QueueItem extends StatefulWidget {
     required this.playerCubit,
     required this.isDesktop,
     required this.isPlaying,
+    this.compactActions = false,
   });
 
   @override
@@ -1477,6 +1499,7 @@ class _QueueItemState extends State<_QueueItem>
     final playing = widget.isPlaying;
     final isAnchor = widget.index == widget.nextIndex - 1;
     final canRemove = !playing && !isAnchor;
+    final canMoveNext = canRemove && widget.index != widget.nextIndex;
     final desktop = widget.isDesktop;
     final colors = AppTheme.colorsOf(context);
     final duration = MediaQuery.disableAnimationsOf(context)
@@ -1518,7 +1541,7 @@ class _QueueItemState extends State<_QueueItem>
                 const SizedBox(width: 12),
                 Expanded(child: _QueueText(track: track, playing: playing)),
                 const SizedBox(width: 4),
-                if (desktop)
+                if (desktop && !widget.compactActions)
                   AnimatedOpacity(
                     duration: duration,
                     opacity: _hovered && canRemove ? 1 : 0,
@@ -1536,18 +1559,17 @@ class _QueueItemState extends State<_QueueItem>
                   tooltip: l10n.tooltipMoreOptions,
                   onTap: () => _openOptions(track),
                 ),
-                SizedBox.square(
-                  dimension: 48,
-                  child: IconButton(
-                    tooltip: l10n.playerPlayNext,
-                    color: colors.onSurfaceVariant,
-                    onPressed: !canRemove || widget.index == widget.nextIndex
-                        ? null
-                        : _moveNext,
-                    icon:
-                        const Icon(Icons.vertical_align_top_rounded, size: 20),
+                if (!widget.compactActions)
+                  SizedBox.square(
+                    dimension: 48,
+                    child: IconButton(
+                      tooltip: l10n.playerPlayNext,
+                      color: colors.onSurfaceVariant,
+                      onPressed: canMoveNext ? _moveNext : null,
+                      icon: const Icon(Icons.vertical_align_top_rounded,
+                          size: 20),
+                    ),
                   ),
-                ),
                 SizedBox.square(
                   dimension: 48,
                   child: ReorderableDragStartListener(
@@ -1562,10 +1584,15 @@ class _QueueItemState extends State<_QueueItem>
                         tooltip: '',
                         icon: Icon(Icons.drag_handle_rounded,
                             size: 20, color: colors.onSurfaceVariant),
-                        onSelected: (offset) => offset == 0
-                            ? unawaited(_remove())
-                            : _moveBy(offset),
+                        onSelected: (action) => switch (action) {
+                          0 => unawaited(_remove()),
+                          2 => _moveNext(),
+                          _ => _moveBy(action),
+                        },
                         itemBuilder: (context) => [
+                          if (widget.compactActions && canMoveNext)
+                            PopupMenuItem(
+                                value: 2, child: Text(l10n.playerPlayNext)),
                           if (widget.index > 0)
                             PopupMenuItem(
                                 value: -1, child: Text(l10n.stemQueueMoveUp)),

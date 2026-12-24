@@ -2979,6 +2979,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get lyricsWordByWord => 'Paroles mot à mot';
 
   @override
+  String get lyricsShowPronunciation => 'Prononciation des paroles';
+
+  @override
   String get lyricsSettingsSaveTitle => 'Enregistrer hors connexion';
 
   @override

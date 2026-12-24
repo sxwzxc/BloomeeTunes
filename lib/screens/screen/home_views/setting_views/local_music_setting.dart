@@ -153,34 +153,35 @@ class _LocalMusicSettingsState extends State<LocalMusicSettings> {
         ) ||
         _scanning;
     return Scaffold(
-      extendBodyBehindAppBar: true,
+      extendBodyBehindAppBar: SettingsPane.maybeOf(context) == null,
       backgroundColor: AppTheme.colorsOf(context).surface,
-      appBar: ScrollEdgeAppBar(
-        context,
-        leadingWidth: 64,
-        leading: Padding(
-          padding: const EdgeInsets.only(left: 12.0),
-          child: Center(
-            child: IconButton(
-              icon: Icon(
-                Icons.arrow_back_rounded,
-                color: AppTheme.colorsOf(context).onSurface,
-                size: 24,
+      appBar: SettingsPane.appBar(context, l10n.localSettingTitle) ??
+          ScrollEdgeAppBar(
+            context,
+            leadingWidth: 64,
+            leading: Padding(
+              padding: const EdgeInsets.only(left: 12.0),
+              child: Center(
+                child: IconButton(
+                  icon: Icon(
+                    Icons.arrow_back_rounded,
+                    color: AppTheme.colorsOf(context).onSurface,
+                    size: 24,
+                  ),
+                  onPressed: () => Navigator.pop(context),
+                ),
               ),
-              onPressed: () => Navigator.pop(context),
+            ),
+            title: Text(
+              l10n.localSettingTitle,
+              style: TextStyle(
+                color: AppTheme.colorsOf(context).onSurface,
+                fontSize: 22,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.5,
+              ).merge(Default_Theme.secondoryTextStyleMedium),
             ),
           ),
-        ),
-        title: Text(
-          l10n.localSettingTitle,
-          style: TextStyle(
-            color: AppTheme.colorsOf(context).onSurface,
-            fontSize: 22,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.5,
-          ).merge(Default_Theme.secondoryTextStyleMedium),
-        ),
-      ),
       body: ScrollEdgeBody(
           builder: (context) => BlocListener<LocalMusicCubit, LocalMusicState>(
                 listener: (context, state) {

@@ -22,11 +22,12 @@ class _CheckUpdateViewState extends State<CheckUpdateView> {
     final l10n = AppLocalizations.of(context)!;
     return Scaffold(
       backgroundColor: AppTheme.colorsOf(context).surface,
-      appBar: AppBar(
-        backgroundColor: AppTheme.colorsOf(context).surface,
-        surfaceTintColor: Colors.transparent,
-        title: Text(l10n.updateCheckTitle),
-      ),
+      appBar: SettingsPane.appBar(context, l10n.updateCheckTitle) ??
+          AppBar(
+            backgroundColor: AppTheme.colorsOf(context).surface,
+            surfaceTintColor: Colors.transparent,
+            title: Text(l10n.updateCheckTitle),
+          ),
       body: SafeArea(
         child: FutureBuilder<Map<String, dynamic>>(
           future: _check,

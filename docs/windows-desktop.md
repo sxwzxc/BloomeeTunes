@@ -2,6 +2,14 @@
 
 ## Playback and library
 
+- **Full player**: the timeline and transport stay at the bottom while the
+  artwork and lyrics share the stage. Use the bottom lyrics button to hide or
+  restore inline lyrics; the toolbar and artwork still open full-screen lyrics.
+  The queue docks alongside the stage at 1100 logical pixels and slides over
+  it below that width. Below 820, the artwork and track information sit above
+  the lyrics. The existing Cover, Visualizer, and Both modes are unchanged as
+  preferences; Both places the selected visualization below the track info.
+  Escape closes the queue before closing the player.
 - **Player Settings**: choose the Windows endpoint, change shared/exclusive
   WASAPI while playback is stopped, or adjust requested PCM format, sample rate,
   audio buffer and ReplayGain. Values are remembered per output device. Current
@@ -31,6 +39,11 @@
   Backup import does not clear preferences omitted from the backup.
 
 ## Windows controls
+
+Settings uses a left category list and a right editing pane. Related pages
+such as individual audio effects open in the same pane. In a narrow window,
+the selected page fills the settings area; Back or Escape returns to the
+category list after dismissing any deeper page first.
 
 In **Window Settings**, configure always-on-top, minimize to tray, or per-action
 global `Ctrl+Alt` shortcuts. Shortcuts and Windows sign-in startup are off until

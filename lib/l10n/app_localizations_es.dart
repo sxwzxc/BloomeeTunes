@@ -2970,6 +2970,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get lyricsWordByWord => 'Letra palabra por palabra';
 
   @override
+  String get lyricsShowPronunciation => 'Pronunciación de la letra';
+
+  @override
   String get lyricsSettingsSaveTitle => 'Guardar sin conexión';
 
   @override

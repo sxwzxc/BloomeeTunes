@@ -171,6 +171,14 @@ class _PlayerThemeSettingsState extends State<PlayerThemeSettings> {
           optimistic: false,
           onChanged: (on) => _save(_theme.copyWith(miniPlayerLiquidGlass: on)),
         ),
+        SettingToggleTile(
+          icon: Icons.record_voice_over_outlined,
+          title: l.lyricsShowPronunciation,
+          value: _theme.lyricsShowPronunciation,
+          optimistic: false,
+          onChanged: (on) =>
+              _save(_theme.copyWith(lyricsShowPronunciation: on)),
+        ),
       ]),
       const SizedBox(height: 20),
       SettingSectionHeader(label: l.playerThemeSource),

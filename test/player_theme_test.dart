@@ -175,6 +175,16 @@ void main() {
     }
   });
 
+  test('lyric pronunciation is enabled by default and saved independently', () {
+    for (final raw in [null, '{}', '{"lyricsShowPronunciation":0}']) {
+      expect(PlayerTheme.fromJson(raw).lyricsShowPronunciation, isTrue);
+    }
+    final saved = PlayerTheme.defaults.copyWith(lyricsShowPronunciation: false);
+    expect(PlayerTheme.fromJson(saved.toJson()), saved);
+    expect(saved.copyWith(lyricsWordByWord: false).lyricsShowPronunciation,
+        isFalse);
+  });
+
   test('word-by-word lyrics round-trip and default to on in legacy settings',
       () {
     for (final raw in [null, '{}', '{"lyricsWordByWord":"false"}']) {

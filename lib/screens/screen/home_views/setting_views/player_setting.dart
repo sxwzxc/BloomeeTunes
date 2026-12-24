@@ -31,35 +31,36 @@ class PlayerSettings extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final stemService = ServiceLocator.stemService;
     return Scaffold(
-      extendBodyBehindAppBar: true,
+      extendBodyBehindAppBar: SettingsPane.maybeOf(context) == null,
       backgroundColor: AppTheme.colorsOf(context).surface,
-      appBar: ScrollEdgeAppBar(
-        context,
-        leadingWidth: 64,
-        leading: Padding(
-          padding: const EdgeInsets.only(left: 12.0),
-          child: Center(
-            child: IconButton(
-              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-              icon: Icon(
-                Icons.arrow_back_rounded,
-                color: AppTheme.colorsOf(context).onSurface,
-                size: 24,
+      appBar: SettingsPane.appBar(context, l10n.playerSettingTitle) ??
+          ScrollEdgeAppBar(
+            context,
+            leadingWidth: 64,
+            leading: Padding(
+              padding: const EdgeInsets.only(left: 12.0),
+              child: Center(
+                child: IconButton(
+                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                  icon: Icon(
+                    Icons.arrow_back_rounded,
+                    color: AppTheme.colorsOf(context).onSurface,
+                    size: 24,
+                  ),
+                  onPressed: () => Navigator.pop(context),
+                ),
               ),
-              onPressed: () => Navigator.pop(context),
+            ),
+            title: Text(
+              l10n.playerSettingTitle,
+              style: TextStyle(
+                color: AppTheme.colorsOf(context).onSurface,
+                fontSize: 22,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.5,
+              ).merge(Default_Theme.secondoryTextStyleMedium),
             ),
           ),
-        ),
-        title: Text(
-          l10n.playerSettingTitle,
-          style: TextStyle(
-            color: AppTheme.colorsOf(context).onSurface,
-            fontSize: 22,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.5,
-          ).merge(Default_Theme.secondoryTextStyleMedium),
-        ),
-      ),
       body: ScrollEdgeBody(
           builder: (_) => FutureBuilder<bool>(
                 future: MusicHaptics.isMobile ? MusicHaptics.available : null,

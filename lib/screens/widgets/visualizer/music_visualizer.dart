@@ -80,11 +80,13 @@ class MusicVisualizer extends StatelessWidget {
     required this.surface,
     this.preview = false,
     this.edgeToEdge = false,
+    this.includeCover = true,
   });
 
   final VisualSurface surface;
   final bool preview;
   final bool edgeToEdge;
+  final bool includeCover;
 
   @override
   Widget build(BuildContext context) {
@@ -99,7 +101,7 @@ class MusicVisualizer extends StatelessWidget {
       builder: (context, snapshot) {
         final thumbnail = player.currentTrackInfo.thumbnail;
         final art = snapshot.data?.artUri?.toString() ?? thumbnail.url;
-        final blend = surface == VisualSurface.player &&
+        final blend = includeCover && surface == VisualSurface.player &&
             profile.playerMode == PlayerVisualMode.both;
         final aperture =
             blend ? VisualizerCoverAperture.forStyle(profile.style) : null;

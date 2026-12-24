@@ -25,25 +25,26 @@ class CountrySettings extends StatelessWidget {
       ),
     ];
     return Scaffold(
-      extendBodyBehindAppBar: true,
+      extendBodyBehindAppBar: SettingsPane.maybeOf(context) == null,
       backgroundColor: AppTheme.colorsOf(context).surface,
-      appBar: ScrollEdgeAppBar(
-        context,
-        centerTitle: true,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_ios_new_rounded,
-              color: AppTheme.colorsOf(context).onSurface),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text(
-          l10n.countrySettingLanguageLabel,
-          style: TextStyle(
-            color: AppTheme.colorsOf(context).onSurface,
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-          ).merge(Default_Theme.secondoryTextStyle),
-        ),
-      ),
+      appBar: SettingsPane.appBar(context, l10n.countrySettingLanguageLabel) ??
+          ScrollEdgeAppBar(
+            context,
+            centerTitle: true,
+            leading: IconButton(
+              icon: Icon(Icons.arrow_back_ios_new_rounded,
+                  color: AppTheme.colorsOf(context).onSurface),
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+            title: Text(
+              l10n.countrySettingLanguageLabel,
+              style: TextStyle(
+                color: AppTheme.colorsOf(context).onSurface,
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+              ).merge(Default_Theme.secondoryTextStyle),
+            ),
+          ),
       body: ScrollEdgeBody(
           builder: (_) => BlocBuilder<SettingsCubit, SettingsState>(
                 buildWhen: (prev, curr) =>

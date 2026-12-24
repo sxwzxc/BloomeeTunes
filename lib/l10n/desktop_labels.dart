@@ -29,6 +29,7 @@ extension DesktopLabels on AppLocalizations {
   String get playbackResumeTitle => _zh ? '恢复播放状态' : 'Restore playback state';
   String get playbackRememberPosition => _zh ? '记住播放位置' : 'Remember playback position';
   String get playbackRememberVolume => _zh ? '记住音量与静音' : 'Remember volume and mute';
+  String get playerVolume => _zh ? '音量' : 'Volume';
   String playbackRetry(int? attempt, int? limit) => _zh
       ? '播放失败，正在重试（$attempt/$limit）'
       : 'Playback failed. Retrying ($attempt/$limit).';

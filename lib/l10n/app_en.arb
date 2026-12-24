@@ -1239,6 +1239,7 @@
   "lyricsTransportGlass": "Liquid Glass",
   "lyricsTransportMinimal": "Minimal",
   "lyricsWordByWord": "Word-by-word lyrics",
+  "lyricsShowPronunciation": "Lyric pronunciation",
   "lyricsSettingsSaveTitle": "Save Offline",
   "lyricsSettingsSaveSubtitle": "Store these lyrics on your device",
   "lyricsSettingsDeleteTitle": "Delete Saved Lyrics",

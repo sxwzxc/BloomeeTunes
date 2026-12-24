@@ -24,6 +24,7 @@ class PlayerTheme extends Equatable {
     this.miniPlayerLiquidGlass = true,
     this.lyricsTransportStyle = LyricsTransportStyle.liquidGlass,
     this.lyricsWordByWord = true,
+    this.lyricsShowPronunciation = true,
   });
 
   final PlayerBackgroundSource source;
@@ -36,6 +37,7 @@ class PlayerTheme extends Equatable {
   final bool miniPlayerLiquidGlass;
   final LyricsTransportStyle lyricsTransportStyle;
   final bool lyricsWordByWord;
+  final bool lyricsShowPronunciation;
 
   PlayerFlowMode get activeMode => source == PlayerBackgroundSource.wallpaper
       ? PlayerFlowMode.classic
@@ -52,6 +54,7 @@ class PlayerTheme extends Equatable {
     bool? miniPlayerLiquidGlass,
     LyricsTransportStyle? lyricsTransportStyle,
     bool? lyricsWordByWord,
+    bool? lyricsShowPronunciation,
   }) =>
       PlayerTheme._(
         source: source ?? this.source,
@@ -69,6 +72,8 @@ class PlayerTheme extends Equatable {
             miniPlayerLiquidGlass ?? this.miniPlayerLiquidGlass,
         lyricsTransportStyle: lyricsTransportStyle ?? this.lyricsTransportStyle,
         lyricsWordByWord: lyricsWordByWord ?? this.lyricsWordByWord,
+        lyricsShowPronunciation:
+            lyricsShowPronunciation ?? this.lyricsShowPronunciation,
       );
 
   String toJson() => jsonEncode({
@@ -82,6 +87,7 @@ class PlayerTheme extends Equatable {
         'miniPlayerLiquidGlass': miniPlayerLiquidGlass,
         'lyricsTransportStyle': lyricsTransportStyle.name,
         'lyricsWordByWord': lyricsWordByWord,
+        'lyricsShowPronunciation': lyricsShowPronunciation,
       });
 
   static PlayerTheme fromJson(String? raw) {
@@ -108,6 +114,9 @@ class PlayerTheme extends Equatable {
             .asNameMap()[data['lyricsTransportStyle']],
         lyricsWordByWord:
             data['lyricsWordByWord'] is bool ? data['lyricsWordByWord'] : null,
+        lyricsShowPronunciation: data['lyricsShowPronunciation'] is bool
+            ? data['lyricsShowPronunciation']
+            : null,
       );
     } on FormatException {
       return defaults;
@@ -126,5 +135,6 @@ class PlayerTheme extends Equatable {
         miniPlayerLiquidGlass,
         lyricsTransportStyle,
         lyricsWordByWord,
+        lyricsShowPronunciation,
       ];
 }

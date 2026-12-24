@@ -23,11 +23,13 @@ class PlayerProgressBar extends StatefulWidget {
       this.stage = false,
       this.compact = false,
       this.liftAnchor = false,
+      this.windowsRail = false,
       this.minimalLyrics = false});
 
   final bool stage;
   final bool compact;
   final bool liftAnchor;
+  final bool windowsRail;
   final bool minimalLyrics;
 
   @override
@@ -157,8 +159,10 @@ class _PlayerProgressBarState extends State<PlayerProgressBar> {
                   }
                   final colors = PlayerColors.of(context);
                   final labelSize = widget.compact ? 14.0 : 15.0;
-                  final inlineTimes = widget.compact &&
-                      MediaQuery.textScalerOf(context).scale(labelSize) <= 18;
+                  final inlineTimes = widget.windowsRail ||
+                      (widget.compact &&
+                          MediaQuery.textScalerOf(context).scale(labelSize) <=
+                              18);
                   final bar = GradientProgressBar(
                     key: key,
                     progress: data?.position ?? Duration.zero,
@@ -178,8 +182,10 @@ class _PlayerProgressBarState extends State<PlayerProgressBar> {
                       colors.rose,
                       Color.lerp(colors.rose, colors.ink, .25)!
                     ],
-                    trackHeight: widget.minimalLyrics ? 3 : 6,
-                    thumbRadius: widget.minimalLyrics ? 4 : 8,
+                    trackHeight:
+                        widget.minimalLyrics || widget.windowsRail ? 3 : 6,
+                    thumbRadius:
+                        widget.minimalLyrics || widget.windowsRail ? 4 : 8,
                     showTimeLabels: !widget.minimalLyrics,
                     timeLabelPadding: inlineTimes ? 8 : 5,
                     timeLabelStyle:

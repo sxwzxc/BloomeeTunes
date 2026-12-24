@@ -17,9 +17,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
 import 'lyrics_layout.dart';
+import 'lyrics_readings.dart';
 import 'synced_lyric_text.dart';
 
-const _anchor = 0.32;
+const _anchor = 0.36;
 const _followDuration = Duration(milliseconds: 440);
 const _interludeMinimum = Duration(seconds: 4);
 final _followCurve = _LyricSpring();
@@ -32,6 +33,7 @@ class FullscreenSyncedLyrics extends StatefulWidget {
     this.isDesktop = false,
     this.showFollowButton = true,
     this.minimalTransport = false,
+    this.inline = false,
     this.wordByWord = true,
   });
 
@@ -40,6 +42,7 @@ class FullscreenSyncedLyrics extends StatefulWidget {
   final bool isDesktop;
   final bool showFollowButton;
   final bool minimalTransport;
+  final bool inline;
   final bool wordByWord;
 
   @override
@@ -58,6 +61,7 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
   StreamSubscription<Duration>? _positionSubscription;
   StreamSubscription<bool>? _playingSubscription;
   late List<ParsedLyric> _lines;
+  List<ParsedLyric>? _visibleLines;
   late Duration _rawPosition;
   late int _currentIndex;
   bool _following = true;
@@ -67,11 +71,17 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
   bool _pendingJump = false;
   bool _pendingWave = false;
   Size? _viewport;
-  double _alignment = _anchor;
+  double _protectedTop = 0;
+  double _focusY = 0;
+  double _estimatedRowHeight = 0;
+  int? _awaitingExtent;
   double _waveDistance = 0;
   int _waveAnchor = 0;
 
   int get _target => math.max(0, _currentIndex);
+  // Reserve index zero for the leading spacer, so even the first actual
+  // lyric can use the same item alignment as the rest of the list.
+  int get _targetItem => _target + 1;
 
   @override
   void initState() {
@@ -111,8 +121,9 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
         _playingSubscription =
             player.playingStream.distinct().listen((playing) {
           _playing = playing;
-          if (!playing)
+          if (!playing) {
             _clock.value = _milliseconds(_rawPosition + widget.lyricOffset);
+          }
         });
       }
     } else {
@@ -128,6 +139,7 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
     if (changedDocument) {
       _lines = _displayLines(widget.state.lyrics.parsedLyrics!.lyrics);
       _following = true;
+      _awaitingExtent = null;
     }
     if (changedDocument || oldWidget.lyricOffset != widget.lyricOffset) {
       _onPosition(_rawPosition, snap: true);
@@ -196,28 +208,45 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
     final wasMoving = _wave.isAnimating;
     _wave.value = 1;
     final position = _itemPositions.itemPositions.value
-        .where((item) => item.index == target)
+        .where((item) => item.index == _targetItem)
         .firstOrNull;
-    if (jump || position == null) {
-      // The leading padding already puts item zero on the focus line.
-      _scrollController.jumpTo(
-          index: target, alignment: target == 0 ? 0 : _alignment);
+    final alignment = _leadingAlignment(position);
+    if (position == null) {
+      _scrollController.jumpTo(index: _targetItem, alignment: alignment);
+      if (_awaitingExtent != target) {
+        _awaitingExtent = target;
+        _scheduleScroll(jump: true);
+      }
       return;
     }
-    final distance =
-        (position.itemLeadingEdge - _alignment) * _viewport!.height;
+    _awaitingExtent = null;
+    final distance = (position.itemLeadingEdge - alignment) * _viewport!.height;
     if (distance.abs() < 1) return;
+    if (jump) {
+      _scrollController.jumpTo(index: _targetItem, alignment: alignment);
+      return;
+    }
     if (wave && !wasMoving && distance > 0 && distance <= 180) {
       _waveAnchor = target;
       _waveDistance = distance;
       _wave.forward(from: 0);
     }
     unawaited(_scrollController.scrollTo(
-      index: target,
-      alignment: _alignment,
+      index: _targetItem,
+      alignment: alignment,
       duration: _followDuration,
       curve: _followCurve,
     ));
+  }
+
+  double _leadingAlignment(ItemPosition? position) {
+    final height = _viewport?.height ?? 0;
+    if (height <= 0) return 0;
+    final extent = position == null
+        ? _estimatedRowHeight
+        : (position.itemTrailingEdge - position.itemLeadingEdge) * height;
+    final lastTop = math.max(_protectedTop, height - extent);
+    return (_focusY - extent / 2).clamp(_protectedTop, lastTop) / height;
   }
 
   double _lineLag(int index) {
@@ -235,33 +264,38 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
     setState(() => _following = true);
     if (!_scrollController.isAttached || _viewport == null) return;
     final anchor = _itemPositions.itemPositions.value
-        .where((item) => item.index == _target)
+        .where((item) => item.index == _targetItem)
         .firstOrNull;
     final nearby = anchor != null &&
         anchor.itemTrailingEdge >= -.25 &&
         anchor.itemLeadingEdge <= 1.25;
     if (_reducedMotion || !nearby) {
       _follow(jump: true, wave: false);
-    } else if ((anchor.itemLeadingEdge - _alignment).abs() *
-            _viewport!.height >=
-        1) {
-      unawaited(_scrollController.scrollTo(
-          index: _target,
-          alignment: _target == 0 ? 0 : _alignment,
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic));
+    } else {
+      final alignment = _leadingAlignment(anchor);
+      if ((anchor.itemLeadingEdge - alignment).abs() * _viewport!.height >= 1) {
+        unawaited(_scrollController.scrollTo(
+            index: _targetItem,
+            alignment: alignment,
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic));
+      }
     }
   }
 
   IconData _followIcon(Iterable<ItemPosition> positions) {
     if (_currentIndex < 0) return Icons.my_location_rounded;
-    final visible = positions
-        .where((item) => item.itemTrailingEdge > 0 && item.itemLeadingEdge < 1);
+    final visible = positions.where((item) =>
+        item.index > 0 &&
+        item.itemTrailingEdge > 0 &&
+        item.itemLeadingEdge < 1);
     if (visible.isEmpty) return Icons.my_location_rounded;
-    if (visible.every((item) => item.index > _currentIndex))
+    if (visible.every((item) => item.index > _targetItem)) {
       return Icons.arrow_upward_rounded;
-    if (visible.every((item) => item.index < _currentIndex))
+    }
+    if (visible.every((item) => item.index < _targetItem)) {
       return Icons.arrow_downward_rounded;
+    }
     return Icons.my_location_rounded;
   }
 
@@ -288,10 +322,10 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
     final lyrics = widget.state.lyrics;
     final lines = lyrics.parsedLyrics!.lyrics;
     final plain = lyrics.lyricsPlain.trim();
-    final text =
-        plain.isNotEmpty && lines.every((line) => line.supplements.isEmpty)
-            ? plain
-            : lines.map((line) => line.textWithSupplements).join('\n').trim();
+    final text = plain.isNotEmpty &&
+            lines.every((line) => line.supplements.isEmpty && line.ruby.isEmpty)
+        ? plain
+        : lines.map((line) => line.textWithSupplements).join('\n').trim();
     return SnackbarService.copyText(context, text);
   }
 
@@ -336,7 +370,18 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LyricsReadings(
+        lines: _lines,
+        cacheOwner: widget.state.lyrics.parsedLyrics,
+        builder: _buildLyrics,
+      );
+
+  Widget _buildLyrics(BuildContext context, List<ParsedLyric> lines) {
+    if (!identical(lines, _visibleLines)) {
+      _visibleLines = lines;
+      _awaitingExtent = null;
+      _scheduleScroll(jump: true);
+    }
     final l10n = AppLocalizations.of(context)!;
     final highContrast = MediaQuery.highContrastOf(context);
     final edgeInset = ScrollEdgeBody.topInsetOf(context);
@@ -344,10 +389,22 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
       final size = constraints.biggest;
       final protected = math.min(edgeInset, size.height);
       final focusY = protected + (size.height - protected) * _anchor;
-      final alignment = size.height > 0 ? focusY / size.height : _anchor;
-      if (size != _viewport || alignment != _alignment) {
+      final fontSize = widget.inline
+          ? (size.width < 380 ? 22.0 : 28.0)
+          : widget.isDesktop
+              ? 40.0
+              : 30.0;
+      final estimatedHeight =
+          MediaQuery.textScalerOf(context).scale(fontSize) * 1.2 +
+              SyncedLyricLine.rowGap;
+      if (size != _viewport ||
+          protected != _protectedTop ||
+          estimatedHeight != _estimatedRowHeight) {
         _viewport = size;
-        _alignment = alignment;
+        _protectedTop = protected;
+        _focusY = focusY;
+        _estimatedRowHeight = estimatedHeight;
+        _awaitingExtent = null;
         _scheduleScroll(jump: true);
       }
       final horizontal = widget.minimalTransport
@@ -360,17 +417,19 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
       final list = ScrollablePositionedList.builder(
         itemScrollController: _scrollController,
         itemPositionsListener: _itemPositions,
-        initialScrollIndex: _target,
-        initialAlignment: _target == 0 ? 0 : alignment,
-        itemCount: _lines.length,
+        initialScrollIndex: _targetItem,
+        initialAlignment: _leadingAlignment(null),
+        itemCount: _lines.length + 1,
         padding: EdgeInsets.fromLTRB(
           horizontal,
-          focusY,
+          0,
           horizontal,
           size.height - focusY,
         ),
-        itemBuilder: (context, index) {
-          final line = _lines[index];
+        itemBuilder: (context, item) {
+          if (item == 0) return SizedBox(height: focusY);
+          final index = item - 1;
+          final line = lines[index];
           final active = index == _currentIndex;
           final distance = (index - _target).abs();
           final next =
@@ -393,7 +452,7 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
                   clock: _clock,
                   nextStart: line.end ?? next,
                   textStyle: AppTheme.secondoryTextStyle.copyWith(
-                    fontSize: widget.isDesktop ? 40 : 30,
+                    fontSize: fontSize,
                     fontWeight: FontWeight.w700,
                     height: 1.2,
                   ),

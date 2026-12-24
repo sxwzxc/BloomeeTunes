@@ -9,6 +9,8 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'dart:math';
 
+import 'setting_shared_widgets.dart';
+
 class About extends StatefulWidget {
   const About({super.key});
 
@@ -22,6 +24,23 @@ class _AboutState extends State<About> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final paneBar = SettingsPane.appBar(context, l10n.settingsAbout);
+    if (paneBar != null) {
+      return Scaffold(
+        backgroundColor: AppTheme.colorsOf(context).surface,
+        appBar: paneBar,
+        body: ListView(
+          padding: settingsPagePadding(context),
+          children: [
+            _buildInfoCard(context, l10n),
+            const SizedBox(height: 24),
+            _buildSupportSection(l10n),
+            const SizedBox(height: 24),
+            _buildFooter(l10n),
+          ],
+        ),
+      );
+    }
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: AppBar(
@@ -301,6 +320,9 @@ class _AboutState extends State<About> {
 
   Widget _buildFooter(AppLocalizations l10n) {
     final secondary = AppTheme.colorsOf(context).onSurfaceVariant;
+    final embedded = SettingsPane.maybeOf(context) != null;
+    final github = Text(l10n.aboutGitHub,
+        style: TextStyle(color: secondary, fontSize: 12, fontFamily: 'Gilroy'));
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12.0),
       child: Center(
@@ -322,11 +344,7 @@ class _AboutState extends State<About> {
                 children: [
                   Icon(MingCute.github_fill, color: secondary, size: 16),
                   const SizedBox(width: 8),
-                  Text(l10n.aboutGitHub,
-                      style: TextStyle(
-                          color: secondary,
-                          fontSize: 12,
-                          fontFamily: 'Gilroy')),
+                  if (embedded) Flexible(child: github) else github,
                 ],
               ),
             ),
@@ -358,14 +376,17 @@ class _InfoPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final secondary = AppTheme.colorsOf(context).onSurfaceVariant;
+    final label = Text(text,
+        style: TextStyle(color: secondary, fontSize: 13, fontFamily: 'Gilroy'));
     final child = Row(
       mainAxisSize: MainAxisSize.min, // Important for Wrap widget
       children: [
         Icon(icon, color: secondary, size: 18),
         const SizedBox(width: 8),
-        Text(text,
-            style: TextStyle(
-                color: secondary, fontSize: 13, fontFamily: 'Gilroy')),
+        if (SettingsPane.maybeOf(context) != null)
+          Flexible(child: label)
+        else
+          label,
       ],
     );
 
@@ -443,9 +464,9 @@ class WaveformPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
 
-    final animatedGradient = LinearGradient(
-        colors: [for (final color in accent.colors) color.withValues(alpha: .38)],
-        transform: GradientRotation(2 * pi * time));
+    final animatedGradient = LinearGradient(colors: [
+      for (final color in accent.colors) color.withValues(alpha: .38)
+    ], transform: GradientRotation(2 * pi * time));
     paint.shader = animatedGradient
         .createShader(Rect.fromLTWH(0, 0, size.width, size.height));
 

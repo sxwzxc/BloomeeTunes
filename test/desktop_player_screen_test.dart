@@ -1,15 +1,21 @@
 import 'package:Bloomee/blocs/library/cubit/library_items_cubit.dart';
+import 'package:Bloomee/blocs/lyrics/lyrics_cubit.dart';
 import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
 import 'package:Bloomee/blocs/visualizer/visualizer_cubit.dart';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/blocs/mini_player/mini_player_cubit.dart';
 import 'package:Bloomee/blocs/player_overlay/player_overlay_cubit.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
+import 'package:Bloomee/core/models/lyrics_models.dart';
+import 'package:Bloomee/core/models/visualizer_settings.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/screens/screen/player_screen.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/audio_effects_setting.dart';
 import 'package:Bloomee/screens/widgets/up_next_panel.dart';
 import 'package:Bloomee/screens/widgets/player_flow.dart';
+import 'package:Bloomee/screens/widgets/player_progress_bar.dart';
+import 'package:Bloomee/screens/widgets/visualizer/music_visualizer.dart';
+import 'package:Bloomee/screens/screen/player_views/fullscreen_lyrics_view.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -18,7 +24,205 @@ import 'package:responsive_framework/responsive_framework.dart';
 
 import 'support/player_test_fixture.dart';
 
+class _Lyrics extends Cubit<LyricsState> implements LyricsCubit {
+  _Lyrics(super.initialState);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 void main() {
+  testWidgets(
+      'Windows stage keeps the transport fixed across lyrics and queue modes',
+      (tester) async {
+    final player = TestMusicPlayer();
+    final cubit = BloomeePlayerCubit(player);
+    final mini = MiniPlayerCubit(playerCubit: cubit);
+    final overlay = PlayerOverlayCubit()..showPlayer();
+    final lyrics = _Lyrics(LyricsLoaded(
+      Lyrics(
+        artist: 'Artist',
+        title: 'Title',
+        id: 'doc',
+        provider: LyricsProvider.local,
+        lyricsPlain: 'Intro\nChorus\nVerse',
+        lyricsSynced: '[00:02]Intro\n[00:25]Chorus\n[00:48]Verse',
+      ),
+      player.currentTrackInfo,
+    ));
+    final profiles = VisualizerCubit(null);
+    const surface = VisualSurface.player;
+    profiles.update(
+        surface, const VisualizerProfile(VisualStyle.retro, blendCover: true));
+    final accessibility = ValueNotifier((reduced: false, large: false));
+    addTearDown(() async {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      accessibility.dispose();
+      await profiles.close();
+      await lyrics.close();
+      await mini.close();
+      await cubit.close();
+      await overlay.close();
+      await player.closeStreams();
+    });
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1440, 840);
+    await tester.pumpWidget(MultiBlocProvider(
+      providers: [
+        BlocProvider.value(value: profiles),
+        BlocProvider<LyricsCubit>.value(value: lyrics),
+        BlocProvider<LibraryItemsCubit>(create: (_) => TestLibraryCubit()),
+        BlocProvider<SettingsCubit>(create: (_) => TestSettingsCubit()),
+        BlocProvider.value(value: cubit),
+        BlocProvider.value(value: mini),
+        BlocProvider.value(value: overlay),
+      ],
+      child: MaterialApp(
+        theme: AppTheme().defaultThemeData,
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) => ValueListenableBuilder(
+          valueListenable: accessibility,
+          child: child,
+          builder: (context, preferences, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              disableAnimations: preferences.reduced,
+              highContrast: preferences.large,
+              textScaler: TextScaler.linear(preferences.large ? 2 : 1),
+            ),
+            child: child!,
+          ),
+        ),
+        home: const AudioPlayerView(),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final labels = await AppLocalizations.delegate.load(const Locale('en'));
+    final cover = find.byType(PlayerCover);
+    final graph = find.byType(MusicVisualizer);
+    final inline = find.byType(FullscreenSyncedLyrics);
+    final progress = find.byType(PlayerProgressBar);
+    final previous = find.byTooltip(labels.trayPrevious);
+    final queueButton = find.byTooltip(labels.playerPlaybackQueue);
+    final queue = find.byType(UpNextPanel);
+    final closedArt = tester.getRect(cover);
+    final fixedProgress = tester.getRect(progress);
+    final fixedPrevious = tester.getRect(previous);
+    final lyricState = tester.state(inline);
+    expect(queue, findsNothing);
+    expect(closedArt.right, lessThan(tester.getRect(inline).left));
+    expect(tester.getRect(graph).top, greaterThan(closedArt.bottom));
+    expect(tester.getRect(graph).height, inInclusiveRange(48, 64));
+
+    await tester.tap(find.byTooltip(labels.visualizerHideLyrics));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.getRect(cover).left, greaterThan(closedArt.left));
+    expect(tester.getRect(previous), fixedPrevious);
+    await tester.pumpAndSettle();
+    expect(inline, findsNothing);
+    expect(tester.getCenter(cover).dx, closeTo(720, .1));
+    expect(tester.getSize(cover).width, greaterThan(closedArt.width));
+    await tester.tap(find.byTooltip(labels.visualizerShowLyrics));
+    await tester.pumpAndSettle();
+    expect(tester.state(inline), same(lyricState));
+
+    await tester.tap(queueButton);
+    await tester.pumpAndSettle();
+    final queueState = tester.state(queue);
+    final list =
+        tester.widget<ReorderableListView>(find.byType(ReorderableListView));
+    list.scrollController!.jumpTo(96);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(cover).width, lessThan(closedArt.width));
+    expect(tester.getRect(inline).right, lessThan(tester.getRect(queue).left));
+    expect(tester.getRect(queue).bottom, lessThan(fixedProgress.top));
+    expect(tester.getRect(progress), fixedProgress);
+    expect(tester.getRect(previous), fixedPrevious);
+    expect(overlay.collapseUpNextPanel(), isTrue);
+    expect(overlay.state, isTrue);
+    await tester.pumpAndSettle();
+    await tester.tap(queueButton);
+    await tester.pumpAndSettle();
+    expect(tester.state(queue), same(queueState));
+    expect(list.scrollController!.offset, 96);
+
+    for (final size in [
+      const Size(1100, 560),
+      const Size(1000, 700),
+      const Size(820, 560),
+      const Size(819, 560),
+      const Size(380, 560)
+    ]) {
+      tester.view.physicalSize = size;
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: 'open queue at $size');
+      expect(tester.state(queue), same(queueState));
+      if (size.width < 1100) {
+        final overlayArt = tester.getRect(cover);
+        await tester.tapAt(Offset(12, tester.getTopLeft(queue).dy + 24));
+        await tester.pumpAndSettle();
+        expect(queue, findsNothing);
+        expect(tester.getRect(cover), overlayArt);
+        await tester.tap(queueButton);
+        await tester.pumpAndSettle();
+      }
+    }
+
+    accessibility.value = (reduced: true, large: true);
+    await tester.pump();
+    expect(
+        tester
+            .widget<ReorderableListView>(find.byType(ReorderableListView))
+            .itemExtent,
+        greaterThan(70));
+    expect(tester.takeException(), isNull,
+        reason: 'large text in the narrow queue');
+    await tester.tap(queueButton);
+    await tester.pump();
+    expect(queue, findsNothing);
+    expect(tester.getRect(cover).bottom, lessThan(tester.getRect(inline).top));
+    expect(tester.state(inline), same(lyricState));
+    final narrowTransport = tester.getRect(previous);
+    await tester.tap(find.byTooltip(labels.visualizerHideLyrics));
+    await tester.pump();
+    expect(inline, findsNothing);
+    expect(tester.getRect(previous), narrowTransport);
+    await tester.tap(previous);
+    expect(player.previousCommands, 1);
+    await tester.tap(find.widgetWithIcon(IconButton, Icons.volume_up_rounded));
+    await tester.pumpAndSettle();
+    final slider = find.byType(Slider).hitTestable();
+    expect(slider, findsOneWidget);
+    await tester.tapAt(tester.getRect(slider).centerLeft + const Offset(40, 0));
+    await tester.pumpAndSettle();
+    expect(cubit.volume, lessThan(.7));
+    await tester.tapAt(const Offset(12, 120));
+    await tester.pumpAndSettle();
+
+    profiles.update(surface,
+        profiles.state[surface].copyWith(playerMode: PlayerVisualMode.cover));
+    await tester.pumpAndSettle();
+    expect(cover, findsOneWidget);
+    expect(graph, findsNothing);
+    profiles.update(
+        surface,
+        profiles.state[surface]
+            .copyWith(playerMode: PlayerVisualMode.visualizer));
+    await tester.pumpAndSettle();
+    expect(cover, findsNothing);
+    expect(tester.getSize(graph).aspectRatio, closeTo(1, .01));
+    accessibility.value = (reduced: true, large: false);
+    await tester.pump();
+    await tester.tap(find.byTooltip(labels.lyricsEnterFullscreen));
+    await tester.pumpAndSettle();
+    expect(find.byType(FullscreenLyricsView), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  }, variant: const TargetPlatformVariant({TargetPlatform.windows}));
+
   testWidgets(
       'prototype desktop layout uses real controls and collapsible queue',
       (tester) async {

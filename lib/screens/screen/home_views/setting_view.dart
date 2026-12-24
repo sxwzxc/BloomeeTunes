@@ -16,6 +16,7 @@ import 'package:Bloomee/screens/screen/home_views/setting_views/player_setting.d
 import 'package:Bloomee/screens/screen/home_views/setting_views/check_update_view.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/setting_shared_widgets.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
@@ -23,11 +24,16 @@ import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:Bloomee/screens/widgets/scroll_edge.dart';
 import 'package:icons_plus/icons_plus.dart';
 
+import 'windows_settings_view.dart';
+
 class SettingsView extends StatelessWidget {
   const SettingsView({super.key});
 
   @override
   Widget build(BuildContext context) {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
+      return const WindowsSettingsView();
+    }
     final colors = AppTheme.colorsOf(context);
     return Scaffold(
       extendBodyBehindAppBar: true,

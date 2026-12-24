@@ -1,3 +1,14 @@
+## [6.5.0] - 2026-12-24
+
+### Added
+- **Windows player**: The timeline and transport stay at the bottom while the artwork and lyrics share the stage. The bottom lyrics button hides or restores the inline lyrics. The toolbar and artwork still open full-screen lyrics. The queue docks beside the stage at 1100 logical pixels and slides over it below that width. Below 820, the artwork and track information sit above the lyrics. Both mode places the selected visualization below the track info. Escape closes the queue before closing the player.
+- **Windows settings**: Settings uses a left category list and a right editing pane. Related pages open in the same pane. In a narrow window, the selected page fills the settings area. Back or Escape returns to the category list after dismissing any deeper page first.
+- **Lyric pronunciation**: Lyrics settings and Player Theme Settings can hide pronunciation. Authored ruby readings sit over the matching text. Missing Japanese readings are generated locally for visible lyrics. Translations stay visible when pronunciation is hidden.
+- **Synced lyrics focus**: The active lyric group sits around 36% of the readable area. Groups keep a gap between them. Browsing, reduced motion, and high contrast drop the blur and scale.
+
+### Changed
+- **Languages**: The pronunciation label is translated.
+
 ## [6.4.1] - 2026-12-24
 
 ### Added

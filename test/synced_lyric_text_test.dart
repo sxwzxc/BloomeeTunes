@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:Bloomee/core/models/lyrics_models.dart';
@@ -7,6 +8,98 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets(
+      'ruby centers above each base at large type and stays stable with word timing',
+      (tester) async {
+    const text = 'XX\u661f X\nYY\u6708 Y';
+    final star = text.indexOf('\u661f');
+    final moon = text.indexOf('\u6708');
+    final line = ParsedLyric(
+      text: text,
+      start: const Duration(seconds: 1),
+      ruby: [
+        ParsedLyricRuby(
+            textStart: star, textEnd: star + 1, reading: '\u307b\u3057'),
+        ParsedLyricRuby(
+            textStart: moon, textEnd: moon + 1, reading: '\u3064\u304d'),
+      ],
+      words: [
+        ParsedLyricWord(
+            textStart: star,
+            textEnd: star + 1,
+            start: const Duration(seconds: 1),
+            end: const Duration(seconds: 2))
+      ],
+      supplements: const [
+        LyricSupplement(LyricSupplementKind.translation, 'Star and moon')
+      ],
+    );
+    final clock = ValueNotifier(1500.0);
+    addTearDown(clock.dispose);
+
+    Future<void> show({required bool wordByWord}) async {
+      await tester.pumpWidget(MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(2)),
+          child: child!,
+        ),
+        home: Center(
+            child: SizedBox(
+                width: 300,
+                child: SyncedLyricLine(
+                  line: line,
+                  textStyle: const TextStyle(fontSize: 30, height: 1.2),
+                  clock: clock,
+                  nextStart: null,
+                  active: true,
+                  distance: 0,
+                  following: true,
+                  reducedMotion: true,
+                  highContrast: false,
+                  wordByWord: wordByWord,
+                  onSeek: () {},
+                  onCopy: () {},
+                  copyHint: 'Copy',
+                ))),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    Rect glyphBox(int index) {
+      final main = tester.renderObject<RenderParagraph>(find.text(text));
+      final local = main
+          .getBoxesForSelection(
+              TextSelection(baseOffset: index, extentOffset: index + 1))
+          .single
+          .toRect();
+      return local.shift(main.localToGlobal(Offset.zero));
+    }
+
+    await show(wordByWord: true);
+    final starReading = find.text('\u307b\u3057');
+    final moonReading = find.text('\u3064\u304d');
+    final a = tester.getRect(starReading);
+    final b = tester.getRect(moonReading);
+    expect(tester.widget<Text>(starReading).style!.fontSize, 12);
+    expect(a.center.dx, closeTo(glyphBox(star).center.dx, 1));
+    expect(b.center.dx, closeTo(glyphBox(moon).center.dx, 1));
+    expect(a.bottom, lessThan(glyphBox(star).top));
+    expect(b.bottom, lessThan(glyphBox(moon).top));
+    expect(b.top, greaterThanOrEqualTo(glyphBox(star).bottom));
+    final translation = find.text('Star and moon');
+    expect(tester.widget<Text>(translation).style!.fontSize, 16);
+    expect(
+        tester.getTopLeft(translation).dy -
+            tester.getBottomLeft(find.text(text)).dy,
+        3);
+
+    await show(wordByWord: false);
+    expect(tester.getRect(starReading), a);
+    expect(tester.getRect(moonReading), b);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets(
       'a timed lyric sweeps across the actual glyphs and resets on seek',
       (tester) async {
@@ -35,7 +128,8 @@ void main() {
                       nextStart: null,
                       active: true,
                       distance: 0,
-                      following: true,
+                      // Measure the word mask without resampling the glyphs.
+                      following: false,
                       reducedMotion: reducedMotion,
                       highContrast: false,
                       onSeek: () {},
@@ -49,6 +143,7 @@ void main() {
           ),
         );
 
+    ByteData? unhighlighted;
     Future<(int, int)> pixelsAt(double position) async {
       clock.value = position;
       await tester.pump();
@@ -59,11 +154,15 @@ void main() {
         try {
           final rgba =
               (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!;
+          // Compare with this renderer's unsung glyphs, not a fixed threshold.
+          final baseline = unhighlighted ??= rgba;
           var left = 0;
           var right = 0;
           for (var y = 0; y < image.height; y++) {
             for (var x = 0; x < image.width; x++) {
-              if (rgba.getUint8((y * image.width + x) * 4) < 205) continue;
+              final pixel = (y * image.width + x) * 4;
+              if (rgba.getUint8(pixel) - baseline.getUint8(pixel) < 30)
+                continue;
               if (x < 125) {
                 left++;
               } else {

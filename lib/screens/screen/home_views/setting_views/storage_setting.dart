@@ -22,7 +22,8 @@ class StorageSettings extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     return Scaffold(
       backgroundColor: AppTheme.colorsOf(context).surface,
-      appBar: AppBar(title: Text(l10n.storageSettingTitle)),
+      appBar: SettingsPane.appBar(context, l10n.storageSettingTitle) ??
+          AppBar(title: Text(l10n.storageSettingTitle)),
       body: BlocBuilder<BackupCubit, BackupState>(
         builder: (context, operation) =>
             BlocBuilder<SettingsCubit, SettingsState>(

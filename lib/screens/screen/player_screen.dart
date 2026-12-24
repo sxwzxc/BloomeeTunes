@@ -25,6 +25,7 @@ import 'package:Bloomee/screens/widgets/player_view_activity.dart';
 import 'package:Bloomee/routes/direct_back_route.dart';
 import 'package:Bloomee/screens/widgets/desktop_player_layout.dart';
 import 'package:Bloomee/screens/widgets/desktop_queue_dock.dart';
+import 'package:Bloomee/screens/widgets/windows_player_stage.dart';
 import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
 import 'package:Bloomee/core/theme/player_colors.dart';
 import 'package:Bloomee/screens/widgets/obsidian_glass.dart';
@@ -42,10 +43,12 @@ import 'package:Bloomee/services/player/music_haptics.dart';
 import 'package:Bloomee/services/player/player_engine.dart' show LoopMode;
 import 'package:Bloomee/services/bloomee_player.dart';
 import 'package:audio_service/audio_service.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
+import 'package:Bloomee/l10n/desktop_labels.dart';
 import 'package:icons_plus/icons_plus.dart';
 import 'package:Bloomee/screens/widgets/like_widget.dart';
 import 'package:Bloomee/screens/widgets/play_pause_widget.dart';
@@ -55,11 +58,17 @@ import '../../blocs/media_player/bloomee_player_cubit.dart';
 import '../../blocs/mini_player/mini_player_cubit.dart';
 import 'player_views/fullscreen_lyrics_view.dart';
 
+part 'player_views/windows_player_view.dart';
+
 const _playerSidePadding = 24.0;
 const _portraitGutter = 20.0;
 const _portraitCoverMaxWidth = 600.0;
 const _portraitControlsMaxWidth = 460.0;
 const _playButtonSize = 70.0;
+const _windowsTransportHeight = 96.0;
+
+bool get _windowsPlayer =>
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
 
 void _openLyrics(BuildContext context) {
   if (ModalRoute.of(context)?.isCurrent == false) return;
@@ -109,6 +118,8 @@ class _AudioPlayerViewState extends State<AudioPlayerView>
   final UpNextPanelController _upNextPanelController = UpNextPanelController();
   bool _desktopQueueOpen = true;
   bool _compactDesktopQueueOpen = false;
+  bool _windowsQueueOpen = false;
+  bool _windowsLyricsOpen = true;
   final _desktopQueueTrigger = FocusNode(debugLabel: 'Player queue button');
   final _stageAnchor = GlobalKey();
   late final PlayerOverlayCubit _overlayCubit;
@@ -130,7 +141,7 @@ class _AudioPlayerViewState extends State<AudioPlayerView>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _overlayCubit.registerUpNextPanelCollapse(
-          () => _upNextPanelController.collapse(),
+          _collapseQueue,
         );
       }
     });
@@ -230,8 +241,15 @@ class _AudioPlayerViewState extends State<AudioPlayerView>
             .id;
       });
 
+  bool _collapseQueue() {
+    if (!_windowsPlayer) return _upNextPanelController.collapse();
+    if (!_windowsQueueOpen) return false;
+    setState(() => _windowsQueueOpen = false);
+    return true;
+  }
+
   void _collapseOrHidePlayer() {
-    if (!_upNextPanelController.collapse()) _overlayCubit.hidePlayer();
+    if (!_collapseQueue()) _overlayCubit.hidePlayer();
   }
 
   @override
@@ -240,6 +258,7 @@ class _AudioPlayerViewState extends State<AudioPlayerView>
     final bloomeePlayerCubit = context.read<BloomeePlayerCubit>();
     final musicPlayer = bloomeePlayerCubit.bloomeePlayer;
     final supportsAppVolume = musicPlayer.engine.supportsAppVolume;
+    final windows = _windowsPlayer;
     final isMobile =
         !desktopMotionPlatform && MediaQuery.sizeOf(context).width <= 800;
     final isLandscape =
@@ -256,6 +275,7 @@ class _AudioPlayerViewState extends State<AudioPlayerView>
       resizeToAvoidBottomInset: false,
       extendBodyBehindAppBar: isMobile,
       appBar: AppBar(
+        toolbarHeight: windows ? 48 : null,
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
@@ -269,6 +289,14 @@ class _AudioPlayerViewState extends State<AudioPlayerView>
           onPressed: _collapseOrHidePlayer,
         ),
         actions: [
+          if (windows)
+            Builder(
+                builder: (context) => IconButton(
+                      style: visualizerButtonStyle,
+                      tooltip: l10n.lyricsEnterFullscreen,
+                      onPressed: () => _openLyrics(context),
+                      icon: const Icon(Icons.lyrics_outlined, size: 22),
+                    )),
           if (!isMobile)
             IconButton(
               style: visualizerButtonStyle,
@@ -338,100 +366,128 @@ class _AudioPlayerViewState extends State<AudioPlayerView>
           )
         ],
       ),
-      body: isMobile
-          ? Stack(
-              alignment: Alignment.bottomCenter,
-              children: [
-                // The edge shortcut can share space with the controls;
-                // the foreground buttons and scroll view win hit tests.
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: insets.bottom,
-                  height: _queueEdgeHeight,
-                  child: _PlayerVerticalSwipe(
-                    openQueue: _upNextPanelController.beginOpening,
-                    canClosePlayer: true,
-                    onTap: _upNextPanelController.expand,
-                    child: const SizedBox.expand(),
-                  ),
-                ),
-                Positioned.fill(
-                  bottom: insets.bottom + _transportBottomGap,
-                  child: _PlayerUI(
-                    musicPlayer: musicPlayer,
-                    landscape: isLandscape,
-                    openQueue: _upNextPanelController.beginOpening,
-                    canClosePlayer: true,
-                    onQueuePressed: _upNextPanelController.toggle,
-                  ),
-                ),
-                if (isLandscape)
-                  Positioned.fill(
-                    top: insets.top + kToolbarHeight,
-                    bottom: insets.bottom + _queueEdgeHeight,
-                    child: _volumeEdge(
-                      supportsAppVolume,
-                      _playerSidePadding + insets.right,
+      body: windows
+          ? SafeArea(
+              top: false,
+              child: Column(
+                children: [
+                  Expanded(
+                    child: _WindowsPlayerContent(
+                      player: musicPlayer,
+                      stageAnchor: _stageAnchor,
+                      lyricsOpen: _windowsLyricsOpen,
+                      queueOpen: _windowsQueueOpen,
+                      queueTrigger: _desktopQueueTrigger,
+                      onCloseQueue: _collapseQueue,
                     ),
                   ),
-              ],
-            )
-          : SafeArea(
-              top: false,
-              child: Stack(
-                children: [
-                  LayoutBuilder(builder: (context, constraints) {
-                    final wide = constraints.maxWidth >= 1240;
-                    final compactDock = constraints.maxWidth < 800;
-                    final queueOpen = compactDock
-                        ? _compactDesktopQueueOpen
-                        : _desktopQueueOpen;
-                    final queueWidth = compactDock
-                        ? math.min(constraints.maxWidth * .66, 320.0)
-                        : wide
-                            ? 420.0
-                            : constraints.maxWidth >= 1100
-                                ? 370.0
-                                : 320.0;
-                    void toggleQueue() => setState(() {
-                          if (compactDock) {
-                            _compactDesktopQueueOpen =
-                                !_compactDesktopQueueOpen;
-                          } else {
-                            _desktopQueueOpen = !_desktopQueueOpen;
-                          }
-                        });
-                    return Padding(
-                      padding: EdgeInsets.fromLTRB(
-                          wide ? 48 : 28, 8, wide ? 28 : 20, 24),
-                      child: DesktopQueueDock(
-                        open: queueOpen,
-                        width: queueWidth,
-                        gap: wide ? 36 : 24,
-                        overlay: compactDock,
-                        returnFocus: _desktopQueueTrigger,
-                        primary: DesktopPlayerLayout(
-                          artwork: PlayerArtwork(
-                              canClosePlayer: mobileMotionPlatform,
-                              visualizerAnchor: _stageAnchor),
-                          controls: PlayerCtrlWidgets(
-                              musicPlayer: musicPlayer,
-                              onQueuePressed: toggleQueue,
-                              queueFocus: _desktopQueueTrigger),
-                        ),
-                        queue: UpNextPanel(
-                            peekHeight: 60,
-                            parentHeight: constraints.maxHeight - 32,
-                            isDesktopMode: true,
-                            desktopVisible: queueOpen,
-                            onDesktopCollapse: toggleQueue),
-                      ),
-                    );
-                  }),
+                  _WindowsTransport(
+                    player: musicPlayer,
+                    lyricsOpen: _windowsLyricsOpen,
+                    queueOpen: _windowsQueueOpen,
+                    queueTrigger: _desktopQueueTrigger,
+                    onLyrics: () => setState(
+                        () => _windowsLyricsOpen = !_windowsLyricsOpen),
+                    onQueue: () =>
+                        setState(() => _windowsQueueOpen = !_windowsQueueOpen),
+                  ),
                 ],
               ),
-            ),
+            )
+          : isMobile
+              ? Stack(
+                  alignment: Alignment.bottomCenter,
+                  children: [
+                    // The edge shortcut can share space with the controls;
+                    // the foreground buttons and scroll view win hit tests.
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: insets.bottom,
+                      height: _queueEdgeHeight,
+                      child: _PlayerVerticalSwipe(
+                        openQueue: _upNextPanelController.beginOpening,
+                        canClosePlayer: true,
+                        onTap: _upNextPanelController.expand,
+                        child: const SizedBox.expand(),
+                      ),
+                    ),
+                    Positioned.fill(
+                      bottom: insets.bottom + _transportBottomGap,
+                      child: _PlayerUI(
+                        musicPlayer: musicPlayer,
+                        landscape: isLandscape,
+                        openQueue: _upNextPanelController.beginOpening,
+                        canClosePlayer: true,
+                        onQueuePressed: _upNextPanelController.toggle,
+                      ),
+                    ),
+                    if (isLandscape)
+                      Positioned.fill(
+                        top: insets.top + kToolbarHeight,
+                        bottom: insets.bottom + _queueEdgeHeight,
+                        child: _volumeEdge(
+                          supportsAppVolume,
+                          _playerSidePadding + insets.right,
+                        ),
+                      ),
+                  ],
+                )
+              : SafeArea(
+                  top: false,
+                  child: Stack(
+                    children: [
+                      LayoutBuilder(builder: (context, constraints) {
+                        final wide = constraints.maxWidth >= 1240;
+                        final compactDock = constraints.maxWidth < 800;
+                        final queueOpen = compactDock
+                            ? _compactDesktopQueueOpen
+                            : _desktopQueueOpen;
+                        final queueWidth = compactDock
+                            ? math.min(constraints.maxWidth * .66, 320.0)
+                            : wide
+                                ? 420.0
+                                : constraints.maxWidth >= 1100
+                                    ? 370.0
+                                    : 320.0;
+                        void toggleQueue() => setState(() {
+                              if (compactDock) {
+                                _compactDesktopQueueOpen =
+                                    !_compactDesktopQueueOpen;
+                              } else {
+                                _desktopQueueOpen = !_desktopQueueOpen;
+                              }
+                            });
+                        return Padding(
+                          padding: EdgeInsets.fromLTRB(
+                              wide ? 48 : 28, 8, wide ? 28 : 20, 24),
+                          child: DesktopQueueDock(
+                            open: queueOpen,
+                            width: queueWidth,
+                            gap: wide ? 36 : 24,
+                            overlay: compactDock,
+                            returnFocus: _desktopQueueTrigger,
+                            primary: DesktopPlayerLayout(
+                              artwork: PlayerArtwork(
+                                  canClosePlayer: mobileMotionPlatform,
+                                  visualizerAnchor: _stageAnchor),
+                              controls: PlayerCtrlWidgets(
+                                  musicPlayer: musicPlayer,
+                                  onQueuePressed: toggleQueue,
+                                  queueFocus: _desktopQueueTrigger),
+                            ),
+                            queue: UpNextPanel(
+                                peekHeight: 60,
+                                parentHeight: constraints.maxHeight - 32,
+                                isDesktopMode: true,
+                                desktopVisible: queueOpen,
+                                onDesktopCollapse: toggleQueue),
+                          ),
+                        );
+                      }),
+                    ],
+                  ),
+                ),
     );
     final player = Stack(
       fit: StackFit.expand,
@@ -469,8 +525,8 @@ class _AudioPlayerViewState extends State<AudioPlayerView>
         ] else ...[
           scaffold,
           Positioned.fill(
-            top: insets.top + kToolbarHeight,
-            bottom: insets.bottom,
+            top: insets.top + (windows ? 48 : kToolbarHeight),
+            bottom: insets.bottom + (windows ? _windowsTransportHeight : 0),
             child: _volumeEdge(supportsAppVolume, 20),
           ),
         ],
@@ -478,7 +534,9 @@ class _AudioPlayerViewState extends State<AudioPlayerView>
     );
 
     final direction = _lyricsDirection;
-    final lyrics = context.watch<LyricsCubit?>()?.state;
+    final lyrics = windows && direction == null
+        ? null
+        : context.watch<LyricsCubit?>()?.state;
     final emphasized = direction != null &&
         !_window!.isEmpty &&
         !MediaQuery.disableAnimationsOf(context) &&
@@ -1255,7 +1313,9 @@ class _AddToPlaylistControl extends StatelessWidget {
 }
 
 class _ShuffleControl extends StatelessWidget {
-  const _ShuffleControl();
+  const _ShuffleControl({this.labelled = false});
+
+  final bool labelled;
 
   @override
   Widget build(BuildContext context) {
@@ -1264,7 +1324,10 @@ class _ShuffleControl extends StatelessWidget {
       stream: player.shuffleMode,
       builder: (context, snapshot) {
         final isShuffle = snapshot.data ?? false;
+        final l10n = labelled ? AppLocalizations.of(context) : null;
         return IconButton(
+          tooltip:
+              isShuffle ? l10n?.shortcutShuffleOn : l10n?.shortcutShuffleOff,
           icon: Icon(
             MingCute.shuffle_2_fill,
             color: isShuffle

@@ -2907,6 +2907,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get lyricsWordByWord => 'Sözcük sözcük şarkı sözleri';
 
   @override
+  String get lyricsShowPronunciation => 'Şarkı sözlerinin okunuşu';
+
+  @override
   String get lyricsSettingsSaveTitle => 'Çevrimdışı kaydet';
 
   @override

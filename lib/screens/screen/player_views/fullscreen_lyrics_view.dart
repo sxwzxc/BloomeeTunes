@@ -35,7 +35,7 @@ import 'package:icons_plus/icons_plus.dart';
 
 import 'lyrics_layout.dart';
 import 'minimal_lyrics_transport.dart';
-import 'synced_lyric_text.dart';
+import 'plain_lyric_body.dart';
 import 'synced_lyrics_view.dart';
 import 'visualizer_settings_sheet.dart';
 
@@ -597,7 +597,7 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
           if (state.lyrics.hasContent) {
             final lines =
                 state.lyrics.parsedLyrics?.lyrics ?? const <ParsedLyric>[];
-            return _PlainLyrics(
+            return PlainLyrics(
                 key: key,
                 text: state.lyrics.lyricsPlain,
                 lines: lines,
@@ -848,12 +848,12 @@ class _LyricsTransport extends StatelessWidget {
   }
 }
 
-class _PlainLyrics extends StatelessWidget {
+class PlainLyrics extends StatelessWidget {
   final String text;
   final List<ParsedLyric> lines;
   final bool desktop;
   final bool minimalTransport;
-  const _PlainLyrics(
+  const PlainLyrics(
       {super.key,
       required this.text,
       required this.lines,
@@ -869,42 +869,22 @@ class _PlainLyrics extends StatelessWidget {
         height: 1.75,
         fontWeight: FontWeight.w500,
         color: colors.ink);
-    final rich = lines.any((line) => line.supplements.isNotEmpty);
-    final plain = rich || text.trim().isEmpty
-        ? lines.map((line) => line.textWithSupplements).join('\n').trim()
-        : text;
     final scroll = Scrollbar(
       child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
             inset, 36 + ScrollEdgeBody.topInsetOf(context), inset, 36),
         child: SelectionArea(
           child: InkWell(
-            onLongPress: () => SnackbarService.copyText(context, plain.trim()),
-            child: !rich
-                ? Text(plain, style: style)
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      for (final line in lines)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(line.text, style: style),
-                              if (line.supplements.isNotEmpty)
-                                LyricSupplementText(
-                                  supplements: line.supplements,
-                                  style: style,
-                                  color: MediaQuery.highContrastOf(context)
-                                      ? colors.ink
-                                      : colors.secondary,
-                                ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
+            onLongPress: () => SnackbarService.copyText(
+                context, PlainLyricBody.copyText(text, lines).trim()),
+            child: PlainLyricBody(
+              text: text,
+              lines: lines,
+              style: style,
+              companionColor: MediaQuery.highContrastOf(context)
+                  ? colors.ink
+                  : colors.secondary,
+            ),
           ),
         ),
       ),
@@ -992,11 +972,16 @@ class _LyricsDisplayOptionsState extends State<_LyricsDisplayOptions> {
   bool _pending = false;
   bool _failed = false;
 
-  Future<void> _save({LyricsTransportStyle? style, bool? wordByWord}) async {
+  Future<void> _save(
+      {LyricsTransportStyle? style,
+      bool? wordByWord,
+      bool? showPronunciation}) async {
     if (_pending) return;
     final current = widget.settings.state.playerTheme;
     final next = current.copyWith(
-        lyricsTransportStyle: style, lyricsWordByWord: wordByWord);
+        lyricsTransportStyle: style,
+        lyricsWordByWord: wordByWord,
+        lyricsShowPronunciation: showPronunciation);
     if (next == current) return;
     setState(() {
       _pending = true;
@@ -1035,6 +1020,19 @@ class _LyricsDisplayOptionsState extends State<_LyricsDisplayOptions> {
                   style: const TextStyle(fontWeight: FontWeight.w600)),
               value: value,
               onChanged: _pending ? null : (value) => _save(wordByWord: value),
+            ),
+          ),
+          BlocSelector<SettingsCubit, SettingsState, bool>(
+            bloc: widget.settings,
+            selector: (state) => state.playerTheme.lyricsShowPronunciation,
+            builder: (context, value) => SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              secondary: const Icon(Icons.record_voice_over_outlined, size: 22),
+              title: Text(l10n.lyricsShowPronunciation,
+                  style: const TextStyle(fontWeight: FontWeight.w600)),
+              value: value,
+              onChanged:
+                  _pending ? null : (value) => _save(showPronunciation: value),
             ),
           ),
           const Divider(),

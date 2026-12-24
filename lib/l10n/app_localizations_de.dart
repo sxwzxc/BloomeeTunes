@@ -2958,6 +2958,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get lyricsWordByWord => 'Liedtext Wort für Wort';
 
   @override
+  String get lyricsShowPronunciation => 'Aussprache im Liedtext';
+
+  @override
   String get lyricsSettingsSaveTitle => 'Offline speichern';
 
   @override

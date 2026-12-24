@@ -2825,6 +2825,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get lyricsWordByWord => '단어별 가사 표시';
 
   @override
+  String get lyricsShowPronunciation => '가사 발음 표시';
+
+  @override
   String get lyricsSettingsSaveTitle => '오프라인 저장';
 
   @override

@@ -25,6 +25,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:window_manager/window_manager.dart';
 
+import 'plain_lyric_body.dart';
 import 'synced_lyrics_view.dart';
 import 'stage_arrival.dart';
 
@@ -438,12 +439,16 @@ class _Performance extends StatelessWidget {
             primary: false,
             padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
             child: SelectionArea(
-              child: Text(doc.lyricsPlain,
-                  style: AppTheme.secondoryTextStyle.copyWith(
-                      fontSize: large ? 26 : 20,
-                      height: 1.6,
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.primaryColor1)),
+              child: PlainLyricBody(
+                text: doc.lyricsPlain,
+                lines: doc.parsedLyrics?.lyrics ?? const [],
+                style: AppTheme.secondoryTextStyle.copyWith(
+                    fontSize: large ? 26 : 20,
+                    height: 1.6,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.primaryColor1),
+                companionColor: AppTheme.primaryColor1,
+              ),
             ),
           ),
         ),

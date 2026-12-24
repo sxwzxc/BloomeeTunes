@@ -211,7 +211,8 @@ void main() {
     final document = await service.load(android);
     expect(document?.hasSyncedContent, isTrue);
     expect(document?.lyricsPlain, contains('The sky & stars'));
-    expect(document?.parsedLyrics?.lyrics.last.supplements, hasLength(2));
+    expect(document?.parsedLyrics?.lyrics.last.supplements, hasLength(1));
+    expect(document?.parsedLyrics?.lyrics.last.ruby, hasLength(1));
   });
 
   test('prefers the matching TTML sidecar and falls back to LRC if invalid',
