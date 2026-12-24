@@ -2948,6 +2948,9 @@ class AppLocalizationsHi extends AppLocalizations {
   String get lyricsTransportMinimal => 'सरल';
 
   @override
+  String get lyricsWordByWord => 'शब्द-दर-शब्द बोल';
+
+  @override
   String get lyricsSettingsSaveTitle => 'ऑफ़लाइन सेव करें';
 
   @override

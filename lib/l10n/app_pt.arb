@@ -1193,6 +1193,7 @@
   "lyricsTransportNone": "Nenhum",
   "lyricsTransportGlass": "Vidro líquido",
   "lyricsTransportMinimal": "Minimalista",
+  "lyricsWordByWord": "Letra palavra por palavra",
   "lyricsSettingsSyncSubtitle": "Ajuste letras que aparecem antes ou depois do áudio",
   "lyricsSettingsSaveTitle": "Salvar offline",
   "lyricsSettingsSaveSubtitle": "Armazene esta letra no dispositivo",

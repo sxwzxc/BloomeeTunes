@@ -14,7 +14,11 @@ import 'package:path/path.dart' as p;
 
 class LocalLyricsService {
   static const _maxSidecarBytes = 1024 * 1024;
+  static const _sidecarFormats = ['ttml', 'lrc'];
   static const _sidecarExtensions = [
+    '.ttml',
+    '.TTML',
+    '.Ttml',
     '.lrc',
     '.LRC',
     '.Lrc',
@@ -42,8 +46,9 @@ class LocalLyricsService {
     if (assetId != null && int.tryParse(assetId) != null) {
       final sidecar = await _readPlatformSidecar(
           track,
-          () => const MethodChannel('ls.bloomee/local_music')
-              .invokeMethod<Uint8List>('readSidecarLyrics', {'id': assetId}));
+          (format) => const MethodChannel('ls.bloomee/local_music')
+              .invokeMethod<Uint8List>(
+                  'readSidecarLyrics', {'id': assetId, 'format': format}));
       if (sidecar != null) return sidecar;
     }
 
@@ -59,7 +64,9 @@ class LocalLyricsService {
       final file = File(p.setExtension(audioPath, extension));
       try {
         if (await FileSystemEntity.type(file.path, followLinks: false) !=
-            FileSystemEntityType.file) continue;
+            FileSystemEntityType.file) {
+          continue;
+        }
         final handle = await file.open();
         List<int> bytes;
         try {
@@ -67,7 +74,8 @@ class LocalLyricsService {
         } finally {
           await handle.close();
         }
-        final lyrics = _sidecarDocument(track, bytes);
+        final lyrics = _sidecarDocument(track, bytes,
+            expectTtml: extension.toLowerCase() == '.ttml');
         if (lyrics != null) return lyrics;
       } on FileSystemException catch (error) {
         log('Could not read lyric file: $error', name: 'LocalLyricsService');
@@ -79,20 +87,26 @@ class LocalLyricsService {
   }
 
   static Future<Lyrics?> _readPlatformSidecar(
-      Track track, Future<List<int>?> Function() read) async {
-    try {
-      final bytes = await read();
-      return bytes == null ? null : _sidecarDocument(track, bytes);
-    } on MissingPluginException {
-      return null;
-    } on PlatformException catch (error) {
-      log('Could not read platform lyric file',
-          name: 'LocalLyricsService', error: error);
-      return null;
+      Track track, Future<List<int>?> Function(String format) read) async {
+    for (final format in _sidecarFormats) {
+      try {
+        final bytes = await read(format);
+        if (bytes == null) continue;
+        final lyrics =
+            _sidecarDocument(track, bytes, expectTtml: format == 'ttml');
+        if (lyrics != null) return lyrics;
+      } on MissingPluginException {
+        return null;
+      } on PlatformException catch (error) {
+        log('Could not read $format platform lyric file',
+            name: 'LocalLyricsService', error: error);
+      }
     }
+    return null;
   }
 
-  static Lyrics? _sidecarDocument(Track track, List<int> bytes) {
+  static Lyrics? _sidecarDocument(Track track, List<int> bytes,
+      {required bool expectTtml}) {
     if (bytes.isEmpty || bytes.length > _maxSidecarBytes) return null;
     final littleEndian =
         bytes.length >= 2 && bytes[0] == 0xff && bytes[1] == 0xfe;
@@ -108,20 +122,24 @@ class LocalLyricsService {
                   bytes[i] | (bytes[i + 1] << 8)
                 else
                   (bytes[i] << 8) | bytes[i + 1],
-            ]));
+            ]),
+            expectTtml: expectTtml);
       }
-      return _document(track, utf8.decode(bytes));
+      return _document(track, utf8.decode(bytes), expectTtml: expectTtml);
     } on FormatException {
       return null;
     }
   }
 
-  static Lyrics? _document(Track track, String input) {
+  static Lyrics? _document(Track track, String input,
+      {bool expectTtml = false}) {
     final text = input.trim();
     if (text.isEmpty) return null;
     final timed = ParsedLyrics(syncedLyrics: text, duration: '');
-    final hasTiming = timed.lyrics.any((line) => line.text.isNotEmpty);
-    if (!hasTiming &&
+    final hasCues = timed.lyrics.any((line) => line.text.isNotEmpty);
+    final isTtml = ParsedLyrics.looksLikeTtml(text);
+    if ((expectTtml && !isTtml) || (isTtml && !hasCues)) return null;
+    if (!hasCues &&
         const LineSplitter().convert(text).every((line) =>
             line.trim().isEmpty ||
             RegExp(r'^(?:\[[^\]]*\]\s*)+$').hasMatch(line.trim()))) {
@@ -135,10 +153,14 @@ class LocalLyricsService {
       artist: track.artists.map((artist) => artist.name).join(', '),
       album: track.album?.title,
       provider: LyricsProvider.local,
-      lyricsPlain: hasTiming
-          ? timed.lyrics.map((line) => line.text).join('\n').trim()
+      lyricsPlain: hasCues
+          ? timed.lyrics
+              .map((line) => line.textWithSupplements)
+              .join('\n')
+              .trim()
           : text,
-      lyricsSynced: hasTiming ? text : null,
+      lyricsSynced: hasCues ? text : null,
+      parsedLyrics: hasCues ? timed : null,
     );
   }
 }

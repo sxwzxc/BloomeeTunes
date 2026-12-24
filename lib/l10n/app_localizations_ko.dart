@@ -2822,6 +2822,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get lyricsTransportMinimal => '미니멀';
 
   @override
+  String get lyricsWordByWord => '단어별 가사 표시';
+
+  @override
   String get lyricsSettingsSaveTitle => '오프라인 저장';
 
   @override

@@ -40,6 +40,7 @@ controls outside any blur. Desktop keeps the side rail.
 - On scroll-under pages, use [ScrollEdgeBody](../lib/screens/widgets/scroll_edge.dart) for the top fade. Keep the header outside the blur and place the leading inset in the scrollable content, so the first item clears the toolbar at rest but can scroll behind it. See [scroll-edge research](scroll-edge-effect-research.md) for platform behavior.
 - Lyrics controls can be hidden, use the existing liquid glass panel, or use the minimal text-aligned rail and three keys. In minimal mode only the play key has glass. Its halo and the rail share the backdrop's playback ramp; neither starts a new clock. Use the same scrubber gesture, keyboard and seek rules in both visible styles.
 - When lyrics controls are hidden, an enabled visualizer takes the bottom slot above the system safe area. If it is disabled or cannot fit without crowding the lyrics, the lyrics reclaim that space. Pure lyrics and timing edits still suppress the visualizer.
+- Keep supplemental lyrics attached to the original row. Put pronunciation first and translation below it in smaller, readable text. The word-by-word switch changes the original's highlighting only; syncing, seeking, and supplemental text stay in place.
 
 ## Gestures and Motion
 

@@ -2976,6 +2976,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get lyricsTransportMinimal => 'Minimaliste';
 
   @override
+  String get lyricsWordByWord => 'Paroles mot à mot';
+
+  @override
   String get lyricsSettingsSaveTitle => 'Enregistrer hors connexion';
 
   @override

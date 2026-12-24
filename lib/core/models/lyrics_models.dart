@@ -2,6 +2,9 @@
 import 'dart:developer';
 
 import 'package:Bloomee/src/rust/api/plugin/models.dart' as plugin_models;
+import 'package:xml/xml.dart';
+
+part 'ttml_lyrics.dart';
 
 enum LyricsProvider {
   plugin,
@@ -25,9 +28,12 @@ class Lyrics {
   final int? offset;
 
   bool get hasSyncedContent =>
-      parsedLyrics?.lyrics.any((line) => line.text.isNotEmpty) ?? false;
+      (parsedLyrics?.hasTiming ?? false) && _hasParsedContent;
 
-  bool get hasContent => lyricsPlain.trim().isNotEmpty || hasSyncedContent;
+  bool get hasContent => lyricsPlain.trim().isNotEmpty || _hasParsedContent;
+
+  bool get _hasParsedContent =>
+      parsedLyrics?.lyrics.any((line) => line.text.isNotEmpty) ?? false;
 
   Lyrics({
     required this.artist,
@@ -44,7 +50,7 @@ class Lyrics {
     this.mediaID,
     this.offset,
   }) {
-    if (lyricsSynced != null) {
+    if (lyricsSynced != null && parsedLyrics == null) {
       parsedLyrics = ParsedLyrics(
         syncedLyrics: lyricsSynced ?? '',
         duration: duration ?? '',
@@ -80,7 +86,8 @@ class Lyrics {
       provider: provider ?? this.provider,
       album: album ?? this.album,
       lyricsSynced: lyricsSynced ?? this.lyricsSynced,
-      parsedLyrics: parsedLyrics ?? this.parsedLyrics,
+      parsedLyrics: parsedLyrics ??
+          (lyricsSynced == null && duration == null ? this.parsedLyrics : null),
       url: url ?? this.url,
       img: img ?? this.img,
       duration: duration ?? this.duration,
@@ -114,16 +121,37 @@ class ParsedLyricWord {
   });
 }
 
+enum LyricSupplementKind { pronunciation, translation }
+
+class LyricSupplement {
+  final LyricSupplementKind kind;
+  final String text;
+  final String? language;
+
+  const LyricSupplement(this.kind, this.text, {this.language});
+}
+
 class ParsedLyric {
   final String text;
   final Duration start;
+  final Duration? end;
   final List<ParsedLyricWord> words;
+  final List<LyricSupplement> supplements;
 
   const ParsedLyric({
     required this.text,
     required this.start,
+    this.end,
     this.words = const [],
+    this.supplements = const [],
   });
+
+  String get textWithSupplements => [
+        text,
+        for (final kind in LyricSupplementKind.values)
+          for (final supplement in supplements)
+            if (supplement.kind == kind) supplement.text,
+      ].join('\n');
 
   @override
   String toString() {
@@ -136,6 +164,7 @@ class ParsedLyrics {
   static final _wordTimestamp = RegExp(r'<(\d+):(\d{2})(?:\.(\d{1,3}))?>');
 
   List<ParsedLyric> lyrics = List.empty(growable: true);
+  bool hasTiming = true;
   final String syncedLyrics;
   final String duration;
 
@@ -148,6 +177,14 @@ class ParsedLyrics {
 
   void parseLyrics(String syncedLyrics) {
     lyrics.clear();
+    if (looksLikeTtml(syncedLyrics)) {
+      final (timed, lines) = _parseTtmlLyrics(syncedLyrics);
+      hasTiming = timed;
+      lyrics.addAll(lines);
+      return;
+    }
+    hasTiming = true;
+    final groups = <Duration, List<ParsedLyric>>{};
     for (final source in syncedLyrics.split('\n')) {
       final line = source.trim();
       final starts = <Duration>[];
@@ -163,7 +200,7 @@ class ParsedLyrics {
       final (text, words) = _parseWords(line.substring(cursor), starts.first);
       for (final start in starts) {
         final shift = start - starts.first;
-        lyrics.add(ParsedLyric(
+        (groups[start] ??= []).add(ParsedLyric(
           text: text,
           start: start,
           words: shift == Duration.zero || words.isEmpty
@@ -177,9 +214,42 @@ class ParsedLyrics {
         ));
       }
     }
-    lyrics.sort((a, b) => a.start.compareTo(b.start));
+    for (final time in groups.keys.toList()..sort()) {
+      final group = groups[time]!;
+      final unique = <String, ParsedLyric>{};
+      for (final line in group) {
+        final previous = unique[line.text];
+        if (previous == null || previous.words.isEmpty) {
+          unique[line.text] = line;
+        }
+      }
+      final nonEmpty = unique.values.where((line) => line.text.isNotEmpty);
+      final timed = nonEmpty.where((line) => line.words.isNotEmpty).toList();
+      if (nonEmpty.isEmpty || timed.length > 1) {
+        lyrics.addAll(nonEmpty.isEmpty ? [group.first] : nonEmpty);
+        continue;
+      }
+      // Bilingual LRC repeats the cue time for its translation. Keep word
+      // timing on the original even when the translation was listed first.
+      final original = timed.firstOrNull ?? nonEmpty.first;
+      lyrics.add(ParsedLyric(
+        text: original.text,
+        start: original.start,
+        words: original.words,
+        supplements: List.unmodifiable([
+          for (final line in nonEmpty)
+            if (line != original)
+              LyricSupplement(LyricSupplementKind.translation, line.text),
+        ]),
+      ));
+    }
     log("ParsedLyrics: ${lyrics.length}");
   }
+
+  static final _ttmlStart = RegExp(r'^<(?:\?xml\b|!--|(?:[\w.-]+:)?tt[\s>/])');
+
+  static bool looksLikeTtml(String text) =>
+      _ttmlStart.hasMatch(text.trimLeft());
 
   static Duration? _parseTimestamp(Match tag) {
     final minutes = int.tryParse(tag.group(1)!);

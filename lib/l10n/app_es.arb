@@ -1193,6 +1193,7 @@
   "lyricsTransportNone": "Ninguno",
   "lyricsTransportGlass": "Vidrio líquido",
   "lyricsTransportMinimal": "Minimalista",
+  "lyricsWordByWord": "Letra palabra por palabra",
   "lyricsSettingsSyncSubtitle": "Corrige letras adelantadas o atrasadas",
   "lyricsSettingsSaveTitle": "Guardar sin conexión",
   "lyricsSettingsSaveSubtitle": "Almacena las letras en tu dispositivo",

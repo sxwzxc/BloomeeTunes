@@ -4,12 +4,14 @@ import 'package:Bloomee/blocs/lyrics/lyrics_cubit.dart';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/core/models/lyrics_models.dart';
 import 'package:Bloomee/services/db/dao/lyrics_dao.dart';
+import 'package:Bloomee/services/db/mappers/lyrics_mapper.dart';
 import 'package:Bloomee/src/rust/api/plugin/models.dart'
     show Track, Artwork, ImageLayout;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isar_community/isar.dart';
 
 import 'support/player_test_fixture.dart';
+import 'support/lyrics_test_documents.dart';
 
 class _Store extends LyricsDAO {
   _Store() : super(Completer<Isar>().future);
@@ -42,6 +44,18 @@ const nextTrack = Track(
     isExplicit: false);
 
 void main() {
+  test('cached TTML preserves supplements, word timing, and a saved offset',
+      () {
+    final source =
+        document('current', 'rich').copyWith(lyricsSynced: annotatedTtml);
+    final saved = lyricsToLyricsDB(source, offset: 150);
+    final restored = lyricsDBToLyrics(saved)!;
+    expect(restored.lyricsSynced, annotatedTtml);
+    expect(restored.offset, 150);
+    expect(restored.parsedLyrics!.lyrics.first.supplements, hasLength(3));
+    expect(restored.parsedLyrics!.lyrics.first.words, hasLength(2));
+  });
+
   Future<(LyricsCubit, _Store)> setup() async {
     final player = TestMusicPlayer();
     final playerCubit = BloomeePlayerCubit(player);

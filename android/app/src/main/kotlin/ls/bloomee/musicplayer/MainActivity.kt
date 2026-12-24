@@ -78,7 +78,8 @@ class MainActivity : AudioServiceActivity() {
                     "indexedPaths" -> LocalMusicPaths.indexedPaths(contentResolver,
                         call.argument<List<String>>("ids").orEmpty())
                     "readSidecarLyrics", "readAlbumArtwork" -> LocalMusicPaths.readCompanion(applicationContext,
-                        requireNotNull(call.argument<String>("id")), artwork = call.method == "readAlbumArtwork")
+                        requireNotNull(call.argument<String>("id")), artwork = call.method == "readAlbumArtwork",
+                        lyricFormat = call.argument<String>("format") ?: "lrc")
                     "releaseFolder" -> {
                         val path = requireNotNull(call.argument<String>("path"))
                         contentResolver.persistedUriPermissions.filter { it.isReadPermission }.forEach { grant ->

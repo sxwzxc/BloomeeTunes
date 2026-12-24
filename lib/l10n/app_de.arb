@@ -1193,6 +1193,7 @@
   "lyricsTransportNone": "Keine",
   "lyricsTransportGlass": "Liquid Glass",
   "lyricsTransportMinimal": "Minimal",
+  "lyricsWordByWord": "Liedtext Wort für Wort",
   "lyricsSettingsSyncSubtitle": "Texte korrigieren, die zu schnell/langsam sind",
   "lyricsSettingsSaveTitle": "Offline speichern",
   "lyricsSettingsSaveSubtitle": "Songtexte auf dem Gerät speichern",

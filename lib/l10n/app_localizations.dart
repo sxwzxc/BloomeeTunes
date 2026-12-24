@@ -5484,6 +5484,12 @@ abstract class AppLocalizations {
   /// **'Minimal'**
   String get lyricsTransportMinimal;
 
+  /// No description provided for @lyricsWordByWord.
+  ///
+  /// In en, this message translates to:
+  /// **'Word-by-word lyrics'**
+  String get lyricsWordByWord;
+
   /// No description provided for @lyricsSettingsSaveTitle.
   ///
   /// In en, this message translates to:

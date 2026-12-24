@@ -1193,6 +1193,7 @@
   "lyricsTransportNone": "कोई नहीं",
   "lyricsTransportGlass": "लिक्विड ग्लास",
   "lyricsTransportMinimal": "सरल",
+  "lyricsWordByWord": "शब्द-दर-शब्द बोल",
   "lyricsSettingsSyncSubtitle": "अगर लिरिक्स गाने से आगे या पीछे चल रहे हों, तो उन्हें ठीक करें",
   "lyricsSettingsSaveTitle": "ऑफ़लाइन सेव करें",
   "lyricsSettingsSaveSubtitle": "इन लिरिक्स को अपने डिवाइस में हमेशा के लिए सेव करें",

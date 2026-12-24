@@ -3,6 +3,7 @@ import 'package:Bloomee/screens/widgets/interaction_sheet.dart';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/blocs/mini_player/mini_player_cubit.dart';
 import 'package:Bloomee/blocs/visualizer/visualizer_cubit.dart';
+import 'package:Bloomee/core/models/lyrics_models.dart';
 import 'package:Bloomee/core/models/player_theme.dart';
 import 'package:Bloomee/core/models/visualizer_settings.dart';
 import 'package:Bloomee/screens/widgets/visualizer/music_visualizer.dart';
@@ -34,6 +35,7 @@ import 'package:icons_plus/icons_plus.dart';
 
 import 'lyrics_layout.dart';
 import 'minimal_lyrics_transport.dart';
+import 'synced_lyric_text.dart';
 import 'synced_lyrics_view.dart';
 import 'visualizer_settings_sheet.dart';
 
@@ -588,12 +590,17 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
               isDesktop: desktop,
               showFollowButton: !_lyricsOnly,
               minimalTransport: minimal,
+              wordByWord: context.select(
+                  (SettingsCubit c) => c.state.playerTheme.lyricsWordByWord),
             );
           }
-          if (state.lyrics.lyricsPlain.trim().isNotEmpty) {
+          if (state.lyrics.hasContent) {
+            final lines =
+                state.lyrics.parsedLyrics?.lyrics ?? const <ParsedLyric>[];
             return _PlainLyrics(
                 key: key,
                 text: state.lyrics.lyricsPlain,
+                lines: lines,
                 desktop: desktop,
                 minimalTransport: minimal);
           }
@@ -843,30 +850,61 @@ class _LyricsTransport extends StatelessWidget {
 
 class _PlainLyrics extends StatelessWidget {
   final String text;
+  final List<ParsedLyric> lines;
   final bool desktop;
   final bool minimalTransport;
   const _PlainLyrics(
       {super.key,
       required this.text,
+      required this.lines,
       required this.desktop,
       required this.minimalTransport});
 
   @override
   Widget build(BuildContext context) {
     final inset = minimalTransport ? MinimalLyricsLayout.gutter : 32.0;
+    final colors = PlayerColors.of(context);
+    final style = Default_Theme.secondoryTextStyle.copyWith(
+        fontSize: desktop ? 25 : 21,
+        height: 1.75,
+        fontWeight: FontWeight.w500,
+        color: colors.ink);
+    final rich = lines.any((line) => line.supplements.isNotEmpty);
+    final plain = rich || text.trim().isEmpty
+        ? lines.map((line) => line.textWithSupplements).join('\n').trim()
+        : text;
     final scroll = Scrollbar(
       child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
             inset, 36 + ScrollEdgeBody.topInsetOf(context), inset, 36),
         child: SelectionArea(
           child: InkWell(
-            onLongPress: () => SnackbarService.copyText(context, text.trim()),
-            child: Text(text,
-                style: Default_Theme.secondoryTextStyle.copyWith(
-                    fontSize: desktop ? 25 : 21,
-                    height: 1.75,
-                    fontWeight: FontWeight.w500,
-                    color: PlayerColors.of(context).ink)),
+            onLongPress: () => SnackbarService.copyText(context, plain.trim()),
+            child: !rich
+                ? Text(plain, style: style)
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final line in lines)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(line.text, style: style),
+                              if (line.supplements.isNotEmpty)
+                                LyricSupplementText(
+                                  supplements: line.supplements,
+                                  style: style,
+                                  color: MediaQuery.highContrastOf(context)
+                                      ? colors.ink
+                                      : colors.secondary,
+                                ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
           ),
         ),
       ),
@@ -934,7 +972,7 @@ class _LyricsSettingsMenu extends StatelessWidget {
             item(_LyricsAction.visualizer, Icons.equalizer_rounded,
                 l10n.visualizerTitle, l10n.visualizerPlayerSubtitle),
             const Divider(indent: 16, endIndent: 16),
-            _TransportStylePicker(settings: settings),
+            _LyricsDisplayOptions(settings: settings),
           ],
         ),
       ),
@@ -942,29 +980,30 @@ class _LyricsSettingsMenu extends StatelessWidget {
   }
 }
 
-class _TransportStylePicker extends StatefulWidget {
-  const _TransportStylePicker({required this.settings});
+class _LyricsDisplayOptions extends StatefulWidget {
+  const _LyricsDisplayOptions({required this.settings});
   final SettingsCubit settings;
 
   @override
-  State<_TransportStylePicker> createState() => _TransportStylePickerState();
+  State<_LyricsDisplayOptions> createState() => _LyricsDisplayOptionsState();
 }
 
-class _TransportStylePickerState extends State<_TransportStylePicker> {
+class _LyricsDisplayOptionsState extends State<_LyricsDisplayOptions> {
   bool _pending = false;
   bool _failed = false;
 
-  Future<void> _select(LyricsTransportStyle style) async {
+  Future<void> _save({LyricsTransportStyle? style, bool? wordByWord}) async {
     if (_pending) return;
     final current = widget.settings.state.playerTheme;
-    if (current.lyricsTransportStyle == style) return;
+    final next = current.copyWith(
+        lyricsTransportStyle: style, lyricsWordByWord: wordByWord);
+    if (next == current) return;
     setState(() {
       _pending = true;
       _failed = false;
     });
     try {
-      await widget.settings
-          .setPlayerTheme(current.copyWith(lyricsTransportStyle: style));
+      await widget.settings.setPlayerTheme(next);
     } catch (_) {
       if (mounted) setState(() => _failed = true);
     } finally {
@@ -986,6 +1025,19 @@ class _TransportStylePickerState extends State<_TransportStylePicker> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          BlocSelector<SettingsCubit, SettingsState, bool>(
+            bloc: widget.settings,
+            selector: (state) => state.playerTheme.lyricsWordByWord,
+            builder: (context, value) => SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              secondary: const Icon(Icons.closed_caption_outlined, size: 22),
+              title: Text(l10n.lyricsWordByWord,
+                  style: const TextStyle(fontWeight: FontWeight.w600)),
+              value: value,
+              onChanged: _pending ? null : (value) => _save(wordByWord: value),
+            ),
+          ),
+          const Divider(),
           Semantics(
             header: true,
             child: Text(l10n.lyricsTransportStyle,
@@ -1029,7 +1081,7 @@ class _TransportStylePickerState extends State<_TransportStylePicker> {
                   ],
                   selected: {selected},
                   onSelectionChanged:
-                      _pending ? null : (next) => _select(next.single),
+                      _pending ? null : (next) => _save(style: next.single),
                 );
               },
             ),

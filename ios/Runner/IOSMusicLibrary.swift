@@ -192,7 +192,8 @@ final class IOSMusicLibrary: NSObject, UIDocumentPickerDelegate {
             guard let token = args["token"] as? String, let lease = leases[token] else {
               throw LibraryError.invalidReference
             }
-            value = lyricCandidates(lease.url).lazy.compactMap { item -> Data? in
+            let format = args["format"] as? String ?? "lrc"
+            value = lyricCandidates(lease.url, format: format).lazy.compactMap { item -> Data? in
               guard let values = try? item.resourceValues(forKeys: self.keys),
                     values.isRegularFile == true, !self.isPlaceholder(values) else { return nil }
               return try? self.coordinated(item) { try self.readCompanion($0, limit: 1024 * 1024) }
@@ -475,8 +476,9 @@ final class IOSMusicLibrary: NSObject, UIDocumentPickerDelegate {
     return true
   }
 
-  private func lyricCandidates(_ audio: URL) -> [URL] {
-    ["lrc", "LRC", "Lrc", "lRc", "lrC", "LRc", "lRC", "LrC"].map {
+  private func lyricCandidates(_ audio: URL, format: String? = nil) -> [URL] {
+    let extensions = ["ttml", "TTML", "Ttml", "lrc", "LRC", "Lrc", "lRc", "lrC", "LRc", "lRC", "LrC"]
+    return extensions.filter { format == nil || $0.lowercased() == format }.map {
       audio.deletingPathExtension().appendingPathExtension($0)
     }
   }
@@ -501,10 +503,10 @@ final class IOSMusicLibrary: NSObject, UIDocumentPickerDelegate {
   }
 
   private func copyCompanions(_ source: URL, to audio: URL) {
-    if !lyricCandidates(audio).contains(where: { fm.fileExists(atPath: $0.path) }) {
-      for item in lyricCandidates(source) {
+    for format in ["ttml", "lrc"] where !lyricCandidates(audio, format: format).contains(where: { fm.fileExists(atPath: $0.path) }) {
+      for item in lyricCandidates(source, format: format) {
         guard let data = try? readCompanion(item, limit: 1024 * 1024) else { continue }
-        try? data.write(to: audio.deletingPathExtension().appendingPathExtension("lrc"), options: .atomic)
+        try? data.write(to: audio.deletingPathExtension().appendingPathExtension(format), options: .atomic)
         break
       }
     }

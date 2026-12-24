@@ -1193,6 +1193,7 @@
   "lyricsTransportNone": "なし",
   "lyricsTransportGlass": "Liquid Glass",
   "lyricsTransportMinimal": "ミニマル",
+  "lyricsWordByWord": "単語ごとの歌詞表示",
   "lyricsSettingsSyncSubtitle": "歌詞のズレを修正します",
   "lyricsSettingsSaveTitle": "オフライン保存",
   "lyricsSettingsSaveSubtitle": "この歌詞をデバイスに保存します",

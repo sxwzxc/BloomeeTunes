@@ -1,3 +1,14 @@
+## [6.4.1] - 2026-12-24
+
+### Added
+- **TTML lyrics**: Local songs can load a matching `.ttml` file. When both a `.ttml` file and an `.lrc` file exist, the TTML file is used.
+- **Word-by-word lyrics**: Synced lyrics can highlight each word as it is sung. Lyrics settings can turn this off. Line timing, seeking, and extra text stay the same.
+- **Pronunciation and translation**: When the lyrics include them, pronunciation appears first and translation below in smaller text.
+
+### Changed
+- **Bilingual LRC**: A repeated cue time is treated as a translation of the original line.
+- **Languages**: The word-by-word label is translated.
+
 ## [6.4.0] - 2026-12-24
 
 ### Added

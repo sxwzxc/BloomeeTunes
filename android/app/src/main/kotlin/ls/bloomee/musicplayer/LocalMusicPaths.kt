@@ -29,7 +29,8 @@ internal object LocalMusicPaths {
         return path.takeIf { it.toPath().startsWith(base) }
     }
 
-    fun readCompanion(context: Context, id: String, artwork: Boolean): ByteArray? {
+    fun readCompanion(context: Context, id: String, artwork: Boolean, lyricFormat: String = "lrc"): ByteArray? {
+        if (!artwork && lyricFormat !in listOf("ttml", "lrc")) return null
         val resolver = context.contentResolver
         val audio = indexedPaths(resolver, listOf(id))[id]?.let(::File) ?: return null
         val directory = audio.parentFile ?: return null
@@ -39,7 +40,7 @@ internal object LocalMusicPaths {
             return if (artwork) {
                 entry.nameWithoutExtension.lowercase() in listOf("cover", "folder", "front", "album") &&
                     entry.extension.lowercase() in listOf("jpg", "jpeg", "png", "webp")
-            } else entry.nameWithoutExtension == audio.nameWithoutExtension && entry.extension.equals("lrc", true)
+            } else entry.nameWithoutExtension == audio.nameWithoutExtension && entry.extension.equals(lyricFormat, true)
         }
 
         val files = runCatching { directory.listFiles { file -> matches(file.name) } }.getOrNull()

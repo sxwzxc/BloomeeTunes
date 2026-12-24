@@ -175,6 +175,20 @@ void main() {
     }
   });
 
+  test('word-by-word lyrics round-trip and default to on in legacy settings',
+      () {
+    for (final raw in [null, '{}', '{"lyricsWordByWord":"false"}']) {
+      expect(PlayerTheme.fromJson(raw).lyricsWordByWord, isTrue);
+    }
+    final theme = PlayerTheme.defaults.copyWith(lyricsWordByWord: false);
+    expect(PlayerTheme.fromJson(theme.toJson()), theme);
+    expect(
+        theme
+            .copyWith(lyricsTransportStyle: LyricsTransportStyle.none)
+            .lyricsWordByWord,
+        isFalse);
+  });
+
   testWidgets(
       'bloom casts the actual left and right edges and retargets mid-fade',
       (tester) async {

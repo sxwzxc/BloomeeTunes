@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
 import 'package:Bloomee/blocs/lyrics/lyrics_cubit.dart';
 import 'package:Bloomee/blocs/visualizer/visualizer_cubit.dart';
@@ -30,6 +32,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
 import 'support/clipboard_test_fixture.dart';
+import 'support/lyrics_test_documents.dart';
 import 'support/player_test_fixture.dart';
 
 class _Lyrics extends Cubit<LyricsState> implements LyricsCubit {
@@ -154,6 +157,10 @@ void main() {
 
   Finder lyricRow(String line) => find.byWidgetPredicate(
       (widget) => widget is SyncedLyricLine && widget.line.text == line);
+
+  ImageFiltered lyricFilter(WidgetTester tester, String line) =>
+      tester.widget<ImageFiltered>(find.descendant(
+          of: lyricRow(line), matching: find.byType(ImageFiltered)));
 
   testWidgets(
       'minimal keys shrink on press and commit feedback once on release',
@@ -306,6 +313,80 @@ void main() {
     expect(find.byType(LiquidGlassSurface), findsOneWidget);
     expect(tester.getRect(visualizer), originalStrip);
     expect(player.lastSeek, isNull);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets(
+      'word-by-word option leaves translation, timing and layout intact',
+      (tester) async {
+    final (player, _) = await mount(tester,
+        position: 10,
+        synced: annotatedTtml,
+        size: const Size(375, 812),
+        textScale: 1.5,
+        reducedMotion: true);
+    final lyrics = find.byType(FullscreenSyncedLyrics);
+    final original = find.text('\u7a7a\u3068\u661f');
+    final pronunciation = find.text('sora to hoshi');
+    final translation = find.text('The sky & stars');
+    final paint = find.descendant(
+        of: lyricRow('\u7a7a\u3068\u661f'),
+        matching: find.byWidgetPredicate(
+            (w) => w is CustomPaint && w.foregroundPainter != null));
+    final state = tester.state(lyrics);
+    final translationRect = tester.getRect(translation);
+    expect(tester.getRect(original).bottom,
+        lessThan(tester.getRect(pronunciation).top));
+    expect(tester.getRect(pronunciation).bottom, lessThan(translationRect.top));
+    expect(tester.widget<Text>(translation).style!.fontSize,
+        lessThan(tester.widget<Text>(original).style!.fontSize!));
+    expect(find.text('Une traduction'), findsNothing);
+    expect(paint, findsOneWidget);
+
+    Future<void> toggle({required bool wasEnabled}) async {
+      await tester.tap(find.byTooltip('More Options'));
+      await tester.pumpAndSettle();
+      final tile = find.widgetWithText(SwitchListTile, 'Word-by-word lyrics');
+      await tester.ensureVisible(tile);
+      expect(tester.widget<SwitchListTile>(tile).value, wasEnabled);
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+      expect(tester.widget<SwitchListTile>(tile).value, !wasEnabled);
+      Navigator.of(tester.element(tile)).pop();
+      await tester.pumpAndSettle();
+    }
+
+    await toggle(wasEnabled: true);
+    expect(paint, findsNothing);
+    expect(tester.state(lyrics), same(state));
+    expect(tester.getRect(translation), translationRect);
+    expect(find.descendant(of: selectedLines(), matching: original),
+        findsOneWidget);
+    await tester.tap(translation);
+    await tester.pumpAndSettle();
+    expect(player.lastSeek, const Duration(seconds: 10));
+
+    await toggle(wasEnabled: false);
+    expect(paint, findsOneWidget);
+    expect(translation, findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('untimed annotations are readable in plain lyrics',
+      (tester) async {
+    await mount(tester,
+        synced: untimedTtml,
+        size: const Size(740, 375),
+        textScale: 2,
+        tone: PlayerTone.light);
+    final original = tester.widget<Text>(find.text('Original without time'));
+    final translation =
+        tester.widget<Text>(find.text('Translation without time'));
+    expect(translation.style!.fontSize, lessThan(original.style!.fontSize!));
+    expect(find.text('Reading'), findsOneWidget);
+    expect(find.byType(FullscreenSyncedLyrics), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
@@ -556,6 +637,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Follow playback'), findsOneWidget);
+    expect(lyricFilter(tester, 'Line 4').enabled, isFalse);
     final browsed = tester.getTopLeft(lyricRow('Line 4'));
     (player.engine as TestPlayerEngine)
         .positions
@@ -567,6 +649,20 @@ void main() {
     await tester.tap(find.byTooltip('Follow playback'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Follow playback'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('following keeps the active lyric sharp and blurs distant rows',
+      (tester) async {
+    await mount(tester, position: 25, size: const Size(375, 812));
+    expect(lyricFilter(tester, 'Line 2').enabled, isFalse);
+    final nearby = lyricFilter(tester, 'Line 3');
+    final distant = lyricFilter(tester, 'Line 6');
+    final maxBlur = ui.ImageFilter.blur(sigmaX: 1.5, sigmaY: 1.5);
+    expect(nearby.enabled, isTrue);
+    expect(nearby.imageFilter, isNot(maxBlur));
+    expect(distant.enabled, isTrue);
+    expect(distant.imageFilter, maxBlur);
     await tester.pumpWidget(const SizedBox());
   });
 

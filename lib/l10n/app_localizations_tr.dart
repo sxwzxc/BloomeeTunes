@@ -2904,6 +2904,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get lyricsTransportMinimal => 'Sade';
 
   @override
+  String get lyricsWordByWord => 'Sözcük sözcük şarkı sözleri';
+
+  @override
   String get lyricsSettingsSaveTitle => 'Çevrimdışı kaydet';
 
   @override

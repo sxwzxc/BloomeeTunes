@@ -2822,6 +2822,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lyricsTransportMinimal => 'ミニマル';
 
   @override
+  String get lyricsWordByWord => '単語ごとの歌詞表示';
+
+  @override
   String get lyricsSettingsSaveTitle => 'オフライン保存';
 
   @override

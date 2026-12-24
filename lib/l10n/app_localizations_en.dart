@@ -2937,6 +2937,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsTransportMinimal => 'Minimal';
 
   @override
+  String get lyricsWordByWord => 'Word-by-word lyrics';
+
+  @override
   String get lyricsSettingsSaveTitle => 'Save Offline';
 
   @override

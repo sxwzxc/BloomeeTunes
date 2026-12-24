@@ -32,6 +32,7 @@ class FullscreenSyncedLyrics extends StatefulWidget {
     this.isDesktop = false,
     this.showFollowButton = true,
     this.minimalTransport = false,
+    this.wordByWord = true,
   });
 
   final LyricsLoaded state;
@@ -39,6 +40,7 @@ class FullscreenSyncedLyrics extends StatefulWidget {
   final bool isDesktop;
   final bool showFollowButton;
   final bool minimalTransport;
+  final bool wordByWord;
 
   @override
   State<FullscreenSyncedLyrics> createState() => _FullscreenSyncedLyricsState();
@@ -130,6 +132,8 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
     if (changedDocument || oldWidget.lyricOffset != widget.lyricOffset) {
       _onPosition(_rawPosition, snap: true);
       if (changedDocument) _scheduleScroll(jump: true);
+    } else if (oldWidget.wordByWord != widget.wordByWord) {
+      _clock.value = _milliseconds(_rawPosition + widget.lyricOffset);
     }
   }
 
@@ -148,7 +152,8 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
         _playing &&
         !_reducedMotion &&
         next >= 0 &&
-        (_lines[next].words.isNotEmpty || _pauseEnd(next) != null)) {
+        ((widget.wordByWord && _lines[next].words.isNotEmpty) ||
+            _pauseEnd(next) != null)) {
       // Ease between actual player samples without running ahead of a pause or seek.
       _clock.animateTo(time,
           duration: Duration(milliseconds: math.min(64, delta.inMilliseconds)));
@@ -281,13 +286,12 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
 
   Future<void> _copyLyrics() {
     final lyrics = widget.state.lyrics;
+    final lines = lyrics.parsedLyrics!.lyrics;
     final plain = lyrics.lyricsPlain.trim();
-    final text = plain.isNotEmpty
-        ? plain
-        : lyrics.parsedLyrics!.lyrics
-            .map((line) => line.text)
-            .join('\n')
-            .trim();
+    final text =
+        plain.isNotEmpty && lines.every((line) => line.supplements.isEmpty)
+            ? plain
+            : lines.map((line) => line.textWithSupplements).join('\n').trim();
     return SnackbarService.copyText(context, text);
   }
 
@@ -387,7 +391,7 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
               : SyncedLyricLine(
                   line: line,
                   clock: _clock,
-                  nextStart: next,
+                  nextStart: line.end ?? next,
                   textStyle: AppTheme.secondoryTextStyle.copyWith(
                     fontSize: widget.isDesktop ? 40 : 30,
                     fontWeight: FontWeight.w700,
@@ -396,6 +400,7 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
                   active: active,
                   distance: distance,
                   following: _following,
+                  wordByWord: widget.wordByWord,
                   reducedMotion: _reducedMotion,
                   highContrast: highContrast,
                   onSeek: () => _seek(index),

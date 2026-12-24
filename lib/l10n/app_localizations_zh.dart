@@ -2802,6 +2802,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lyricsTransportMinimal => '极简';
 
   @override
+  String get lyricsWordByWord => '逐字歌词';
+
+  @override
   String get lyricsSettingsSaveTitle => '离线保存';
 
   @override

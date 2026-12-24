@@ -20,6 +20,7 @@ import 'package:isar_community/isar.dart';
 import 'package:path/path.dart' as p;
 
 import 'support/player_test_fixture.dart';
+import 'support/lyrics_test_documents.dart';
 
 class _Cache extends LyricsDAO {
   _Cache() : super(Completer<Isar>().future);
@@ -169,10 +170,15 @@ void main() {
     var sidecar = '[00:02.30]Folder lyrics';
     final calls = <String>[];
     messenger.setMockMethodCallHandler(IosMusicLibrary.channel, (call) async {
-      calls.add(call.method);
+      final format = call.method == 'readSidecarLyrics'
+          ? (call.arguments as Map)['format']
+          : null;
+      calls.add(format == null ? call.method : format as String);
       return switch (call.method) {
         'acquireMetadata' => {'path': audioPath, 'token': 'lease'},
-        'readSidecarLyrics' => Uint8List.fromList(utf8.encode(sidecar)),
+        'readSidecarLyrics' => format == 'lrc'
+            ? Uint8List.fromList(utf8.encode(sidecar))
+            : Uint8List.fromList(utf8.encode('<tt><body>')),
         'releaseAccess' => null,
         _ => throw UnsupportedError(call.method),
       };
@@ -181,7 +187,7 @@ void main() {
     final linked = trackWithId(ref.mediaId);
     expect((await service.load(linked))?.lyricsPlain, 'Folder lyrics');
     expect(tags.paths, isEmpty);
-    expect(calls, ['acquireMetadata', 'readSidecarLyrics', 'releaseAccess']);
+    expect(calls, ['acquireMetadata', 'ttml', 'lrc', 'releaseAccess']);
 
     sidecar = '[ar:Metadata only]';
     expect((await service.load(linked))?.lyricsPlain, 'Embedded lyrics');
@@ -197,11 +203,40 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     messenger.setMockMethodCallHandler(channel, (call) async {
       expect(call.method, 'readSidecarLyrics');
-      expect(call.arguments, {'id': '3001'});
-      return Uint8List.fromList(utf8.encode('[00:01.01]Original directory'));
+      expect(call.arguments, {'id': '3001', 'format': 'ttml'});
+      return Uint8List.fromList(utf8.encode(annotatedTtml));
     });
     final service = LocalLyricsService(_Downloads(null));
     final android = trackWithId(buildMobileLocalMediaId('3001'));
-    expect((await service.load(android))?.lyricsPlain, 'Original directory');
+    final document = await service.load(android);
+    expect(document?.hasSyncedContent, isTrue);
+    expect(document?.lyricsPlain, contains('The sky & stars'));
+    expect(document?.parsedLyrics?.lyrics.last.supplements, hasLength(2));
+  });
+
+  test('prefers the matching TTML sidecar and falls back to LRC if invalid',
+      () async {
+    final folder = await Directory.systemTemp.createTemp('local-lyrics-');
+    final rich = File(p.join(folder.path, 'Demo track.TTML'));
+    final lrc = File(p.join(folder.path, 'Demo track.lrc'));
+    addTearDown(() async {
+      await rich.delete();
+      await lrc.delete();
+      await folder.delete();
+    });
+    await rich.writeAsString(annotatedTtml);
+    await lrc.writeAsString('[00:03]LRC fallback');
+    final service = LocalLyricsService(_Downloads(DownloadDB(
+      mediaId: track.id,
+      fileName: 'Demo track.mp3',
+      filePath: folder.path,
+      lastDownloaded: null,
+    )));
+
+    final document = await service.load(track);
+    expect(document?.lyricsPlain, contains('sora to hoshi'));
+    expect(document?.lyricsSynced, annotatedTtml.trim());
+    await rich.writeAsString('<tt><body>');
+    expect((await service.load(track))?.lyricsPlain, 'LRC fallback');
   });
 }

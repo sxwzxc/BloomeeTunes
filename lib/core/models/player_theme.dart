@@ -23,6 +23,7 @@ class PlayerTheme extends Equatable {
     this.wallpaperId = 0,
     this.miniPlayerLiquidGlass = true,
     this.lyricsTransportStyle = LyricsTransportStyle.liquidGlass,
+    this.lyricsWordByWord = true,
   });
 
   final PlayerBackgroundSource source;
@@ -34,6 +35,7 @@ class PlayerTheme extends Equatable {
   final int wallpaperId;
   final bool miniPlayerLiquidGlass;
   final LyricsTransportStyle lyricsTransportStyle;
+  final bool lyricsWordByWord;
 
   PlayerFlowMode get activeMode => source == PlayerBackgroundSource.wallpaper
       ? PlayerFlowMode.classic
@@ -49,6 +51,7 @@ class PlayerTheme extends Equatable {
     int? wallpaperId,
     bool? miniPlayerLiquidGlass,
     LyricsTransportStyle? lyricsTransportStyle,
+    bool? lyricsWordByWord,
   }) =>
       PlayerTheme._(
         source: source ?? this.source,
@@ -65,6 +68,7 @@ class PlayerTheme extends Equatable {
         miniPlayerLiquidGlass:
             miniPlayerLiquidGlass ?? this.miniPlayerLiquidGlass,
         lyricsTransportStyle: lyricsTransportStyle ?? this.lyricsTransportStyle,
+        lyricsWordByWord: lyricsWordByWord ?? this.lyricsWordByWord,
       );
 
   String toJson() => jsonEncode({
@@ -77,6 +81,7 @@ class PlayerTheme extends Equatable {
         'wallpaperId': wallpaperId,
         'miniPlayerLiquidGlass': miniPlayerLiquidGlass,
         'lyricsTransportStyle': lyricsTransportStyle.name,
+        'lyricsWordByWord': lyricsWordByWord,
       });
 
   static PlayerTheme fromJson(String? raw) {
@@ -101,6 +106,8 @@ class PlayerTheme extends Equatable {
             : null,
         lyricsTransportStyle: LyricsTransportStyle.values
             .asNameMap()[data['lyricsTransportStyle']],
+        lyricsWordByWord:
+            data['lyricsWordByWord'] is bool ? data['lyricsWordByWord'] : null,
       );
     } on FormatException {
       return defaults;
@@ -118,5 +125,6 @@ class PlayerTheme extends Equatable {
         wallpaperId,
         miniPlayerLiquidGlass,
         lyricsTransportStyle,
+        lyricsWordByWord,
       ];
 }

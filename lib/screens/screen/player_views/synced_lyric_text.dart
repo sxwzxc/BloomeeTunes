@@ -20,6 +20,7 @@ class SyncedLyricLine extends StatefulWidget {
     required this.following,
     required this.reducedMotion,
     required this.highContrast,
+    this.wordByWord = true,
     required this.onSeek,
     required this.onCopy,
     required this.copyHint,
@@ -34,6 +35,7 @@ class SyncedLyricLine extends StatefulWidget {
   final bool following;
   final bool reducedMotion;
   final bool highContrast;
+  final bool wordByWord;
   final VoidCallback onSeek;
   final VoidCallback onCopy;
   final String copyHint;
@@ -55,7 +57,19 @@ class _SyncedLyricLineState extends State<SyncedLyricLine> {
         : depth
             ? (0.69 - widget.distance * 0.065).clamp(0.44, 0.69)
             : 0.82;
-    final timed = widget.active && widget.line.words.isNotEmpty;
+    final timed =
+        widget.active && widget.wordByWord && widget.line.words.isNotEmpty;
+    final colors = PlayerColors.of(context);
+    final supplements = widget.line.supplements.isEmpty
+        ? null
+        : LyricSupplementText(
+            supplements: widget.line.supplements,
+            style: widget.textStyle,
+            color: widget.highContrast
+                ? colors.ink
+                : colors.ink
+                    .withValues(alpha: widget.active || browse ? .92 : .84),
+          );
     return Padding(
       // Each row contributes 14 px per edge; the active row adds 8 px.
       padding: EdgeInsets.symmetric(vertical: widget.active ? 12 : 4),
@@ -79,8 +93,11 @@ class _SyncedLyricLineState extends State<SyncedLyricLine> {
                     : const Duration(milliseconds: 270),
                 curve: Curves.easeOutCubic,
                 tween: Tween(end: emphasis),
-                builder: (context, value, _) {
-                  final sigma = depth ? math.max(0.0, (0.68 - value) * 5) : 0.0;
+                child: supplements,
+                builder: (context, value, companions) {
+                  final sigma = depth && !widget.active
+                      ? ((0.68 - value) * 6.25).clamp(0.0, 1.5)
+                      : 0.0;
                   final text = timed
                       ? _TimedLyricText(
                           line: widget.line,
@@ -93,11 +110,9 @@ class _SyncedLyricLineState extends State<SyncedLyricLine> {
                         )
                       : Text(widget.line.text,
                           style: widget.textStyle.copyWith(
-                            color: PlayerColors.of(context)
-                                .ink
-                                .withValues(alpha: value),
+                            color: colors.ink.withValues(alpha: value),
                           ));
-                  return ImageFiltered(
+                  final original = ImageFiltered(
                     enabled: sigma > 0,
                     imageFilter:
                         ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
@@ -107,12 +122,82 @@ class _SyncedLyricLineState extends State<SyncedLyricLine> {
                       child: text,
                     ),
                   );
+                  return companions == null
+                      ? original
+                      : Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [original, companions],
+                        );
                 },
               ),
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+class LyricSupplementText extends StatelessWidget {
+  const LyricSupplementText(
+      {super.key,
+      required this.supplements,
+      required this.style,
+      required this.color});
+
+  final List<LyricSupplement> supplements;
+  final TextStyle style;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final locale = Localizations.localeOf(context);
+    final tag = locale.toLanguageTag().toLowerCase();
+    final base = locale.languageCode.toLowerCase();
+    final selected = <LyricSupplementKind, (int, LyricSupplement)>{};
+    for (final supplement in supplements) {
+      final language = supplement.language?.toLowerCase();
+      if (language == null || language.isEmpty) continue;
+      final score =
+          language == tag ? 2 : (language.split('-').first == base ? 1 : 0);
+      if (score > (selected[supplement.kind]?.$1 ?? -1)) {
+        selected[supplement.kind] = (score, supplement);
+      }
+    }
+    final displayed = [
+      for (final kind in LyricSupplementKind.values)
+        if (selected[kind] case (_, final supplement))
+          supplement
+        else
+          ...supplements.where((s) => s.kind == kind),
+    ];
+    final size = style.fontSize ?? 30;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final supplement in displayed)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              supplement.text,
+              style: style.copyWith(
+                color: color,
+                fontSize: math.max(
+                    14.0,
+                    size *
+                        (supplement.kind == LyricSupplementKind.pronunciation
+                            ? .50
+                            : .56)),
+                height: 1.3,
+                fontWeight: supplement.kind == LyricSupplementKind.pronunciation
+                    ? FontWeight.w400
+                    : FontWeight.w500,
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

@@ -77,8 +77,9 @@ class IosMusicFileAccess {
   Future<Uint8List?> readArtwork() => IosMusicLibrary.channel
       .invokeMethod<Uint8List>('readArtwork', {'token': _token});
 
-  Future<Uint8List?> readSidecarLyrics() => IosMusicLibrary.channel
-      .invokeMethod<Uint8List>('readSidecarLyrics', {'token': _token});
+  Future<Uint8List?> readSidecarLyrics(String format) =>
+      IosMusicLibrary.channel.invokeMethod<Uint8List>(
+          'readSidecarLyrics', {'token': _token, 'format': format});
 
   Future<void> release() => IosMusicLibrary.channel.invokeMethod<void>(
         'releaseAccess',

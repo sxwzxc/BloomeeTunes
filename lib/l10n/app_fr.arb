@@ -1193,6 +1193,7 @@
   "lyricsTransportNone": "Aucun",
   "lyricsTransportGlass": "Verre liquide",
   "lyricsTransportMinimal": "Minimaliste",
+  "lyricsWordByWord": "Paroles mot à mot",
   "lyricsSettingsSyncSubtitle": "Corriger les paroles qui s'affichent trop tôt ou trop tard",
   "lyricsSettingsSaveTitle": "Enregistrer hors connexion",
   "lyricsSettingsSaveSubtitle": "Conserver ces paroles sur votre appareil",

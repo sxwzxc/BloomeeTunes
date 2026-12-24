@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:Bloomee/blocs/lyrics/lyrics_cubit.dart';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/blocs/mini_player/mini_player_cubit.dart';
+import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
 import 'package:Bloomee/blocs/visualizer/visualizer_cubit.dart';
 import 'package:Bloomee/core/adapters/track_adapter.dart';
 import 'package:Bloomee/core/constants/sentinel_values.dart';
@@ -424,6 +425,8 @@ class _Performance extends StatelessWidget {
             lyricOffset: Duration(milliseconds: doc.offset ?? 0),
             isDesktop: large,
             showFollowButton: controls,
+            wordByWord: context.select((SettingsCubit? c) =>
+                c?.state.playerTheme.lyricsWordByWord ?? true),
           ),
         );
       }
