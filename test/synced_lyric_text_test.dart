@@ -8,6 +8,55 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  for (final direction in TextDirection.values) {
+    testWidgets('focus scale keeps the $direction leading edge fixed',
+        (tester) async {
+      const text = 'A short lyric line';
+      final clock = ValueNotifier(0.0);
+      addTearDown(clock.dispose);
+
+      Future<void> show(bool active) => tester.pumpWidget(MaterialApp(
+            home: Directionality(
+              textDirection: direction,
+              child: Center(
+                child: SizedBox(
+                  width: 330,
+                  child: SyncedLyricLine(
+                    line: const ParsedLyric(text: text, start: Duration.zero),
+                    textStyle: const TextStyle(fontSize: 16),
+                    clock: clock,
+                    nextStart: null,
+                    active: active,
+                    distance: 1,
+                    following: true,
+                    reducedMotion: false,
+                    highContrast: false,
+                    onSeek: () {},
+                    onCopy: () {},
+                    copyHint: 'Copy',
+                  ),
+                ),
+              ),
+            ),
+          ));
+
+      final lyric = find.text(text);
+      double leadingEdge(Rect rect) =>
+          direction == TextDirection.ltr ? rect.left : rect.right;
+
+      await show(false);
+      final inactive = tester.getRect(lyric);
+      await show(true);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(leadingEdge(tester.getRect(lyric)),
+          closeTo(leadingEdge(inactive), .01));
+      await tester.pumpAndSettle();
+      final active = tester.getRect(lyric);
+      expect(leadingEdge(active), closeTo(leadingEdge(inactive), .01));
+      expect(active.width, closeTo(inactive.width * 1.08, .01));
+    });
+  }
+
   testWidgets(
       'ruby centers above each base at large type and stays stable with word timing',
       (tester) async {
@@ -18,10 +67,8 @@ void main() {
       text: text,
       start: const Duration(seconds: 1),
       ruby: [
-        ParsedLyricRuby(
-            textStart: star, textEnd: star + 1, reading: '\u307b\u3057'),
-        ParsedLyricRuby(
-            textStart: moon, textEnd: moon + 1, reading: '\u3064\u304d'),
+        ParsedLyricRuby(textStart: star, textEnd: star + 1, reading: 'hoshi'),
+        ParsedLyricRuby(textStart: moon, textEnd: moon + 1, reading: 'tsuki'),
       ],
       words: [
         ParsedLyricWord(
@@ -77,8 +124,8 @@ void main() {
     }
 
     await show(wordByWord: true);
-    final starReading = find.text('\u307b\u3057');
-    final moonReading = find.text('\u3064\u304d');
+    final starReading = find.text('hoshi');
+    final moonReading = find.text('tsuki');
     final a = tester.getRect(starReading);
     final b = tester.getRect(moonReading);
     expect(tester.widget<Text>(starReading).style!.fontSize, 12);
@@ -161,8 +208,9 @@ void main() {
           for (var y = 0; y < image.height; y++) {
             for (var x = 0; x < image.width; x++) {
               final pixel = (y * image.width + x) * 4;
-              if (rgba.getUint8(pixel) - baseline.getUint8(pixel) < 30)
+              if (rgba.getUint8(pixel) - baseline.getUint8(pixel) < 30) {
                 continue;
+              }
               if (x < 125) {
                 left++;
               } else {

@@ -245,8 +245,7 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
     final showStrip = context.select(
             (VisualizerCubit c) => c.state[VisualSurface.lyrics].enabled) &&
         !_lyricsOnly &&
-        !_editingTiming &&
-        !minimal;
+        !_editingTiming;
     final page = CallbackShortcuts(
         bindings: {const SingleActivator(LogicalKeyboardKey.escape): _back},
         child: Focus(
@@ -525,48 +524,60 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
     required bool minimal,
     Widget? timingControls,
   }) {
-    return LayoutBuilder(builder: (context, box) {
-      const radius = BorderRadius.all(Radius.circular(14));
-      const minStripHeight = 48.0;
-      final fontSize =
-          MediaQuery.textScalerOf(context).scale(desktop ? 40 : 30);
-      final roomForStrip = box.maxHeight - fontSize * 1.2 * 3;
-      // With no controls, use a compact footer. Shrink it before taking any
-      // of the three lyric lines' space below the scroll-under toolbar.
-      final stripHeight = hasTransport
-          ? (box.maxHeight * .2).clamp(minStripHeight, 148.0)
-          : (roomForStrip - ScrollEdgeBody.topInsetOf(context))
-              .clamp(0.0, 112.0);
-      final fits = stripHeight >= minStripHeight && stripHeight <= roomForStrip;
-      return Column(children: [
-        Expanded(child: _buildLyrics(desktop, minimal: minimal)),
-        if (showStrip && fits)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: SizedBox(
-              height: stripHeight,
-              child: Semantics(
-                button: true,
-                label: AppLocalizations.of(context)!.visualizerTitle,
-                child: InkWell(
-                  onTap: () =>
-                      showVisualizerSettings(context, VisualSurface.lyrics),
-                  borderRadius: radius,
-                  child: const ClipRRect(
-                    borderRadius: radius,
-                    child: MusicVisualizer(surface: VisualSurface.lyrics),
+    return Column(children: [
+      Expanded(
+        child: LayoutBuilder(builder: (context, box) {
+          const radius = BorderRadius.all(Radius.circular(14));
+          const minStripHeight = 48.0;
+          final fontSize =
+              MediaQuery.textScalerOf(context).scale(desktop ? 40 : 30);
+          final roomForStrip = box.maxHeight - fontSize * 1.2 * 3;
+          final readableRoom =
+              roomForStrip - ScrollEdgeBody.topInsetOf(context);
+          // The minimal footer is measured by the outer column first, so this
+          // budget already excludes its controls, spacing, and safe area.
+          final stripHeight = minimal
+              ? readableRoom.clamp(
+                  0.0, (box.maxHeight * .12).clamp(minStripHeight, 64.0))
+              : hasTransport
+                  ? (box.maxHeight * .2).clamp(minStripHeight, 148.0)
+                  : readableRoom.clamp(0.0, 112.0);
+          final fits =
+              stripHeight >= minStripHeight && stripHeight <= roomForStrip;
+          return Column(children: [
+            Expanded(child: _buildLyrics(desktop, minimal: minimal)),
+            if (showStrip && fits)
+              Padding(
+                padding: EdgeInsets.symmetric(
+                    horizontal: minimal
+                        ? MinimalLyricsLayout.textInset(box.maxWidth)
+                        : 16),
+                child: SizedBox(
+                  height: stripHeight,
+                  child: Semantics(
+                    button: true,
+                    label: AppLocalizations.of(context)!.visualizerTitle,
+                    child: InkWell(
+                      onTap: () =>
+                          showVisualizerSettings(context, VisualSurface.lyrics),
+                      borderRadius: radius,
+                      child: const ClipRRect(
+                        borderRadius: radius,
+                        child: MusicVisualizer(surface: VisualSurface.lyrics),
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
-          ),
-        if (minimal) ...[
-          if (timingControls != null) timingControls,
-          const SizedBox(height: 16),
-          MinimalLyricsTransport(covered: _settingsSheetOpen || widget.preview),
-        ],
-      ]);
-    });
+          ]);
+        }),
+      ),
+      if (minimal) ...[
+        if (timingControls != null) timingControls,
+        const SizedBox(height: 16),
+        MinimalLyricsTransport(covered: _settingsSheetOpen || widget.preview),
+      ],
+    ]);
   }
 
   Widget _buildLyrics(bool desktop, {required bool minimal}) {

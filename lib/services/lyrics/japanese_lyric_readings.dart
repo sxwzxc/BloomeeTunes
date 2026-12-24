@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:isolate';
 
 import 'package:Bloomee/core/models/lyrics_models.dart';
+import 'package:kana_kit/kana_kit.dart';
 import 'package:kuromoji/kuromoji.dart';
 
 typedef LyricReadings = Map<String, List<ParsedLyricRuby>>;
@@ -9,6 +10,21 @@ typedef LyricReadings = Map<String, List<ParsedLyricRuby>>;
 final _kanji = RegExp(r'[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u3005\u3006]');
 final _kana = RegExp(r'[\u3041-\u3096\u30a1-\u30fa]');
 final _kanaReading = RegExp(r'^[\u3041-\u3096\u309d\u309e\u30fc]+$');
+final _readingKanaRun =
+    RegExp(r'[\u3041-\u3096\u309d-\u309e\u30a1-\u30fa\u30fd-\u30fe]'
+        r'[\u3041-\u3096\u309d-\u309e\u30a1-\u30fa\u30fc-\u30fe]*');
+const _romanizer = KanaKit(
+  config:
+      KanaKitConfig(passRomaji: true, passKanji: true, upcaseKatakana: false),
+);
+
+/// Converts only kana, preserving existing Latin readings and punctuation.
+String lyricReadingRomaji(String reading) =>
+    reading.replaceAllMapped(_readingKanaRun, (match) {
+      final kana = match[0]!;
+      // KanaKit expands the long-vowel mark after katakana, not hiragana.
+      return _romanizer.toRomaji(_romanizer.toKatakana(kana));
+    });
 
 bool isJapaneseLyrics(Iterable<String> lines) {
   var kanaLines = 0;

@@ -1,3 +1,10 @@
+## [6.5.1] - 2026-12-24
+
+### Changed
+- **Japanese pronunciation**: Kana readings, including authored ruby and generated readings, appear as romaji. Existing Latin readings, punctuation, and the source lyrics stay unchanged.
+- **Synced lyrics**: Groups keep 34 dp between them, or 42 dp when either group has a translation. The active group scales from the text's leading edge.
+- **Minimal lyrics visualizer**: Minimal controls keep a compact, transparent visualizer strip aligned with the scrubber. The strip is 48–64 logical pixels tall. On a short screen, the lyrics reclaim that space when the strip cannot fit.
+
 ## [6.5.0] - 2026-12-24
 
 ### Added

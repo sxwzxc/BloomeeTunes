@@ -101,7 +101,9 @@ class _ReadingViewState extends State<_ReadingView> {
         _source.any((line) => line.ruby.isNotEmpty || _hasLineReading(line))
             ? [for (final line in _source) _withoutReadings(line)]
             : _source;
-    _shown = _source;
+    _shown = identical(_hidden, _source)
+        ? _source
+        : [for (final line in _source) _romanizeAuthoredReadings(line)];
     _candidates = isJapaneseLyrics(_source.map((line) => line.text))
         ? [
             for (final line in _source)
@@ -140,7 +142,7 @@ class _ReadingViewState extends State<_ReadingView> {
   void _apply(LyricReadings readings) {
     if (readings.isEmpty) return;
     _shown = [
-      for (final line in _source)
+      for (final line in _shown)
         if (readings[line.text] case final generated?
             when !_hasLineReading(line))
           _withReadings(line, generated)
@@ -170,6 +172,33 @@ class _ReadingViewState extends State<_ReadingView> {
 bool _hasLineReading(ParsedLyric line) => line.supplements
     .any((entry) => entry.kind == LyricSupplementKind.pronunciation);
 
+ParsedLyricRuby _romanizeRuby(ParsedLyricRuby ruby) {
+  final reading = lyricReadingRomaji(ruby.reading);
+  if (reading == ruby.reading) return ruby;
+  return ParsedLyricRuby(
+      textStart: ruby.textStart, textEnd: ruby.textEnd, reading: reading);
+}
+
+LyricSupplement _romanizeSupplement(LyricSupplement supplement) {
+  if (supplement.kind != LyricSupplementKind.pronunciation) return supplement;
+  final reading = lyricReadingRomaji(supplement.text);
+  if (reading == supplement.text) return supplement;
+  return LyricSupplement(supplement.kind, reading,
+      language: supplement.language);
+}
+
+ParsedLyric _romanizeAuthoredReadings(ParsedLyric line) {
+  if (line.ruby.isEmpty && !_hasLineReading(line)) return line;
+  return ParsedLyric(
+    text: line.text,
+    start: line.start,
+    end: line.end,
+    words: line.words,
+    supplements: line.supplements.map(_romanizeSupplement).toList(),
+    ruby: line.ruby.map(_romanizeRuby).toList(),
+  );
+}
+
 ParsedLyric _withoutReadings(ParsedLyric line) {
   if (line.ruby.isEmpty && !_hasLineReading(line)) return line;
   return ParsedLyric(
@@ -191,7 +220,7 @@ ParsedLyric _withReadings(ParsedLyric line, List<ParsedLyricRuby> generated) {
       if (!line.ruby.any((authored) =>
           authored.textStart < reading.textEnd &&
           reading.textStart < authored.textEnd))
-        reading,
+        _romanizeRuby(reading),
   ];
   if (combined.length == line.ruby.length) return line;
   combined.sort((a, b) => a.textStart.compareTo(b.textStart));

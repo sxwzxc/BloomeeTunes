@@ -20,7 +20,10 @@ const _depthStops = <(double blur, double opacity)>[
 
 class SyncedLyricLine extends StatefulWidget {
   static const horizontalPadding = 14.0;
-  static const rowGap = 28.0;
+  static const rowGap = 34.0;
+  static const translatedRowGap = 42.0;
+  static const activeScale = 1.08;
+  static const _innerVerticalPadding = 10.0;
 
   const SyncedLyricLine({
     super.key,
@@ -33,6 +36,9 @@ class SyncedLyricLine extends StatefulWidget {
     required this.following,
     required this.reducedMotion,
     required this.highContrast,
+    this.gapBefore = rowGap,
+    this.gapAfter = rowGap,
+    this.trailingPadding = horizontalPadding,
     this.wordByWord = true,
     required this.onSeek,
     required this.onCopy,
@@ -48,6 +54,9 @@ class SyncedLyricLine extends StatefulWidget {
   final bool following;
   final bool reducedMotion;
   final bool highContrast;
+  final double gapBefore;
+  final double gapAfter;
+  final double trailingPadding;
   final bool wordByWord;
   final VoidCallback onSeek;
   final VoidCallback onCopy;
@@ -106,8 +115,10 @@ class _SyncedLyricLineState extends State<SyncedLyricLine> {
             ],
           );
     return Padding(
-      // The focus transform never changes the 14 dp on either side of a row.
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: EdgeInsets.only(
+        top: widget.gapBefore / 2 - SyncedLyricLine._innerVerticalPadding,
+        bottom: widget.gapAfter / 2 - SyncedLyricLine._innerVerticalPadding,
+      ),
       child: Semantics(
         selected: widget.active,
         onLongPressHint: widget.copyHint,
@@ -122,9 +133,12 @@ class _SyncedLyricLineState extends State<SyncedLyricLine> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 48),
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: SyncedLyricLine.horizontalPadding,
-                    vertical: 10),
+                padding: EdgeInsetsDirectional.fromSTEB(
+                  SyncedLyricLine.horizontalPadding,
+                  SyncedLyricLine._innerVerticalPadding,
+                  widget.trailingPadding,
+                  SyncedLyricLine._innerVerticalPadding,
+                ),
                 child: TweenAnimationBuilder<double>(
                   duration:
                       depth ? const Duration(milliseconds: 250) : Duration.zero,
@@ -154,8 +168,11 @@ class _SyncedLyricLineState extends State<SyncedLyricLine> {
                         imageFilter:
                             ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
                         child: Transform.scale(
-                          scale:
-                              depth ? 1 + .08 * (1 - value.clamp(0.0, 1.0)) : 1,
+                          alignment: AlignmentDirectional.centerStart,
+                          scale: depth
+                              ? ui.lerpDouble(SyncedLyricLine.activeScale, 1,
+                                  value.clamp(0.0, 1.0))!
+                              : 1,
                           child: child,
                         ),
                       ),

@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
@@ -8,6 +9,7 @@ import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/blocs/mini_player/mini_player_cubit.dart';
 import 'package:Bloomee/core/models/lyrics_models.dart';
 import 'package:Bloomee/core/models/player_theme.dart';
+import 'package:Bloomee/core/models/visualizer_frame.dart';
 import 'package:Bloomee/core/models/visualizer_settings.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
@@ -24,6 +26,7 @@ import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:Bloomee/screens/widgets/scroll_edge.dart';
 import 'package:Bloomee/screens/widgets/up_next_panel.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart';
 import 'package:Bloomee/screens/widgets/player_progress_bar.dart';
 import 'package:flutter/material.dart';
@@ -287,6 +290,7 @@ void main() {
     await tester.tap(find.byTooltip('Exit fullscreen'));
     await tester.pumpAndSettle();
     expect(tester.getRect(visualizer), footer);
+    final restoredVisualizer = tester.element(visualizer);
     expect(progress, findsNothing);
     expect(follow, findsOneWidget);
 
@@ -298,13 +302,16 @@ void main() {
     await closeOptions();
     expect(find.byType(MinimalLyricsTransport), findsOneWidget);
     expect(tester.widget<PlayerProgressBar>(progress).minimalLyrics, isTrue);
-    expect(find.byType(MusicVisualizer), findsNothing);
+    expect(visualizer, findsOneWidget);
+    expect(tester.element(visualizer), same(restoredVisualizer));
     await tester.tap(find.byTooltip('Fullscreen lyrics'));
     await tester.pumpAndSettle();
     expect(progress, findsNothing);
+    expect(visualizer, findsNothing);
     await tester.tap(find.byTooltip('Exit fullscreen'));
     await tester.pumpAndSettle();
     expect(find.byType(MinimalLyricsTransport), findsOneWidget);
+    expect(visualizer, findsOneWidget);
 
     await openOptions();
     await choose('Liquid Glass', LyricsTransportStyle.liquidGlass);
@@ -385,7 +392,7 @@ void main() {
         reducedMotion: true);
     final translation = find.text('The sky & stars');
     final reading = find.text('sora to hoshi');
-    final ruby = find.text('\u3088\u308b');
+    final ruby = find.text('yoru');
     final synced = find.byType(FullscreenSyncedLyrics);
     final state = tester.state(synced);
     final settings = tester.element(synced).read<SettingsCubit>();
@@ -477,11 +484,22 @@ void main() {
       final lyric =
           find.text(plain ? 'First line\nSecond line\nThird line' : 'Line 2');
       expect(progress.left, closeTo(tester.getRect(lyric).left, .01));
+      final visualizer = find.byType(MusicVisualizer);
+      final shortLandscape = size.height < 400;
+      if (shortLandscape) {
+        expect(visualizer, findsNothing);
+      } else {
+        final strip = tester.getRect(visualizer);
+        expect(strip.left, closeTo(progress.left, .01));
+        expect(strip.right, closeTo(progress.right, .01));
+        expect(strip.height, inInclusiveRange(48, 64));
+        expect(strip.bottom, closeTo(frame.top - 16, .01));
+      }
       if (!plain) {
-        expect(
-            frame.top -
-                tester.getRect(find.byType(ScrollablePositionedList)).bottom,
-            closeTo(16, .01));
+        final list = tester.getRect(find.byType(ScrollablePositionedList));
+        final contentBottom =
+            shortLandscape ? frame.top - 16 : tester.getRect(visualizer).top;
+        expect(list.bottom, closeTo(contentBottom, .01));
       }
       expect(find.byType(PlayerControlHalo), findsNothing,
           reason: 'reduce motion omits the decorative halo');
@@ -504,6 +522,63 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
   }
+
+  testWidgets('minimal visualizer paints live audio and reclaims its space',
+      (tester) async {
+    final (player, _) = await mount(tester,
+        position: 25,
+        size: const Size(375, 812),
+        transport: LyricsTransportStyle.minimal,
+        reducedMotion: true);
+    final strip = find.byType(MusicVisualizer);
+    final list = find.byType(ScrollablePositionedList);
+    final controls = find.byType(MinimalLyricsTransport);
+    final cubit = tester.element(list).read<VisualizerCubit>();
+    final profile = cubit.state[VisualSurface.lyrics];
+    final controlFrame = tester.getRect(controls);
+    final stripFrame = tester.getRect(strip);
+
+    cubit.update(VisualSurface.lyrics, profile.copyWith(enabled: false));
+    await tester.pumpAndSettle();
+    expect(strip, findsNothing);
+    expect(tester.getRect(list).bottom, closeTo(stripFrame.bottom, .01));
+    expect(tester.getRect(controls), controlFrame);
+    cubit.update(VisualSurface.lyrics, profile.copyWith(enabled: true));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(strip), stripFrame);
+
+    Future<Uint8List> pixels() async {
+      final boundary = tester.renderObject<RenderRepaintBoundary>(
+          find.descendant(of: strip, matching: find.byType(RepaintBoundary)));
+      return (await tester.runAsync(() async {
+        final image = await boundary.toImage();
+        try {
+          final data =
+              await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+          return data!.buffer.asUint8List();
+        } finally {
+          image.dispose();
+        }
+      }))!;
+    }
+
+    final quiet = await pixels();
+    (player.engine as TestPlayerEngine).signals.add(VisualizerFrame.live(
+        Float32List(VisualizerFrame.bands)
+          ..fillRange(0, VisualizerFrame.bands, .8),
+        Float32List(VisualizerFrame.samples)));
+    await tester.pumpAndSettle();
+    final live = await pixels();
+    expect(live.length, quiet.length);
+    var changed = 0;
+    for (var i = 3; i < live.length; i += 4) {
+      if (live[i] > quiet[i]) changed++;
+    }
+    expect(changed, greaterThan(100), reason: 'audio draws visible pixels');
+    expect(tester.getRect(controls), controlFrame);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
 
   for (final (size, insets, tone) in [
     (
@@ -571,7 +646,7 @@ void main() {
     });
   }
 
-  testWidgets('lyric groups keep a 28-pixel gap when the active row changes',
+  testWidgets('lyric groups keep a 34-pixel gap when the active row changes',
       (tester) async {
     final (player, _) = await mount(tester,
         position: 25, size: const Size(375, 800), reducedMotion: true);
@@ -579,9 +654,9 @@ void main() {
         tester.getTopLeft(find.text('Line ${line + 1}')).dy -
         tester.getBottomLeft(find.text('Line $line')).dy;
 
-    expect(gapAfter(1), closeTo(28, .01));
-    expect(gapAfter(2), closeTo(28, .01));
-    expect(gapAfter(3), closeTo(28, .01));
+    expect(gapAfter(1), closeTo(34, .01));
+    expect(gapAfter(2), closeTo(34, .01));
+    expect(gapAfter(3), closeTo(34, .01));
     final touchTarget =
         find.descendant(of: lyricRow('Line 2'), matching: find.byType(InkWell));
     expect(tester.getSize(touchTarget).height, greaterThanOrEqualTo(48));
@@ -590,10 +665,47 @@ void main() {
         .positions
         .add(const Duration(seconds: 30));
     await tester.pumpAndSettle();
-    expect(gapAfter(1), closeTo(28, .01));
-    expect(gapAfter(2), closeTo(28, .01));
-    expect(gapAfter(3), closeTo(28, .01));
-    expect(gapAfter(4), closeTo(28, .01));
+    expect(gapAfter(1), closeTo(34, .01));
+    expect(gapAfter(2), closeTo(34, .01));
+    expect(gapAfter(3), closeTo(34, .01));
+    expect(gapAfter(4), closeTo(34, .01));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('translated groups have wider gaps, without moving the anchor',
+      (tester) async {
+    const synced = '''
+<tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttm="http://www.w3.org/ns/ttml#metadata">
+  <body><div begin="0.0" end="6.0">
+    <p begin="1.0" end="2.0">First</p>
+    <p begin="2.0" end="3.0">Second</p>
+    <p begin="3.0" end="4.0">Third<span ttm:role="x-roman">\u3055\u3093</span><span ttm:role="x-translation">Translation</span></p>
+    <p begin="4.0" end="5.0">Fourth</p>
+  </div></body>
+</tt>''';
+    final (player, _) = await mount(tester,
+        position: 2,
+        synced: synced,
+        size: const Size(375, 812),
+        reducedMotion: true);
+    Rect rect(String text) => tester.getRect(find.text(text));
+    final viewport = tester.getRect(find.byType(ScrollablePositionedList));
+    final toolbar = tester.getRect(find.byType(ScrollEdgeAppBar)).bottom;
+    final anchor = toolbar + (viewport.bottom - toolbar) * .36;
+    expect(rect('Second').center.dy, closeTo(anchor, 1));
+    expect(rect('Second').top - rect('First').bottom, closeTo(34, .01));
+    expect(rect('Third').top - rect('Second').bottom, closeTo(42, .01));
+    expect(rect('san').top - rect('Third').bottom, closeTo(3, .01));
+    expect(rect('Translation').top - rect('san').bottom, closeTo(3, .01));
+    expect(rect('Fourth').top - rect('Translation').bottom, closeTo(42, .01));
+
+    (player.engine as TestPlayerEngine)
+        .positions
+        .add(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect((rect('Third').top + rect('Translation').bottom) / 2,
+        closeTo(anchor, 1));
+    expect(rect('Fourth').top - rect('Translation').bottom, closeTo(42, .01));
     await tester.pumpWidget(const SizedBox());
   });
 

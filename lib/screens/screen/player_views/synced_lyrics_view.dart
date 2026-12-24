@@ -245,8 +245,25 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
     final extent = position == null
         ? _estimatedRowHeight
         : (position.itemTrailingEdge - position.itemLeadingEdge) * height;
+    // Center the lyric group itself, even when its two gaps differ.
+    final gapOffset = (_gapBefore(_target) - _gapBefore(_target + 1)) / 4;
     final lastTop = math.max(_protectedTop, height - extent);
-    return (_focusY - extent / 2).clamp(_protectedTop, lastTop) / height;
+    return (_focusY - extent / 2 - gapOffset).clamp(_protectedTop, lastTop) /
+        height;
+  }
+
+  double _gapBefore(int index) {
+    if (index <= 0 || index >= _lines.length) return SyncedLyricLine.rowGap;
+    final previous = _lines[index - 1];
+    final next = _lines[index];
+    if (previous.text.isEmpty || next.text.isEmpty) {
+      return SyncedLyricLine.rowGap;
+    }
+    bool translated(ParsedLyric line) => line.supplements
+        .any((entry) => entry.kind == LyricSupplementKind.translation);
+    return translated(previous) || translated(next)
+        ? SyncedLyricLine.translatedRowGap
+        : SyncedLyricLine.rowGap;
   }
 
   double _lineLag(int index) {
@@ -411,6 +428,12 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
           ? MinimalLyricsLayout.textInset(size.width) -
               SyncedLyricLine.horizontalPadding
           : math.max(size.width < 480 ? 16.0 : 24.0, (size.width - 800) / 2);
+      // Reserve room for the leading-edge scale without rewrapping on focus.
+      final leadingInset = horizontal + SyncedLyricLine.horizontalPadding;
+      final scaledTextWidth =
+          (size.width - leadingInset - 4) / SyncedLyricLine.activeScale;
+      final trailingPadding = math.max(SyncedLyricLine.horizontalPadding,
+          size.width - leadingInset - horizontal - scaledTextWidth);
       final focusFade = _following && !_reducedMotion && !highContrast;
       final bottomFade =
           !highContrast && (focusFade || widget.minimalTransport);
@@ -459,6 +482,9 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
                   active: active,
                   distance: distance,
                   following: _following,
+                  gapBefore: _gapBefore(index),
+                  gapAfter: _gapBefore(index + 1),
+                  trailingPadding: trailingPadding,
                   wordByWord: widget.wordByWord,
                   reducedMotion: _reducedMotion,
                   highContrast: highContrast,

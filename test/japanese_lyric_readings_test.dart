@@ -62,6 +62,17 @@ void main() {
     expect(await job.result, isEmpty);
   });
 
+  test('romaji handles compound sounds without altering non-kana text', () {
+    expect(lyricReadingRomaji('\u304c\u3063\u3053\u3046'), 'gakkou');
+    expect(lyricReadingRomaji('\u3057\u3087\u3046\u3058\u3087'), 'shoujo');
+    expect(lyricReadingRomaji('\u30b3\u30fc\u30d2\u30fc'), 'koohii');
+    expect(lyricReadingRomaji('\u3052\u30fc\u3080'), 'geemu');
+    expect(lyricReadingRomaji('T\u014dky\u014d / \u304b\u305c!'),
+        'T\u014dky\u014d / kaze!');
+    expect(lyricReadingRomaji('\u4e2d\u6587 / \u314e\ud55c / Yoru'),
+        '\u4e2d\u6587 / \u314e\ud55c / Yoru');
+  });
+
   testWidgets('display fills missing readings without replacing authored ones',
       (tester) async {
     const text = '\u98a8\u304c\u5439\u304f';
@@ -91,8 +102,8 @@ void main() {
         companionColor: Colors.black,
       ))),
     ));
-    final authored = find.text('\u304b\u305c');
-    final generated = find.text('\u3075');
+    final authored = find.text('kaze');
+    final generated = find.text('fu');
     final translation = find.text('The wind blows');
     expect(authored, findsNothing);
     expect(generated, findsNothing);
@@ -115,6 +126,7 @@ void main() {
     expect(generated, findsOneWidget);
     expect(line.ruby, hasLength(1),
         reason: 'generated readings are display-only');
+    expect(line.ruby.single.reading, '\u304b\u305c');
     await show(false);
     expect(authored, findsNothing);
     expect(generated, findsNothing);
