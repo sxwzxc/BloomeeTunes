@@ -58,6 +58,7 @@ class _PlayerFlowState extends State<PlayerFlow>
     double artworkMix,
     ByteData? pixels
   })? _target;
+  late ProgressRailColors _targetRail;
   PlayerLightFrame? _fadeFrom;
   ui.Image? _bloom, _previousBloom;
   StreamSubscription<VisualizerFrame>? _subscription;
@@ -197,6 +198,10 @@ class _PlayerFlowState extends State<PlayerFlow>
     }
     final initial = _target == null;
     _target = next;
+    _targetRail = progressRailColors(next.palette, colors,
+        signatureAccent: _mode == PlayerFlowMode.obsidian
+            ? (colors.light ? colors.rose : const Color(0xfff472b6))
+            : null);
     if (initial) {
       _frame = ValueNotifier(_light(0));
     } else {
@@ -207,6 +212,7 @@ class _PlayerFlowState extends State<PlayerFlow>
   PlayerLightFrame _light(double time) {
     final target = _target!;
     var palette = target.palette;
+    var rail = _targetRail;
     var artworkMix = target.artworkMix;
     var blend = 1.0;
     if (_fadeFrom case final from?) {
@@ -222,16 +228,20 @@ class _PlayerFlowState extends State<PlayerFlow>
           Color.lerp(from.palette.$3, palette.$3, blend)!,
           Color.lerp(from.palette.$4, palette.$4, blend)!,
         );
+        rail = (
+          start: Color.lerp(from.rail.start, rail.start, blend)!,
+          middle: Color.lerp(from.rail.middle, rail.middle, blend)!,
+          tip: Color.lerp(from.rail.tip, rail.tip, blend)!,
+        );
         artworkMix = ui.lerpDouble(from.artworkMix, artworkMix, blend)!;
       }
     }
     return PlayerLightFrame(
         time: time,
+        motion: _speed,
         palette: palette,
         artworkMix: artworkMix,
-        railAccent: _mode == PlayerFlowMode.obsidian
-            ? (_colors.light ? _colors.rose : const Color(0xfff472b6))
-            : null,
+        rail: rail,
         bass: _bass,
         bloom: _bloom,
         previousBloom: _previousBloom,

@@ -95,6 +95,9 @@ class TrackDB {
   String? language;
   bool isExplicit;
 
+  @Backlink(to: 'track')
+  final playlistEntries = IsarLinks<PlaylistEntryDB>();
+
   TrackDB({
     required this.mediaId,
     required this.title,

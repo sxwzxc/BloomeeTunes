@@ -7,11 +7,51 @@ import 'package:Bloomee/core/theme/player_colors.dart';
 import 'package:Bloomee/screens/widgets/gradient_progress_bar.dart';
 import 'package:Bloomee/screens/widgets/play_pause_widget.dart';
 import 'package:Bloomee/screens/widgets/player_flow.dart';
+import 'package:Bloomee/screens/widgets/player_lighting.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('played rail keeps a distinct cover accent and tones it for the player',
+      () {
+    // The second swatch is another blue; the pink should still reach the tip.
+    const palette = (
+      Color(0xff155bbe),
+      Color(0xff2878d5),
+      Color(0xffe55ca6),
+      Color(0xff162042),
+    );
+    for (final light in [false, true]) {
+      final tone = PlayerColors(light);
+      final background = tone.fitArtwork(palette.$1);
+      final (:start, :middle, :tip) = progressRailColors(palette, tone);
+      final startHue = HSLColor.fromColor(start).hue;
+      final middleHue = HSLColor.fromColor(middle).hue;
+      final tipHue = HSLColor.fromColor(tip).hue;
+
+      expect(startHue, inInclusiveRange(205, 225));
+      expect(middleHue, inExclusiveRange(startHue + 30, tipHue - 30));
+      expect(tipHue, inInclusiveRange(315, 338));
+      for (final color in [start, middle, tip]) {
+        final rail = color.computeLuminance() + .05;
+        final bed = background.computeLuminance() + .05;
+        expect(light ? bed / rail : rail / bed, greaterThan(3));
+      }
+    }
+  });
+
+  test('rail phase runs slower than the shared backdrop phase', () {
+    const tone = PlayerColors(false);
+    final frame = PlayerLightFrame(
+      palette: tone.defaults,
+      artworkMix: 0,
+      rail: progressRailColors(tone.defaults, tone),
+      time: 10,
+    );
+    expect(frame.railTime, closeTo(7.8, .001));
+  });
+
   for (final light in [false, true]) {
     testWidgets('local light stays within the controls in light=$light',
         (tester) async {

@@ -2790,6 +2790,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lyricsSettingsSyncSubtitle => '修复过快或过慢的歌词';
 
   @override
+  String get lyricsTransportStyle => '控制台样式';
+
+  @override
+  String get lyricsTransportNone => '无';
+
+  @override
+  String get lyricsTransportGlass => '液态玻璃';
+
+  @override
+  String get lyricsTransportMinimal => '极简';
+
+  @override
   String get lyricsSettingsSaveTitle => '离线保存';
 
   @override

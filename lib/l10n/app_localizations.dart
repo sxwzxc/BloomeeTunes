@@ -5460,6 +5460,30 @@ abstract class AppLocalizations {
   /// **'Fix lyrics that are too fast or slow'**
   String get lyricsSettingsSyncSubtitle;
 
+  /// No description provided for @lyricsTransportStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Controls Style'**
+  String get lyricsTransportStyle;
+
+  /// No description provided for @lyricsTransportNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get lyricsTransportNone;
+
+  /// No description provided for @lyricsTransportGlass.
+  ///
+  /// In en, this message translates to:
+  /// **'Liquid Glass'**
+  String get lyricsTransportGlass;
+
+  /// No description provided for @lyricsTransportMinimal.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimal'**
+  String get lyricsTransportMinimal;
+
   /// No description provided for @lyricsSettingsSaveTitle.
   ///
   /// In en, this message translates to:

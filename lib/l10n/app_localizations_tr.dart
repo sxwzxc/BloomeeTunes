@@ -2892,6 +2892,18 @@ class AppLocalizationsTr extends AppLocalizations {
       'Erken veya geç görünen şarkı sözlerini düzeltin';
 
   @override
+  String get lyricsTransportStyle => 'Oynatma denetimi stili';
+
+  @override
+  String get lyricsTransportNone => 'Yok';
+
+  @override
+  String get lyricsTransportGlass => 'Sıvı cam';
+
+  @override
+  String get lyricsTransportMinimal => 'Sade';
+
+  @override
   String get lyricsSettingsSaveTitle => 'Çevrimdışı kaydet';
 
   @override

@@ -45,7 +45,7 @@ class SettingsCubit extends Cubit<SettingsState> {
 
   void _write(Future<void> Function() save) {
     _writes.run(save).catchError((Object error, StackTrace stack) {
-      log('Could not save playback preferences', name: 'SettingsCubit',
+      log('Could not save preferences', name: 'SettingsCubit',
           error: error, stackTrace: stack);
     });
   }
@@ -441,7 +441,7 @@ class SettingsCubit extends Cubit<SettingsState> {
   }
 
   void setHistoryClearTime(String v) {
-    _settingsRepo.putSettingStr(SettingKeys.historyClearTime, v);
+    _write(() => _settingsRepo.putSettingStr(SettingKeys.historyClearTime, v));
     emit(state.copyWith(historyClearTime: v));
   }
 

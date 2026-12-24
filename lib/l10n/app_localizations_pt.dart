@@ -2959,6 +2959,18 @@ class AppLocalizationsPt extends AppLocalizations {
       'Ajuste letras que aparecem antes ou depois do áudio';
 
   @override
+  String get lyricsTransportStyle => 'Estilo dos controles';
+
+  @override
+  String get lyricsTransportNone => 'Nenhum';
+
+  @override
+  String get lyricsTransportGlass => 'Vidro líquido';
+
+  @override
+  String get lyricsTransportMinimal => 'Minimalista';
+
+  @override
   String get lyricsSettingsSaveTitle => 'Salvar offline';
 
   @override

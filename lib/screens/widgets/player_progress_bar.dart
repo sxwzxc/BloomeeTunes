@@ -17,16 +17,82 @@ import 'scrub_preview.dart';
 import 'player_view_activity.dart';
 
 /// A scrubber for local playback; decoder read-ahead isn't download progress.
-class PlayerProgressBar extends StatelessWidget {
+class PlayerProgressBar extends StatefulWidget {
   const PlayerProgressBar(
       {super.key,
       this.stage = false,
       this.compact = false,
-      this.liftAnchor = false});
+      this.liftAnchor = false,
+      this.minimalLyrics = false});
 
   final bool stage;
   final bool compact;
   final bool liftAnchor;
+  final bool minimalLyrics;
+
+  @override
+  State<PlayerProgressBar> createState() => _PlayerProgressBarState();
+}
+
+class _PendingSeek {
+  const _PendingSeek(this.key, this.origin, this.target);
+
+  final Key key;
+  final Duration origin;
+  final Duration target;
+
+  bool reachedBy(Duration position) {
+    final distance = (position - target).abs();
+    return distance == Duration.zero ||
+        (distance <= const Duration(milliseconds: 250) &&
+            distance < (position - origin).abs());
+  }
+}
+
+class _PlayerProgressBarState extends State<PlayerProgressBar> {
+  _PendingSeek? _pendingSeek;
+  Timer? _seekTimeout;
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onInactive: () {
+      if (_pendingSeek != null) setState(_clearPendingSeek);
+    });
+  }
+
+  void _clearPendingSeek() {
+    _seekTimeout?.cancel();
+    _seekTimeout = null;
+    _pendingSeek = null;
+  }
+
+  void _commitSeek(BloomeePlayerCubit cubit, _PendingSeek request) {
+    _seekTimeout?.cancel();
+    setState(() => _pendingSeek = request);
+    void restoreIfCurrent() {
+      if (mounted && identical(_pendingSeek, request)) {
+        setState(_clearPendingSeek);
+      }
+    }
+
+    // Completion can precede the position event. Keep the target visible
+    // until that event arrives, but fall back if the engine never reports it.
+    _seekTimeout = Timer(const Duration(seconds: 2), restoreIfCurrent);
+    unawaited(
+        cubit.bloomeePlayer.seek(request.target).catchError((Object error) {
+      debugPrint('Playback seek: $error');
+      restoreIfCurrent();
+    }));
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    _clearPendingSeek();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -45,8 +111,17 @@ class PlayerProgressBar extends StatelessWidget {
                   final source = player.seekSource;
                   final total = data?.duration ?? Duration.zero;
                   final key = ValueKey((source, total));
-                  final enabled =
-                      active && source != null && total > Duration.zero;
+                  final enabled = active &&
+                      source != null &&
+                      total > Duration.zero &&
+                      ModalRoute.isCurrentOf(context) != false;
+                  final pending = _pendingSeek;
+                  if (pending != null &&
+                      (!enabled ||
+                          pending.key != key ||
+                          (data != null && pending.reachedBy(data.position)))) {
+                    _clearPendingSeek();
+                  }
                   String? lyricAt(Duration candidate) {
                     final lyric = context.read<LyricsCubit?>()?.state;
                     if (lyric is! LyricsLoaded ||
@@ -62,36 +137,39 @@ class PlayerProgressBar extends StatelessWidget {
                   }
 
                   void seek(Duration value) {
+                    final current = playerCubit.progressSnapshot;
                     if (!enabled ||
                         player.seekSource != source ||
-                        playerCubit.progressSnapshot.duration != total ||
+                        current.duration != total ||
                         ModalRoute.isCurrentOf(context) == false) return;
-                    unawaited(player.seek(value).catchError((Object error) {
-                      debugPrint('Playback seek: $error');
-                    }));
+                    _commitSeek(playerCubit,
+                        _PendingSeek(key, current.position, value));
                   }
 
-                  if (stage) {
+                  if (widget.stage) {
                     return _StageScrubber(
                       key: key,
                       data: data ?? playerCubit.progressSnapshot,
+                      pendingPosition: _pendingSeek?.target,
                       onSeek: enabled ? seek : null,
                       lyricAt: lyricAt,
                     );
                   }
                   final colors = PlayerColors.of(context);
-                  final labelSize = compact ? 14.0 : 15.0;
-                  final inlineTimes = compact &&
+                  final labelSize = widget.compact ? 14.0 : 15.0;
+                  final inlineTimes = widget.compact &&
                       MediaQuery.textScalerOf(context).scale(labelSize) <= 18;
                   final bar = GradientProgressBar(
                     key: key,
                     progress: data?.position ?? Duration.zero,
+                    pendingPosition: _pendingSeek?.target,
                     total: data?.duration ?? Duration.zero,
                     onSeek: enabled ? seek : null,
                     previewLyricAt: lyricAt,
                     semanticLabel:
                         AppLocalizations.of(context)!.discordShowProgress,
                     isPlaying: data?.isPlaying ?? false,
+                    understated: widget.minimalLyrics,
                     activeGradientColors: [
                       colors.accent,
                       Color.lerp(colors.accent, colors.ink, .25)!
@@ -100,8 +178,9 @@ class PlayerProgressBar extends StatelessWidget {
                       colors.rose,
                       Color.lerp(colors.rose, colors.ink, .25)!
                     ],
-                    trackHeight: 6.0,
-                    thumbRadius: 8.0,
+                    trackHeight: widget.minimalLyrics ? 3 : 6,
+                    thumbRadius: widget.minimalLyrics ? 4 : 8,
+                    showTimeLabels: !widget.minimalLyrics,
                     timeLabelPadding: inlineTimes ? 8 : 5,
                     timeLabelStyle:
                         Default_Theme.secondoryTextStyle.merge(TextStyle(
@@ -115,7 +194,7 @@ class PlayerProgressBar extends StatelessWidget {
                     animationDuration: const Duration(milliseconds: 200),
                     animationCurve: Curves.easeOutCubic,
                   );
-                  return liftAnchor
+                  return widget.liftAnchor
                       ? PlayerLiftPhase(
                           anchor: PlayerLiftPart.fullTime,
                           alpha: (t) => motionInterval(t, .84, .99),
@@ -131,9 +210,11 @@ class _StageScrubber extends StatefulWidget {
   const _StageScrubber(
       {super.key,
       required this.data,
+      required this.pendingPosition,
       required this.onSeek,
       required this.lyricAt});
   final ProgressBarStreams data;
+  final Duration? pendingPosition;
   final ValueChanged<Duration>? onSeek;
   final String? Function(Duration) lyricAt;
 
@@ -185,8 +266,9 @@ class _StageScrubberState extends State<_StageScrubber> {
     final data = widget.data;
     final total =
         data.duration.inMilliseconds.toDouble().clamp(0.0, double.infinity);
+    final display = widget.pendingPosition ?? data.position;
     final position =
-        (_draft ?? data.position.inMilliseconds.toDouble()).clamp(0.0, total);
+        (_draft ?? display.inMilliseconds.toDouble()).clamp(0.0, total);
     final labelStyle = AppTheme.secondoryTextStyle.copyWith(
         fontSize: 15, color: AppTheme.primaryColor1.withValues(alpha: .7));
     return Column(mainAxisSize: MainAxisSize.min, children: [

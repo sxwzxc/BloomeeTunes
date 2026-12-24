@@ -6,11 +6,13 @@ import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/blocs/mini_player/mini_player_cubit.dart';
 import 'package:Bloomee/core/models/lyrics_models.dart';
 import 'package:Bloomee/core/models/player_theme.dart';
+import 'package:Bloomee/core/models/visualizer_settings.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/src/rust/api/plugin/models.dart'
     show Track, Artwork, ImageLayout;
 import 'package:Bloomee/screens/screen/player_views/fullscreen_lyrics_view.dart';
+import 'package:Bloomee/screens/screen/player_views/minimal_lyrics_transport.dart';
 import 'package:Bloomee/screens/screen/player_views/synced_lyric_text.dart';
 import 'package:Bloomee/screens/widgets/player_flow.dart';
 import 'package:Bloomee/screens/widgets/gradient_progress_bar.dart';
@@ -48,6 +50,15 @@ class _Lyrics extends Cubit<LyricsState> implements LyricsCubit {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _TransportPlayer extends TestMusicPlayer {
+  int pauses = 0;
+
+  @override
+  Future<void> pause() async {
+    pauses++;
+  }
+}
+
 Lyrics _document({int offset = 0, bool plain = false, String? synced}) =>
     Lyrics(
       id: 'fixture',
@@ -77,8 +88,10 @@ void main() {
       Locale locale = const Locale('en'),
       Size size = const Size(1280, 800),
       PlayerTone tone = PlayerTone.system,
+      LyricsTransportStyle transport = LyricsTransportStyle.liquidGlass,
+      TestMusicPlayer? testPlayer,
       double textScale = 1}) async {
-    final player = TestMusicPlayer();
+    final player = testPlayer ?? TestMusicPlayer();
     (player.engine as TestPlayerEngine)
         .positions
         .add(Duration(seconds: position));
@@ -108,6 +121,7 @@ void main() {
                   ? PlayerBackgroundSource.preset
                   : PlayerTheme.defaults.source,
               animated: false,
+              lyricsTransportStyle: transport,
             ),
           ),
         ),
@@ -140,6 +154,227 @@ void main() {
 
   Finder lyricRow(String line) => find.byWidgetPredicate(
       (widget) => widget is SyncedLyricLine && widget.line.text == line);
+
+  testWidgets(
+      'minimal keys shrink on press and commit feedback once on release',
+      (tester) async {
+    final feedback = <Object?>[];
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'HapticFeedback.vibrate') feedback.add(call.arguments);
+      return null;
+    });
+    addTearDown(() =>
+        messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    final player = _TransportPlayer();
+    await mount(tester,
+        size: const Size(375, 812),
+        position: 25,
+        transport: LyricsTransportStyle.minimal,
+        testPlayer: player);
+    final scales = find.descendant(
+        of: find.byType(MinimalLyricsTransport),
+        matching: find.byType(AnimatedScale));
+    expect(scales, findsNWidgets(3));
+    double scaleAt(int i) => tester.widget<AnimatedScale>(scales.at(i)).scale;
+
+    final cancelled = await tester.startGesture(tester.getCenter(scales.first));
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(scaleAt(0), .88);
+    await cancelled.cancel();
+    await tester.pumpAndSettle();
+    expect(scaleAt(0), 1);
+    expect(player.previousCommands, 0);
+
+    final gesture = await tester.startGesture(tester.getCenter(scales.at(1)));
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(scaleAt(1), .92);
+    expect(feedback, isEmpty);
+    expect(player.pauses, 0);
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(scaleAt(1), 1);
+    expect(feedback, ['HapticFeedbackType.lightImpact']);
+    expect(player.pauses, 1);
+    await tester.pumpWidget(const SizedBox());
+  }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
+
+  testWidgets('lyrics options keep timing and persist each transport style',
+      (tester) async {
+    const size = Size(375, 812);
+    const insets = FakeViewPadding(top: 47, bottom: 34);
+    tester.view.padding = insets;
+    tester.view.viewPadding = insets;
+    addTearDown(tester.view.resetPadding);
+    addTearDown(tester.view.resetViewPadding);
+    final (player, _) = await mount(tester,
+        position: 25, size: size, textScale: 2, reducedMotion: true);
+    final screen = find.byType(FullscreenLyricsView);
+    final settings = tester.element(screen).read<SettingsCubit>();
+    final progress = find.byType(PlayerProgressBar);
+    final selector = find.byType(SegmentedButton<LyricsTransportStyle>);
+    final visualizer = find.byType(MusicVisualizer);
+    final visualizerElement = tester.element(visualizer);
+    final originalStrip = tester.getRect(visualizer);
+    final syncedState = tester.state(find.byType(FullscreenSyncedLyrics));
+    final list = find.byType(ScrollablePositionedList);
+    final follow = find.byTooltip('Follow playback');
+    await tester.sendEventToBinding(PointerScrollEvent(
+      position: tester.getCenter(list),
+      scrollDelta: const Offset(0, 220),
+    ));
+    await tester.pumpAndSettle();
+    expect(follow, findsOneWidget);
+
+    Future<void> openOptions() async {
+      await tester.tap(find.byTooltip('More Options'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> closeOptions() async {
+      Navigator.of(tester.element(selector)).pop();
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> choose(String label, LyricsTransportStyle style) async {
+      final option = find.descendant(of: selector, matching: find.text(label));
+      await tester.ensureVisible(option);
+      await tester.tap(option);
+      await tester.pumpAndSettle();
+      expect(settings.state.playerTheme.lyricsTransportStyle, style);
+      expect(
+          tester
+              .widget<SegmentedButton<LyricsTransportStyle>>(selector)
+              .selected,
+          {style});
+    }
+
+    await openOptions();
+    expect(find.text('Save Offline'), findsNothing);
+    expect(find.text('Delete Saved Lyrics'), findsNothing);
+    expect(find.text('Adjust Sync (Delay/Offset)'), findsOneWidget);
+    expect(find.text('Controls Style'), findsOneWidget);
+    expect(
+        tester.widget<SegmentedButton<LyricsTransportStyle>>(selector).selected,
+        {LyricsTransportStyle.liquidGlass});
+
+    await choose('None', LyricsTransportStyle.none);
+    await closeOptions();
+    expect(progress, findsNothing);
+    expect(find.byType(ScrollEdgeAppBar), findsOneWidget);
+    expect(visualizer, findsOneWidget);
+    expect(tester.element(visualizer), same(visualizerElement));
+    final footer = tester.getRect(visualizer);
+    expect(footer.bottom, closeTo(size.height - insets.bottom, .01));
+    expect(footer.bottom, greaterThan(originalStrip.bottom));
+    expect(tester.getRect(list).bottom, closeTo(footer.top, .01));
+    expect(follow, findsOneWidget);
+    expect(
+        tester.state(find.byType(FullscreenSyncedLyrics)), same(syncedState));
+
+    await tester.tap(find.byTooltip('Fullscreen lyrics'));
+    await tester.pumpAndSettle();
+    expect(visualizer, findsNothing);
+    expect(
+        tester.getRect(list).bottom, closeTo(size.height - insets.bottom, .01));
+    await tester.tap(find.byTooltip('Exit fullscreen'));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(visualizer), footer);
+    expect(progress, findsNothing);
+    expect(follow, findsOneWidget);
+
+    await openOptions();
+    expect(
+        tester.widget<SegmentedButton<LyricsTransportStyle>>(selector).selected,
+        {LyricsTransportStyle.none});
+    await choose('Minimal', LyricsTransportStyle.minimal);
+    await closeOptions();
+    expect(find.byType(MinimalLyricsTransport), findsOneWidget);
+    expect(tester.widget<PlayerProgressBar>(progress).minimalLyrics, isTrue);
+    expect(find.byType(MusicVisualizer), findsNothing);
+    await tester.tap(find.byTooltip('Fullscreen lyrics'));
+    await tester.pumpAndSettle();
+    expect(progress, findsNothing);
+    await tester.tap(find.byTooltip('Exit fullscreen'));
+    await tester.pumpAndSettle();
+    expect(find.byType(MinimalLyricsTransport), findsOneWidget);
+
+    await openOptions();
+    await choose('Liquid Glass', LyricsTransportStyle.liquidGlass);
+    await closeOptions();
+    expect(tester.widget<PlayerProgressBar>(progress).minimalLyrics, isFalse);
+    expect(find.byType(LiquidGlassSurface), findsOneWidget);
+    expect(tester.getRect(visualizer), originalStrip);
+    expect(player.lastSeek, isNull);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  for (final (size, tone, plain) in [
+    (const Size(375, 812), PlayerTone.dark, false),
+    (const Size(740, 375), PlayerTone.light, false),
+    (const Size(1280, 800), PlayerTone.dark, true),
+  ]) {
+    testWidgets('minimal transport is frameless and aligned at $size',
+        (tester) async {
+      const inset = 24.0;
+      tester.view.padding = const FakeViewPadding(bottom: inset);
+      tester.view.viewPadding = const FakeViewPadding(bottom: inset);
+      addTearDown(tester.view.resetPadding);
+      addTearDown(tester.view.resetViewPadding);
+      final player = _TransportPlayer();
+      await mount(tester,
+          position: 25,
+          size: size,
+          tone: tone,
+          plain: plain,
+          textScale: 1.5,
+          reducedMotion: true,
+          transport: LyricsTransportStyle.minimal,
+          testPlayer: player);
+
+      final controls = find.byType(MinimalLyricsTransport);
+      final bar = find.byType(GradientProgressBar);
+      final lens = find.byType(LiquidGlassSurface);
+      final frame = tester.getRect(controls);
+      final progress = tester.getRect(bar);
+      final center = tester.getRect(lens);
+      expect(center.size, const Size(54, 54));
+      expect(progress.height, 48);
+      expect(frame.height - inset, inInclusiveRange(96, 110));
+      expect(frame.bottom, closeTo(size.height, .01));
+      expect(center.top - progress.center.dy, inInclusiveRange(20, 24));
+      expect(tester.widget<GradientProgressBar>(bar).showTimeLabels, isFalse);
+      final lyric =
+          find.text(plain ? 'First line\nSecond line\nThird line' : 'Line 2');
+      expect(progress.left, closeTo(tester.getRect(lyric).left, .01));
+      if (!plain) {
+        expect(
+            frame.top -
+                tester.getRect(find.byType(ScrollablePositionedList)).bottom,
+            closeTo(16, .01));
+      }
+      expect(find.byType(PlayerControlHalo), findsNothing,
+          reason: 'reduce motion omits the decorative halo');
+
+      final buttons =
+          find.descendant(of: controls, matching: find.byType(InkWell));
+      expect(buttons, findsNWidgets(3));
+      for (var i = 0; i < 3; i++) {
+        expect(tester.getSize(buttons.at(i)).shortestSide,
+            greaterThanOrEqualTo(48));
+        await tester.tap(buttons.at(i));
+        await tester.pump();
+      }
+      expect((player.previousCommands, player.pauses, player.nextCommands),
+          (1, 1, 1));
+      await tester.tapAt(progress.center);
+      await tester.pumpAndSettle();
+      expect(player.lastSeek, const Duration(seconds: 90));
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
 
   for (final (size, insets, tone) in [
     (
@@ -207,16 +442,30 @@ void main() {
     });
   }
 
-  testWidgets('synced lines have a tighter gap and a full-size touch target',
+  testWidgets(
+      'the 36-pixel lyric gaps follow the active row; others stay at 28',
       (tester) async {
-    await mount(tester,
+    final (player, _) = await mount(tester,
         position: 25, size: const Size(375, 800), reducedMotion: true);
-    final current = tester.getRect(find.text('Line 2'));
-    final next = tester.getRect(find.text('Line 3'));
-    expect(next.top - current.bottom, closeTo(24, .01));
+    double gapAfter(int line) =>
+        tester.getTopLeft(find.text('Line ${line + 1}')).dy -
+        tester.getBottomLeft(find.text('Line $line')).dy;
+
+    expect(gapAfter(1), closeTo(36, .01));
+    expect(gapAfter(2), closeTo(36, .01));
+    expect(gapAfter(3), closeTo(28, .01));
     final touchTarget =
         find.descendant(of: lyricRow('Line 2'), matching: find.byType(InkWell));
     expect(tester.getSize(touchTarget).height, greaterThanOrEqualTo(48));
+
+    (player.engine as TestPlayerEngine)
+        .positions
+        .add(const Duration(seconds: 30));
+    await tester.pumpAndSettle();
+    expect(gapAfter(1), closeTo(28, .01));
+    expect(gapAfter(2), closeTo(36, .01));
+    expect(gapAfter(3), closeTo(36, .01));
+    expect(gapAfter(4), closeTo(28, .01));
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -329,13 +578,15 @@ void main() {
     await tester.pumpAndSettle();
     final active = lyricRow('Line 2');
     final upcoming = lyricRow('Line 4');
-    final activeY = tester.getTopLeft(active).dy;
-    final upcomingY = tester.getTopLeft(upcoming).dy;
+    final focusY = tester.getTopLeft(lyricRow('Line 1')).dy;
 
     positions.add(const Duration(seconds: 20));
     await tester.pump();
     await tester.pump();
     await tester.pump();
+    // Measure the scroll separately from the row padding change on cue switch.
+    final activeY = tester.getTopLeft(active).dy;
+    final upcomingY = tester.getTopLeft(upcoming).dy;
     await tester.pump(const Duration(milliseconds: 135));
     final activeTravel = activeY - tester.getTopLeft(active).dy;
     final upcomingTravel = upcomingY - tester.getTopLeft(upcoming).dy;
@@ -344,6 +595,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(upcomingY - tester.getTopLeft(upcoming).dy,
         closeTo(activeY - tester.getTopLeft(active).dy, 1));
+    expect(tester.getTopLeft(active).dy, closeTo(focusY, 1));
     expect(find.descendant(of: selectedLines(), matching: find.text('Line 2')),
         findsOneWidget);
     await tester.pumpWidget(const SizedBox());
@@ -398,6 +650,57 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('the footer shrinks or yields its space when controls are hidden',
+      (tester) async {
+    const size = Size(740, 375);
+    const insets = FakeViewPadding(left: 44, right: 44, bottom: 21);
+    tester.view.padding = insets;
+    tester.view.viewPadding = insets;
+    addTearDown(tester.view.resetPadding);
+    addTearDown(tester.view.resetViewPadding);
+    await mount(tester,
+        position: 25,
+        size: size,
+        textScale: 2,
+        reducedMotion: true,
+        transport: LyricsTransportStyle.none);
+    final visualizer = find.byType(MusicVisualizer);
+    final toolbar = find.byType(ScrollEdgeAppBar);
+    final list = find.byType(ScrollablePositionedList);
+    final cubit = tester.element(list).read<VisualizerCubit>();
+    final profile = cubit.state[VisualSurface.lyrics];
+    final footer = tester.getRect(visualizer);
+    expect(footer.height, inInclusiveRange(48.0, 111.0));
+    expect(footer.left, greaterThanOrEqualTo(insets.left));
+    expect(footer.right, lessThanOrEqualTo(size.width - insets.right));
+    expect(footer.bottom, closeTo(size.height - insets.bottom, .01));
+    expect(footer.top - tester.getRect(toolbar).bottom,
+        greaterThanOrEqualTo(216)); // Three 72 dp line heights.
+
+    const short = Size(740, 300);
+    tester.view.physicalSize = short;
+    await tester.pumpAndSettle();
+    expect(visualizer, findsNothing);
+    final viewport = tester.getRect(list);
+    expect(viewport.bottom, closeTo(short.height - insets.bottom, .01));
+    final current = tester.getRect(find.text('Line 2'));
+    expect(current.top, greaterThanOrEqualTo(tester.getRect(toolbar).bottom));
+    expect(current.bottom, lessThanOrEqualTo(viewport.bottom));
+    expect(cubit.state[VisualSurface.lyrics].enabled, isTrue);
+
+    tester.view.physicalSize = size;
+    await tester.pumpAndSettle();
+    expect(tester.getRect(visualizer), footer);
+    cubit.update(VisualSurface.lyrics, profile.copyWith(enabled: false));
+    await tester.pumpAndSettle();
+    expect(visualizer, findsNothing);
+    expect(
+        tester.getRect(list).bottom, closeTo(size.height - insets.bottom, .01));
+    expect(find.byType(PlayerProgressBar), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('dots run for the intro and explicit interludes, not LRC gaps',
       (tester) async {
     final (player, _) = await mount(
@@ -437,7 +740,11 @@ void main() {
   testWidgets(
       'lyric taps clamp seeks and timing supports cancel, failure, and save',
       (tester) async {
-    final (player, lyrics) = await mount(tester, offset: 15000);
+    final (player, lyrics) = await mount(tester,
+        offset: 15000, transport: LyricsTransportStyle.none);
+    final visualizer = find.byType(MusicVisualizer);
+    expect(visualizer, findsOneWidget);
+    expect(find.byType(PlayerProgressBar), findsNothing);
     await tester.tap(find.text('Line 1'));
     await tester.pumpAndSettle();
     expect(player.lastSeek, Duration.zero);
@@ -447,6 +754,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Adjust Sync (Delay/Offset)'));
       await tester.pumpAndSettle();
+      expect(visualizer, findsNothing);
+      expect(find.byType(PlayerProgressBar), findsNothing);
     }
 
     await timing();
@@ -456,6 +765,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(lyrics.state.lyrics.offset, 15000);
     expect(find.text('Save timing'), findsNothing);
+    expect(visualizer, findsOneWidget);
 
     await timing();
     await tester.tap(find.text('Earlier'));
@@ -463,20 +773,25 @@ void main() {
     lyrics.failSave = true;
     await tester.tap(find.text('Save timing'));
     await tester.pumpAndSettle();
-    expect(find.text('Could not save lyrics. Try again.'), findsOneWidget);
-    expect(find.text('Save timing'), findsOneWidget);
+    final error = find.text('Could not save lyrics. Try again.');
+    final retry = find.text('Save timing').hitTestable();
+    expect(error, findsOneWidget);
+    expect(retry, findsOneWidget);
     lyrics.failSave = false;
-    await tester.tap(find.text('Save timing'));
+    await tester.tap(retry);
     await tester.pumpAndSettle();
     expect(lyrics.savedOffset, 15050);
     expect(find.text('Save timing'), findsNothing);
+    expect(error, findsNothing);
+    expect(visualizer, findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets(
       'a downward swipe on the lyrics queue title closes just the queue',
       (tester) async {
-    await mount(tester, size: const Size(375, 800));
+    await mount(tester,
+        size: const Size(375, 800), transport: LyricsTransportStyle.none);
     await tester.tap(find.byTooltip('Up Next'));
     await tester.pumpAndSettle();
     final header = find

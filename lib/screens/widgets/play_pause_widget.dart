@@ -174,13 +174,12 @@ class _PlayPauseButtonState extends State<PlayPauseButton>
           right: -bleed,
           top: -bleed,
           bottom: -bleed,
-          child: IgnorePointer(
-            child: RepaintBoundary(
-              child: CustomPaint(
-                painter: _PlayHalo(lighting, buttonColor, colors.light,
-                    size / 2, widget.glowIntensity),
-              ),
-            ),
+          child: PlayerControlHalo(
+            lighting: lighting,
+            buttonColor: buttonColor,
+            light: colors.light,
+            radius: size / 2,
+            intensity: widget.glowIntensity,
           ),
         ),
         button,
@@ -189,21 +188,54 @@ class _PlayPauseButtonState extends State<PlayPauseButton>
   }
 }
 
+class PlayerControlHalo extends StatelessWidget {
+  const PlayerControlHalo({
+    super.key,
+    required this.lighting,
+    required this.light,
+    required this.radius,
+    required this.intensity,
+    this.buttonColor,
+    this.compact = false,
+  });
+
+  final ValueListenable<PlayerLightFrame> lighting;
+  final Animation<Color?>? buttonColor;
+  final bool light;
+  final double radius, intensity;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+        child: RepaintBoundary(
+          child: CustomPaint(
+            painter: _PlayHalo(
+                lighting, buttonColor, light, radius, intensity, compact),
+          ),
+        ),
+      );
+}
+
 class _PlayHalo extends CustomPainter {
-  _PlayHalo(
-      this.frame, this.buttonColor, this.isLight, this.radius, this.intensity)
+  _PlayHalo(this.frame, this.buttonColor, this.isLight, this.radius,
+      this.intensity, this.compact)
       : super(repaint: Listenable.merge([frame, buttonColor]));
 
   final ValueListenable<PlayerLightFrame> frame;
-  final Animation<Color?> buttonColor;
+  final Animation<Color?>? buttonColor;
   final bool isLight;
   final double radius;
   final double intensity;
+  final bool compact;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final t = frame.value.time;
-    final color = buttonColor.value!;
+    final lighting = frame.value;
+    final t = lighting.time;
+    final color = buttonColor?.value ?? lighting.rail.tip;
+    // Reduce reach and settle intensity on the same ramp as the progress rail.
+    final radius = this.radius * (compact ? .75 : 1);
+    final gain = intensity * (compact ? .55 + .45 * lighting.motion : 1);
     final tint = Color.lerp(color, Colors.white, isLight ? .26 : .55)!;
     final center = size.center(Offset.zero);
     final paint = Paint()
@@ -211,7 +243,7 @@ class _PlayHalo extends CustomPainter {
 
     // Broad feathered stops approximate a soft blur without an offscreen pass.
     void light(Offset origin, double extent, Color tint, double alpha) {
-      final opacity = alpha * intensity;
+      final opacity = alpha * gain;
       paint.shader = ui.Gradient.radial(origin, extent, [
         tint.withValues(alpha: opacity),
         tint.withValues(alpha: opacity * .92),
@@ -257,5 +289,6 @@ class _PlayHalo extends CustomPainter {
       buttonColor != oldDelegate.buttonColor ||
       isLight != oldDelegate.isLight ||
       radius != oldDelegate.radius ||
-      intensity != oldDelegate.intensity;
+      intensity != oldDelegate.intensity ||
+      compact != oldDelegate.compact;
 }

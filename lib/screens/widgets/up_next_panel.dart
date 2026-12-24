@@ -36,6 +36,44 @@ class _UpNextStyles {
       BorderRadius.vertical(top: Radius.circular(32));
 }
 
+class _QueueUpdates extends InheritedWidget {
+  const _QueueUpdates(
+      {required this.demand, required this.count, required super.child});
+
+  final ValueNotifier<bool> demand;
+  final Stream<int> count;
+
+  static _QueueUpdates of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_QueueUpdates>()!;
+
+  static Stream<T> whileVisible<T>(
+          ValueNotifier<bool> demand, Stream<T> source) =>
+      Stream.multi((output) {
+        StreamSubscription<T>? upstream;
+
+        // Lifecycle changes can arrive when Flutter will not produce a frame.
+        void sync() {
+          if (demand.value) {
+            upstream ??= source.listen(output.add, onError: output.addError);
+          } else {
+            unawaited(upstream?.cancel());
+            upstream = null;
+          }
+        }
+
+        demand.addListener(sync);
+        output.onCancel = () async {
+          demand.removeListener(sync);
+          await upstream?.cancel();
+        };
+        sync();
+      }, isBroadcast: true);
+
+  @override
+  bool updateShouldNotify(_QueueUpdates oldWidget) =>
+      demand != oldWidget.demand;
+}
+
 class UpNextPanelController extends ChangeNotifier {
   VoidCallback? _toggleListener;
   VoidCallback? _expandListener;
@@ -124,6 +162,10 @@ class _UpNextPanelState extends State<UpNextPanel>
   FocusNode? _sourceFocus;
   FocusNode? _previewFocus;
   late bool _isExpanded;
+  bool _onScreen = false;
+  final _demand = ValueNotifier(false);
+  late final _count = _QueueUpdates.whileVisible(_demand,
+      _playerCubit.bloomeePlayer.queue.map((items) => items.length).distinct());
   bool _moving = false;
   double _height = 0;
   double _travel = 0;
@@ -141,8 +183,13 @@ class _UpNextPanelState extends State<UpNextPanel>
       panelOffset: () => _position.value,
       startPanelDrag: () => _isExpanded && !_moving ? _beginDrag(false) : null,
     );
-    _lifecycle = AppLifecycleListener(onInactive: _abort);
+    _lifecycle = AppLifecycleListener(
+        onInactive: _abort, onStateChange: (_) => _syncDemand());
     _attach();
+  }
+
+  void _syncDemand() {
+    _demand.value = _onScreen && PlayerViewActivity.windowVisible;
   }
 
   void _attach() => widget.controller?._attach(
@@ -205,6 +252,7 @@ class _UpNextPanelState extends State<UpNextPanel>
     _position.dispose();
     _scroll.dispose();
     _lifecycle.dispose();
+    _demand.dispose();
     _focus.dispose();
     super.dispose();
   }
@@ -269,22 +317,34 @@ class _UpNextPanelState extends State<UpNextPanel>
 
   @override
   Widget build(BuildContext context) {
-    if (widget.isDesktopMode) {
-      return _DesktopLayout(
-        playerCubit: _playerCubit,
-        visible: widget.desktopVisible && PlayerViewActivity.isActive(context),
-        onCollapse: widget.onDesktopCollapse,
-      );
-    }
+    final hidden = !widget.isDesktopMode && !_covering && widget.canBeHidden;
+    _onScreen = !hidden &&
+        PlayerViewActivity.canUpdate(context) &&
+        ModalRoute.isCurrentOf(context) != false;
+    _syncDemand();
+    return _QueueUpdates(
+      demand: _demand,
+      count: _count,
+      child: widget.isDesktopMode
+          ? _DesktopLayout(
+              playerCubit: _playerCubit,
+              visible: widget.desktopVisible && _onScreen,
+              onCollapse: widget.onDesktopCollapse,
+            )
+          : _buildMobile(context, hidden),
+    );
+  }
 
+  Widget _buildMobile(BuildContext context, bool hidden) {
     return MediaQuery.removeViewInsets(
       context: context,
       removeBottom: true,
       child: Offstage(
-        offstage: !_covering && widget.canBeHidden,
+        offstage: hidden,
         child: ClipRect(
             child: Stack(fit: StackFit.expand, children: [
-          if (_covering)
+          // Full-height sheets leave the player untouched outside their clip.
+          if (_covering && !widget.fillAvailableHeight)
             IgnorePointer(
                 child: ListenableBuilder(
               listenable: _position,
@@ -486,10 +546,9 @@ class _CompactHeader extends StatelessWidget {
             ),
             const SizedBox(width: 6),
             StreamBuilder<int>(
-                stream: queue.map((rows) => rows.length).distinct(),
-                initialData: queue.valueOrNull?.length,
-                builder: (context, count) => ExcludeSemantics(
-                    child: Text('${count.data ?? 0}',
+                stream: _QueueUpdates.of(context).count,
+                builder: (context, _) => ExcludeSemantics(
+                    child: Text('${queue.valueOrNull?.length ?? 0}',
                         style: _UpNextStyles.queueCountStyle(colors)))),
             ListenableBuilder(
               listenable: position,
@@ -519,17 +578,18 @@ class _QueueInfoRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final queue = playerCubit.bloomeePlayer.queue;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Expanded(
-            child: StreamBuilder<List<MediaItem>>(
-              stream: playerCubit.bloomeePlayer.queue,
-              initialData: playerCubit.bloomeePlayer.queue.valueOrNull,
-              builder: (context, snapshot) {
-                return Text(l10n.upNextItemsInQueue(snapshot.data?.length ?? 0),
+            child: StreamBuilder<int>(
+              stream: _QueueUpdates.of(context).count,
+              builder: (context, _) {
+                return Text(
+                    l10n.upNextItemsInQueue(queue.valueOrNull?.length ?? 0),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: _UpNextStyles.queueCountStyle(
@@ -638,20 +698,21 @@ class _GlassQueueSurface extends StatefulWidget {
 
 class _GlassQueueSurfaceState extends State<_GlassQueueSurface> {
   static const _neutralLight = Color(0xFFDDE4F0);
+  late final _demand = _QueueUpdates.of(context).demand;
   StreamSubscription<String>? _artSub;
   Color _light = _neutralLight;
   String _artUrl = '';
 
   @override
-  void initState() {
-    super.initState();
-    _artSub = widget.playerCubit.bloomeePlayer.mediaItem
-        .map((item) {
-          if (item == null) return '';
-          final thumb = mediaItemToTrack(item).thumbnail;
-          return thumb.urlLow ?? thumb.url;
-        })
-        .distinct()
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _artSub ??= _QueueUpdates.whileVisible(
+            _demand,
+            widget.playerCubit.bloomeePlayer.mediaItem.map((item) {
+              if (item == null) return '';
+              final thumb = mediaItemToTrack(item).thumbnail;
+              return thumb.urlLow ?? thumb.url;
+            }).distinct())
         .listen(_onArtwork);
   }
 
@@ -663,7 +724,9 @@ class _GlassQueueSurfaceState extends State<_GlassQueueSurface> {
       return;
     }
     ArtworkGlowColor.resolve(url).then((color) {
-      if (mounted && url == _artUrl) _setLight(color ?? _neutralLight);
+      if (mounted && _demand.value && url == _artUrl) {
+        _setLight(color ?? _neutralLight);
+      }
     });
   }
 
@@ -819,6 +882,7 @@ class _DesktopHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final queue = playerCubit.bloomeePlayer.queue;
     final header = Padding(
       padding: const EdgeInsets.fromLTRB(20, 16, 10, 14),
       child: Row(
@@ -840,13 +904,9 @@ class _DesktopHeader extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 StreamBuilder<int>(
-                  stream: playerCubit.bloomeePlayer.queue
-                      .map((q) => q.length)
-                      .distinct(),
-                  initialData:
-                      playerCubit.bloomeePlayer.queue.valueOrNull?.length ?? 0,
-                  builder: (context, snapshot) => Text(
-                    l10n.upNextItemsInQueue(snapshot.data ?? 0),
+                  stream: _QueueUpdates.of(context).count,
+                  builder: (context, _) => Text(
+                    l10n.upNextItemsInQueue(queue.valueOrNull?.length ?? 0),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Default_Theme.secondoryTextStyleMedium.copyWith(
@@ -970,11 +1030,14 @@ class _DesktopSongListState extends State<_DesktopSongList> {
   late final _player = widget.playerCubit.bloomeePlayer;
   late final _reorder = _QueueReorderSession(widget.playerCubit);
 
-  // Ignore metadata refreshes, but rebuild when a temporary song becomes
-  // the actual queue entry with the same id.
+  // Ignore metadata refreshes, but keep changes to the temporary anchor.
   late final _selection = _player.mediaItem
-      .map((item) => (item?.id, _player.temporaryQueueAnchorIndex != null))
+      .map((item) => (item?.id, _player.temporaryQueueAnchorIndex))
       .distinct();
+  late final _demand = _QueueUpdates.of(context).demand;
+  late final _queueUpdates = _QueueUpdates.whileVisible(_demand, _player.queue);
+  late final _selectionUpdates =
+      _QueueUpdates.whileVisible(_demand, _selection);
 
   @override
   void dispose() {
@@ -985,36 +1048,34 @@ class _DesktopSongListState extends State<_DesktopSongList> {
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<List<MediaItem>>(
-      stream: widget.playerCubit.bloomeePlayer.queue,
-      initialData: widget.playerCubit.bloomeePlayer.queue.valueOrNull,
-      builder: (context, queueSnapshot) {
-        if (!queueSnapshot.hasData) {
+      stream: _queueUpdates,
+      builder: (context, _) {
+        final queue = _player.queue.valueOrNull;
+        if (queue == null) {
           return Center(
               child: CircularProgressIndicator(
                   color: AppTheme.colorsOf(context).onSurfaceVariant));
         }
-        final queue = queueSnapshot.data!;
-
-        return StreamBuilder<(String?, bool)>(
-          stream: _selection,
-          initialData: (
-            _player.mediaItem.valueOrNull?.id,
-            _player.temporaryQueueAnchorIndex != null,
-          ),
-          builder: (context, selection) {
+        final keys = _queueKeys(queue);
+        return StreamBuilder<(String?, int?)>(
+          stream: _selectionUpdates,
+          builder: (context, _) {
             final temporaryIndex = _player.temporaryQueueAnchorIndex;
-            final currentId =
-                temporaryIndex == null ? selection.data?.$1 : null;
+            final currentId = temporaryIndex == null
+                ? _player.mediaItem.valueOrNull?.id
+                : null;
             final anchor = temporaryIndex ??
                 queue.indexWhere((item) => item.id == currentId);
             final anchorId = _queueAnchorId(queue, anchor);
             const top = 6.0;
-            if (widget.visible && (_alignOnOpen || anchorId != _lastAnchorId)) {
+            if (_demand.value &&
+                widget.visible &&
+                (_alignOnOpen || anchorId != _lastAnchorId)) {
               final jump = _alignOnOpen;
               _alignOnOpen = false;
               _lastAnchorId = anchorId;
               WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (!mounted || !widget.visible) return;
+                if (!mounted || !widget.visible || !_demand.value) return;
                 if (anchorId == null && !jump) return;
                 _positionQueue(context, _scrollController,
                     anchorId == null ? 0 : top + anchor * _queueItemHeight,
@@ -1022,7 +1083,6 @@ class _DesktopSongListState extends State<_DesktopSongList> {
               });
             }
 
-            final keys = _queueKeys(queue);
             return LayoutBuilder(builder: (context, constraints) {
               return ReorderableListView.builder(
                 scrollController: _scrollController,
@@ -1077,30 +1137,36 @@ class _SongListSliverState extends State<_SongListSliver> {
   bool _alignOnOpen = true;
   late final _reorder = _QueueReorderSession(widget.playerCubit);
   final _reorderKey = GlobalKey<SliverReorderableListState>();
+  late final _player = widget.playerCubit.bloomeePlayer;
+  late final _selection = _player.mediaItem
+      .map((item) => (item?.id, _player.temporaryQueueAnchorIndex))
+      .distinct();
+  late final _demand = _QueueUpdates.of(context).demand;
+  late final _queueUpdates = _QueueUpdates.whileVisible(_demand, _player.queue);
+  late final _selectionUpdates =
+      _QueueUpdates.whileVisible(_demand, _selection);
 
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<List<MediaItem>>(
-      stream: widget.playerCubit.bloomeePlayer.queue,
-      initialData: widget.playerCubit.bloomeePlayer.queue.valueOrNull,
-      builder: (context, queueSnapshot) {
-        if (!queueSnapshot.hasData) {
+      stream: _queueUpdates,
+      builder: (context, _) {
+        final queue = _player.queue.valueOrNull;
+        if (queue == null) {
           return const SliverToBoxAdapter(child: SizedBox.shrink());
         }
-        final queue = queueSnapshot.data!;
-
-        return StreamBuilder<MediaItem?>(
-          stream: widget.playerCubit.bloomeePlayer.mediaItem,
-          initialData: widget.playerCubit.bloomeePlayer.mediaItem.valueOrNull,
-          builder: (context, mediaSnapshot) {
-            final temporaryIndex =
-                widget.playerCubit.bloomeePlayer.temporaryQueueAnchorIndex;
-            final currentId =
-                temporaryIndex == null ? mediaSnapshot.data?.id : null;
+        // Read the current subject value on reopen, before its replay arrives.
+        final keys = _queueKeys(queue);
+        return StreamBuilder<(String?, int?)>(
+          stream: _selectionUpdates,
+          builder: (context, _) {
+            final temporaryIndex = _player.temporaryQueueAnchorIndex;
+            final currentId = temporaryIndex == null
+                ? _player.mediaItem.valueOrNull?.id
+                : null;
             final anchor = temporaryIndex ??
                 queue.indexWhere((item) => item.id == currentId);
             final anchorId = _queueAnchorId(queue, anchor);
-            final keys = _queueKeys(queue);
             final bottom = MediaQuery.paddingOf(context).bottom + 20;
             final rows = SliverReorderableList(
               key: _reorderKey,
@@ -1123,8 +1189,9 @@ class _SongListSliverState extends State<_SongListSliver> {
               },
             );
             return SliverLayoutBuilder(builder: (context, constraints) {
-              if (_alignOnOpen ||
-                  (widget.isExpanded && anchorId != _lastAnchorId)) {
+              if (_demand.value &&
+                  (_alignOnOpen ||
+                      (widget.isExpanded && anchorId != _lastAnchorId))) {
                 final jump = _alignOnOpen;
                 _alignOnOpen = false;
                 _lastAnchorId = anchorId;
@@ -1133,7 +1200,9 @@ class _SongListSliverState extends State<_SongListSliver> {
                     : constraints.precedingScrollExtent +
                         anchor * _queueItemHeight;
                 WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (!mounted || (!jump && !widget.isExpanded)) return;
+                  if (!mounted ||
+                      !_demand.value ||
+                      (!jump && !widget.isExpanded)) return;
                   if (anchorId == null && !jump) return;
                   _positionQueue(context, widget.scrollController, target,
                       opening: jump);

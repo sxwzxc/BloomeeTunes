@@ -2964,6 +2964,18 @@ class AppLocalizationsFr extends AppLocalizations {
       'Corriger les paroles qui s\'affichent trop tôt ou trop tard';
 
   @override
+  String get lyricsTransportStyle => 'Style des commandes';
+
+  @override
+  String get lyricsTransportNone => 'Aucun';
+
+  @override
+  String get lyricsTransportGlass => 'Verre liquide';
+
+  @override
+  String get lyricsTransportMinimal => 'Minimaliste';
+
+  @override
   String get lyricsSettingsSaveTitle => 'Enregistrer hors connexion';
 
   @override

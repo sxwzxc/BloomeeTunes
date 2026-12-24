@@ -24,6 +24,20 @@ class _FlowPainter extends CustomPainter {
         i + _side,
       ],
   ]);
+  static final _uWide = _columnWave(2.1);
+  static final _uFine = _columnWave(-4.2);
+  static final _vWide = _columnWave(4.6);
+  static final _vFine = _columnWave(6.2);
+
+  static List<(double, double)> _columnWave(double frequency) =>
+      List.generate(_side, (column) {
+        final phase = frequency * (column / _cells - .5);
+        return (math.sin(phase), math.cos(phase));
+      }, growable: false);
+
+  static double _wave((double, double) column, double sinRow, double cosRow) =>
+      column.$1 * cosRow + column.$2 * sinRow;
+
   final _pixels = Int32List(_side * _side);
   final _paint = Paint();
   static const _transferSteps = 2048;
@@ -113,15 +127,24 @@ class _FlowPainter extends CustomPainter {
     // blurring separate circles. The GPU interpolates only this coarse mesh.
     for (var row = 0, i = 0; row < _side; row++) {
       final y = row / _cells - .5;
+      // Split each warp phase by axis so trig is evaluated per row, not vertex.
+      final uWide = 5.3 * y - t * .36;
+      final uFine = 7.2 * y + t * .23;
+      final vWide = -2.7 * y + t * .32 + math.pi / 2;
+      final vFine = 5.1 * y - t * .27;
+      final sinUWide = math.sin(uWide), cosUWide = math.cos(uWide);
+      final sinUFine = math.sin(uFine), cosUFine = math.cos(uFine);
+      final sinVWide = math.sin(vWide), cosVWide = math.cos(vWide);
+      final sinVFine = math.sin(vFine), cosVFine = math.cos(vFine);
       for (var column = 0; column < _side; column++, i++) {
         final x = column / _cells - .5;
         final u = (x +
-                .13 * math.sin(5.3 * y + 2.1 * x - t * .36) +
-                .04 * math.sin(7.2 * y - 4.2 * x + t * .23)) *
+                .13 * _wave(_uWide[column], sinUWide, cosUWide) +
+                .04 * _wave(_uFine[column], sinUFine, cosUFine)) *
             sx;
         final v = (y +
-                .11 * math.cos(4.6 * x - 2.7 * y + t * .32) +
-                .05 * math.sin(6.2 * x + 5.1 * y - t * .27)) *
+                .11 * _wave(_vWide[column], sinVWide, cosVWide) +
+                .05 * _wave(_vFine[column], sinVFine, cosVFine)) *
             sy;
         // Nonlinear weights give each pigment a recognizable core without
         // hard boundaries. Mix in linear light to avoid a muddy overlap.

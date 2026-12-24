@@ -156,6 +156,9 @@ class GradientProgressBar extends StatefulWidget {
   /// Current progress position
   final Duration progress;
 
+  /// Position just requested by the user, until playback reports it.
+  final Duration? pendingPosition;
+
   /// Total duration
   final Duration total;
 
@@ -205,15 +208,18 @@ class GradientProgressBar extends StatefulWidget {
   final Curve animationCurve;
   final String? semanticLabel;
   final String? Function(Duration)? previewLyricAt;
+  final bool understated;
 
   const GradientProgressBar({
     super.key,
     required this.progress,
+    this.pendingPosition,
     required this.total,
     this.buffered = Duration.zero,
     this.onSeek,
     this.semanticLabel,
     this.previewLyricAt,
+    this.understated = false,
     this.activeGradientColors = const [Color(0xFFFF6B8B), Color(0xFFFF2E63)],
     this.inactiveGradientColors = const [Colors.white, Color(0xFF0EA5E0)],
     this.isPlaying = true,
@@ -362,7 +368,7 @@ class _GradientProgressBarState extends State<GradientProgressBar>
   double get _progressRatio {
     if (widget.total.inMilliseconds == 0) return 0.0;
     if (_isDragging) return _dragValue.clamp(0.0, 1.0);
-    return (widget.progress.inMilliseconds / widget.total.inMilliseconds)
+    return (_displayProgress.inMilliseconds / widget.total.inMilliseconds)
         .clamp(0.0, 1.0);
   }
 
@@ -385,7 +391,7 @@ class _GradientProgressBarState extends State<GradientProgressBar>
           .clamp(0, widget.total.inMilliseconds);
       return Duration(milliseconds: ms);
     }
-    return widget.progress;
+    return widget.pendingPosition ?? widget.progress;
   }
 
   void _handleDragStart(DragStartDetails details, BoxConstraints constraints) {
@@ -517,7 +523,9 @@ class _GradientProgressBarState extends State<GradientProgressBar>
   }
 
   Widget _buildProgressBar(BoxConstraints constraints, TextStyle labelStyle) {
-    final lighting = PlayerLighting.maybeOf(context);
+    final lighting = widget.understated && MediaQuery.highContrastOf(context)
+        ? null
+        : PlayerLighting.maybeOf(context);
     final tone = PlayerColors.of(context);
     final enabled = widget.onSeek != null && widget.total > Duration.zero;
     Duration shift(int seconds) => Duration(
@@ -657,6 +665,7 @@ class _GradientProgressBarState extends State<GradientProgressBar>
                                                   : null,
                                               lighting: lighting,
                                               tone: tone,
+                                              understated: widget.understated,
                                             ),
                                           ),
                                         );
@@ -700,6 +709,7 @@ class _GradientProgressBarPainter extends CustomPainter {
   final double? actualRatio;
   final ValueListenable<PlayerLightFrame>? lighting;
   final PlayerColors tone;
+  final bool understated;
 
   _GradientProgressBarPainter({
     required this.progressRatio,
@@ -714,6 +724,7 @@ class _GradientProgressBarPainter extends CustomPainter {
     required this.actualRatio,
     required this.lighting,
     required this.tone,
+    required this.understated,
   }) : super(repaint: lighting);
 
   @override
@@ -739,9 +750,7 @@ class _GradientProgressBarPainter extends CustomPainter {
     final double bufferedX =
         trackStartX + (trackWidth * bufferedRatio.clamp(0.0, 1.0));
     final frame = lighting?.value;
-    final thumb = frame == null
-        ? thumbInnerColor
-        : frame.railAccent ?? transportTint(frame.palette.$2, tone);
+    final thumb = frame?.rail.tip ?? thumbInnerColor;
 
     // 1. Draw inactive (background) track - full width
     final inactivePaint = Paint()
@@ -784,7 +793,7 @@ class _GradientProgressBarPainter extends CustomPainter {
                 .createShader(inactiveRect.outerRect),
         );
       } else {
-        _paintLiquid(canvas, played, trackWidth, frame, thumb);
+        _paintLiquid(canvas, played, trackWidth, frame);
       }
     }
 
@@ -793,7 +802,9 @@ class _GradientProgressBarPainter extends CustomPainter {
       final center = Offset(thumbX, centerY);
       final radius =
           math.min(centerY, thumbRadius * (isDragging ? 1.95 : 1.82));
-      final intensity = (tone.light ? .36 : .48) * (isDragging ? 1.2 : 1.0);
+      final intensity = (tone.light ? .36 : .48) *
+          (isDragging ? 1.2 : 1.0) *
+          _lightGain(frame);
       canvas.drawRect(
         Rect.fromCircle(center: center, radius: radius)
             .intersect(Offset.zero & size),
@@ -824,18 +835,16 @@ class _GradientProgressBarPainter extends CustomPainter {
               inset: thumbRadius)
           .paint(canvas, size);
     }
-    final shadowPaint = Paint()
-      ..color = Colors.black.withValues(alpha: 0.3)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3);
-    canvas.drawCircle(
-      Offset(thumbX, centerY + 1),
-      thumbRadius,
-      shadowPaint,
-    );
+    if (!understated) {
+      final shadowPaint = Paint()
+        ..color = Colors.black.withValues(alpha: 0.3)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3);
+      canvas.drawCircle(Offset(thumbX, centerY + 1), thumbRadius, shadowPaint);
+    }
 
     // 6. Draw white outer thumb
     final thumbOuterPaint = Paint()
-      ..color = Colors.white
+      ..color = understated ? tone.ink : Colors.white
       ..style = PaintingStyle.fill;
     canvas.drawCircle(Offset(thumbX, centerY), thumbRadius, thumbOuterPaint);
 
@@ -850,64 +859,71 @@ class _GradientProgressBarPainter extends CustomPainter {
     );
   }
 
-  void _paintLiquid(Canvas canvas, RRect played, double width,
-      PlayerLightFrame frame, Color accent) {
-    final base = frame.railAccent ?? transportTint(frame.palette.$1, tone);
+  double _lightGain(PlayerLightFrame frame) =>
+      understated ? .20 + .45 * frame.motion : 1;
+
+  void _paintLiquid(
+      Canvas canvas, RRect played, double width, PlayerLightFrame frame) {
+    final (:start, :middle, :tip) = frame.rail;
     final boost = isDragging ? 1.3 : 1.0;
+    final lightGain = _lightGain(frame);
     final paint = Paint();
     final rect = played.outerRect;
-    final tip = rect.centerRight;
+    final end = rect.centerRight;
 
     canvas.drawRRect(
       played,
       paint
-        ..color = base.withValues(alpha: (tone.light ? .46 : .58) * boost)
+        ..color = start.withValues(
+            alpha: (tone.light ? .46 : .58) * boost * lightGain)
         ..maskFilter = MaskFilter.blur(BlurStyle.normal, isDragging ? 5 : 4.6),
     );
-    paint.maskFilter = null;
-    canvas.drawRRect(played, paint..color = base);
+    // Keep the color ramp anchored to the rail when the played clip grows.
+    canvas.drawRRect(
+      played,
+      paint
+        ..maskFilter = null
+        ..color = Colors.white
+        ..shader = ui.Gradient.linear(
+          rect.centerLeft,
+          rect.centerLeft + Offset(width * .56, 0),
+          [start, middle, tip],
+          const [0, .53, 1],
+        ),
+    );
 
-    // A wavelength tied to the whole rail keeps the pattern stable as the
-    // played clip grows (and keeps short slivers from turning into flashes).
+    // One broad, tinted highlight drifts on the shared player clock.
     canvas.save();
     canvas.clipRRect(played);
-    void wave(Color color, double period, double velocity, double phase,
-        double alpha, BlendMode blend) {
-      final x = rect.left + (frame.time * velocity + period * phase) % period;
-      final clear = color.withValues(alpha: 0);
-      paint
-        ..color = Colors.white
-        ..blendMode = blend
-        ..shader = ui.Gradient.linear(
-            Offset(x, tip.dy),
-            Offset(x + period, tip.dy),
-            [
-              clear,
-              color.withValues(alpha: alpha * .46),
-              color.withValues(alpha: alpha),
-              color.withValues(alpha: alpha * .50),
-              clear,
-            ],
-            const [0, .24, .50, .72, 1],
-            TileMode.repeated);
-      canvas.drawRect(rect, paint);
-    }
-
-    const sheen = Color(0xFFF3F7FF);
-    wave(accent, math.max(112, width * .57), 24, .61, .65, BlendMode.srcOver);
-    wave(sheen, math.max(72, width * .34), 39, .18, tone.light ? .32 : .47,
-        BlendMode.screen);
+    final period = math.max(100.0, width * .54);
+    final x = rect.left + (frame.railTime * 24 + period * .9) % period;
+    final sheen = Color.lerp(middle, Colors.white, tone.light ? .12 : .52)!;
+    final clear = sheen.withValues(alpha: 0);
+    final alpha = (tone.light ? .38 : .49) * lightGain;
+    paint.shader = ui.Gradient.linear(
+        Offset(x, end.dy),
+        Offset(x + period, end.dy),
+        [
+          clear,
+          sheen.withValues(alpha: alpha * .36),
+          sheen.withValues(alpha: alpha),
+          sheen.withValues(alpha: alpha * .54),
+          clear,
+        ],
+        const [0, .19, .43, .67, 1],
+        TileMode.repeated);
+    canvas.drawRect(rect, paint);
 
     // Keep the core just inside the existing thumb so a soft tail remains
     // visible on the track; its highlight never spills onto the unplayed side.
-    final core = tip - Offset(thumbRadius * .55, 0);
+    final core = end - Offset(thumbRadius * .55, 0);
     final radius = trackHeight * 3 * boost;
     paint
-      ..blendMode = BlendMode.screen
       ..shader = ui.Gradient.radial(core, radius, [
-        sheen.withValues(alpha: (tone.light ? .42 : .64) * boost),
-        accent.withValues(alpha: .30 * boost),
-        accent.withValues(alpha: 0),
+        Color.lerp(tip, sheen, .48)!
+            .withValues(alpha: (tone.light ? .43 : .60) * boost * lightGain),
+        tip.withValues(alpha: .33 * boost * lightGain),
+        tip.withValues(alpha: 0),
       ], const [
         0,
         .43,
@@ -930,7 +946,8 @@ class _GradientProgressBarPainter extends CustomPainter {
         oldDelegate.trackHeight != trackHeight ||
         oldDelegate.thumbRadius != thumbRadius ||
         oldDelegate.lighting != lighting ||
-        oldDelegate.tone.light != tone.light;
+        oldDelegate.tone.light != tone.light ||
+        oldDelegate.understated != understated;
   }
 }
 

@@ -244,7 +244,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         ),
         BlocProvider(
           create: (context) => HistoryCubit(historyDao: historyDao),
-          lazy: false,
         ),
         BlocProvider(
           create: (context) => LibraryItemsCubit(

@@ -2925,6 +2925,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'Fix lyrics that are too fast or slow';
 
   @override
+  String get lyricsTransportStyle => 'Controls Style';
+
+  @override
+  String get lyricsTransportNone => 'None';
+
+  @override
+  String get lyricsTransportGlass => 'Liquid Glass';
+
+  @override
+  String get lyricsTransportMinimal => 'Minimal';
+
+  @override
   String get lyricsSettingsSaveTitle => 'Save Offline';
 
   @override

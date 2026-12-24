@@ -41,6 +41,7 @@ import 'package:Bloomee/screens/widgets/gradient_progress_bar.dart';
 import 'package:Bloomee/screens/widgets/mini_player_widget.dart';
 import 'package:Bloomee/screens/widgets/media_metadata_links.dart';
 import 'package:Bloomee/screens/widgets/player_overlay_wrapper.dart';
+import 'package:Bloomee/screens/widgets/scrub_preview.dart';
 import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:Bloomee/screens/widgets/up_next_panel.dart';
 import 'package:Bloomee/screens/widgets/volume_slider.dart';
@@ -128,6 +129,18 @@ Future<void> _pumpWhileFilesSettle(
   fail('The file-backed player action did not finish');
 }
 
+class _DelayedSeekPlayer extends TestMusicPlayer {
+  final seeks = <Completer<void>>[];
+
+  @override
+  Future<void> seek(Duration position) {
+    lastSeek = position;
+    final completion = Completer<void>();
+    seeks.add(completion);
+    return completion.future;
+  }
+}
+
 void main() {
   Future<TestMusicPlayer> mount(
     WidgetTester tester,
@@ -142,8 +155,9 @@ void main() {
     Track? initialTrack,
     ThemeMode themeMode = ThemeMode.dark,
     StemService? stemService,
+    TestMusicPlayer? musicPlayer,
   }) async {
-    final player = TestMusicPlayer(stemService: stemService);
+    final player = musicPlayer ?? TestMusicPlayer(stemService: stemService);
     if (initialTrack != null) player.setCurrentTrack(initialTrack);
     (player.engine as TestPlayerEngine).supportsAppVolume = supportsAppVolume;
     final cubit = BloomeePlayerCubit(player);
@@ -1293,6 +1307,60 @@ void main() {
     expect(progress.buffered, Duration.zero);
     progress.onSeek!(const Duration(seconds: 25));
     expect(player.lastSeek, const Duration(seconds: 25));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('released scrubber holds its target until playback catches up',
+      (tester) async {
+    final player = _DelayedSeekPlayer();
+    await mount(tester, const Size(375, 812), musicPlayer: player);
+    final positions = (player.engine as TestPlayerEngine).positions;
+    final badge = find.descendant(
+        of: find.byType(GradientProgressBar),
+        matching: find.byType(ScrubPreviewBadge));
+    String displayedTime() => tester.widget<ScrubPreviewBadge>(badge).time;
+    expect(displayedTime(), '0:31');
+
+    final drag = await tester.startGesture(tester.getCenter(badge));
+    await drag.moveBy(const Offset(70, 0));
+    await tester.pump();
+    final targetTime = displayedTime();
+    expect(targetTime, isNot('0:31'));
+    expect(player.seeks, isEmpty);
+
+    await drag.up();
+    await tester.pump();
+    expect(player.seeks, hasLength(1));
+    expect(tester.widget<ScrubPreviewBadge>(badge).position, isNull);
+    expect(displayedTime(), targetTime);
+
+    player.seeks.single.complete();
+    positions.add(const Duration(seconds: 32));
+    await tester.pump();
+    expect(displayedTime(), targetTime);
+
+    final target = player.lastSeek!;
+    positions.add(target);
+    await tester.pump();
+    expect(displayedTime(), targetTime);
+    positions.add(target + const Duration(seconds: 2));
+    await tester.pump();
+    final liveTime = displayedTime();
+    expect(liveTime, isNot(targetTime));
+
+    // A failed backward seek must not leave the thumb at its target.
+    final back = await tester.startGesture(tester.getCenter(badge));
+    await back.moveBy(const Offset(-70, 0));
+    await tester.pump();
+    final backTime = displayedTime();
+    expect(backTime, isNot(liveTime));
+    await back.up();
+    await tester.pump();
+    expect(player.seeks, hasLength(2));
+    expect(displayedTime(), backTime);
+    player.seeks.last.completeError(StateError('Seek failed'));
+    await tester.pump();
+    expect(displayedTime(), liveTime);
     await tester.pumpWidget(const SizedBox());
   });
 

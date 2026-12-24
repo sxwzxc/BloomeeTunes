@@ -2943,6 +2943,18 @@ class AppLocalizationsDe extends AppLocalizations {
       'Texte korrigieren, die zu schnell/langsam sind';
 
   @override
+  String get lyricsTransportStyle => 'Stil der Wiedergabesteuerung';
+
+  @override
+  String get lyricsTransportNone => 'Keine';
+
+  @override
+  String get lyricsTransportGlass => 'Liquid Glass';
+
+  @override
+  String get lyricsTransportMinimal => 'Minimal';
+
+  @override
   String get lyricsSettingsSaveTitle => 'Offline speichern';
 
   @override

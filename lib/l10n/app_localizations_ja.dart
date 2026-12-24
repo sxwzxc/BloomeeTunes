@@ -2810,6 +2810,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lyricsSettingsSyncSubtitle => '歌詞のズレを修正します';
 
   @override
+  String get lyricsTransportStyle => '再生コントロールのスタイル';
+
+  @override
+  String get lyricsTransportNone => 'なし';
+
+  @override
+  String get lyricsTransportGlass => 'Liquid Glass';
+
+  @override
+  String get lyricsTransportMinimal => 'ミニマル';
+
+  @override
   String get lyricsSettingsSaveTitle => 'オフライン保存';
 
   @override

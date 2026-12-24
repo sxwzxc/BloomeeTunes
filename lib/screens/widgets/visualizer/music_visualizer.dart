@@ -20,6 +20,7 @@ import 'package:Bloomee/screens/widgets/player_lift_presentation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'visualizer_cover_aperture.dart';
 import 'visualizer_labels.dart';
 import 'visualizer_motion.dart';
 import 'visualizer_painter.dart';
@@ -100,6 +101,11 @@ class MusicVisualizer extends StatelessWidget {
         final art = snapshot.data?.artUri?.toString() ?? thumbnail.url;
         final blend = surface == VisualSurface.player &&
             profile.playerMode == PlayerVisualMode.both;
+        final aperture =
+            blend ? VisualizerCoverAperture.forStyle(profile.style) : null;
+        final cover = aperture == null
+            ? const PlayerCover()
+            : const PlayerCover(fit: BoxFit.cover);
         return _LiveCanvas(
           profile: profile,
           intensity: intensity,
@@ -114,8 +120,8 @@ class MusicVisualizer extends StatelessWidget {
                   ? PlayerLiftPhase(
                       anchor: PlayerLiftPart.fullCover,
                       alpha: (_) => 0,
-                      child: const PlayerCover())
-                  : const PlayerCover(),
+                      child: cover)
+                  : cover,
         );
       },
     );
@@ -123,7 +129,7 @@ class MusicVisualizer extends StatelessWidget {
 }
 
 class _IntegratedCover extends StatelessWidget {
-  const _IntegratedCover({required this.style, required this.cover});
+  const _IntegratedCover({super.key, required this.style, required this.cover});
   final VisualStyle style;
   final Widget cover;
 
@@ -131,10 +137,6 @@ class _IntegratedCover extends StatelessWidget {
   Widget build(BuildContext context) {
     final bottom = style == VisualStyle.retro || style == VisualStyle.ridges;
     final diameter = switch (style) {
-      VisualStyle.halo => .56,
-      VisualStyle.blackHole => .42,
-      VisualStyle.kaleidoscope => .60,
-      VisualStyle.tunnel => .51,
       VisualStyle.stars => .58,
       VisualStyle.warp => .82,
       VisualStyle.retro => .84,
@@ -143,7 +145,24 @@ class _IntegratedCover extends StatelessWidget {
       _ => .79,
     };
     return LayoutBuilder(builder: (context, constraints) {
-      final side = constraints.biggest.shortestSide * diameter;
+      final size = constraints.biggest;
+      final aperture = VisualizerCoverAperture.forStyle(style);
+      if (aperture != null) {
+        final bounds = aperture.boundsFor(Offset.zero & size);
+        final verticalRoom = size.height - bounds.height;
+        return Align(
+          alignment: Alignment(
+              0, verticalRoom > 0 ? 2 * bounds.top / verticalRoom - 1 : 0),
+          child: SizedBox.square(
+            dimension: bounds.width,
+            child: RepaintBoundary(
+              child: ClipPath(
+                  clipper: _CoverApertureClipper(aperture), child: cover),
+            ),
+          ),
+        );
+      }
+      final side = size.shortestSide * diameter;
       return Align(
         alignment: bottom ? const Alignment(0, -.66) : Alignment.center,
         child: SizedBox.square(
@@ -153,6 +172,20 @@ class _IntegratedCover extends StatelessWidget {
       );
     });
   }
+}
+
+class _CoverApertureClipper extends CustomClipper<Path> {
+  const _CoverApertureClipper(this.aperture);
+
+  final VisualizerCoverAperture aperture;
+
+  @override
+  Path getClip(Size size) =>
+      aperture.outline(size.center(Offset.zero), size.shortestSide / 2);
+
+  @override
+  bool shouldReclip(_CoverApertureClipper oldClipper) =>
+      oldClipper.aperture != aperture;
 }
 
 class _LiveCanvas extends StatefulWidget {
@@ -353,6 +386,14 @@ class _LiveCanvasState extends State<_LiveCanvas>
     };
     final style = widget.profile.style;
     final cover = widget.cover;
+    final shapedCover =
+        cover != null && VisualizerCoverAperture.forStyle(style) != null;
+    final coverLayer = cover == null
+        ? null
+        : _IntegratedCover(
+            key: const ValueKey('visualizer-cover'),
+            style: style,
+            cover: cover);
     final effect = CustomPaint(
       key: ValueKey(style),
       painter: VisualizerPainter(_motion, widget.profile, _art, _reduced,
@@ -361,8 +402,8 @@ class _LiveCanvasState extends State<_LiveCanvas>
           plasmaShader: _plasmaShader),
       willChange: _signal == SignalState.live && !_reduced,
     );
-    // Cross-fade only effects. A single cover stays below both painters, and
-    // switching composition modes must not retain an outgoing opaque scene.
+    // Cross-fade only effects. Keep fitted artwork above outgoing painters so
+    // their previous opening cannot briefly wash across the new cover.
     Widget effects = _reduced
         ? effect
         : AnimatedSwitcher(
@@ -378,6 +419,7 @@ class _LiveCanvasState extends State<_LiveCanvas>
           );
     if (widget.edgeToEdge) {
       effects = ShaderMask(
+        key: const ValueKey('edge-to-edge-effects'),
         blendMode: BlendMode.dstIn,
         shaderCallback: (bounds) => const LinearGradient(
           begin: Alignment.topCenter,
@@ -402,8 +444,9 @@ class _LiveCanvasState extends State<_LiveCanvas>
           Stack(fit: StackFit.expand, children: [
             if (!widget.transparentBackground)
               const ColoredBox(color: Color(0xFF030612)),
-            if (cover != null) _IntegratedCover(style: style, cover: cover),
+            if (coverLayer != null && !shapedCover) coverLayer,
             effects,
+            if (coverLayer != null && shapedCover) coverLayer,
           ]),
           if (status != null &&
               (_signal == SignalState.unavailable ||

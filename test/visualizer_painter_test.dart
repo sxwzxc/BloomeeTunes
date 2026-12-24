@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 
 import 'package:Bloomee/core/models/visualizer_frame.dart';
 import 'package:Bloomee/core/models/visualizer_settings.dart';
+import 'package:Bloomee/screens/widgets/visualizer/visualizer_cover_aperture.dart';
 import 'package:Bloomee/screens/widgets/visualizer/visualizer_motion.dart';
 import 'package:Bloomee/screens/widgets/visualizer/visualizer_painter.dart';
 import 'package:Bloomee/services/player/visualizer_audio.dart';
@@ -126,6 +127,44 @@ void main() {
             reason: '${style.name} at $size covers the page background');
         expect(maxAlpha, greaterThan(32),
             reason: '${style.name} at $size remains visible');
+      }
+    }
+  });
+
+  test('coexistence effects leave all four fitted cover faces clear', () async {
+    final motion = VisualizerMotion();
+    addTearDown(motion.dispose);
+    final frame = VisualizerFrame.live(
+        Float32List(48)..fillRange(0, 48, .7), Float32List(128));
+    for (final style in [
+      VisualStyle.halo,
+      VisualStyle.tunnel,
+      VisualStyle.kaleidoscope,
+      VisualStyle.blackHole,
+    ]) {
+      final profile = VisualizerProfile(style, blendCover: true);
+      final aperture = VisualizerCoverAperture.forStyle(style)!;
+      motion.accept(frame, profile, reduced: true);
+      for (final size in [const Size(375, 440), const Size(480, 236)]) {
+        final scene = Offset.zero & size;
+        final safeInterior = aperture.outline(
+            aperture.centerFor(scene), aperture.radiusFor(scene) - 2);
+        final rgba = await render(motion, profile,
+            size: size, reduced: true, transparentBackground: true);
+        var inside = 0;
+        var outside = 0;
+        for (var y = 0; y < size.height; y += 2) {
+          for (var x = 0; x < size.width; x += 2) {
+            final a = rgba[(y * size.width.toInt() + x) * 4 + 3];
+            if (safeInterior.contains(Offset(x + .5, y + .5))) {
+              if (a != 0) inside++;
+            } else if (a > 100) {
+              outside++;
+            }
+          }
+        }
+        expect(inside, 0, reason: '${style.name} at $size');
+        expect(outside, greaterThan(10), reason: '${style.name} at $size');
       }
     }
   });

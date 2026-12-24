@@ -4,9 +4,11 @@ import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/screens/screen/common_views/changelog_reader.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/about.dart';
+import 'package:Bloomee/screens/widgets/desktop_queue_dock.dart';
 import 'package:Bloomee/screens/widgets/up_next_panel.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icons_plus/icons_plus.dart';
@@ -152,6 +154,151 @@ void main() {
     await tester.pumpAndSettle();
     expect(playingIcon, findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'hidden mobile queue releases sources and opens on the latest data',
+      (tester) async {
+    final player = _Player();
+    final cubit = BloomeePlayerCubit(player);
+    final controller = UpNextPanelController();
+    addTearDown(() async {
+      controller.dispose();
+      await cubit.close();
+      await player.closeStreams();
+    });
+    await tester.pumpWidget(BlocProvider.value(
+      value: cubit,
+      child: _app(Scaffold(
+          body: UpNextPanel(
+              peekHeight: 60,
+              parentHeight: 500,
+              canBeHidden: true,
+              controller: controller))),
+    ));
+    await tester.pumpAndSettle();
+    expect(player.queue.hasListener, isFalse);
+    expect(player.mediaItem.hasListener, isFalse);
+
+    const latest = MediaItem(id: 'latest', title: 'Latest track');
+    player.queue.add([latest]);
+    player.mediaItem.add(latest);
+    controller.expand();
+    await tester.pumpAndSettle();
+    expect(player.queue.hasListener, isTrue);
+    expect(player.mediaItem.hasListener, isTrue);
+    expect(find.text('Latest track'), findsOneWidget);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    await tester.pump();
+    expect(player.queue.hasListener, isFalse);
+    expect(player.mediaItem.hasListener, isFalse);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(player.queue.hasListener, isTrue);
+    expect(player.mediaItem.hasListener, isTrue);
+
+    controller.collapse();
+    await tester.pumpAndSettle();
+    expect(player.queue.hasListener, isFalse);
+    expect(player.mediaItem.hasListener, isFalse);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('full-height mobile queue leaves its top corners transparent',
+      (tester) async {
+    final player = _Player();
+    final cubit = BloomeePlayerCubit(player);
+    final controller = UpNextPanelController();
+    addTearDown(() async {
+      controller.dispose();
+      await cubit.close();
+      await player.closeStreams();
+    });
+    const capture = ValueKey('queue-layer');
+    await tester.pumpWidget(BlocProvider.value(
+      value: cubit,
+      child: _app(Scaffold(
+        body: LayoutBuilder(
+          builder: (context, constraints) => RepaintBoundary(
+            key: capture,
+            child: UpNextPanel(
+              peekHeight: 60,
+              parentHeight: constraints.maxHeight,
+              canBeHidden: true,
+              fillAvailableHeight: true,
+              controller: controller,
+            ),
+          ),
+        ),
+      )),
+    ));
+    controller.expand();
+    await tester.pumpAndSettle();
+    expect(controller.isExpanded, isTrue);
+
+    final boundary =
+        tester.renderObject<RenderRepaintBoundary>(find.byKey(capture));
+    final alpha = await tester.runAsync(() async {
+      final image = await boundary.toImage();
+      try {
+        final pixels = (await image.toByteData())!;
+        return [
+          for (final x in [2, image.width - 3, image.width ~/ 2])
+            pixels.getUint8((2 * image.width + x) * 4 + 3),
+        ];
+      } finally {
+        image.dispose();
+      }
+    });
+    expect(alpha, [0, 0, 255]);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('desktop queue releases its sources after the dock closes',
+      (tester) async {
+    final player = _Player();
+    final cubit = BloomeePlayerCubit(player);
+    addTearDown(() async {
+      await cubit.close();
+      await player.closeStreams();
+    });
+    var open = false;
+    late StateSetter update;
+    await tester.pumpWidget(BlocProvider.value(
+      value: cubit,
+      child: _app(Scaffold(body: StatefulBuilder(builder: (context, setState) {
+        update = setState;
+        return DesktopQueueDock(
+          open: open,
+          width: 320,
+          primary: const SizedBox.expand(),
+          queue: UpNextPanel(
+              peekHeight: 60,
+              parentHeight: 500,
+              isDesktopMode: true,
+              desktopVisible: open),
+        );
+      }))),
+    ));
+    await tester.pumpAndSettle();
+    expect(player.queue.hasListener, isFalse);
+    expect(player.mediaItem.hasListener, isFalse);
+    update(() => open = true);
+    await tester.pumpAndSettle();
+    expect(player.queue.hasListener, isTrue);
+    expect(player.mediaItem.hasListener, isTrue);
+    update(() => open = false);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(player.queue.hasListener, isTrue);
+    await tester.pumpAndSettle();
+    expect(player.queue.hasListener, isFalse);
+    expect(player.mediaItem.hasListener, isFalse);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets(

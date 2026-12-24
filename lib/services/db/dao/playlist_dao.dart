@@ -274,7 +274,10 @@ class PlaylistDAO {
   /// Return total number of tracks in [playlistId].
   Future<int> getPlaylistTrackCount(int playlistId) async {
     final isar = await _db;
-    return isar.playlistEntryDBs.filter().playlistIdEqualTo(playlistId).count();
+    return isar.playlistEntryDBs
+        .where()
+        .playlistIdEqualToAnyPosition(playlistId)
+        .count();
   }
 
   /// Return the first track (by position) of [playlistId], or null if empty.
@@ -592,9 +595,23 @@ class PlaylistDAO {
 
   // ── Watchers ──────────────────────────────────────────────────────────────
 
-  Future<Stream<void>> watchAllPlaylists() async {
+  Future<Stream<List<PlaylistDB>>> watchLibraryPlaylists() async {
     final isar = await _db;
-    return isar.playlistDBs.watchLazy(fireImmediately: true);
+    return isar.playlistDBs
+        .filter()
+        .not()
+        .anyOf(
+          const [
+            SettingKeys.recentlyPlayedPlaylist,
+            SettingKeys.downloadPlaylist,
+            SettingKeys.localMusicPlaylist,
+          ],
+          (query, name) => query.nameEqualTo(name),
+        )
+        .sortByIsPinnedDesc()
+        .thenBySortOrder()
+        .build()
+        .watch(fireImmediately: true);
   }
 
   Future<Stream<void>> watchPlaylistEntries(int playlistId) async {
@@ -642,26 +659,32 @@ class PlaylistDAO {
   List<int> addTracksInTransaction(
       Isar isar, int playlistId, List<Track> tracks) {
     final playlist = isar.playlistDBs.getSync(playlistId);
-    if (playlist == null) return [];
-    final existing = isar.playlistEntryDBs
-        .where()
+    if (playlist == null || tracks.isEmpty) return [];
+    final lastPosition = isar.playlistEntryDBs
+        .where(sort: Sort.desc)
         .playlistIdEqualToAnyPosition(playlistId)
-        .findAllSync();
+        .positionProperty()
+        .findFirstSync();
+    var position =
+        lastPosition == null || lastPosition < 0 ? 0 : lastPosition + 1;
+    // Check only the incoming tracks' existing links, inside the transaction.
     final seen = <int>{};
-    var position = 0;
-    for (final entry in existing) {
-      entry.track.loadSync();
-      if (entry.track.value != null) seen.add(entry.track.value!.id);
-      if (entry.position >= position) position = entry.position + 1;
-    }
     final added = <int>[];
     for (final track in tracks) {
       final trackId = _trackDAO.upsertTrackInTransaction(isar, track);
       if (!seen.add(trackId)) continue;
+      final row = isar.trackDBs.getSync(trackId)!;
+      if (lastPosition != null &&
+          row.playlistEntries
+                  .filter()
+                  .playlistIdEqualTo(playlistId)
+                  .findFirstSync() != null) {
+        continue;
+      }
       final entry =
           PlaylistEntryDB(playlistId: playlistId, position: position++)
             ..playlist.value = playlist
-            ..track.value = isar.trackDBs.getSync(trackId);
+            ..track.value = row;
       added.add(isar.playlistEntryDBs.putSync(entry));
       entry.playlist.saveSync();
       entry.track.saveSync();

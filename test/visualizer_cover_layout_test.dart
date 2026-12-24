@@ -3,6 +3,7 @@ import 'package:Bloomee/blocs/visualizer/visualizer_cubit.dart';
 import 'package:Bloomee/core/models/visualizer_settings.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/screens/widgets/visualizer/music_visualizer.dart';
+import 'package:Bloomee/screens/widgets/visualizer/visualizer_cover_aperture.dart';
 import 'package:Bloomee/screens/widgets/visualizer/visualizer_painter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -17,7 +18,7 @@ void main() {
     VisualStyle.halo: .54,
     VisualStyle.aurora: .88,
     VisualStyle.warp: .79,
-    VisualStyle.kaleidoscope: .58,
+    VisualStyle.kaleidoscope: .48,
     VisualStyle.plasma: .88,
   };
   final effects = find.byWidgetPredicate(
@@ -72,22 +73,39 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      void checkOverlay() {
+      void checkOverlay(VisualStyle style) {
+        final aperture = VisualizerCoverAperture.forStyle(style);
         final scene =
             find.ancestor(of: cover, matching: find.byType(Stack)).first;
         final layers = tester.widget<Stack>(scene).children;
-        final effectLayer = layers.last;
+        final effectLayer =
+            aperture == null ? layers.last : layers[layers.length - 2];
         final effect =
             effectLayer is ShaderMask ? effectLayer.child : effectLayer;
         expect(effectLayer is ShaderMask, !preview);
         expect(effect, reduced ? isA<CustomPaint>() : isA<AnimatedSwitcher>());
         expect(cover, findsOneWidget);
-        expect(tester.widget<PlayerCover>(cover).fit, BoxFit.contain);
+        expect(tester.widget<PlayerCover>(cover).fit,
+            aperture == null ? BoxFit.contain : BoxFit.cover);
         expect(find.ancestor(of: cover, matching: find.byType(ShaderMask)),
             findsNothing);
-        final clip = tester.widget<ClipRRect>(
-            find.ancestor(of: cover, matching: find.byType(ClipRRect)));
-        expect(clip.borderRadius, BorderRadius.circular(20));
+        if (aperture == null) {
+          final clip = tester.widget<ClipRRect>(
+              find.ancestor(of: cover, matching: find.byType(ClipRRect)));
+          expect(clip.borderRadius, BorderRadius.circular(20));
+        } else {
+          final clip = tester.widget<ClipPath>(
+              find.ancestor(of: cover, matching: find.byType(ClipPath)));
+          final artwork = tester.getRect(cover);
+          final outline = clip.clipper!.getClip(artwork.size);
+          expect(outline.contains(artwork.size.center(Offset.zero)), isTrue);
+          expect(outline.contains(const Offset(2, 2)), isFalse);
+          final scene = tester.getRect(find.byType(MusicVisualizer));
+          final opening = aperture.boundsFor(scene);
+          expect(artwork.center.dx, closeTo(opening.center.dx, .01));
+          expect(artwork.center.dy, closeTo(opening.center.dy, .01));
+          expect(artwork.width, closeTo(opening.width, .01));
+        }
         for (final element in effects.evaluate()) {
           final painter =
               (element.widget as CustomPaint).painter! as VisualizerPainter;
@@ -100,7 +118,7 @@ void main() {
         select(style);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
-        checkOverlay();
+        checkOverlay(style);
         if (!reduced && style != VisualStyle.retro) {
           expect(effects, findsNWidgets(2), reason: style.name);
         }
@@ -130,7 +148,7 @@ void main() {
       }
       expect(cover, findsOneWidget);
       expect(effects, findsOneWidget);
-      checkOverlay();
+      checkOverlay(VisualStyle.plasma);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     });

@@ -1,3 +1,16 @@
+## [6.4.0] - 2026-12-24
+
+### Added
+- **Lyrics controls**: Lyrics settings can hide the controls, keep the liquid glass panel, or use a minimal rail. Minimal mode aligns the time bar with the lyrics and keeps previous, play, and next. Only the play key uses glass.
+- **Hidden lyrics controls**: When the controls are hidden, an enabled visualizer can sit above the system safe area. If it cannot fit without crowding the lyrics, the lyrics use that space.
+
+### Changed
+- **Visualizer**: In Both mode, Corona uses a round cover, the pulse tunnel uses an octagon, Kaleidoscope uses a faceted cover, and Black hole places a round cover slightly above center. Other styles keep the rounded cover.
+- **Progress rail**: The time bar colors follow the artwork palette. After a seek, the bar stays at the requested time until playback reports that position.
+- **Lyrics settings**: The menu keeps timing, the visualizer, and the controls style. Save offline and delete saved lyrics are no longer on that menu. A failed timing save stays on the timing controls.
+- **Minimal lyrics**: The lyrics fade toward the bottom rail.
+- **Languages**: The new labels are translated.
+
 ## [6.3.0] - 2026-12-23
 
 ### Changed

@@ -9,6 +9,7 @@ import 'package:Bloomee/core/models/lyrics_models.dart';
 import 'package:Bloomee/core/models/player_theme.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/core/theme/astertune_theme.dart';
+import 'package:Bloomee/core/theme/player_colors.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/routes/shell_branch_container.dart';
 import 'package:Bloomee/screens/screen/player_views/fullscreen_lyrics_view.dart';
@@ -230,10 +231,12 @@ void main() {
       of: find.byType(GlobalFooter),
       matching: find.byType(BackdropFilter),
     );
-    expect(footerFilters, findsOneWidget, reason: 'only the navigation uses Flutter blur');
+    expect(footerFilters, findsOneWidget,
+        reason: 'only the navigation uses Flutter blur');
     expect(created, hasLength(1));
-    final params = tester.widget<UiKitView>(find.byType(UiKitView)).creationParams
-        as Map<String, Object?>;
+    final params = tester
+        .widget<UiKitView>(find.byType(UiKitView))
+        .creationParams as Map<String, Object?>;
     expect(params['style'], 'clear');
     expect(params.containsKey('tintColor'), isFalse);
     Set<int> glassLayers() => tester.layers
@@ -285,7 +288,8 @@ void main() {
         reason: 'the covered shell stops sampling the backdrop');
     final playerPage = tester.element(find.byType(AudioPlayerView));
     expect(Theme.of(playerPage).extension<AsterTuneTheme>(), isNull);
-    expect(Theme.of(playerPage).colorScheme, AppTheme.playbackDarkTheme.colorScheme);
+    expect(Theme.of(playerPage).colorScheme,
+        AppTheme.playbackDarkTheme.colorScheme);
     expect(glassLayers(), isEmpty,
         reason:
             'covered footer views must not split the player render surface');
@@ -294,7 +298,8 @@ void main() {
     await tester.pumpAndSettle();
     final lyricsPage = find.byType(FullscreenLyricsView);
     expect(lyricsPage, findsOneWidget);
-    expect(Theme.of(tester.element(lyricsPage)).extension<AsterTuneTheme>(), isNull);
+    expect(Theme.of(tester.element(lyricsPage)).extension<AsterTuneTheme>(),
+        isNull);
     expect(glassLayers(), hasLength(1));
     expect(glassLayers().intersection(miniLayers), isEmpty);
 
@@ -311,7 +316,7 @@ void main() {
   }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
 
   testWidgets(
-      'iOS FullscreenLyricsView transport mounts native UIGlassEffect synced with tone',
+      'iOS lyrics transport suspends native glass through the options sheet exit',
       (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(375, 812);
@@ -376,6 +381,67 @@ void main() {
         as Map<String, Object?>;
     expect(params['brightness'], 'light');
     expect(params['cornerRadius'], 28.0);
+    List<int> nativeLayers() => tester.layers
+        .whereType<PlatformViewLayer>()
+        .map((layer) => layer.viewId)
+        .toList();
+    final original = nativeLayers();
+    expect(original, hasLength(1));
+    final transport = find.byType(LiquidGlassSurface);
+    final transportBounds = tester.getRect(transport);
+    const colors = PlayerColors(true);
+    final fallbackColor = Color.alphaBlend(colors.panel, colors.base);
+    final fallback = find.descendant(
+      of: transport,
+      matching: find.byWidgetPredicate((widget) =>
+          widget is DecoratedBox &&
+          widget.decoration is BoxDecoration &&
+          (widget.decoration as BoxDecoration).color == fallbackColor),
+    );
+    expect(fallback, findsNothing);
+
+    await tester.tap(find.byTooltip('More Options'));
+    await tester.pump();
+    final sheet = find.byType(BottomSheet);
+    expect(sheet, findsOneWidget);
+    expect(nativeLayers(), isEmpty,
+        reason: 'the Flutter sheet must not composite over the native glass');
+    expect(tester.getRect(fallback), transportBounds);
+    await tester.pumpAndSettle();
+    expect(nativeLayers(), isEmpty);
+    expect(tester.widget<BottomSheet>(sheet).backgroundColor,
+        Theme.of(tester.element(sheet)).colorScheme.surfaceContainerHigh);
+
+    Navigator.of(tester.element(sheet)).pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(sheet, findsOneWidget,
+        reason: 'the sheet is still sliding offscreen');
+    expect(nativeLayers(), isEmpty);
+    expect(fallback, findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(sheet, findsNothing);
+    expect(fallback, findsNothing);
+    expect(nativeLayers(), original);
+    expect(created, hasLength(1), reason: 'the same native view is restored');
+
+    await tester.tap(find.byTooltip('More Options'));
+    await tester.pumpAndSettle();
+    final minimal = find.text('Minimal');
+    await tester.ensureVisible(minimal);
+    await tester.tap(minimal);
+    await tester.pumpAndSettle();
+    expect(nativeLayers(), isEmpty,
+        reason:
+            'switching to the small lens must not place it behind the sheet');
+    Navigator.of(tester.element(sheet)).pop();
+    await tester.pumpAndSettle();
+    expect(nativeLayers(), hasLength(1));
+    expect(tester.getSize(viewFinder), const Size(54, 54));
+    final lensParams = tester.widget<UiKitView>(viewFinder).creationParams
+        as Map<String, Object?>;
+    expect(lensParams['style'], 'clear');
+    expect(lensParams['capsule'], isTrue);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));

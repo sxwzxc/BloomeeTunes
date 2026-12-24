@@ -2810,6 +2810,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get lyricsSettingsSyncSubtitle => '가사 싱크가 맞지 않을 때 수정하세요';
 
   @override
+  String get lyricsTransportStyle => '재생 제어 스타일';
+
+  @override
+  String get lyricsTransportNone => '없음';
+
+  @override
+  String get lyricsTransportGlass => '리퀴드 글래스';
+
+  @override
+  String get lyricsTransportMinimal => '미니멀';
+
+  @override
   String get lyricsSettingsSaveTitle => '오프라인 저장';
 
   @override

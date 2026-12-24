@@ -725,9 +725,8 @@ class LocalMusicService {
     if (tracks.isEmpty) return const {};
     final ids = tracks.map((track) => track.id).toSet();
     final files = <String, LocalSongFile>{
-      for (final row in await _downloadDao.registeredMappings())
-        if (ids.contains(row.mediaId))
-          row.mediaId: (name: row.fileName, modified: row.lastDownloaded),
+      for (final row in await _downloadDao.registeredMappings(ids))
+        row.mediaId: (name: row.fileName, modified: row.lastDownloaded),
     };
     if (Platform.isIOS) {
       Map<dynamic, dynamic> versions = const {};

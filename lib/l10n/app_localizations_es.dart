@@ -2955,6 +2955,18 @@ class AppLocalizationsEs extends AppLocalizations {
       'Corrige letras adelantadas o atrasadas';
 
   @override
+  String get lyricsTransportStyle => 'Estilo de los controles';
+
+  @override
+  String get lyricsTransportNone => 'Ninguno';
+
+  @override
+  String get lyricsTransportGlass => 'Vidrio líquido';
+
+  @override
+  String get lyricsTransportMinimal => 'Minimalista';
+
+  @override
   String get lyricsSettingsSaveTitle => 'Guardar sin conexión';
 
   @override

@@ -139,8 +139,24 @@ void main() {
     for (final json in [null, '{}', '{"miniPlayerLiquidGlass":"false"}']) {
       expect(PlayerTheme.fromJson(json).miniPlayerLiquidGlass, isTrue);
     }
-    expect(PlayerTheme.fromJson('{"miniPlayerLiquidGlass":false}').miniPlayerLiquidGlass,
+    expect(
+        PlayerTheme.fromJson('{"miniPlayerLiquidGlass":false}')
+            .miniPlayerLiquidGlass,
         isFalse);
+  });
+
+  test(
+      'lyrics control styles round-trip and retain glass as the legacy default',
+      () {
+    for (final json in [null, '{}', '{"lyricsTransportStyle":"future"}']) {
+      expect(PlayerTheme.fromJson(json).lyricsTransportStyle,
+          LyricsTransportStyle.liquidGlass);
+    }
+    for (final style in LyricsTransportStyle.values) {
+      final theme = PlayerTheme.defaults.copyWith(lyricsTransportStyle: style);
+      expect(PlayerTheme.fromJson(theme.toJson()), theme);
+      expect(theme.copyWith(speed: 123).lyricsTransportStyle, style);
+    }
   });
 
   test('older and unknown flow modes fall back without losing other options',
@@ -1094,7 +1110,8 @@ void main() {
   testWidgets('motion switch, speed slider and reset update the preview',
       (tester) async {
     final settings = await mountSettings(tester, const Size(1100, 900));
-    final labels = AppLocalizations.of(tester.element(find.byType(PlayerThemeSettings)))!;
+    final labels =
+        AppLocalizations.of(tester.element(find.byType(PlayerThemeSettings)))!;
     final toggle = find.descendant(
       of: find.widgetWithText(SettingToggleTile, labels.playerThemeMotion),
       matching: find.byType(BloomeeSwitch),
@@ -1143,7 +1160,8 @@ void main() {
       await tap(find.text(l.playerThemeDark));
       expect(settings.state.playerTheme.tone, PlayerTone.dark);
       final glass = find.descendant(
-        of: find.widgetWithText(SettingToggleTile, l.playerThemeMiniPlayerGlass),
+        of: find.widgetWithText(
+            SettingToggleTile, l.playerThemeMiniPlayerGlass),
         matching: find.byType(BloomeeSwitch),
       );
       expect(settings.state.playerTheme.miniPlayerLiquidGlass, isTrue);

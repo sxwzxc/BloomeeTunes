@@ -7,6 +7,8 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
 class SyncedLyricLine extends StatefulWidget {
+  static const horizontalPadding = 14.0;
+
   const SyncedLyricLine({
     super.key,
     required this.line,
@@ -55,7 +57,8 @@ class _SyncedLyricLineState extends State<SyncedLyricLine> {
             : 0.82;
     final timed = widget.active && widget.line.words.isNotEmpty;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      // Each row contributes 14 px per edge; the active row adds 8 px.
+      padding: EdgeInsets.symmetric(vertical: widget.active ? 12 : 4),
       child: Semantics(
         selected: widget.active,
         onLongPressHint: widget.copyHint,
@@ -68,7 +71,8 @@ class _SyncedLyricLineState extends State<SyncedLyricLine> {
             onHover: (hovered) => setState(() => _hovered = hovered),
             onFocusChange: (focused) => setState(() => _focused = focused),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              padding: const EdgeInsets.symmetric(
+                  horizontal: SyncedLyricLine.horizontalPadding, vertical: 10),
               child: TweenAnimationBuilder<double>(
                 duration: widget.reducedMotion
                     ? Duration.zero

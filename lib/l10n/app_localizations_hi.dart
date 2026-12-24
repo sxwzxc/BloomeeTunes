@@ -2936,6 +2936,18 @@ class AppLocalizationsHi extends AppLocalizations {
       'अगर लिरिक्स गाने से आगे या पीछे चल रहे हों, तो उन्हें ठीक करें';
 
   @override
+  String get lyricsTransportStyle => 'प्लेबैक नियंत्रण की शैली';
+
+  @override
+  String get lyricsTransportNone => 'कोई नहीं';
+
+  @override
+  String get lyricsTransportGlass => 'लिक्विड ग्लास';
+
+  @override
+  String get lyricsTransportMinimal => 'सरल';
+
+  @override
   String get lyricsSettingsSaveTitle => 'ऑफ़लाइन सेव करें';
 
   @override

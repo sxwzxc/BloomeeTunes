@@ -16,6 +16,7 @@ import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
+import 'lyrics_layout.dart';
 import 'synced_lyric_text.dart';
 
 const _anchor = 0.32;
@@ -30,12 +31,14 @@ class FullscreenSyncedLyrics extends StatefulWidget {
     required this.lyricOffset,
     this.isDesktop = false,
     this.showFollowButton = true,
+    this.minimalTransport = false,
   });
 
   final LyricsLoaded state;
   final Duration lyricOffset;
   final bool isDesktop;
   final bool showFollowButton;
+  final bool minimalTransport;
 
   @override
   State<FullscreenSyncedLyrics> createState() => _FullscreenSyncedLyricsState();
@@ -164,15 +167,23 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
     _pendingWave = wave;
     if (_scrollScheduled) return;
     _scrollScheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _scrollScheduled = false;
-      final jump = _pendingJump;
-      final wave = _pendingWave;
-      _pendingJump = _pendingWave = false;
-      if (!mounted || _positionSubscription == null || !_following ||
-          !_scrollController.isAttached) return;
-      _follow(jump: jump || _reducedMotion, wave: wave);
-    });
+    unawaited(_followAfterLayout());
+  }
+
+  Future<void> _followAfterLayout() async {
+    // Use the item offsets reported after the new active row is laid out.
+    await WidgetsBinding.instance.endOfFrame;
+    _scrollScheduled = false;
+    final jump = _pendingJump;
+    final wave = _pendingWave;
+    _pendingJump = _pendingWave = false;
+    if (!mounted ||
+        _positionSubscription == null ||
+        !_following ||
+        !_scrollController.isAttached) {
+      return;
+    }
+    _follow(jump: jump || _reducedMotion, wave: wave);
   }
 
   void _follow({required bool jump, required bool wave}) {
@@ -335,8 +346,13 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
         _alignment = alignment;
         _scheduleScroll(jump: true);
       }
-      final horizontal =
-          math.max(size.width < 480 ? 16.0 : 24.0, (size.width - 800) / 2);
+      final horizontal = widget.minimalTransport
+          ? MinimalLyricsLayout.textInset(size.width) -
+              SyncedLyricLine.horizontalPadding
+          : math.max(size.width < 480 ? 16.0 : 24.0, (size.width - 800) / 2);
+      final focusFade = _following && !_reducedMotion && !highContrast;
+      final bottomFade =
+          !highContrast && (focusFade || widget.minimalTransport);
       final list = ScrollablePositionedList.builder(
         itemScrollController: _scrollController,
         itemPositionsListener: _itemPositions,
@@ -403,19 +419,27 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
           NotificationListener<ScrollNotification>(
             onNotification: _onScroll,
             child: ShaderMask(
-              blendMode: _following && !_reducedMotion && !highContrast
-                  ? BlendMode.dstIn
-                  : BlendMode.dst,
+              blendMode:
+                  focusFade || bottomFade ? BlendMode.dstIn : BlendMode.dst,
               shaderCallback: (rect) => LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  edgeInset > 0 ? Colors.white : Colors.transparent,
+                  focusFade && edgeInset <= 0
+                      ? Colors.transparent
+                      : Colors.white,
                   Colors.white,
                   Colors.white,
-                  Colors.transparent
+                  bottomFade ? Colors.transparent : Colors.white,
                 ],
-                stops: const [0, 0.12, 0.86, 1],
+                stops: [
+                  0,
+                  .12,
+                  widget.minimalTransport
+                      ? MinimalLyricsLayout.fadeStart(rect.height)
+                      : .86,
+                  1
+                ],
               ).createShader(rect),
               child: list,
             ),

@@ -2,7 +2,6 @@
 import 'dart:async';
 import 'dart:developer';
 import 'package:Bloomee/core/models/exported.dart';
-import 'package:Bloomee/core/constants/setting_keys.dart';
 import 'package:Bloomee/core/models/media_playlist_model.dart';
 import 'package:Bloomee/core/models/library_search_result.dart';
 import 'package:Bloomee/repository/library/library_repository.dart';
@@ -48,36 +47,39 @@ class LibraryItemsCubit extends Cubit<LibraryItemsState> {
 
   // The watcher fires immediately, which performs the initial fetch.
   Future<void> _initialize() async {
-    final changes = await _playlistDao.watchAllPlaylists();
-    if (isClosed) return;
-    _playlistWatcher = changes.listen((_) {
-      _fetchPlaylists();
-    });
+    try {
+      final changes = await _playlistDao.watchLibraryPlaylists();
+      if (isClosed) return;
+      _playlistWatcher =
+          changes.listen(_fetchPlaylists, onError: _playlistError);
+    } catch (error, stack) {
+      _playlistError(error, stack);
+    }
   }
 
-  static const _systemPlaylists = {
-    SettingKeys.recentlyPlayedPlaylist,
-    SettingKeys.downloadPlaylist,
-    SettingKeys.localMusicPlaylist,
-  };
-
   /// Fetch all playlists (user + remote collections) and emit as domain items.
-  Future<void> _fetchPlaylists() async {
+  Future<void> _fetchPlaylists(List<PlaylistDB> playlists) async {
     // Watcher events can overlap; only the latest fetch may emit.
     final generation = ++_fetchGeneration;
     try {
-      final allPlaylists = await _playlistDao.getAllPlaylists();
-      allPlaylists.removeWhere((p) => _systemPlaylists.contains(p.name));
       // Guard against orphan rows with an empty name.
-      allPlaylists.removeWhere((p) => p.name.trim().isEmpty);
-      final items = await _toItemProperties(allPlaylists);
+      final items = await _toItemProperties(playlists
+          .where((playlist) => playlist.name.trim().isNotEmpty)
+          .toList());
       if (isClosed || generation != _fetchGeneration) return;
       emit(state.copyWith(playlists: items));
-    } catch (e) {
-      log('Error fetching playlists: $e', name: 'LibraryItemsCubit');
+    } catch (error, stack) {
       if (isClosed || generation != _fetchGeneration) return;
-      emit(const LibraryItemsError('Failed to load your playlists.'));
+      _playlistError(error, stack);
     }
+  }
+
+  void _playlistError(Object error, StackTrace stack) {
+    log('Error fetching playlists',
+        name: 'LibraryItemsCubit', error: error, stackTrace: stack);
+    if (isClosed) return;
+    _fetchGeneration++;
+    emit(const LibraryItemsError('Failed to load your playlists.'));
   }
 
   int _fetchGeneration = 0;

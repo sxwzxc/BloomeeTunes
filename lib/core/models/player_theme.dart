@@ -8,6 +8,8 @@ enum PlayerTone { system, dark, light }
 
 enum PlayerFlowMode { classic, aurora, obsidian, bloom }
 
+enum LyricsTransportStyle { none, liquidGlass, minimal }
+
 class PlayerTheme extends Equatable {
   static const defaults = PlayerTheme._();
 
@@ -20,6 +22,7 @@ class PlayerTheme extends Equatable {
     this.speed = 100,
     this.wallpaperId = 0,
     this.miniPlayerLiquidGlass = true,
+    this.lyricsTransportStyle = LyricsTransportStyle.liquidGlass,
   });
 
   final PlayerBackgroundSource source;
@@ -30,6 +33,7 @@ class PlayerTheme extends Equatable {
   final int speed;
   final int wallpaperId;
   final bool miniPlayerLiquidGlass;
+  final LyricsTransportStyle lyricsTransportStyle;
 
   PlayerFlowMode get activeMode => source == PlayerBackgroundSource.wallpaper
       ? PlayerFlowMode.classic
@@ -44,6 +48,7 @@ class PlayerTheme extends Equatable {
     int? speed,
     int? wallpaperId,
     bool? miniPlayerLiquidGlass,
+    LyricsTransportStyle? lyricsTransportStyle,
   }) =>
       PlayerTheme._(
         source: source ?? this.source,
@@ -59,6 +64,7 @@ class PlayerTheme extends Equatable {
         wallpaperId: wallpaperId ?? this.wallpaperId,
         miniPlayerLiquidGlass:
             miniPlayerLiquidGlass ?? this.miniPlayerLiquidGlass,
+        lyricsTransportStyle: lyricsTransportStyle ?? this.lyricsTransportStyle,
       );
 
   String toJson() => jsonEncode({
@@ -70,6 +76,7 @@ class PlayerTheme extends Equatable {
         'speed': speed,
         'wallpaperId': wallpaperId,
         'miniPlayerLiquidGlass': miniPlayerLiquidGlass,
+        'lyricsTransportStyle': lyricsTransportStyle.name,
       });
 
   static PlayerTheme fromJson(String? raw) {
@@ -92,6 +99,8 @@ class PlayerTheme extends Equatable {
         miniPlayerLiquidGlass: data['miniPlayerLiquidGlass'] is bool
             ? data['miniPlayerLiquidGlass']
             : null,
+        lyricsTransportStyle: LyricsTransportStyle.values
+            .asNameMap()[data['lyricsTransportStyle']],
       );
     } on FormatException {
       return defaults;
@@ -107,6 +116,7 @@ class PlayerTheme extends Equatable {
         animated,
         speed,
         wallpaperId,
-        miniPlayerLiquidGlass
+        miniPlayerLiquidGlass,
+        lyricsTransportStyle,
       ];
 }

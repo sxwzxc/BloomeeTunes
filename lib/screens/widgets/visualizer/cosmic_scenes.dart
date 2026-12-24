@@ -10,7 +10,8 @@ extension _CosmicScenes on VisualizerPainter {
     if (!transparentBackground) {
       canvas.drawRect(r, Paint()..color = const Color(0xFF030612));
     }
-    _haze(canvas, r.center, s * .84, ink.base, .045 + .16 * motion.light);
+    _haze(canvas, _coverAperture?.centerFor(r) ?? r.center, s * .84, ink.base,
+        .045 + .16 * motion.light);
     switch (profile.style) {
       case VisualStyle.tunnel:
         _tunnel(canvas, r);
@@ -67,6 +68,8 @@ extension _CosmicScenes on VisualizerPainter {
   void _tunnel(Canvas canvas, Rect r) {
     final center = r.center;
     final s = r.shortestSide;
+    final aperture = _coverAperture;
+    final mouth = aperture == null ? null : aperture.radiusFor(r) + s * .022;
     final reach = r.size.bottomRight(Offset.zero).distance * .56;
     final width = (s / 320).clamp(.65, 3.0);
     final rays = Path();
@@ -76,10 +79,12 @@ extension _CosmicScenes on VisualizerPainter {
       ..shader = SweepGradient(
               colors: [ink.base, ink.high, ink.base, ink.mid, ink.base])
           .createShader(r);
-    final directions =
-        List.generate(8, (i) => Offset.fromDirection((i + .5) * _tau / 8));
+    final directions = List.generate(
+        8,
+        (i) => Offset.fromDirection(
+            (aperture?.rotation ?? math.pi / 8) + i * _tau / 8));
     for (final dir in directions) {
-      final a = center + dir * (s * .045);
+      final a = center + dir * (mouth ?? s * .045);
       final b = center + dir * reach;
       rays
         ..moveTo(a.dx, a.dy)
@@ -90,15 +95,19 @@ extension _CosmicScenes on VisualizerPainter {
         pen
           ..strokeWidth = width * .8
           ..color = Colors.white.withValues(alpha: .35 * _light));
+    if (aperture != null && mouth != null) {
+      _strand(canvas, aperture.outline(center, mouth), pen, width * 1.8,
+          .30 + .60 * _light);
+    }
     final count = (14 + reach / s * 4).round().clamp(14, 32);
     for (var i = 0; i < count; i++) {
       final z = (i / count + phase * .105) % 1;
       final depth = z * z * z;
-      final radius = (s * (profile.blendCover ? .22 : .04) + depth * reach) *
-          (1 +
-              .055 * bass +
-              .09 * _beat +
-              .022 * _upper * math.sin(i + phase * 4));
+      final pulse =
+          .055 * bass + .09 * _beat + .022 * _upper * math.sin(i + phase * 4);
+      final radius = mouth == null
+          ? (s * .04 + depth * reach) * (1 + pulse)
+          : mouth + s * .025 + depth * reach * (1 + pulse);
       final fade = math.min(1.0, math.min(z * 6, (1 - z) * 10));
       final alpha = fade * _light * (.36 + .42 * _upper + .2 * _beat);
       final ring = Path()
@@ -127,8 +136,8 @@ extension _CosmicScenes on VisualizerPainter {
       }
     }
     if (glow) {
-      _haze(canvas, center, s * (.17 + .11 * _beat), ink.high,
-          _light * (.28 + .35 * _beat));
+      _haze(canvas, center, s * ((mouth == null ? .17 : .38) + .11 * _beat),
+          ink.high, _light * (.28 + .35 * _beat));
     }
   }
 
@@ -136,13 +145,16 @@ extension _CosmicScenes on VisualizerPainter {
     final s = r.shortestSide;
     final width = (s / 370).clamp(.55, 2.7);
     final pulse = _beat;
-    final blend = profile.blendCover;
+    final aperture = _coverAperture;
+    final blend = aperture != null;
     final radius = s *
         (blend
             ? .55 + bass * .025 + pulse * .035
             : .45 + bass * .035 + pulse * .085);
     // Keep the wider petals and their glints inside the available square.
     final reach = blend ? (s * .49 - width * 2.6) / radius : double.infinity;
+    final rim = aperture == null ? 0.0 : aperture.radiusFor(r) + s * .018;
+    final root = aperture == null ? 0.0 : (rim + width * 2) / radius;
     const wedge = _tau / 8;
     final mid = Color.lerp(ink.mid, ink.high, pulse)!;
     final pen = Paint()
@@ -153,13 +165,19 @@ extension _CosmicScenes on VisualizerPainter {
               stops: const [0, .2, .36, .58, .78, 1])
           .createShader(Rect.fromCircle(center: r.center, radius: radius));
     final nodes = Path();
+    if (aperture != null) {
+      _strand(canvas, aperture.outline(r.center, rim), pen, width * 1.65,
+          .28 + .6 * _light);
+    }
     for (var layer = 0; layer < 5; layer++) {
       final path = Path();
       final t = phase * .77 + layer * 1.35;
-      final aperture = (.25 + .21 * math.cos(t)) * wedge;
-      final inner = .055 + .11 * layer + .04 * math.sin(2 * t);
-      final tip =
-          math.min(reach, inner + .32 + .13 * math.sin(t) + _upper * .09);
+      final spread = (.25 + .21 * math.cos(t)) * wedge;
+      final inner = blend
+          ? root + .038 * layer + .014 * math.sin(2 * t)
+          : .055 + .11 * layer + .04 * math.sin(2 * t);
+      final tip = math.min(reach,
+          inner + (blend ? .21 : .32) + .13 * math.sin(t) + _upper * .09);
       for (var k = 0; k < 8; k++) {
         for (final mirror in [-1, 1]) {
           Offset point(double angle, double distance) =>
@@ -167,9 +185,10 @@ extension _CosmicScenes on VisualizerPainter {
               Offset.fromDirection(
                   k * wedge + phase * .14 + mirror * angle, distance * radius);
           final a = point(0, inner);
-          final b = point(aperture, tip);
+          final b = point(spread, tip);
           final c = point(wedge * .5, inner + .09);
-          final d = point(wedge * .5 - aperture, tip * .75);
+          final d = point(wedge * .5 - spread,
+              blend ? inner + (tip - inner) * .58 : tip * .75);
           path
             ..moveTo(a.dx, a.dy)
             ..lineTo(b.dx, b.dy)
@@ -267,11 +286,14 @@ extension _CosmicScenes on VisualizerPainter {
 
   void _blackHole(Canvas canvas, Rect r) {
     final s = r.shortestSide;
-    final horizon =
-        s * ((profile.blendCover ? .215 : .145) + .023 * bass + .018 * _beat);
+    final aperture = _coverAperture;
+    final center = aperture?.centerFor(r) ?? r.center;
+    final horizon = aperture == null
+        ? s * (.145 + .023 * bass + .018 * _beat)
+        : aperture.radiusFor(r) + s * (.016 + .010 * bass + .008 * _beat);
     final width = (s / 400).clamp(.58, 3.5);
     canvas.save();
-    canvas.translate(r.center.dx, r.center.dy);
+    canvas.translate(center.dx, center.dy);
     canvas.rotate(-.16);
     if (glow) {
       _haze(canvas, Offset.zero, horizon * 2, ink.mid, .5 * _light);
@@ -336,23 +358,22 @@ extension _CosmicScenes on VisualizerPainter {
             ..strokeWidth = width * (6 + 8 * _beat)
             ..maskFilter = MaskFilter.blur(BlurStyle.normal, width * 5));
     }
-    canvas.drawCircle(
-        Offset.zero,
-        horizon,
-        Paint()
-          ..color = Colors.black.withValues(
-              alpha: profile.blendCover
-                  ? .18
-                  : transparentBackground
-                      ? .35
-                      : 1));
+    if (aperture == null) {
+      canvas.drawCircle(
+          Offset.zero,
+          horizon,
+          Paint()
+            ..color = Colors.black
+                .withValues(alpha: transparentBackground ? .35 : 1));
+    }
     canvas.drawCircle(
         Offset.zero,
         horizon,
         brush
           ..maskFilter = null
           ..strokeWidth = width * (1.35 + .95 * bass + 2 * _beat)
-          ..color = ink.peak.withValues(alpha: _light));
+          ..color = ink.peak.withValues(
+              alpha: aperture == null ? _light : .25 + .75 * _light));
     canvas.drawArc(
         Rect.fromCircle(center: Offset.zero, radius: horizon * 1.07),
         .05,

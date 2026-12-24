@@ -99,7 +99,15 @@ const TrackDBSchema = CollectionSchema(
       ],
     )
   },
-  links: {},
+  links: {
+    r'playlistEntries': LinkSchema(
+      id: 6350247015356657201,
+      name: r'playlistEntries',
+      target: r'PlaylistEntryDB',
+      single: false,
+      linkName: r'track',
+    )
+  },
   embeddedSchemas: {
     r'ArtistSummaryDB': ArtistSummaryDBSchema,
     r'ArtworkDB': ArtworkDBSchema,
@@ -278,11 +286,13 @@ Id _trackDBGetId(TrackDB object) {
 }
 
 List<IsarLinkBase<dynamic>> _trackDBGetLinks(TrackDB object) {
-  return [];
+  return [object.playlistEntries];
 }
 
 void _trackDBAttach(IsarCollection<dynamic> col, Id id, TrackDB object) {
   object.id = id;
+  object.playlistEntries.attach(
+      col, col.isar.collection<PlaylistEntryDB>(), r'playlistEntries', id);
 }
 
 extension TrackDBByIndex on IsarCollection<TrackDB> {
@@ -1446,7 +1456,69 @@ extension TrackDBQueryObject
 }
 
 extension TrackDBQueryLinks
-    on QueryBuilder<TrackDB, TrackDB, QFilterCondition> {}
+    on QueryBuilder<TrackDB, TrackDB, QFilterCondition> {
+  QueryBuilder<TrackDB, TrackDB, QAfterFilterCondition> playlistEntries(
+      FilterQuery<PlaylistEntryDB> q) {
+    return QueryBuilder.apply(this, (query) {
+      return query.link(q, r'playlistEntries');
+    });
+  }
+
+  QueryBuilder<TrackDB, TrackDB, QAfterFilterCondition>
+      playlistEntriesLengthEqualTo(int length) {
+    return QueryBuilder.apply(this, (query) {
+      return query.linkLength(r'playlistEntries', length, true, length, true);
+    });
+  }
+
+  QueryBuilder<TrackDB, TrackDB, QAfterFilterCondition>
+      playlistEntriesIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.linkLength(r'playlistEntries', 0, true, 0, true);
+    });
+  }
+
+  QueryBuilder<TrackDB, TrackDB, QAfterFilterCondition>
+      playlistEntriesIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.linkLength(r'playlistEntries', 0, false, 999999, true);
+    });
+  }
+
+  QueryBuilder<TrackDB, TrackDB, QAfterFilterCondition>
+      playlistEntriesLengthLessThan(
+    int length, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.linkLength(r'playlistEntries', 0, true, length, include);
+    });
+  }
+
+  QueryBuilder<TrackDB, TrackDB, QAfterFilterCondition>
+      playlistEntriesLengthGreaterThan(
+    int length, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.linkLength(
+          r'playlistEntries', length, include, 999999, true);
+    });
+  }
+
+  QueryBuilder<TrackDB, TrackDB, QAfterFilterCondition>
+      playlistEntriesLengthBetween(
+    int lower,
+    int upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.linkLength(
+          r'playlistEntries', lower, includeLower, upper, includeUpper);
+    });
+  }
+}
 
 extension TrackDBQuerySortBy on QueryBuilder<TrackDB, TrackDB, QSortBy> {
   QueryBuilder<TrackDB, TrackDB, QAfterSortBy> sortByDurationMs() {

@@ -7,8 +7,6 @@
 /// MediaItem or MediaItemModel directly.
 library track_adapter;
 
-import 'dart:io';
-
 import 'package:Bloomee/core/models/exported.dart' hide MediaItem;
 import 'package:Bloomee/core/models/media_playlist_model.dart';
 import 'package:audio_service/audio_service.dart';
@@ -45,30 +43,35 @@ MediaItem trackToMediaItem(Track track) {
 /// Accepts HTTP(S) URLs and `file://` URIs (for local track artwork).
 /// Raw absolute paths (e.g. `/data/...` or `C:\...`) are converted to
 /// `file://` URIs so the platform media session can load them.
-/// Returns `null` for empty or malformed strings.
+/// Returns `null` for empty or malformed strings. Artwork loaders handle
+/// missing files; constructing queue metadata does not touch the filesystem.
 Uri? _safeArtUri(String url) {
   if (url.isEmpty) return null;
 
   final trimmed = url.trim();
 
   // Raw absolute path → convert to file URI.
-  if (trimmed.startsWith('/') || RegExp(r'^[a-zA-Z]:[\\/]').hasMatch(trimmed)) {
+  final windowsPath = _windowsPath.hasMatch(trimmed);
+  if (trimmed.startsWith('/') || windowsPath) {
     try {
-      final file = File(trimmed);
-      if (file.existsSync()) return Uri.file(trimmed);
-    } catch (_) {}
-    return null;
+      return Uri.file(trimmed, windows: windowsPath ? true : null);
+    } on ArgumentError {
+      return null;
+    }
   }
 
   final uri = Uri.tryParse(trimmed);
   if (uri == null) return null;
 
-  // file:// URI — validate the file exists.
+  // Check that the URI can be converted to a path, not that the path exists.
   if (uri.scheme == 'file') {
+    // Uri.tryParse normalizes relative file URLs into absolute-looking paths.
+    if (!_absoluteFileUrl.hasMatch(trimmed)) return null;
     try {
-      final path = uri.toFilePath();
-      if (File(path).existsSync()) return uri;
-    } catch (_) {}
+      if (uri.toFilePath().isNotEmpty && uri.path.startsWith('/')) return uri;
+    } on UnsupportedError {
+      return null;
+    }
     return null;
   }
 
@@ -79,6 +82,9 @@ Uri? _safeArtUri(String url) {
 
   return null;
 }
+
+final _windowsPath = RegExp(r'^[a-zA-Z]:[\\/]');
+final _absoluteFileUrl = RegExp(r'^file:/', caseSensitive: false);
 
 /// Convert an audio_service [MediaItem] back to a minimal [Track].
 ///

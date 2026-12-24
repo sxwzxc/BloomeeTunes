@@ -108,7 +108,7 @@ class _DesktopQueueDockState extends State<DesktopQueueDock>
                             alignment: AlignmentDirectional.centerEnd,
                             minWidth: widget.width,
                             maxWidth: widget.width,
-                            child: queue,
+                            child: TickerMode(enabled: t > 0, child: queue!),
                           )),
                     )),
               )),

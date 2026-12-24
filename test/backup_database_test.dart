@@ -46,6 +46,22 @@ class DelayedPlaylistDAO extends PlaylistDAO {
   }
 }
 
+class _DelayedHistorySettings extends SettingsRepository {
+  _DelayedHistorySettings(SettingsDAO dao) : super(dao);
+
+  final started = Completer<void>();
+  final release = Completer<void>();
+
+  @override
+  Future<void> putSettingStr(String key, String value) async {
+    if (key == SettingKeys.historyClearTime) {
+      started.complete();
+      await release.future;
+    }
+    await super.putSettingStr(key, value);
+  }
+}
+
 Track song(String id, {String? title}) => Track(
     id: id,
     title: title ?? id,
@@ -570,6 +586,33 @@ void main() {
     expect(await ids('Forward'), items.map((t) => t.id).toList());
     expect(await ids('Reverse'), items.reversed.map((t) => t.id).toList());
     expect(isar.isOpen, true);
+  });
+
+  test('settings flush waits for a history retention change before backup',
+      () async {
+    final dao = SettingsDAO(Future.value(isar));
+    await dao.putSettingStr(SettingKeys.downPathSetting, root.path);
+    await dao.putSettingBool(SettingKeys.autoBackup, false);
+    await dao.putSettingBool(SettingKeys.autoGetCountry, false);
+    final settings = _DelayedHistorySettings(dao);
+    final cubit = SettingsCubit(settings, backupRepository: repository);
+    try {
+      await cubit.stream.firstWhere((state) => state.settingsReady)
+          .timeout(const Duration(seconds: 5));
+      cubit.setHistoryClearTime('14');
+      var flushed = false;
+      final flush = cubit.flush().then((_) => flushed = true);
+      await settings.started.future.timeout(const Duration(seconds: 5));
+      await Future<void>.delayed(Duration.zero);
+      expect(flushed, isFalse);
+      settings.release.complete();
+      await flush;
+      expect(await dao.getSettingStr(SettingKeys.historyClearTime), '14');
+    } finally {
+      if (!settings.release.isCompleted) settings.release.complete();
+      await cubit.flush();
+      await cubit.close();
+    }
   });
 
   test(

@@ -165,7 +165,7 @@ class SongCardWidget extends StatelessWidget {
                     height: 50,
                     child: LoadImageCached(
                       imageUrl: song.thumbnail.urlLow ?? song.thumbnail.url,
-                      fallbackUrl: song.thumbnail.urlLow ?? song.thumbnail.url,
+                      fallbackUrl: song.thumbnail.url,
                       fit: BoxFit.cover,
                       width: isWide ? 86 : 50,
                       height: 50,

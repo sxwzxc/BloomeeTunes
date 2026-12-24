@@ -6,6 +6,7 @@ import 'package:Bloomee/core/models/visualizer_settings.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 
+import 'visualizer_cover_aperture.dart';
 import 'visualizer_motion.dart';
 
 part 'cosmic_scenes.dart';
@@ -63,6 +64,11 @@ class VisualizerPainter extends CustomPainter {
   final bool transparentBackground;
   final ui.FragmentShader? plasmaShader;
   final VisualInks ink;
+  late final _coverAperture = profile.blendCover
+      ? VisualizerCoverAperture.forStyle(profile.style)
+      : null;
+  Size? _coverClipSize;
+  Path? _coverClip;
   VisualParams get p => profile.params;
   double get phase => reduced ? 0 : motion.phase;
   double get energy => motion.energy;
@@ -73,7 +79,22 @@ class VisualizerPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (size.shortestSide < 2) return;
     canvas.save();
-    canvas.clipRect(Offset.zero & size);
+    final scene = Offset.zero & size;
+    if (_coverAperture case final aperture?) {
+      if (_coverClipSize != size) {
+        _coverClipSize = size;
+        _coverClip = Path()
+          ..fillType = PathFillType.evenOdd
+          ..addRect(scene)
+          ..addPath(
+              aperture.outline(
+                  aperture.centerFor(scene), aperture.radiusFor(scene)),
+              Offset.zero);
+      }
+      canvas.clipPath(_coverClip!);
+    } else {
+      canvas.clipRect(scene);
+    }
     final margin =
         size.shortestSide * (profile.style == VisualStyle.retro ? .06 : .035);
     final horizontal = edgeToEdge ? 0.0 : margin;
@@ -97,7 +118,7 @@ class VisualizerPainter extends CustomPainter {
       case VisualStyle.retro:
         _retro(canvas, rect);
       case VisualStyle.halo:
-        _halo(canvas, rect);
+        _halo(canvas, rect, scene);
       case VisualStyle.aurora:
         _aurora(canvas, rect);
       case VisualStyle.scope:
@@ -112,7 +133,7 @@ class VisualizerPainter extends CustomPainter {
       case VisualStyle.warp:
       case VisualStyle.blackHole:
       case VisualStyle.constellation:
-        _cosmic(canvas, Offset.zero & size);
+        _cosmic(canvas, scene);
     }
     if (dim) canvas.restore();
     canvas.restore();
@@ -210,12 +231,15 @@ class VisualizerPainter extends CustomPainter {
         levels[i], levels[math.min(i + 1, p.bands - 1)], index - i)!;
   }
 
-  void _halo(Canvas canvas, Rect r) {
-    final blend = profile.blendCover;
-    final radius = r.shortestSide * (blend ? .52 : .48);
+  void _halo(Canvas canvas, Rect r, Rect scene) {
+    final core = _coverAperture?.radiusFor(scene);
+    final radius =
+        core != null ? scene.shortestSide * .49 : r.shortestSide * .48;
     final center = r.center;
-    final inner = radius * (blend ? .58 + bass * .054 : .42 + bass * .082);
-    final rayReach = blend ? .30 : .46;
+    final inner = core != null
+        ? core + radius * (.075 + bass * .048)
+        : radius * (.42 + bass * .082);
+    final rayReach = core != null ? .27 : .46;
     final colors = [...ink.colors, ink.mid, ink.base];
     final sweep =
         SweepGradient(colors: colors, transform: GradientRotation(phase * .4))
@@ -270,13 +294,17 @@ class VisualizerPainter extends CustomPainter {
           ..color = Colors.white.withValues(alpha: .6));
     canvas.drawCircle(
         center,
-        inner * .93,
+        core == null ? inner * .93 : core + (inner - core) * .42,
         brush
           ..strokeWidth = lineWidth * .66
           ..color = Colors.white);
     for (var i = 0; i < 3; i++) {
       canvas.drawArc(
-          Rect.fromCircle(center: center, radius: inner * (.76 - i * .08)),
+          Rect.fromCircle(
+              center: center,
+              radius: core == null
+                  ? inner * (.76 - i * .08)
+                  : inner + radius * (.04 + i * .045)),
           i * _tau / 3 - phase * (i + 1) * .55,
           .35 + bass * 1.6,
           false,

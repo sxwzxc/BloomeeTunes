@@ -32,6 +32,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:icons_plus/icons_plus.dart';
 
+import 'lyrics_layout.dart';
+import 'minimal_lyrics_transport.dart';
 import 'synced_lyrics_view.dart';
 import 'visualizer_settings_sheet.dart';
 
@@ -53,6 +55,8 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
   bool _lyricsOnly = false;
   bool _editingTiming = false;
   bool _saving = false;
+  bool _timingSaveFailed = false;
+  bool _settingsSheetOpen = false;
   Duration _offset = Duration.zero;
   String? _trackId;
   Object? _document;
@@ -98,6 +102,7 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
       if (changedTrack || changedDocument) {
         _trackId = state.track.id;
         _editingTiming = false;
+        _timingSaveFailed = false;
         _offset = Duration.zero;
         _document = null;
       }
@@ -112,30 +117,33 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
     final state = context.read<LyricsCubit>().state;
     setState(() {
       _editingTiming = false;
+      _timingSaveFailed = false;
       _offset = Duration(milliseconds: state.lyrics.offset ?? 0);
     });
   }
 
-  Future<void> _save(LyricsLoaded state, {bool timing = false}) async {
+  Future<void> _saveTiming(LyricsLoaded state) async {
     if (_saving) return;
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _timingSaveFailed = false;
+    });
     final l10n = AppLocalizations.of(context)!;
     try {
       await context.read<LyricsCubit>().setLyricsToDB(
             state.lyrics,
             state.track.id,
-            offset: timing ? _offset.inMilliseconds : state.lyrics.offset,
+            offset: _offset.inMilliseconds,
           );
       if (!mounted) return;
-      if (timing && state.track.id == _trackId) {
+      if (state.track.id == _trackId) {
         setState(() => _editingTiming = false);
       }
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(l10n.lyricsSaved)));
     } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(l10n.lyricsSaveFailed)));
+      if (mounted && _editingTiming && state.track.id == _trackId) {
+        setState(() => _timingSaveFailed = true);
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -143,22 +151,14 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
   }
 
   Future<void> _openSettings() async {
+    if (_settingsSheetOpen) return;
     final cubit = context.read<LyricsCubit>();
     final state = cubit.state;
     final player = context.read<BloomeePlayerCubit>().bloomeePlayer;
     final track = player.currentTrackInfo;
     final loaded = state is LyricsLoaded && state.track.id == track.id;
-    final action = await showInteractionSheet<_LyricsAction>(
-      context: context,
-      showDragHandle: true,
-      useSafeArea: true,
-      isScrollControlled: true,
-      constraints: const BoxConstraints(maxWidth: 560),
-      builder: (context) => _LyricsSettingsMenu(
-        loaded: loaded,
-        synced: loaded && state.lyrics.hasSyncedContent,
-      ),
-    );
+    final action =
+        await _showSettingsSheet(loaded && state.lyrics.hasSyncedContent);
     if (!mounted || action == null) return;
     switch (action) {
       case _LyricsAction.visualizer:
@@ -168,20 +168,36 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
           setState(() {
             _offset = Duration(milliseconds: state.lyrics.offset ?? 0);
             _editingTiming = true;
+            _timingSaveFailed = false;
           });
         }
-      case _LyricsAction.save:
-        if (state is LyricsLoaded) await _save(state);
-      case _LyricsAction.delete:
-        try {
-          await cubit.deleteLyricsFromDB(track);
-        } catch (_) {
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-              content: Text(AppLocalizations.of(context)!.lyricsDeleteFailed),
-            ));
-          }
-        }
+    }
+  }
+
+  Future<_LyricsAction?> _showSettingsSheet(bool synced) async {
+    final settings = context.read<SettingsCubit>();
+    Future<_LyricsAction?>? dismissal;
+    setState(() => _settingsSheetOpen = true);
+    try {
+      final action = await showInteractionSheet<_LyricsAction>(
+        context: context,
+        showDragHandle: true,
+        useSafeArea: true,
+        isScrollControlled: true,
+        constraints: const BoxConstraints(maxWidth: 560),
+        backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
+        builder: (sheetContext) {
+          dismissal ??= ModalRoute.of<_LyricsAction>(sheetContext)?.completed;
+          return _LyricsSettingsMenu(synced: synced, settings: settings);
+        },
+      );
+      // The pop result arrives before the closing sheet leaves the overlay.
+      await dismissal;
+      return action;
+    } finally {
+      if (mounted) {
+        setState(() => _settingsSheetOpen = false);
+      }
     }
   }
 
@@ -206,6 +222,10 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
     final l10n = AppLocalizations.of(context)!;
     final colors = PlayerColors.resolve(
         context, context.select((SettingsCubit c) => c.state.playerTheme.tone));
+    final transport = context
+        .select((SettingsCubit c) => c.state.playerTheme.lyricsTransportStyle);
+    final hasTransport = !_lyricsOnly && transport != LyricsTransportStyle.none;
+    final minimal = hasTransport && transport == LyricsTransportStyle.minimal;
     final desktop =
         desktopMotionPlatform || MediaQuery.sizeOf(context).width > 800;
     final dockWidth = (MediaQuery.sizeOf(context).width * .5).clamp(0.0, 360.0);
@@ -223,7 +243,8 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
     final showStrip = context.select(
             (VisualizerCubit c) => c.state[VisualSurface.lyrics].enabled) &&
         !_lyricsOnly &&
-        !_editingTiming;
+        !_editingTiming &&
+        !minimal;
     final page = CallbackShortcuts(
         bindings: {const SingleActivator(LogicalKeyboardKey.escape): _back},
         child: Focus(
@@ -344,9 +365,10 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
                                             ),
                                             IconButton(
                                               tooltip: l10n.tooltipMoreOptions,
-                                              onPressed: _saving
-                                                  ? null
-                                                  : _openSettings,
+                                              onPressed:
+                                                  _saving || _settingsSheetOpen
+                                                      ? null
+                                                      : _openSettings,
                                               icon: const Icon(
                                                   MingCute.more_2_fill),
                                             ),
@@ -364,6 +386,28 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
                                               insets.top -
                                               insets.bottom)
                                           .clamp(0.0, double.infinity);
+                                      final timingControls = _editingTiming &&
+                                              !_lyricsOnly
+                                          ? ConstrainedBox(
+                                              constraints: BoxConstraints(
+                                                  maxHeight: safeHeight * .45),
+                                              child: SingleChildScrollView(
+                                                child: SafeArea(
+                                                    top: false,
+                                                    bottom: !hasTransport,
+                                                    child:
+                                                        _buildTimingControls()),
+                                              ),
+                                            )
+                                          : null;
+                                      final lyricsPane = _lyricsPane(
+                                        desktop,
+                                        showStrip,
+                                        hasTransport: hasTransport,
+                                        minimal: minimal,
+                                        timingControls:
+                                            minimal ? timingControls : null,
+                                      );
                                       return Stack(
                                         fit: StackFit.expand,
                                         children: [
@@ -377,7 +421,8 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
                                                 Expanded(
                                                   child: SafeArea(
                                                     top: false,
-                                                    bottom: _lyricsOnly,
+                                                    bottom: !hasTransport &&
+                                                        timingControls == null,
                                                     child: desktop
                                                         ? DesktopQueueDock(
                                                             open: _queueOpen &&
@@ -385,10 +430,7 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
                                                             width: dockWidth,
                                                             returnFocus:
                                                                 _desktopQueueTrigger,
-                                                            primary:
-                                                                _lyricsPane(
-                                                                    desktop,
-                                                                    showStrip),
+                                                            primary: lyricsPane,
                                                             queue: Padding(
                                                               padding: EdgeInsets
                                                                   .fromLTRB(
@@ -414,28 +456,19 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
                                                               ),
                                                             ),
                                                           )
-                                                        : _lyricsPane(
-                                                            desktop, showStrip),
+                                                        : lyricsPane,
                                                   ),
                                                 ),
-                                                if (_editingTiming &&
-                                                    !_lyricsOnly)
-                                                  ConstrainedBox(
-                                                    constraints: BoxConstraints(
-                                                        maxHeight:
-                                                            safeHeight * 0.45),
-                                                    child:
-                                                        SingleChildScrollView(
-                                                      child: SafeArea(
-                                                        top: false,
-                                                        bottom: false,
-                                                        child:
-                                                            _buildTimingControls(),
-                                                      ),
-                                                    ),
+                                                if (!minimal &&
+                                                    timingControls != null)
+                                                  timingControls,
+                                                if (hasTransport && !minimal)
+                                                  _LyricsTransport(
+                                                    suspendNativeGlass:
+                                                        _settingsSheetOpen &&
+                                                            LiquidGlassSurface
+                                                                .useNativeIosGlass,
                                                   ),
-                                                if (!_lyricsOnly)
-                                                  const _LyricsTransport(),
                                               ],
                                             ),
                                           ),
@@ -483,16 +516,28 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
     );
   }
 
-  Widget _lyricsPane(bool desktop, bool showStrip) {
+  Widget _lyricsPane(
+    bool desktop,
+    bool showStrip, {
+    required bool hasTransport,
+    required bool minimal,
+    Widget? timingControls,
+  }) {
     return LayoutBuilder(builder: (context, box) {
       const radius = BorderRadius.all(Radius.circular(14));
-      final stripHeight = (box.maxHeight * .2).clamp(48.0, 148.0);
+      const minStripHeight = 48.0;
       final fontSize =
           MediaQuery.textScalerOf(context).scale(desktop ? 40 : 30);
-      // Keep at least three line heights for the current lyric and its context.
-      final fits = box.maxHeight - stripHeight >= fontSize * 1.2 * 3;
+      final roomForStrip = box.maxHeight - fontSize * 1.2 * 3;
+      // With no controls, use a compact footer. Shrink it before taking any
+      // of the three lyric lines' space below the scroll-under toolbar.
+      final stripHeight = hasTransport
+          ? (box.maxHeight * .2).clamp(minStripHeight, 148.0)
+          : (roomForStrip - ScrollEdgeBody.topInsetOf(context))
+              .clamp(0.0, 112.0);
+      final fits = stripHeight >= minStripHeight && stripHeight <= roomForStrip;
       return Column(children: [
-        Expanded(child: _buildLyrics(desktop)),
+        Expanded(child: _buildLyrics(desktop, minimal: minimal)),
         if (showStrip && fits)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -513,11 +558,16 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
               ),
             ),
           ),
+        if (minimal) ...[
+          if (timingControls != null) timingControls,
+          const SizedBox(height: 16),
+          MinimalLyricsTransport(covered: _settingsSheetOpen || widget.preview),
+        ],
       ]);
     });
   }
 
-  Widget _buildLyrics(bool desktop) {
+  Widget _buildLyrics(bool desktop, {required bool minimal}) {
     final l10n = AppLocalizations.of(context)!;
     return BlocBuilder<LyricsCubit, LyricsState>(
       builder: (context, state) {
@@ -537,11 +587,15 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
               lyricOffset: _offset,
               isDesktop: desktop,
               showFollowButton: !_lyricsOnly,
+              minimalTransport: minimal,
             );
           }
           if (state.lyrics.lyricsPlain.trim().isNotEmpty) {
             return _PlainLyrics(
-                key: key, text: state.lyrics.lyricsPlain, desktop: desktop);
+                key: key,
+                text: state.lyrics.lyricsPlain,
+                desktop: desktop,
+                minimalTransport: minimal);
           }
         }
         return Center(
@@ -569,9 +623,10 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
 
   Widget _buildTimingControls() {
     final l10n = AppLocalizations.of(context)!;
+    final colors = AppTheme.colorsOf(context);
     final seconds = _offset.inMilliseconds / 1000;
     return Material(
-      color: AppTheme.colorsOf(context).surfaceContainerHigh,
+      color: colors.surfaceContainerHigh,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         child: Center(
@@ -581,6 +636,16 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
             spacing: 8,
             runSpacing: 8,
             children: [
+              if (_timingSaveFailed)
+                SizedBox(
+                  width: double.infinity,
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(l10n.lyricsSaveFailed,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: colors.error)),
+                  ),
+                ),
               OutlinedButton.icon(
                 onPressed: _saving
                     ? null
@@ -617,7 +682,7 @@ class _FullscreenLyricsViewState extends State<FullscreenLyricsView> {
                     ? null
                     : () {
                         final state = context.read<LyricsCubit>().state;
-                        if (state is LyricsLoaded) _save(state, timing: true);
+                        if (state is LyricsLoaded) _saveTiming(state);
                       },
                 child: Text(l10n.lyricsTimingSave),
               ),
@@ -671,7 +736,9 @@ class _LyricsTrackHeader extends StatelessWidget {
 }
 
 class _LyricsTransport extends StatelessWidget {
-  const _LyricsTransport();
+  const _LyricsTransport({required this.suspendNativeGlass});
+
+  final bool suspendNativeGlass;
 
   @override
   Widget build(BuildContext context) {
@@ -754,8 +821,18 @@ class _LyricsTransport extends StatelessWidget {
                             : const Color(0xFF0A0D18))
                         .withValues(alpha: colors.light ? 0.42 : 0.36),
                     iosStyle: LiquidGlassIosStyle.regular,
-                    enabled: PlayerViewActivity.isActive(context),
-                    child: controls,
+                    enabled: !suspendNativeGlass &&
+                        PlayerViewActivity.isActive(context),
+                    child: LiquidGlassSurface.useNativeIosGlass
+                        ? DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: suspendNativeGlass
+                                  ? Color.alphaBlend(colors.panel, colors.base)
+                                  : null,
+                            ),
+                            child: controls,
+                          )
+                        : controls,
                   ),
           ),
         ),
@@ -767,42 +844,64 @@ class _LyricsTransport extends StatelessWidget {
 class _PlainLyrics extends StatelessWidget {
   final String text;
   final bool desktop;
-  const _PlainLyrics({super.key, required this.text, required this.desktop});
+  final bool minimalTransport;
+  const _PlainLyrics(
+      {super.key,
+      required this.text,
+      required this.desktop,
+      required this.minimalTransport});
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 880),
-        child: Scrollbar(
-          child: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(
-                32, 36 + ScrollEdgeBody.topInsetOf(context), 32, 36),
-            child: SelectionArea(
-              child: InkWell(
-                onLongPress: () =>
-                    SnackbarService.copyText(context, text.trim()),
-                child: Text(text,
-                    style: Default_Theme.secondoryTextStyle.copyWith(
-                        fontSize: desktop ? 25 : 21,
-                        height: 1.75,
-                        fontWeight: FontWeight.w500,
-                        color: PlayerColors.of(context).ink)),
-              ),
-            ),
+    final inset = minimalTransport ? MinimalLyricsLayout.gutter : 32.0;
+    final scroll = Scrollbar(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+            inset, 36 + ScrollEdgeBody.topInsetOf(context), inset, 36),
+        child: SelectionArea(
+          child: InkWell(
+            onLongPress: () => SnackbarService.copyText(context, text.trim()),
+            child: Text(text,
+                style: Default_Theme.secondoryTextStyle.copyWith(
+                    fontSize: desktop ? 25 : 21,
+                    height: 1.75,
+                    fontWeight: FontWeight.w500,
+                    color: PlayerColors.of(context).ink)),
           ),
         ),
       ),
     );
+    if (minimalTransport) {
+      return Center(
+        child: SizedBox(
+          width: MinimalLyricsLayout.maxWidth,
+          child: MediaQuery.highContrastOf(context)
+              ? scroll
+              : ShaderMask(
+                  blendMode: BlendMode.dstIn,
+                  shaderCallback: (bounds) => LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: const [Colors.white, Colors.transparent],
+                    stops: [MinimalLyricsLayout.fadeStart(bounds.height), 1],
+                  ).createShader(bounds),
+                  child: scroll,
+                ),
+        ),
+      );
+    }
+    return Center(
+        child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 880), child: scroll));
   }
 }
 
-enum _LyricsAction { timing, save, delete, visualizer }
+enum _LyricsAction { timing, visualizer }
 
 class _LyricsSettingsMenu extends StatelessWidget {
-  final bool loaded;
   final bool synced;
-  const _LyricsSettingsMenu({required this.loaded, required this.synced});
+  final SettingsCubit settings;
+  const _LyricsSettingsMenu({required this.synced, required this.settings});
 
   @override
   Widget build(BuildContext context) {
@@ -835,17 +934,113 @@ class _LyricsSettingsMenu extends StatelessWidget {
             item(_LyricsAction.visualizer, Icons.equalizer_rounded,
                 l10n.visualizerTitle, l10n.visualizerPlayerSubtitle),
             const Divider(indent: 16, endIndent: 16),
-            item(_LyricsAction.save, MingCute.save_2_line,
-                l10n.lyricsSettingsSaveTitle, l10n.lyricsSettingsSaveSubtitle,
-                enabled: loaded),
-            item(
-                _LyricsAction.delete,
-                MingCute.delete_3_line,
-                l10n.lyricsSettingsDeleteTitle,
-                l10n.lyricsSettingsDeleteSubtitle,
-                enabled: loaded),
+            _TransportStylePicker(settings: settings),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _TransportStylePicker extends StatefulWidget {
+  const _TransportStylePicker({required this.settings});
+  final SettingsCubit settings;
+
+  @override
+  State<_TransportStylePicker> createState() => _TransportStylePickerState();
+}
+
+class _TransportStylePickerState extends State<_TransportStylePicker> {
+  bool _pending = false;
+  bool _failed = false;
+
+  Future<void> _select(LyricsTransportStyle style) async {
+    if (_pending) return;
+    final current = widget.settings.state.playerTheme;
+    if (current.lyricsTransportStyle == style) return;
+    setState(() {
+      _pending = true;
+      _failed = false;
+    });
+    try {
+      await widget.settings
+          .setPlayerTheme(current.copyWith(lyricsTransportStyle: style));
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    } finally {
+      if (mounted) setState(() => _pending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final labels = {
+      LyricsTransportStyle.none: l10n.lyricsTransportNone,
+      LyricsTransportStyle.liquidGlass: l10n.lyricsTransportGlass,
+      LyricsTransportStyle.minimal: l10n.lyricsTransportMinimal,
+    };
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(l10n.lyricsTransportStyle,
+                style: theme.textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w600)),
+          ),
+          const SizedBox(height: 8),
+          BlocSelector<SettingsCubit, SettingsState, LyricsTransportStyle>(
+            bloc: widget.settings,
+            selector: (state) => state.playerTheme.lyricsTransportStyle,
+            builder: (context, selected) => LayoutBuilder(
+              builder: (context, bounds) {
+                final measure = TextPainter(
+                  textDirection: Directionality.of(context),
+                  textScaler: MediaQuery.textScalerOf(context),
+                );
+                // Reserve padding per segment, plus the selected checkmark.
+                var width = 32.0;
+                for (final label in labels.values) {
+                  measure.text =
+                      TextSpan(text: label, style: theme.textTheme.labelLarge);
+                  measure.layout();
+                  width += measure.width + 24;
+                }
+                measure.dispose();
+                return SegmentedButton<LyricsTransportStyle>(
+                  direction:
+                      width > bounds.maxWidth ? Axis.vertical : Axis.horizontal,
+                  style: SegmentedButton.styleFrom(
+                    minimumSize: const Size(0, 48),
+                    visualDensity: VisualDensity.standard,
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  ),
+                  segments: [
+                    for (final entry in labels.entries)
+                      ButtonSegment(
+                          value: entry.key,
+                          label:
+                              Text(entry.value, textAlign: TextAlign.center)),
+                  ],
+                  selected: {selected},
+                  onSelectionChanged:
+                      _pending ? null : (next) => _select(next.single),
+                );
+              },
+            ),
+          ),
+          if (_failed)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(l10n.playerThemeSaveError,
+                  style: TextStyle(color: theme.colorScheme.error)),
+            ),
+        ],
       ),
     );
   }

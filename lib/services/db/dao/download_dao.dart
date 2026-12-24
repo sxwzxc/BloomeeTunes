@@ -145,8 +145,20 @@ class DownloadDAO {
     return isar.downloadDBs.filter().mediaIdStartsWith('local::').findAll();
   }
 
-  Future<List<DownloadDB>> registeredMappings() async =>
-      (await _db).downloadDBs.where().findAll();
+  Future<List<DownloadDB>> registeredMappings(Set<String> mediaIds) async {
+    if (mediaIds.isEmpty) return [];
+    final isar = await _db;
+    final ids = mediaIds.toList(growable: false);
+    return isar.txn(() async {
+      final mappings = <DownloadDB>[];
+      for (var offset = 0; offset < ids.length; offset += 256) {
+        final rows = await isar.downloadDBs
+            .getAllByMediaId(ids.skip(offset).take(256).toList());
+        mappings.addAll(rows.whereType<DownloadDB>());
+      }
+      return mappings;
+    });
+  }
 
   // ── Read ───────────────────────────────────────────────────────────────────
 

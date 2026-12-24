@@ -51,8 +51,7 @@ class TrackDAO {
       throw ArgumentError('Track ID must not be empty.');
     }
     final row = trackToTrackDB(track);
-    final existing =
-        isar.trackDBs.filter().mediaIdEqualTo(track.id).findFirstSync();
+    final existing = isar.trackDBs.getByMediaIdSync(track.id);
     if (existing != null) row.id = existing.id;
     return isar.trackDBs.putSync(row);
   }
