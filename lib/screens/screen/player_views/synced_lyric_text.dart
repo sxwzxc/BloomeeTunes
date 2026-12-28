@@ -353,6 +353,8 @@ class _LyricGeometry {
   double? _width;
   ParsedLyric? _line;
   List<List<ui.TextBox>> wordBoxes = const [];
+  List<List<Rect>> wordRects = const [];
+  List<double> wordWidths = const [];
 
   void layout(double width, _TimedLyricPainter paint) {
     final span = TextSpan(text: paint.line.text, style: paint.bright);
@@ -387,6 +389,15 @@ class _LyricGeometry {
           TextSelection(baseOffset: word.textStart, extentOffset: word.textEnd),
           boxHeightStyle: ui.BoxHeightStyle.max,
         ),
+    ];
+    wordRects = [
+      for (final boxes in wordBoxes) [
+        for (final box in boxes) box.toRect(),
+      ],
+    ];
+    wordWidths = [
+      for (final boxes in wordBoxes)
+        boxes.fold(0.0, (width, box) => width + box.right - box.left),
     ];
   }
 }
@@ -426,9 +437,9 @@ class _TimedLyricPainter extends CustomPainter {
     geometry.layout(size.width, this);
     final time = clock.value;
     final sung = Path();
-    var hasSung = false;
+    final partials = <_LyricPartialWipe>[];
     final lineOnly = line.words.isEmpty;
-    for (var i = 0; i < geometry.wordBoxes.length; i++) {
+    for (var i = 0; i < geometry.wordRects.length; i++) {
       final word = lineOnly ? null : line.words[i];
       final start = (word?.start ?? line.start).inMicroseconds / 1000;
       if (time < start) break;
@@ -441,59 +452,113 @@ class _TimedLyricPainter extends CustomPainter {
       final progress = reducedMotion || end <= start
           ? 1.0
           : ((time - start) / (end - start)).clamp(0.0, 1.0);
-      final boxes = geometry.wordBoxes[i];
-      var remaining =
-          boxes.fold(0.0, (width, box) => width + box.right - box.left) *
-              progress;
+      var remaining = geometry.wordWidths[i] * progress;
 
       // Keep the paragraph shaped as a whole, including wrapped and bidi runs.
-      for (final box in boxes) {
-        final rect = box.toRect();
+      for (var boxIndex = 0;
+          boxIndex < geometry.wordRects[i].length;
+          boxIndex++) {
+        final rect = geometry.wordRects[i][boxIndex];
         if (rect.isEmpty) continue;
+        final box = geometry.wordBoxes[i][boxIndex];
         if (progress == 1 || remaining >= rect.width) {
           sung.addRect(rect);
-          hasSung = true;
         } else if (remaining > 0) {
-          _paintWipe(canvas, rect, remaining / rect.width, box.direction);
+          partials.add(_LyricPartialWipe(
+            rect: rect,
+            progress: remaining / rect.width,
+            direction: box.direction,
+          ));
         }
         remaining -= rect.width;
       }
     }
-    if (hasSung) {
+    if (sung.isEmpty && partials.isEmpty) return;
+
+    if (partials.isEmpty) {
       canvas.save();
       canvas.clipPath(sung);
       geometry.painter.paint(canvas, Offset.zero);
       canvas.restore();
+      return;
     }
-  }
 
-  void _paintWipe(
-      Canvas canvas, Rect rect, double progress, TextDirection direction) {
-    final rtl = direction == TextDirection.rtl;
-    final sign = rtl ? -1 : 1;
-    final feather = math.min(10.0, rect.width * 0.28);
-    final edge = (rtl ? rect.right : rect.left) +
-        sign * (rect.width + feather) * progress;
+    // A normal line has one current partial word. Keep that common case to one
+    // paragraph layer; overlapping timings use a separate combined mask layer.
+    final visible = Path()..addPath(sung, Offset.zero);
+    for (final partial in partials) {
+      visible.addRect(partial.rect);
+    }
     canvas.save();
-    canvas.clipRect(rect);
-    canvas.saveLayer(rect, Paint());
+    canvas.clipPath(visible);
+    canvas.saveLayer(Offset.zero & size, Paint());
     geometry.painter.paint(canvas, Offset.zero);
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..blendMode = BlendMode.dstIn
-        ..shader = ui.Gradient.linear(
-          Offset(edge - sign * feather, rect.top),
-          Offset(edge, rect.top),
-          [Colors.white, Colors.transparent],
-        ),
-    );
+    if (partials.length == 1) {
+      final partial = partials.single;
+      final rect = partial.rect;
+      final rtl = partial.direction == TextDirection.rtl;
+      final sign = rtl ? -1 : 1;
+      final feather = math.min(10.0, rect.width * 0.28);
+      final edge = (rtl ? rect.right : rect.left) +
+          sign * (rect.width + feather) * partial.progress;
+      canvas.save();
+      canvas.clipRect(rect);
+      canvas.drawRect(
+        rect,
+        Paint()
+          ..blendMode = BlendMode.dstIn
+          ..shader = ui.Gradient.linear(
+            Offset(edge - sign * feather, rect.top),
+            Offset(edge, rect.top),
+            [Colors.white, Colors.transparent],
+          ),
+      );
+      canvas.restore();
+    } else {
+      canvas.saveLayer(
+        Offset.zero & size,
+        Paint()..blendMode = BlendMode.dstIn,
+      );
+      if (!sung.isEmpty) {
+        canvas.drawPath(sung, Paint()..color = Colors.white);
+      }
+      for (final partial in partials) {
+        final rect = partial.rect;
+        final rtl = partial.direction == TextDirection.rtl;
+        final sign = rtl ? -1 : 1;
+        final feather = math.min(10.0, rect.width * 0.28);
+        final edge = (rtl ? rect.right : rect.left) +
+            sign * (rect.width + feather) * partial.progress;
+        canvas.drawRect(
+          rect,
+          Paint()
+            ..shader = ui.Gradient.linear(
+              Offset(edge - sign * feather, rect.top),
+              Offset(edge, rect.top),
+              [Colors.white, Colors.transparent],
+            ),
+        );
+      }
+      canvas.restore();
+    }
     canvas.restore();
     canvas.restore();
   }
 
   @override
   bool shouldRepaint(_TimedLyricPainter oldDelegate) => true;
+}
+
+class _LyricPartialWipe {
+  const _LyricPartialWipe({
+    required this.rect,
+    required this.progress,
+    required this.direction,
+  });
+
+  final Rect rect;
+  final double progress;
+  final TextDirection direction;
 }
 
 class LyricInterludeDots extends StatelessWidget {

@@ -7,6 +7,7 @@ import 'package:Bloomee/screens/widgets/interaction_motion.dart';
 import 'package:Bloomee/core/models/exported.dart' show Track;
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
+import 'package:Bloomee/l10n/stem_inference_labels.dart';
 import 'package:Bloomee/screens/screen/home_views/setting_views/setting_shared_widgets.dart';
 import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:Bloomee/screens/widgets/stem_cache_actions.dart';
@@ -22,8 +23,8 @@ import 'package:intl/intl.dart';
 
 import 'stem_track_tile.dart';
 
-class InlineStemModeButton extends StatelessWidget {
-  const InlineStemModeButton({super.key, required this.player});
+class InlineStemModeSelector extends StatelessWidget {
+  const InlineStemModeSelector({super.key, required this.player});
 
   final BloomeeMusicPlayer player;
 
@@ -73,19 +74,13 @@ class _InlineStemTrackState extends State<_InlineStemTrack> {
           (a.progress * 100).round() == (b.progress * 100).round());
   bool _busy = false;
 
-  Future<void> _cycle(AppLocalizations l10n) async {
-    if (_busy) return;
+  Future<void> _select(StemMode mode, AppLocalizations l10n) async {
     final _InlineStemTrack(:player, :service, :track) = widget;
     bool current() => mounted && player.currentTrackInfo.id == track.id;
-    if (!current()) return;
+    if (_busy || !current() || mode == player.stemMode) return;
     setState(() => _busy = true);
     try {
-      final next = switch (player.stemMode) {
-        StemMode.original => StemMode.instrumental,
-        StemMode.instrumental => StemMode.vocals,
-        StemMode.vocals => StemMode.original,
-      };
-      if (next != StemMode.original) {
+      if (mode != StemMode.original) {
         final availability = await service.availability(track);
         if (!current()) return;
         if (!availability.eligible) {
@@ -94,14 +89,15 @@ class _InlineStemTrackState extends State<_InlineStemTrack> {
         }
         if (availability.bundle == null) {
           await service.request(track, StemPriority.manual,
-              notice: StemNotice(title: l10n.stemSeparate, cancel: l10n.buttonCancel));
+              notice: StemNotice(
+                  title: l10n.stemSeparate, cancel: l10n.buttonCancel));
           if (current() && service.jobFor(track.id) == null) {
             SnackbarService.showMessage(l10n.stemUnavailableDevice);
           }
           return;
         }
       }
-      final result = await player.selectStemMode(next);
+      final result = await player.selectStemMode(mode);
       if (current() && result is EngineFailure) {
         SnackbarService.showMessage(l10n.stemSwitchError);
       }
@@ -116,6 +112,30 @@ class _InlineStemTrackState extends State<_InlineStemTrack> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final colors = PlayerColors.of(context);
+    final highContrast = MediaQuery.highContrastOf(context);
+    final edge = colors.ink.withValues(alpha: highContrast ? .8 : .28);
+    final divider = colors.ink.withValues(alpha: highContrast ? .65 : .16);
+    final fill =
+        Color.alphaBlend(colors.ink.withValues(alpha: .05), colors.base);
+    final selectedFill = highContrast
+        ? colors.ink
+        : Color.alphaBlend(colors.accent.withValues(alpha: .14), fill);
+
+    Widget label(String text, {Color? color, bool selected = false}) => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(text,
+                maxLines: 1,
+                style: TextStyle(
+                  color: color,
+                  fontSize: 12,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                )),
+          ),
+        );
+
     return StreamBuilder<StemJob>(
       stream: _jobs,
       initialData: widget.service.jobFor(widget.track.id),
@@ -127,45 +147,88 @@ class _InlineStemTrackState extends State<_InlineStemTrack> {
           final job = snapshot.data;
           final working = job != null && !job.phase.terminal;
           final percent = working && job.determinate
-              ? NumberFormat.percentPattern(l10n.localeName).format(job.progress)
+              ? NumberFormat.percentPattern(l10n.localeName)
+                  .format(job.progress)
               : null;
-          final modeLabel = _modeLabel(l10n, mode);
-          final status = working ? _phaseLabel(l10n, job.phase) : null;
           final failure = job?.phase == StemPhase.failed ||
               job?.phase == StemPhase.interrupted;
-          final label = percent ?? status ??
-              (_busy ? l10n.stemPreparing : failure ? l10n.stemRetry : modeLabel);
-          final tooltip = failure
-              ? '${stemIssueLabel(l10n, job?.issue)} · ${l10n.stemRetry}'
-              : status == null
-                  ? '${l10n.stemSeparate} · $modeLabel'
-                  : percent == null ? status : '$status · $percent';
-          final tint = mode == StemMode.original ? colors.ink : colors.accent;
+          Widget segment(StemMode choice) {
+            final selected = mode == choice;
+            final foreground = selected
+                ? (highContrast ? colors.base : colors.accent)
+                : colors.ink;
+            final text = _modeLabel(l10n, choice);
+            final button = TextButton(
+              onPressed: _busy || widget.track.id == 'Null'
+                  ? null
+                  : () => _select(choice, l10n),
+              style: TextButton.styleFrom(
+                minimumSize: const Size(0, 48),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                padding: EdgeInsets.zero,
+                shape: const RoundedRectangleBorder(),
+                foregroundColor: foreground,
+                disabledForegroundColor: foreground,
+                backgroundColor: selected ? selectedFill : Colors.transparent,
+                disabledBackgroundColor:
+                    selected ? selectedFill : Colors.transparent,
+                animationDuration: Duration.zero,
+              ).copyWith(
+                  side: WidgetStateProperty.resolveWith((states) =>
+                      states.contains(WidgetState.focused)
+                          ? BorderSide(color: foreground, width: 2)
+                          : BorderSide.none)),
+              child: label(text, selected: selected),
+            );
+            return MergeSemantics(
+              key: ValueKey(choice),
+              child: Semantics(
+                selected: selected,
+                child: failure && choice != StemMode.original
+                    ? Tooltip(
+                        message: stemIssueLabel(l10n, job?.issue),
+                        child: button,
+                      )
+                    : button,
+              ),
+            );
+          }
+
+          Widget split() => Center(
+              child: SizedBox(
+                  width: 1, height: 20, child: ColoredBox(color: divider)));
+
           return MotionBoundary(
             horizontal: true,
             vertical: true,
-            child: TextButton(
+            child: Material(
               key: const ValueKey('player-inline-stem-mode'),
-              onPressed: _busy || working || widget.track.id == 'Null'
-                  ? null
-                  : () => _cycle(l10n),
-              style: TextButton.styleFrom(
-                minimumSize: const Size.square(48),
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                foregroundColor: tint,
-                disabledForegroundColor: colors.secondary,
-              ),
-              child: Tooltip(
-                message: tooltip,
-                child: Text(label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      fontFeatures: [FontFeature.tabularFigures()],
-                    )),
+              color: fill,
+              shape: StadiumBorder(side: BorderSide(color: edge)),
+              clipBehavior: Clip.antiAlias,
+              child: SizedBox(
+                height: 48,
+                child: Row(children: [
+                  Expanded(child: segment(StemMode.original)),
+                  split(),
+                  if (working)
+                    Expanded(
+                      flex: 2,
+                      child: Tooltip(
+                        message: _phaseLabel(l10n, job.phase),
+                        excludeFromSemantics: true,
+                        child: Center(
+                          child: label(stemProcessingLabel(l10n, percent),
+                              color: colors.ink),
+                        ),
+                      ),
+                    )
+                  else ...[
+                    Expanded(child: segment(StemMode.instrumental)),
+                    split(),
+                    Expanded(child: segment(StemMode.vocals)),
+                  ],
+                ]),
               ),
             ),
           );

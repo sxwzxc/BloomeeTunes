@@ -24,6 +24,18 @@ Duration? lyricSweepEnd(ParsedLyric line, Duration? nextStart,
   return end != null && end > line.start ? end : null;
 }
 
+/// Interpolate between two nearby playback samples for the visible lyric clock.
+///
+/// Returning the full sample interval keeps the display clock alive until the
+/// next sample. A shorter fixed cap leaves a visible gap on sources that emit
+/// position updates less often than that cap.
+Duration? lyricClockInterpolationDuration(Duration delta) {
+  if (delta <= Duration.zero || delta > const Duration(milliseconds: 600)) {
+    return null;
+  }
+  return delta;
+}
+
 Duration lyricSeekPosition(Duration start, Duration offset, Duration duration) {
   var position = start - offset;
   if (position.isNegative) position = Duration.zero;

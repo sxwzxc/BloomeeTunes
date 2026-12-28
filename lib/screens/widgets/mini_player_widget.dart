@@ -31,7 +31,9 @@ void _openPlayer(BuildContext context) {
 }
 
 class MiniPlayerWidget extends StatelessWidget {
-  const MiniPlayerWidget({super.key});
+  const MiniPlayerWidget({super.key, this.scrolling = false});
+
+  final bool scrolling;
 
   @override
   Widget build(BuildContext context) {
@@ -68,7 +70,10 @@ class MiniPlayerWidget extends StatelessWidget {
                   },
                   child: state.isVisible
                       ? MiniPlayerCard(
-                          key: const ValueKey('mini_player'), state: state)
+                          key: const ValueKey('mini_player'),
+                          state: state,
+                          scrolling: scrolling,
+                        )
                       : const SizedBox.shrink(key: ValueKey('empty')),
                 ),
               ),
@@ -82,7 +87,12 @@ class MiniPlayerWidget extends StatelessWidget {
 
 class MiniPlayerCard extends StatefulWidget {
   final MiniPlayerState state;
-  const MiniPlayerCard({super.key, required this.state});
+  final bool scrolling;
+  const MiniPlayerCard({
+    super.key,
+    required this.state,
+    this.scrolling = false,
+  });
 
   @override
   State<MiniPlayerCard> createState() => _MiniPlayerCardState();
@@ -288,6 +298,7 @@ class _MiniPlayerCardState extends State<MiniPlayerCard>
                 child: _MiniPlayerMaterial(
                   key: const ValueKey('mini-player-glass'),
                   playing: widget.state.isPlaying,
+                  scrolling: widget.scrolling,
                   child: Stack(children: [
                     PlayerLiftPhase(
                       alpha: (t) => 1 - motionInterval(t, .04, .32),
@@ -379,10 +390,15 @@ class _MiniPlayerCardState extends State<MiniPlayerCard>
 }
 
 class _MiniPlayerMaterial extends StatelessWidget {
-  const _MiniPlayerMaterial(
-      {super.key, required this.playing, required this.child});
+  const _MiniPlayerMaterial({
+    super.key,
+    required this.playing,
+    required this.scrolling,
+    required this.child,
+  });
 
   final bool playing;
+  final bool scrolling;
   final Widget child;
 
   @override
@@ -391,7 +407,7 @@ class _MiniPlayerMaterial extends StatelessWidget {
     final glass = theme.miniPlayer;
     final liquidEnabled = context.select((SettingsCubit? settings) =>
         settings?.state.playerTheme.miniPlayerLiquidGlass ?? true);
-    if (!liquidEnabled || MediaQuery.highContrastOf(context)) {
+    if (scrolling || !liquidEnabled || MediaQuery.highContrastOf(context)) {
       return AsterTuneGlassPanel(
         glass: glass,
         radius: AsterTuneTheme.miniRadius,
@@ -411,7 +427,8 @@ class _MiniPlayerMaterial extends StatelessWidget {
       fallbackBlurSigma: glass.sigma,
       tintColor: Colors.transparent,
       iosStyle: LiquidGlassIosStyle.clear,
-      enabled: keepNativeGlass || PlayerViewActivity.isActive(context),
+      enabled: keepNativeGlass ||
+          (!scrolling && PlayerViewActivity.isActive(context)),
       repaintBoundary: false,
       child: Material(type: MaterialType.transparency, child: child),
     );

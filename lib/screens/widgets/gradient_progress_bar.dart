@@ -198,6 +198,9 @@ class GradientProgressBar extends StatefulWidget {
   /// Optional control between the times in an above- or below-rail label row.
   final Widget? timeLabelCenter;
 
+  /// Fraction of the label row that the center control may occupy.
+  final double timeLabelCenterWidthFactor;
+
   /// Padding between time labels and the progress bar
   final double timeLabelPadding;
 
@@ -239,6 +242,7 @@ class GradientProgressBar extends StatefulWidget {
     this.showTimeLabels = true,
     this.timeLabelStyle,
     this.timeLabelCenter,
+    this.timeLabelCenterWidthFactor = .5,
     this.timeLabelPadding = 5.0,
     this.timeLabelLocation = TimeLabelLocation.above,
     this.inactiveTrackColor,
@@ -606,18 +610,36 @@ class _GradientProgressBarState extends State<GradientProgressBar>
   }
 
   Widget _buildTimeLabelsRow(TextStyle style) {
-    Widget time(Duration value, TextAlign alignment) => ExcludeSemantics(
-          child: Text(
-            _formatDuration(value),
-            style: style,
-            textAlign: alignment,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        );
+    final center = widget.timeLabelCenter;
+    final fitTimes = center != null && widget.timeLabelCenterWidthFactor > .5;
+    Widget time(Duration value, TextAlign alignment) {
+      final text = Text(_formatDuration(value),
+          style: style,
+          textAlign: alignment,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis);
+      final start = alignment == TextAlign.start;
+      return ExcludeSemantics(
+        child: fitTimes
+            ? Padding(
+                padding: EdgeInsetsDirectional.only(
+                    start: start ? 0 : 4, end: start ? 4 : 0),
+                child: SizedBox(
+                  height: 48,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: start
+                        ? AlignmentDirectional.centerStart
+                        : AlignmentDirectional.centerEnd,
+                    child: text,
+                  ),
+                ),
+              )
+            : text,
+      );
+    }
     final elapsed = time(_displayProgress, TextAlign.start);
     final total = time(widget.total, TextAlign.end);
-    final center = widget.timeLabelCenter;
     if (center == null) {
       return Row(children: [Expanded(child: elapsed), Expanded(child: total)]);
     }
@@ -627,7 +649,7 @@ class _GradientProgressBarState extends State<GradientProgressBar>
         ConstrainedBox(
           constraints: BoxConstraints(
             minHeight: 48,
-            maxWidth: constraints.maxWidth / 2,
+            maxWidth: constraints.maxWidth * widget.timeLabelCenterWidthFactor,
           ),
           child: Center(widthFactor: 1, heightFactor: 1, child: center),
         ),
@@ -889,6 +911,7 @@ class _GradientProgressBarPainter extends CustomPainter {
                 .round() /
             devicePixelRatio)
         .clamp(thumbMinX, thumbMaxX);
+    final thumbCenter = Offset(thumbX, centerY);
     // Buffered position spans the full track width
     final double bufferedX =
         trackStartX + (trackWidth * bufferedRatio.clamp(0.0, 1.0));
@@ -936,23 +959,22 @@ class _GradientProgressBarPainter extends CustomPainter {
                 .createShader(inactiveRect.outerRect),
         );
       } else {
-        _paintLiquid(canvas, played, trackWidth, frame);
+        _paintLiquid(canvas, played, trackWidth, thumbCenter, frame);
       }
     }
 
     // 4. Feather the track light around the thumb without painting over labels.
     if (frame != null && ratio > 0) {
-      final center = Offset(thumbX, centerY);
       final radius =
           math.min(centerY, thumbRadius * (isDragging ? 1.95 : 1.82));
       final intensity = (tone.light ? .36 : .48) *
           (isDragging ? 1.2 : 1.0) *
           _lightGain(frame);
       canvas.drawCircle(
-        center,
+        thumbCenter,
         radius,
         Paint()
-          ..shader = ui.Gradient.radial(center, radius, [
+          ..shader = ui.Gradient.radial(thumbCenter, radius, [
             thumb.withValues(alpha: intensity),
             thumb.withValues(alpha: intensity * .64),
             thumb.withValues(alpha: 0),
@@ -967,7 +989,7 @@ class _GradientProgressBarPainter extends CustomPainter {
         ..color = thumbInnerColor.withValues(alpha: 0.15)
         ..style = PaintingStyle.fill
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8);
-      canvas.drawCircle(Offset(thumbX, centerY), thumbRadius * 2, glowPaint);
+      canvas.drawCircle(thumbCenter, thumbRadius * 2, glowPaint);
     }
 
     // 5. Draw thumb shadow
@@ -982,21 +1004,21 @@ class _GradientProgressBarPainter extends CustomPainter {
       final shadowPaint = Paint()
         ..color = Colors.black.withValues(alpha: 0.3)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3);
-      canvas.drawCircle(Offset(thumbX, centerY + 1), thumbRadius, shadowPaint);
+      canvas.drawCircle(thumbCenter + const Offset(0, 1), thumbRadius, shadowPaint);
     }
 
     // 6. Draw white outer thumb
     final thumbOuterPaint = Paint()
       ..color = understated ? tone.ink : Colors.white
       ..style = PaintingStyle.fill;
-    canvas.drawCircle(Offset(thumbX, centerY), thumbRadius, thumbOuterPaint);
+    canvas.drawCircle(thumbCenter, thumbRadius, thumbOuterPaint);
 
     // 7. Draw colored inner thumb
     final thumbInnerPaint = Paint()
       ..color = thumb
       ..style = PaintingStyle.fill;
     canvas.drawCircle(
-      Offset(thumbX, centerY),
+      thumbCenter,
       thumbRadius * 0.5,
       thumbInnerPaint,
     );
@@ -1006,14 +1028,13 @@ class _GradientProgressBarPainter extends CustomPainter {
   double _lightGain(PlayerLightFrame frame) =>
       understated ? .20 + .45 * frame.motion : 1;
 
-  void _paintLiquid(
-      Canvas canvas, RRect played, double width, PlayerLightFrame frame) {
+  void _paintLiquid(Canvas canvas, RRect played, double width,
+      Offset thumbCenter, PlayerLightFrame frame) {
     final (:start, :middle, :tip) = frame.rail;
     final boost = isDragging ? 1.3 : 1.0;
     final lightGain = _lightGain(frame);
     final paint = Paint();
     final rect = played.outerRect;
-    final end = rect.centerRight;
 
     if (!lightweight) {
       canvas.drawRRect(
@@ -1045,8 +1066,8 @@ class _GradientProgressBarPainter extends CustomPainter {
     final clear = sheen.withValues(alpha: 0);
     final alpha = (tone.light ? .38 : .49) * lightGain;
     paint.shader = ui.Gradient.linear(
-        Offset(x, end.dy),
-        Offset(x + period, end.dy),
+        Offset(x, thumbCenter.dy),
+        Offset(x + period, thumbCenter.dy),
         [
           clear,
           sheen.withValues(alpha: alpha * .36),
@@ -1058,12 +1079,10 @@ class _GradientProgressBarPainter extends CustomPainter {
         TileMode.repeated);
     canvas.drawRRect(played, paint);
 
-    // The sheen belongs to the played fill; the leading light diffuses across
-    // both halves rather than stopping at the edge of the played clip.
-    final core = end - Offset(thumbRadius * .55, 0);
+    // Keep the tip light concentric with the thumb glow, outside the fill clip.
     final radius = trackHeight * 3 * boost;
     paint
-      ..shader = ui.Gradient.radial(core, radius, [
+      ..shader = ui.Gradient.radial(thumbCenter, radius, [
         Color.lerp(tip, sheen, .48)!
             .withValues(alpha: (tone.light ? .34 : .46) * boost * lightGain),
         tip.withValues(alpha: .24 * boost * lightGain),
@@ -1073,7 +1092,7 @@ class _GradientProgressBarPainter extends CustomPainter {
         .43,
         1
       ]);
-    canvas.drawCircle(core, radius, paint);
+    canvas.drawCircle(thumbCenter, radius, paint);
   }
 
   @override

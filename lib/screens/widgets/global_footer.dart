@@ -67,11 +67,24 @@ class GlobalFooter extends StatefulWidget {
 
 class _GlobalFooterState extends State<GlobalFooter> {
   final _motion = TabMotionController();
+  final _scrolling = ValueNotifier(false);
   StatefulNavigationShell get navigationShell => widget.navigationShell;
+
+  bool _onScrollNotification(ScrollNotification notification) {
+    if (notification is ScrollStartNotification ||
+        notification is ScrollUpdateNotification ||
+        notification is OverscrollNotification) {
+      if (!_scrolling.value) _scrolling.value = true;
+    } else if (notification is ScrollEndNotification) {
+      if (_scrolling.value) _scrolling.value = false;
+    }
+    return false;
+  }
 
   @override
   void dispose() {
     _motion.indicator.dispose();
+    _scrolling.dispose();
     super.dispose();
   }
 
@@ -107,43 +120,52 @@ class _GlobalFooterState extends State<GlobalFooter> {
                     }
                     return KeyEventResult.ignored;
                   },
-                  child: Scaffold(
-                    backgroundColor: AppTheme.colorsOf(context).surface,
-                    drawerScrimColor: AppTheme.colorsOf(context).surface,
-                    // The shell must not resize for the keyboard: its body holds every
-                    // tab, so each keyboard frame would relayout all of them. The
-                    // active tab handles insets itself (see ShellBranchContainer).
-                    resizeToAvoidBottomInset: false,
-                    extendBody: true,
-                    // Tabs switch instantly. A fade/scale transition here wrapped the
-                    // whole page in an offscreen layer for every frame of the switch,
-                    // which measured at 25-115ms raster frames per tab change.
-                    body: isMobile
-                        ? navigationShell
-                        : Row(
-                            children: [
-                              Padding(
-                                padding: const EdgeInsets.only(left: 4),
-                                child: VerticalNavBar(
-                                    navigationShell: navigationShell),
+                  child: NotificationListener<ScrollNotification>(
+                    onNotification: _onScrollNotification,
+                    child: Scaffold(
+                      backgroundColor: AppTheme.colorsOf(context).surface,
+                      drawerScrimColor: AppTheme.colorsOf(context).surface,
+                      // The shell must not resize for the keyboard: its body holds every
+                      // tab, so each keyboard frame would relayout all of them. The
+                      // active tab handles insets itself (see ShellBranchContainer).
+                      resizeToAvoidBottomInset: false,
+                      extendBody: true,
+                      // Tabs switch instantly. A fade/scale transition here wrapped the
+                      // whole page in an offscreen layer for every frame of the switch,
+                      // which measured at 25-115ms raster frames per tab change.
+                      body: isMobile
+                          ? navigationShell
+                          : Row(
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.only(left: 4),
+                                  child: VerticalNavBar(
+                                      navigationShell: navigationShell),
+                                ),
+                                Expanded(
+                                  child: navigationShell,
+                                ),
+                              ],
+                            ),
+                      bottomNavigationBar: ValueListenableBuilder<bool>(
+                        valueListenable: _scrolling,
+                        builder: (context, scrolling, _) => Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            SafeArea(
+                              top: false,
+                              bottom: !isMobile,
+                              child: MiniPlayerWidget(scrolling: scrolling),
+                            ),
+                            if (isMobile)
+                              HorizontalNavBar(
+                                navigationShell: navigationShell,
+                                scrolling: scrolling,
                               ),
-                              Expanded(
-                                child: navigationShell,
-                              ),
-                            ],
-                          ),
-                    bottomNavigationBar: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        SafeArea(
-                          top: false,
-                          bottom: !isMobile,
-                          child: const MiniPlayerWidget(),
+                          ],
                         ),
-                        if (isMobile)
-                          HorizontalNavBar(navigationShell: navigationShell),
-                      ],
+                      ),
                     ),
                   )),
             ),
@@ -272,8 +294,13 @@ class _VerticalNavBarState extends State<VerticalNavBar> {
 }
 
 class HorizontalNavBar extends StatelessWidget {
-  const HorizontalNavBar({super.key, required this.navigationShell});
+  const HorizontalNavBar({
+    super.key,
+    required this.navigationShell,
+    this.scrolling = false,
+  });
   final StatefulNavigationShell navigationShell;
+  final bool scrolling;
 
   @override
   Widget build(BuildContext context) {
@@ -290,7 +317,7 @@ class HorizontalNavBar extends StatelessWidget {
       ],
       selectedIndex: navigationShell.currentIndex,
       enabled: PlayerViewActivity.isActive(context),
-      blur: PlayerLift.of(context)?.sourceVisible ?? true,
+      blur: !scrolling && (PlayerLift.of(context)?.sourceVisible ?? true),
       previewIndex: motion?.indicator,
       onSelected: (index) {
         motion?.cancelPreview?.call();

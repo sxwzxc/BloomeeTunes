@@ -25,6 +25,21 @@ void main() {
     expect(lyricIndexAt(lines, Duration.zero), -1);
   });
 
+  test('lyric clock interpolation spans the real sample interval', () {
+    expect(
+      lyricClockInterpolationDuration(const Duration(milliseconds: 80)),
+      const Duration(milliseconds: 80),
+    );
+    expect(
+      lyricClockInterpolationDuration(const Duration(milliseconds: 601)),
+      isNull,
+    );
+    expect(
+      lyricClockInterpolationDuration(Duration.zero),
+      isNull,
+    );
+  });
+
   test('offset-adjusted lyric seeks stay inside the track', () {
     expect(
         lyricSeekPosition(const Duration(seconds: 1),

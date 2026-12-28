@@ -1,3 +1,13 @@
+## [6.5.4] - 2026-12-28
+
+### Changed
+- **Inline stem mode**: The time bar shows original, instrumental, and vocals as three segments. Choosing a cached source switches immediately. While separation is running, the right two segments become a processing label with progress, and original stays available.
+- **Mini player and tabs**: Liquid glass and the tab-bar blur pause while a page is scrolling, then return when the scroll ends.
+
+### Fixed
+- **Karaoke highlighting**: Word-by-word lyrics paint the line once and mask the current word, including overlapping timings. The lyric clock interpolates across the full interval between nearby playback samples.
+- **Progress lighting**: The rail tip light stays centered on the thumb. When the stem selector is present, the time labels scale down so the three segments keep their width.
+
 ## [6.5.3] - 2026-12-28
 
 ### Changed

@@ -50,6 +50,7 @@ import 'package:Bloomee/services/player/player_engine.dart';
 import 'package:Bloomee/services/player/system_media_volume.dart';
 import 'package:Bloomee/services/stems/local_stem_source.dart';
 import 'package:Bloomee/services/stems/stem_exporter.dart';
+import 'package:Bloomee/services/stems/stem_inference.dart';
 import 'package:Bloomee/services/stems/stem_model.dart';
 import 'package:Bloomee/services/stems/stem_models.dart';
 import 'package:Bloomee/services/stems/stem_service.dart';
@@ -117,6 +118,61 @@ class _UnusedStemRunner implements StemRunner {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _InlineTestModel implements StemModel {
+  @override
+  Future<File> prepare(Directory work, String jobId, StemCancellation token) async =>
+      File.fromUri(work.uri.resolve('fixture.onnx'));
+}
+
+class _InlineTestRunner extends _UnusedStemRunner {
+  final _release = Completer<void>();
+  int runs = 0;
+
+  @override
+  void begin(String jobId) {}
+
+  @override
+  bool wasCancelled(String jobId) => false;
+
+  @override
+  Future<String> fingerprint(String jobId, File input,
+          StemCancellation cancellation, StemProgress progress) =>
+      stemFileSha256(input.path);
+
+  @override
+  Future<StemOutput> run({
+    required String jobId,
+    required StemInferenceMode mode,
+    required File model,
+    required File input,
+    required Directory work,
+    required StemCancellation cancellation,
+    required StemProgress progress,
+  }) async {
+    runs++;
+    // The service maps the native processing stage to 5%..90% of the job.
+    progress(StemPhase.separating, 3, 17);
+    await _release.future;
+    cancellation.check();
+    final vocals = await File.fromUri(work.uri.resolve('vocals.flac'))
+        .writeAsBytes(TestStemCache.vocalBytes);
+    final instrumental = await File.fromUri(work.uri.resolve('instrumental.flac'))
+        .writeAsBytes(TestStemCache.instrumentalBytes);
+    return StemOutput(1, await stemFileSha256(vocals.path),
+        await stemFileSha256(instrumental.path));
+  }
+
+  void complete() {
+    if (!_release.isCompleted) _release.complete();
+  }
+
+  @override
+  Future<void> cancel(String jobId) async => complete();
+
+  @override
+  Future<void> finish(String jobId) async {}
 }
 
 Future<void> _pumpWhileFilesSettle(
@@ -1482,26 +1538,67 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('inline stem button cycles cached sources without a sheet',
+  testWidgets('inline segments select cached sources directly without a sheet',
       (tester) async {
     final cache = (await tester.runAsync(TestStemCache.create))!;
     addTearDown(cache.close);
-    final player = await mount(tester, const Size(375, 800),
-        reduceMotion: true, initialTrack: testStemSong,
+    final player = await mount(tester, const Size(740, 400),
+        reduceMotion: true, textScale: 2, initialTrack: testStemSong,
         stemService: cache.service);
-    final button = find.byKey(const ValueKey('player-inline-stem-mode'));
-    expect(button.hitTestable(), findsOneWidget);
-    expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
-    expect(tester.getCenter(button).dx, closeTo(375 / 2, 1));
-    expect(tester.getCenter(button).dy,
+    final selector = find.byKey(const ValueKey('player-inline-stem-mode'));
+    expect(tester.getSize(selector).height, 48);
+    expect(tester.getCenter(selector).dy,
         lessThan(tester.getCenter(find.byType(GradientProgressBar)).dy));
-    for (final mode in [StemMode.instrumental, StemMode.vocals, StemMode.original]) {
+    for (final mode in [StemMode.vocals, StemMode.instrumental, StemMode.original]) {
+      final button = find.byKey(ValueKey(mode));
+      expect(tester.getSize(button).shortestSide, greaterThanOrEqualTo(48));
       await tester.tap(button);
       await _pumpWhileFilesSettle(tester, () => player.stemMode == mode);
       await tester.pump();
+      expect(tester.getSemantics(button).flagsCollection.isSelected.toBoolOrNull(), isTrue);
       expect(find.byType(BottomSheet), findsNothing);
     }
+    expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('uncached stem selection merges the right two segments into progress',
+      (tester) async {
+    final runner = _InlineTestRunner();
+    final cache = (await tester.runAsync(() => TestStemCache.create(
+        ready: false, runner: runner, model: _InlineTestModel())))!;
+    addTearDown(cache.close);
+    final player = await mount(tester, const Size(375, 812),
+        locale: const Locale('zh'), reduceMotion: true,
+        initialTrack: testStemSong, stemService: cache.service);
+    final selector = find.byKey(const ValueKey('player-inline-stem-mode'));
+    final original = find.byKey(const ValueKey(StemMode.original));
+    final instrumental = find.byKey(const ValueKey(StemMode.instrumental));
+    final vocals = find.byKey(const ValueKey(StemMode.vocals));
+    final before = tester.getRect(selector);
+    expect(before.center.dx, closeTo(375 / 2, 1));
+    expect(tester.getCenter(original).dx, lessThan(tester.getCenter(instrumental).dx));
+    expect(tester.getCenter(instrumental).dx, lessThan(tester.getCenter(vocals).dx));
+    await tester.tap(vocals);
+    final progress = find.text('\u5904\u7406\u4e2d20%');
+    await _pumpWhileFilesSettle(tester, () => progress.evaluate().isNotEmpty);
+    expect(tester.getRect(selector), before);
+    expect(original.hitTestable(), findsOneWidget);
+    expect(instrumental, findsNothing);
+    expect(vocals, findsNothing);
+    expect(player.stemMode, StemMode.original);
+    expect(runner.runs, 1);
+
+    await tester.runAsync(() async => runner.complete());
+    await _pumpWhileFilesSettle(tester, () => vocals.evaluate().isNotEmpty);
+    expect(tester.getRect(selector), before);
+    expect(progress, findsNothing);
+    await tester.tap(vocals);
+    await _pumpWhileFilesSettle(tester, () => player.stemMode == StemMode.vocals);
+    expect(runner.runs, 1);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(cache.service.dispose);
   });
 
   testWidgets('iOS shows the vocal separation entry for system music',

@@ -28,8 +28,12 @@ final class TestStemCache {
   TestStemCache._(
       this.dir, this.original, this.store, this.service, this.source);
 
-  static Future<TestStemCache> create(
-      {bool ready = true, List<Track> otherTracks = const []}) async {
+  static Future<TestStemCache> create({
+    bool ready = true,
+    List<Track> otherTracks = const [],
+    StemRunner? runner,
+    StemModel? model,
+  }) async {
     final dir = await Directory.systemTemp.createTemp('bloomee_export_test_');
     final original = await File.fromUri(dir.uri.resolve('original.flac'))
         .writeAsBytes(originalBytes);
@@ -41,8 +45,8 @@ final class TestStemCache {
         for (final track in otherTracks)
           track.id: StemSource(track.id, original.uri, 'other-revision', 3),
       }),
-      runner: _NoRunner(),
-      model: EmbeddedStemModel(store.root),
+      runner: runner ?? _NoRunner(),
+      model: model ?? EmbeddedStemModel(store.root),
       store: store,
     );
     await service.initialize();
@@ -94,6 +98,15 @@ class _Source implements StemSourceAccess {
 
   @override
   Future<StemSource?> lookup(Track track) async => sources[track.id];
+
+  @override
+  Future<PreparedStemInput> prepare(
+          StemSource source,
+          Directory work,
+          String jobId,
+          StemCancellation cancellation,
+          StemProgress progress) async =>
+      PreparedStemInput(File.fromUri(source.uri));
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

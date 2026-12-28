@@ -242,10 +242,13 @@ class _PlayerProgressBarState extends State<PlayerProgressBar> {
           thumbRadius: widget.minimalLyrics || widget.windowsRail ? 4 : 8,
           showTimeLabels: !widget.minimalLyrics,
           timeLabelCenter: showStemMode
-              ? _active
-                  ? InlineStemModeButton(player: player)
-                  : const SizedBox(height: 48)
+              ? SizedBox(
+                  width: 264,
+                  height: 48,
+                  child: _active ? InlineStemModeSelector(player: player) : null,
+                )
               : null,
+          timeLabelCenterWidthFactor: .68,
           timeLabelPadding: inlineTimes ? 8 : showStemMode ? 0 : 5,
           timeLabelStyle: Default_Theme.secondoryTextStyle.merge(TextStyle(
             fontSize: labelSize,

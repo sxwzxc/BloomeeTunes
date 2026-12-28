@@ -164,8 +164,7 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
     final position = rawPosition + widget.lyricOffset;
     final next = lyricIndexAt(_lines, position);
     final previous = _currentIndex;
-    final advancing =
-        delta > Duration.zero && delta <= const Duration(milliseconds: 600);
+    final interpolation = lyricClockInterpolationDuration(delta);
     if (next >= 0 && next == _lines.length - 1 && widget.wordByWord) {
       final end = _readTrackEnd(context.read<BloomeePlayerCubit>());
       if (end != _trackEnd) setState(() => _trackEnd = end);
@@ -173,15 +172,15 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
     final time = _milliseconds(position);
     if (next == previous &&
         !snap &&
-        advancing &&
+        interpolation != null &&
         _playing &&
         !_reducedMotion &&
         next >= 0 &&
         ((widget.wordByWord && _lines[next].text.isNotEmpty) ||
             _pauseEnd(next) != null)) {
-      // Ease between actual player samples without running ahead of a pause or seek.
-      _clock.animateTo(time,
-          duration: Duration(milliseconds: math.min(64, delta.inMilliseconds)));
+      // Ease between actual player samples without leaving a gap before the
+      // next sample arrives.
+      _clock.animateTo(time, duration: interpolation);
     } else if (snap || time != _clock.value) {
       _clock.value = time;
     }
@@ -189,7 +188,8 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
     setState(() => _currentIndex = next);
     if (_following) {
       _scheduleScroll(
-          jump: snap, wave: !snap && advancing && next == previous + 1);
+          jump: snap,
+          wave: !snap && interpolation != null && next == previous + 1);
     }
   }
 
