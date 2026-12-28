@@ -437,6 +437,7 @@ class _TimedLyricPainter extends CustomPainter {
     geometry.layout(size.width, this);
     final time = clock.value;
     final sung = Path();
+    var hasSung = false;
     final partials = <_LyricPartialWipe>[];
     final lineOnly = line.words.isEmpty;
     for (var i = 0; i < geometry.wordRects.length; i++) {
@@ -463,6 +464,7 @@ class _TimedLyricPainter extends CustomPainter {
         final box = geometry.wordBoxes[i][boxIndex];
         if (progress == 1 || remaining >= rect.width) {
           sung.addRect(rect);
+          hasSung = true;
         } else if (remaining > 0) {
           partials.add(_LyricPartialWipe(
             rect: rect,
@@ -473,7 +475,7 @@ class _TimedLyricPainter extends CustomPainter {
         remaining -= rect.width;
       }
     }
-    if (sung.isEmpty && partials.isEmpty) return;
+    if (!hasSung && partials.isEmpty) return;
 
     if (partials.isEmpty) {
       canvas.save();
@@ -519,7 +521,7 @@ class _TimedLyricPainter extends CustomPainter {
         Offset.zero & size,
         Paint()..blendMode = BlendMode.dstIn,
       );
-      if (!sung.isEmpty) {
+      if (hasSung) {
         canvas.drawPath(sung, Paint()..color = Colors.white);
       }
       for (final partial in partials) {

@@ -1,3 +1,8 @@
+## [6.5.5] - 2026-12-28
+
+### Fixed
+- **Karaoke highlighting**: Completed words stay highlighted even when the sung path reports empty, so word-by-word lyrics keep painting the finished portion of the line.
+
 ## [6.5.4] - 2026-12-28
 
 ### Changed
