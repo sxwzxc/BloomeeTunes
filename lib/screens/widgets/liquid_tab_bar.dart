@@ -5,7 +5,7 @@ import 'package:Bloomee/screens/widgets/astertune_surface.dart';
 import 'package:Bloomee/screens/widgets/liquid_glass.dart';
 import 'package:Bloomee/screens/widgets/player_view_activity.dart';
 import 'package:flutter/foundation.dart'
-    show TargetPlatform, defaultTargetPlatform, kIsWeb;
+    show ValueListenable, TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -161,9 +161,7 @@ class LiquidTabBar extends StatelessWidget {
               }),
             ),
           ),
-        ),
-      ),
-    );
+        );
     final panel = nativeIosGlass
         ? LiquidGlassSurface(
             borderRadius: 0,

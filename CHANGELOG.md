@@ -1,3 +1,8 @@
+## [6.5.9] - 2026-12-28
+
+### Fixed
+- **Tab bar**: The liquid tab bar builds again after the 6.5.7 glass change. Extra closing parentheses no longer break the widget tree.
+
 ## [6.5.8] - 2026-12-28
 
 ### Changed
