@@ -1,3 +1,13 @@
+## [6.5.8] - 2026-12-28
+
+### Changed
+- **Windows player open**: Decorative backdrop and visualizer pause while the player is opening or closing. Playback progress still updates. Artwork and glow colors warm up before the player settles.
+
+### Fixed
+- **Windows inline lyrics**: Hidden or covered player lyrics stop watching track and lyric updates.
+- **Desktop queue**: Closing the queue keeps its updates through the hide animation, then releases them.
+- **Visualizer pause**: A hidden visualizer stops its ticker without clearing the last motion sample.
+
 ## [6.5.7] - 2026-12-28
 
 ### Changed

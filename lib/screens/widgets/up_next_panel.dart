@@ -169,11 +169,19 @@ class _UpNextPanelState extends State<UpNextPanel>
   late final _count = _QueueUpdates.whileVisible(_demand,
       _playerCubit.bloomeePlayer.queue.map((items) => items.length).distinct());
   bool _moving = false;
+  bool _desktopRetain = false;
+  Timer? _desktopReleaseTimer;
   double _height = 0;
   double _travel = 0;
   Size? _window;
   late final BloomeePlayerCubit _playerCubit;
   bool get _covering => !widget.isDesktopMode && (_isExpanded || _moving);
+
+  bool get _queueVisible =>
+      !widget.isDesktopMode ||
+      widget.desktopVisible ||
+      _desktopRetain ||
+      _moving;
 
   @override
   void initState() {
@@ -217,6 +225,20 @@ class _UpNextPanelState extends State<UpNextPanel>
       oldWidget.controller?._detach();
       _attach();
     }
+    if (widget.isDesktopMode &&
+        oldWidget.desktopVisible != widget.desktopVisible) {
+      _desktopReleaseTimer?.cancel();
+      if (!widget.desktopVisible) {
+        _desktopRetain = true;
+        _desktopReleaseTimer = Timer(const Duration(milliseconds: 320), () {
+          if (mounted && !widget.desktopVisible && !_moving) {
+            setState(() => _desktopRetain = false);
+          }
+        });
+      } else {
+        _desktopRetain = false;
+      }
+    }
     _updateSheetSizes();
   }
 
@@ -250,6 +272,7 @@ class _UpNextPanelState extends State<UpNextPanel>
 
   @override
   void dispose() {
+    _desktopReleaseTimer?.cancel();
     widget.controller?._detach();
     _position.dispose();
     _scroll.dispose();
@@ -321,6 +344,7 @@ class _UpNextPanelState extends State<UpNextPanel>
   Widget build(BuildContext context) {
     final hidden = !widget.isDesktopMode && !_covering && widget.canBeHidden;
     _onScreen = !hidden &&
+        _queueVisible &&
         PlayerViewActivity.canUpdate(context) &&
         ModalRoute.isCurrentOf(context) != false;
     _syncDemand();

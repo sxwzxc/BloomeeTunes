@@ -320,54 +320,59 @@ class _WindowsInlineLyrics extends StatelessWidget {
   final BloomeeMusicPlayer player;
 
   @override
-  Widget build(BuildContext context) => StreamBuilder<MediaItem?>(
-        stream: player.mediaItem,
-        initialData: player.mediaItem.valueOrNull,
-        builder: (context, snapshot) {
-          final state = context.watch<LyricsCubit?>()?.state;
-          final l10n = AppLocalizations.of(context)!;
-          final track = player.currentTrackInfo;
-          if (state is LyricsLoaded && state.track.id == track.id) {
-            final doc = state.lyrics;
-            final key = ValueKey(
-                (track.id, doc.id, doc.lyricsSynced ?? doc.lyricsPlain));
-            if (doc.hasSyncedContent) {
-              return FullscreenSyncedLyrics(
-                key: key,
-                state: state,
-                lyricOffset: Duration(milliseconds: doc.offset ?? 0),
-                isDesktop: true,
-                inline: true,
-                wordByWord: context.select(
-                    (SettingsCubit c) => c.state.playerTheme.lyricsWordByWord),
-              );
-            }
-            if (doc.hasContent) {
-              return PlainLyrics(
-                key: key,
-                text: doc.lyricsPlain,
-                lines: doc.parsedLyrics?.lyrics ?? const [],
-                desktop: false,
-                minimalTransport: false,
-              );
-            }
+  Widget build(BuildContext context) {
+    final active = PlayerViewActivity.canUpdate(context);
+    return StreamBuilder<MediaItem?>(
+      stream: active ? player.mediaItem : null,
+      initialData: player.mediaItem.valueOrNull,
+      builder: (context, snapshot) {
+        final state = active
+            ? context.watch<LyricsCubit?>()?.state
+            : context.read<LyricsCubit?>()?.state;
+        final l10n = AppLocalizations.of(context)!;
+        final track = player.currentTrackInfo;
+        if (state is LyricsLoaded && state.track.id == track.id) {
+          final doc = state.lyrics;
+          final key =
+              ValueKey((track.id, doc.id, doc.lyricsSynced ?? doc.lyricsPlain));
+          if (doc.hasSyncedContent) {
+            return FullscreenSyncedLyrics(
+              key: key,
+              state: state,
+              lyricOffset: Duration(milliseconds: doc.offset ?? 0),
+              isDesktop: true,
+              inline: true,
+              wordByWord: context.select(
+                  (SettingsCubit c) => c.state.playerTheme.lyricsWordByWord),
+            );
           }
-          final loading = !isTrackNull(track) &&
-              state != null &&
-              (state is LyricsInitial ||
-                  state is LyricsLoading ||
-                  state.track.id != track.id);
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Text(
-                loading ? l10n.searchSearching : l10n.playerNoLyricsFound,
-                textAlign: TextAlign.center,
-                style: AppTheme.secondoryTextStyle
-                    .copyWith(color: PlayerColors.of(context).secondary),
-              ),
+          if (doc.hasContent) {
+            return PlainLyrics(
+              key: key,
+              text: doc.lyricsPlain,
+              lines: doc.parsedLyrics?.lyrics ?? const [],
+              desktop: false,
+              minimalTransport: false,
+            );
+          }
+        }
+        final loading = !isTrackNull(track) &&
+            state != null &&
+            (state is LyricsInitial ||
+                state is LyricsLoading ||
+                state.track.id != track.id);
+        return Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Text(
+              loading ? l10n.searchSearching : l10n.playerNoLyricsFound,
+              textAlign: TextAlign.center,
+              style: AppTheme.secondoryTextStyle
+                  .copyWith(color: PlayerColors.of(context).secondary),
             ),
-          );
-        },
-      );
+          ),
+        );
+      },
+    );
+  }
 }

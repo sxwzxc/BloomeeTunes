@@ -101,7 +101,8 @@ class MusicVisualizer extends StatelessWidget {
       builder: (context, snapshot) {
         final thumbnail = player.currentTrackInfo.thumbnail;
         final art = snapshot.data?.artUri?.toString() ?? thumbnail.url;
-        final blend = includeCover && surface == VisualSurface.player &&
+        final blend = includeCover &&
+            surface == VisualSurface.player &&
             profile.playerMode == PlayerVisualMode.both;
         final aperture =
             blend ? VisualizerCoverAperture.forStyle(profile.style) : null;
@@ -288,7 +289,7 @@ class _LiveCanvasState extends State<_LiveCanvas>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _visible = PlayerViewActivity.isActive(context) &&
+    _visible = PlayerViewActivity.canAnimate(context) &&
         TickerMode.valuesOf(context).enabled &&
         (ModalRoute.isCurrentOf(context) ?? true);
     final reduced = MediaQuery.disableAnimationsOf(context);
@@ -302,10 +303,13 @@ class _LiveCanvasState extends State<_LiveCanvas>
   void _listen() {
     final state = WidgetsBinding.instance.lifecycleState;
     final desktop = Platform.isLinux || Platform.isMacOS || Platform.isWindows;
-    if (!_visible ||
-        !(state == null ||
-            state == AppLifecycleState.resumed ||
-            (desktop && state == AppLifecycleState.inactive))) {
+    if (!_visible) {
+      _pauseDecorativeMotion();
+      return;
+    }
+    if (!(state == null ||
+        state == AppLifecycleState.resumed ||
+        (desktop && state == AppLifecycleState.inactive))) {
       _disconnect();
       return;
     }
@@ -314,11 +318,15 @@ class _LiveCanvasState extends State<_LiveCanvas>
     });
   }
 
-  void _disconnect() {
+  void _pauseDecorativeMotion() {
     _subscription?.cancel();
     _subscription = null;
     _ticker.stop();
     _sampleClock.stop();
+  }
+
+  void _disconnect() {
+    _pauseDecorativeMotion();
     _motion.clear();
     _signal = SignalState.acquiring;
   }

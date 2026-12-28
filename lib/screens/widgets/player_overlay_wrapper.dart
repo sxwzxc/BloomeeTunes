@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:Bloomee/blocs/mini_player/mini_player_cubit.dart';
+import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
 import 'package:Bloomee/blocs/visualizer/visualizer_cubit.dart';
 import 'package:Bloomee/blocs/player_overlay/player_overlay_cubit.dart';
@@ -8,6 +9,8 @@ import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/core/theme/astertune_theme.dart';
 import 'package:Bloomee/core/theme/player_colors.dart';
 import 'package:Bloomee/core/models/visualizer_settings.dart';
+import 'package:Bloomee/utils/artwork_glow_color.dart';
+import 'package:Bloomee/utils/load_image.dart';
 import 'package:Bloomee/screens/screen/player_screen.dart';
 import 'package:Bloomee/screens/widgets/player_view_activity.dart';
 import 'package:Bloomee/screens/widgets/window_frame.dart';
@@ -71,6 +74,11 @@ class _PlayerOverlayWrapperState extends State<PlayerOverlayWrapper>
   bool _rendered = false;
   bool _requested = false;
   bool _preparationScheduled = false;
+  bool _visualsEnabled = true;
+  String? _warmedArtworkUrl;
+
+  bool get _freezeDecorativeVisuals =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
 
   /// The player draws behind the desktop title bar only while it fully
   /// covers the window. Switching relays out the app beneath, which must not
@@ -137,7 +145,8 @@ class _PlayerOverlayWrapperState extends State<PlayerOverlayWrapper>
         fullCover: end,
         miniTime: _scene.rect(PlayerLiftPart.miniTime),
         fullTime: _scene.rect(PlayerLiftPart.fullTime)?.shift(-displacement));
-    _flightArtwork = PlayerLiftArtwork(flight: flight, progress: _scene.progress);
+    _flightArtwork =
+        PlayerLiftArtwork(flight: flight, progress: _scene.progress);
     _updateFlight();
   }
 
@@ -166,9 +175,36 @@ class _PlayerOverlayWrapperState extends State<PlayerOverlayWrapper>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _prepared) return;
       _preparationTimer = Timer(const Duration(milliseconds: 120), () {
-        if (mounted && !_prepared) setState(() => _prepared = true);
+        if (!mounted || _prepared) return;
+        if (_freezeDecorativeVisuals) unawaited(_warmPlayerArtwork());
+        setState(() => _prepared = true);
       });
     });
+  }
+
+  Future<void> _warmPlayerArtwork() async {
+    final thumbnail = context
+        .read<BloomeePlayerCubit>()
+        .bloomeePlayer
+        .currentTrackInfo
+        .thumbnail;
+    final imageUrl = thumbnail.urlHigh ?? thumbnail.url;
+    final fallbackUrl = thumbnail.urlLow ?? thumbnail.url;
+    if (imageUrl.isEmpty || imageUrl == _warmedArtworkUrl) return;
+
+    final providers = localArtworkProviders(imageUrl, fallbackUrl);
+    if (providers.isEmpty) return;
+    _warmedArtworkUrl = imageUrl;
+    final provider = ResizeImage.resizeIfNeeded(500, null, providers.first);
+    _warmedArtworkUrl = imageUrl;
+    try {
+      await Future.wait<void>([
+        ArtworkGlowColor.colors(imageUrl).then<void>((_) {}),
+        precacheImage(provider, context),
+      ]);
+    } catch (_) {
+      // Artwork is optional; a failed warm-up must not affect opening playback.
+    }
   }
 
   @override
@@ -194,6 +230,7 @@ class _PlayerOverlayWrapperState extends State<PlayerOverlayWrapper>
     setState(() {
       _preview = false;
       _rendered = _immersive = _requested;
+      if (_freezeDecorativeVisuals) _visualsEnabled = true;
       _clearFlight();
     });
     _position.reset(_requested ? 0 : _height);
@@ -259,6 +296,7 @@ class _PlayerOverlayWrapperState extends State<PlayerOverlayWrapper>
 
   void _onVisibility(bool visible) {
     _preparationTimer?.cancel();
+    if (_freezeDecorativeVisuals) _visualsEnabled = false;
     if (visible) {
       _sourceFocus =
           _preview ? _previewFocus : FocusManager.instance.primaryFocus;
@@ -288,6 +326,7 @@ class _PlayerOverlayWrapperState extends State<PlayerOverlayWrapper>
       _transitionSnapshot.allowSnapshotting = false;
       setState(() {
         _rendered = _immersive = visible;
+        if (_freezeDecorativeVisuals) _visualsEnabled = true;
         _clearFlight();
       });
       if (!visible) _position.reset(_height);
@@ -362,6 +401,7 @@ class _PlayerOverlayWrapperState extends State<PlayerOverlayWrapper>
                                     enabled: _rendered,
                                     child: PlayerViewActivity(
                                       active: _rendered,
+                                      visualsEnabled: _visualsEnabled,
                                       child: ImmersiveCaption(
                                         enabled: _immersive,
                                         child: ListenableBuilder(
@@ -423,7 +463,8 @@ class _PlayerOverlayWrapperState extends State<PlayerOverlayWrapper>
                                                       Positioned.fill(
                                                           child: PlayerColorScope(
                                                               colors: tone!,
-                                                              child: _flightArtwork!)),
+                                                              child:
+                                                                  _flightArtwork!)),
                                                   ]),
                                             );
                                           },

@@ -157,7 +157,7 @@ class _PlayerFlowState extends State<PlayerFlow>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _visible = TickerMode.valuesOf(context).enabled &&
-        PlayerViewActivity.isActive(context) &&
+        PlayerViewActivity.canAnimate(context) &&
         (ModalRoute.isCurrentOf(context) ?? true);
     _reduced = MediaQuery.disableAnimationsOf(context);
     _sample();
