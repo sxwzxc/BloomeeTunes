@@ -117,7 +117,7 @@ class _WindowsTransport extends StatelessWidget {
           ],
         );
     return SizedBox(
-      height: _windowsTransportHeightFor(player),
+      height: _windowsTransportHeightFor(context, player),
       child: DecoratedBox(
         decoration: BoxDecoration(
           color:

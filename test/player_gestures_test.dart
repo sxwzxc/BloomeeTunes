@@ -56,6 +56,7 @@ import 'package:Bloomee/services/stems/stem_models.dart';
 import 'package:Bloomee/services/stems/stem_service.dart';
 import 'package:Bloomee/services/stems/stem_store.dart';
 import 'package:Bloomee/utils/ticker.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -1542,25 +1543,59 @@ void main() {
       (tester) async {
     final cache = (await tester.runAsync(TestStemCache.create))!;
     addTearDown(cache.close);
-    final player = await mount(tester, const Size(740, 400),
-        reduceMotion: true, textScale: 2, initialTrack: testStemSong,
-        stemService: cache.service);
+    final platform = defaultTargetPlatform;
+    final windows = platform == TargetPlatform.windows;
+    final player = await mount(
+      tester,
+      windows ? const Size(1280, 800) : const Size(740, 400),
+      platform: platform,
+      themeMode: windows ? ThemeMode.light : ThemeMode.dark,
+      reduceMotion: true,
+      textScale: 2,
+      initialTrack: testStemSong,
+      stemService: cache.service,
+    );
     final selector = find.byKey(const ValueKey('player-inline-stem-mode'));
-    expect(tester.getSize(selector).height, 48);
+    final settings = tester.element(selector).read<SettingsCubit>();
+    await settings.setPlayerTheme(settings.state.playerTheme.copyWith(
+        tone: windows ? PlayerTone.light : PlayerTone.dark));
+    await tester.pumpAndSettle();
+
+    ShapeDecoration frame() =>
+        tester.widget<DecoratedBox>(selector).decoration as ShapeDecoration;
+    ButtonStyle styleOf(StemMode mode) => tester.widget<TextButton>(
+        find.descendant(of: find.byKey(ValueKey(mode)),
+            matching: find.byType(TextButton))).style!;
+    final edge = (frame().shape as StadiumBorder).side.color;
+    final idle = styleOf(StemMode.vocals).foregroundColor!.resolve({})!;
+    final blue = styleOf(StemMode.original).foregroundColor!.resolve({})!;
+    expect(edge.r, edge.g);
+    expect(edge.g, edge.b);
+    expect(idle.r, idle.g);
+    expect(idle.g, idle.b);
+    expect(edge.computeLuminance(), greaterThan(idle.computeLuminance()));
+    expect(blue.b, greaterThan(blue.g));
+    expect(blue.g, greaterThan(blue.r));
+
+    expect(tester.getSize(selector).height, inInclusiveRange(30, 40));
     expect(tester.getCenter(selector).dy,
         lessThan(tester.getCenter(find.byType(GradientProgressBar)).dy));
     for (final mode in [StemMode.vocals, StemMode.instrumental, StemMode.original]) {
       final button = find.byKey(ValueKey(mode));
-      expect(tester.getSize(button).shortestSide, greaterThanOrEqualTo(48));
+      expect(tester.getSize(button).height, tester.getSize(selector).height);
       await tester.tap(button);
       await _pumpWhileFilesSettle(tester, () => player.stemMode == mode);
       await tester.pump();
       expect(tester.getSemantics(button).flagsCollection.isSelected.toBoolOrNull(), isTrue);
+      expect(styleOf(mode).foregroundColor!.resolve({}), blue);
+      expect(styleOf(mode).backgroundColor!.resolve({}), Colors.transparent);
+      expect((frame().shape as StadiumBorder).side.color, edge);
+      expect(frame().color, isNull);
       expect(find.byType(BottomSheet), findsNothing);
     }
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
-  });
+  }, variant: const TargetPlatformVariant({TargetPlatform.android, TargetPlatform.windows}));
 
   testWidgets('uncached stem selection merges the right two segments into progress',
       (tester) async {
@@ -1576,6 +1611,16 @@ void main() {
     final instrumental = find.byKey(const ValueKey(StemMode.instrumental));
     final vocals = find.byKey(const ValueKey(StemMode.vocals));
     final before = tester.getRect(selector);
+    expect(before.height, 20);
+    expect(before.width, lessThan(140));
+    expect((tester.widget<DecoratedBox>(selector).decoration as ShapeDecoration).color,
+        isNull);
+    final selectedButton = tester.widget<TextButton>(
+        find.descendant(of: original, matching: find.byType(TextButton)));
+    expect(selectedButton.style!.backgroundColor!.resolve({}), Colors.transparent);
+    final elapsed = find.descendant(
+        of: find.byType(GradientProgressBar), matching: find.text('0:31'));
+    expect(tester.getCenter(elapsed).dy, closeTo(before.center.dy, 1));
     expect(before.center.dx, closeTo(375 / 2, 1));
     expect(tester.getCenter(original).dx, lessThan(tester.getCenter(instrumental).dx));
     expect(tester.getCenter(instrumental).dx, lessThan(tester.getCenter(vocals).dx));

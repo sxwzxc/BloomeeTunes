@@ -24,14 +24,23 @@ import 'package:intl/intl.dart';
 import 'stem_track_tile.dart';
 
 class InlineStemModeSelector extends StatelessWidget {
-  const InlineStemModeSelector({super.key, required this.player});
+  const InlineStemModeSelector({
+    super.key,
+    required this.player,
+    required this.active,
+  });
 
   final BloomeeMusicPlayer player;
+  final bool active;
+
+  static double rowHeightOf(BuildContext context) =>
+      (MediaQuery.textScalerOf(context).scale(15) * 1.15 + 2).ceilToDouble();
 
   @override
   Widget build(BuildContext context) {
     final service = player.stemService;
     if (service == null) return const SizedBox.shrink();
+    if (!active) return SizedBox(height: rowHeightOf(context));
     return StreamBuilder<MediaItem?>(
       stream: player.mediaItem,
       initialData: player.mediaItem.valueOrNull,
@@ -65,6 +74,14 @@ class _InlineStemTrack extends StatefulWidget {
 }
 
 class _InlineStemTrackState extends State<_InlineStemTrack> {
+  static const _labelStyle = TextStyle(
+    fontFamily: 'Gilroy',
+    fontSize: 12,
+    height: 1.1,
+    fontWeight: FontWeight.w600,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+
   late final _modes = widget.player.stemModeStream;
   late final _jobs = widget.service.updates
       .where((job) => job.trackId == widget.track.id)
@@ -113,26 +130,45 @@ class _InlineStemTrackState extends State<_InlineStemTrack> {
     final l10n = AppLocalizations.of(context)!;
     final colors = PlayerColors.of(context);
     final highContrast = MediaQuery.highContrastOf(context);
-    final edge = colors.ink.withValues(alpha: highContrast ? .8 : .28);
-    final divider = colors.ink.withValues(alpha: highContrast ? .65 : .16);
-    final fill =
-        Color.alphaBlend(colors.ink.withValues(alpha: .05), colors.base);
-    final selectedFill = highContrast
-        ? colors.ink
-        : Color.alphaBlend(colors.accent.withValues(alpha: .14), fill);
+    final idleInk =
+        colors.light ? const Color(0xff363636) : const Color(0xffdddddd);
+    final edge =
+        colors.light ? const Color(0xff575757) : const Color(0xffe8e8e8);
+    final divider = edge.withValues(alpha: highContrast ? 1 : .52);
+    final activeInk =
+        colors.light ? const Color(0xff123686) : const Color(0xffacd8ff);
+    const horizontalPadding = 5.0;
+    final percentFormat = NumberFormat.percentPattern(l10n.localeName);
+    final painter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    );
+    int labelWidth(String text) {
+      painter.text = TextSpan(text: text, style: _labelStyle);
+      painter.layout();
+      return (painter.width + horizontalPadding * 2).ceil();
+    }
 
-    Widget label(String text, {Color? color, bool selected = false}) => Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
+    final originalWidth = labelWidth(l10n.stemModeOriginal);
+    final instrumentalWidth = labelWidth(l10n.stemModeInstrumental);
+    final vocalsWidth = labelWidth(l10n.stemModeVocals);
+    // Reserve only what the localized labels or full percentage need.
+    final progressWidth =
+        labelWidth(stemProcessingLabel(l10n, percentFormat.format(1)));
+    painter.dispose();
+    final extra =
+        math.max(0, progressWidth - instrumentalWidth - vocalsWidth - 1);
+    final instrumentalSlot = instrumentalWidth + extra ~/ 2;
+    final vocalsSlot = vocalsWidth + extra - extra ~/ 2;
+    final width = originalWidth + instrumentalSlot + vocalsSlot + 2;
+
+    Widget label(String text, {Color? color}) => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: horizontalPadding),
           child: FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(text,
-                maxLines: 1,
-                style: TextStyle(
-                  color: color,
-                  fontSize: 12,
-                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                )),
+                maxLines: 1, style: _labelStyle.copyWith(color: color)),
           ),
         );
 
@@ -147,38 +183,35 @@ class _InlineStemTrackState extends State<_InlineStemTrack> {
           final job = snapshot.data;
           final working = job != null && !job.phase.terminal;
           final percent = working && job.determinate
-              ? NumberFormat.percentPattern(l10n.localeName)
-                  .format(job.progress)
+              ? percentFormat.format(job.progress)
               : null;
           final failure = job?.phase == StemPhase.failed ||
               job?.phase == StemPhase.interrupted;
           Widget segment(StemMode choice) {
             final selected = mode == choice;
-            final foreground = selected
-                ? (highContrast ? colors.base : colors.accent)
-                : colors.ink;
+            final foreground = selected ? activeInk : idleInk;
             final text = _modeLabel(l10n, choice);
             final button = TextButton(
               onPressed: _busy || widget.track.id == 'Null'
                   ? null
                   : () => _select(choice, l10n),
               style: TextButton.styleFrom(
-                minimumSize: const Size(0, 48),
+                minimumSize: Size.zero,
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                visualDensity: VisualDensity.standard,
                 padding: EdgeInsets.zero,
-                shape: const RoundedRectangleBorder(),
+                shape: const StadiumBorder(),
                 foregroundColor: foreground,
                 disabledForegroundColor: foreground,
-                backgroundColor: selected ? selectedFill : Colors.transparent,
-                disabledBackgroundColor:
-                    selected ? selectedFill : Colors.transparent,
+                backgroundColor: Colors.transparent,
+                overlayColor: idleInk,
                 animationDuration: Duration.zero,
               ).copyWith(
                   side: WidgetStateProperty.resolveWith((states) =>
                       states.contains(WidgetState.focused)
-                          ? BorderSide(color: foreground, width: 2)
+                          ? BorderSide(color: edge, width: 2)
                           : BorderSide.none)),
-              child: label(text, selected: selected),
+              child: label(text),
             );
             return MergeSemantics(
               key: ValueKey(choice),
@@ -196,39 +229,48 @@ class _InlineStemTrackState extends State<_InlineStemTrack> {
 
           Widget split() => Center(
               child: SizedBox(
-                  width: 1, height: 20, child: ColoredBox(color: divider)));
+                  width: 1, height: 9, child: ColoredBox(color: divider)));
 
           return MotionBoundary(
             horizontal: true,
             vertical: true,
-            child: Material(
+            child: DecoratedBox(
               key: const ValueKey('player-inline-stem-mode'),
-              color: fill,
-              shape: StadiumBorder(side: BorderSide(color: edge)),
-              clipBehavior: Clip.antiAlias,
+              decoration: ShapeDecoration(
+                shape: StadiumBorder(side: BorderSide(color: edge)),
+              ),
+              position: DecorationPosition.foreground,
               child: SizedBox(
-                height: 48,
-                child: Row(children: [
-                  Expanded(child: segment(StemMode.original)),
-                  split(),
-                  if (working)
-                    Expanded(
-                      flex: 2,
-                      child: Tooltip(
-                        message: _phaseLabel(l10n, job.phase),
-                        excludeFromSemantics: true,
-                        child: Center(
-                          child: label(stemProcessingLabel(l10n, percent),
-                              color: colors.ink),
-                        ),
-                      ),
-                    )
-                  else ...[
-                    Expanded(child: segment(StemMode.instrumental)),
-                    split(),
-                    Expanded(child: segment(StemMode.vocals)),
-                  ],
-                ]),
+                width: width.toDouble(),
+                height: InlineStemModeSelector.rowHeightOf(context),
+                child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                          flex: originalWidth,
+                          child: segment(StemMode.original)),
+                      split(),
+                      if (working)
+                        Expanded(
+                          flex: instrumentalSlot + vocalsSlot,
+                          child: Tooltip(
+                            message: _phaseLabel(l10n, job.phase),
+                            excludeFromSemantics: true,
+                            child: Center(
+                              child: label(stemProcessingLabel(l10n, percent),
+                                  color: idleInk),
+                            ),
+                          ),
+                        )
+                      else ...[
+                        Expanded(
+                            flex: instrumentalSlot,
+                            child: segment(StemMode.instrumental)),
+                        split(),
+                        Expanded(
+                            flex: vocalsSlot, child: segment(StemMode.vocals)),
+                      ],
+                    ]),
               ),
             ),
           );

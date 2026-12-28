@@ -1,5 +1,6 @@
 import 'package:Bloomee/screens/widgets/gradient_progress_bar.dart';
 import 'package:Bloomee/screens/widgets/scrub_preview.dart';
+import 'package:Bloomee/screens/widgets/player_view_activity.dart';
 import 'package:Bloomee/screens/widgets/windows_player_stage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,6 +30,31 @@ void main() {
     await tester.pump();
     expect(find.text('10:00'), findsOneWidget);
     expect(tester.getRect(hitArea), before);
+  }, variant: windows);
+
+  testWidgets('covered player route stops continuous view activity',
+      (tester) async {
+    final key = GlobalKey();
+    final navigator = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(MaterialApp(
+      navigatorKey: navigator,
+      home: PlayerViewActivity(
+        active: true,
+        child: SizedBox(key: key),
+      ),
+    ));
+    final context = key.currentContext!;
+    expect(PlayerViewActivity.canUpdate(context), isTrue);
+
+    await navigator.currentState!.push<void>(
+      MaterialPageRoute<void>(builder: (_) => const SizedBox()),
+    );
+    await tester.pumpAndSettle();
+    expect(PlayerViewActivity.canUpdate(context), isFalse);
+
+    navigator.currentState!.pop();
+    await tester.pumpAndSettle();
+    expect(PlayerViewActivity.canUpdate(context), isTrue);
   }, variant: windows);
 
   testWidgets('the artwork is not laid out repeatedly as the queue slides',

@@ -624,15 +624,12 @@ class _GradientProgressBarState extends State<GradientProgressBar>
             ? Padding(
                 padding: EdgeInsetsDirectional.only(
                     start: start ? 0 : 4, end: start ? 4 : 0),
-                child: SizedBox(
-                  height: 48,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: start
-                        ? AlignmentDirectional.centerStart
-                        : AlignmentDirectional.centerEnd,
-                    child: text,
-                  ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: start
+                      ? AlignmentDirectional.centerStart
+                      : AlignmentDirectional.centerEnd,
+                  child: text,
                 ),
               )
             : text,
@@ -648,7 +645,6 @@ class _GradientProgressBarState extends State<GradientProgressBar>
         Expanded(child: elapsed),
         ConstrainedBox(
           constraints: BoxConstraints(
-            minHeight: 48,
             maxWidth: constraints.maxWidth * widget.timeLabelCenterWidthFactor,
           ),
           child: Center(widthFactor: 1, heightFactor: 1, child: center),

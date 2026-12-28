@@ -1,3 +1,13 @@
+## [6.5.6] - 2026-12-28
+
+### Changed
+- **Inline stem mode**: The three segments sit on the time-label row as a compact outlined pill. Width follows the localized labels. The selected mode uses blue ink without a filled background.
+- **Player haptics**: The active vibration control uses the player accent color.
+
+### Fixed
+- **Covered player**: Continuous player view work stops while another route covers the player, and resumes when the player is current again.
+- **Windows transport**: The bottom transport height follows the compact stem row when stems are available.
+
 ## [6.5.5] - 2026-12-28
 
 ### Fixed

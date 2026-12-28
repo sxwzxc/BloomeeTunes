@@ -66,8 +66,10 @@ const _portraitCoverMaxWidth = 600.0;
 const _portraitControlsMaxWidth = 460.0;
 const _playButtonSize = 70.0;
 const _windowsTransportHeight = 96.0;
-double _windowsTransportHeightFor(BloomeeMusicPlayer player) =>
-    _windowsTransportHeight + (player.stemService == null ? 0 : 48);
+double _windowsTransportHeightFor(
+        BuildContext context, BloomeeMusicPlayer player) =>
+    _windowsTransportHeight +
+    (player.stemService == null ? 0 : InlineStemModeSelector.rowHeightOf(context));
 
 bool get _windowsPlayer =>
     !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
@@ -346,7 +348,7 @@ class _AudioPlayerViewState extends State<AudioPlayerView>
                             ? MingCute.cellphone_vibration_fill
                             : MingCute.cellphone_vibration_line,
                         size: 22,
-                        color: active ? colors.rose : colors.ink,
+                        color: active ? colors.accent : colors.ink,
                       ),
                     );
                   },
@@ -535,7 +537,7 @@ class _AudioPlayerViewState extends State<AudioPlayerView>
           Positioned.fill(
             top: insets.top + (windows ? 48 : kToolbarHeight),
             bottom: insets.bottom +
-                (windows ? _windowsTransportHeightFor(musicPlayer) : 0),
+                (windows ? _windowsTransportHeightFor(context, musicPlayer) : 0),
             child: _volumeEdge(supportsAppVolume, 20),
           ),
         ],
