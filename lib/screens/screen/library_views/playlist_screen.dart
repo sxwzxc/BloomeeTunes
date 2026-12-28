@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:icons_plus/icons_plus.dart';
 import 'package:rxdart/rxdart.dart';
@@ -23,8 +22,6 @@ import 'package:Bloomee/screens/widgets/sign_board_widget.dart';
 import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:Bloomee/screens/widgets/song_tile.dart';
 import 'package:Bloomee/utils/load_image.dart';
-
-part 'playlist_info_dialog.dart';
 
 /// Height of one track row: [SongCardWidget] is 66 high plus 2 + 2 margin.
 /// A fixed extent lets the list skip measuring every row.
@@ -56,6 +53,7 @@ class _PlaylistViewState extends State<PlaylistView> {
   final ScrollController _scrollController = ScrollController();
   bool _didTriggerInitialLoad = false;
   String? _targetPlaylistName;
+  CurrentPlaylistCubit? _playlistCubit;
 
   /// Id of the song being played; distinct, so metadata-only re-emits of the
   /// same song (duration, artwork) do not rebuild the list.
@@ -84,6 +82,7 @@ class _PlaylistViewState extends State<PlaylistView> {
 
   @override
   void dispose() {
+    _playlistCubit?.detachView(this);
     _scrollController.dispose();
     super.dispose();
   }
@@ -93,10 +92,12 @@ class _PlaylistViewState extends State<PlaylistView> {
   Future<void> _load(String playlistName) async {
     if (!mounted) return;
     final cubit = context.read<CurrentPlaylistCubit>();
+    _playlistCubit = cubit;
     // Header first (cheap); rows once the page transition has finished, so
     // building them never competes with the route animation.
     final settled = _routeSettled();
-    await cubit.openPlaylist(playlistName, deferFirstPage: true);
+    await cubit.openPlaylist(playlistName,
+        deferFirstPage: true, viewOwner: this);
     await settled;
     if (!mounted) return;
     await cubit.loadMoreTracks();
@@ -131,9 +132,11 @@ class _PlaylistViewState extends State<PlaylistView> {
     return Playlist(tracks: full.tracks, title: full.title);
   }
 
-  Future<void> _playAt(int index) async {
+  Future<void> _playTrack(String trackId) async {
     final playlist = await _fullPlaylist();
     if (playlist == null || !mounted) return;
+    final index = playlist.tracks.indexWhere((track) => track.id == trackId);
+    if (index < 0) return;
     await context
         .read<BloomeePlayerCubit>()
         .bloomeePlayer
@@ -156,28 +159,6 @@ class _PlaylistViewState extends State<PlaylistView> {
         .read<BloomeePlayerCubit>()
         .bloomeePlayer
         .playOrResumePlaylist(playlist);
-  }
-
-  List<Color> _getOptimizedPalette(BuildContext context) {
-    final pallete =
-        context.read<CurrentPlaylistCubit>().getCurrentPlaylistPallete();
-    Color fgColor = pallete?.lightVibrantColor?.color ??
-        AppTheme.colorsOf(context).onSurface;
-    Color bgColor = pallete?.dominantColor?.color ??
-        pallete?.darkMutedColor?.color ??
-        AppTheme.colorsOf(context).surface;
-
-    if (bgColor.computeLuminance() / fgColor.computeLuminance() > 0.05) {
-      fgColor = HSLColor.fromColor(fgColor)
-          .withLightness(
-              (HSLColor.fromColor(fgColor).lightness + 0.1).clamp(0.0, 1.0))
-          .toColor();
-      bgColor = HSLColor.fromColor(bgColor)
-          .withLightness(
-              (HSLColor.fromColor(bgColor).lightness - 0.1).clamp(0.0, 1.0))
-          .toColor();
-    }
-    return [fgColor, bgColor];
   }
 
   static String _coverOf(CurrentPlaylistState state) {
@@ -379,7 +360,7 @@ class _PlaylistViewState extends State<PlaylistView> {
                         index: index + 1,
                         song: track,
                         isCurrentTrack: snapshot.data == track.id,
-                        onTap: () => _playAt(index),
+                        onTap: () => _playTrack(track.id),
                         onOptionsTap: () => showMoreBottomSheet(
                           context,
                           track,
@@ -414,16 +395,17 @@ class _PlaylistViewState extends State<PlaylistView> {
   Widget _buildActions() {
     final l10n = AppLocalizations.of(context)!;
     return BlocSelector<CurrentPlaylistCubit, CurrentPlaylistState,
-        (String, bool, bool)>(
+        (String, bool, bool, bool)>(
       selector: (s) => (
         s.playlist.title,
         s.playlist.tracks.isEmpty,
+        s.isFetched,
         s.isFetched &&
             (_targetPlaylistName == null ||
                 s.playlist.title == _targetPlaylistName),
       ),
       builder: (context, data) {
-        final (title, isEmpty, hasPlaylist) = data;
+        final (title, isEmpty, canShowInfo, hasPlaylist) = data;
         return Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -442,15 +424,10 @@ class _PlaylistViewState extends State<PlaylistView> {
             _CircleIconButton(
               icon: MingCute.information_line,
               tooltip: l10n.buttonInfo,
-              onTap: () {
-                final colors = _getOptimizedPalette(context);
-                showPlaylistInfo(
-                  context,
-                  context.read<CurrentPlaylistCubit>().state,
-                  fgColor: colors[0],
-                  bgColor: colors[1],
-                );
-              },
+              onTap: canShowInfo
+                  ? () => showPlaylistInfo(
+                      context, context.read<CurrentPlaylistCubit>().state)
+                  : null,
             ),
             const SizedBox(width: 12),
             _CircleIconButton(
@@ -469,12 +446,14 @@ class _PlaylistViewState extends State<PlaylistView> {
 
   // ─── Actions ─────────────────────────────────────────────────────────────
 
-  void _removeTrack(BuildContext context, Track track) {
+  Future<void> _removeTrack(BuildContext context, Track track) async {
     final cubit = context.read<CurrentPlaylistCubit>();
     final l10n = AppLocalizations.of(context)!;
-    cubit.removeTrack(track);
-    SnackbarService.showMessage(
-        l10n.playlistRemovedTrack(track.title, cubit.state.playlist.title));
+    final title = cubit.state.playlist.title;
+    final removed = await cubit.removeTrack(track);
+    if (mounted && removed != null) {
+      SnackbarService.showMessage(l10n.playlistRemovedTrack(track.title, title));
+    }
   }
 }
 

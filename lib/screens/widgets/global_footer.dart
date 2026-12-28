@@ -290,6 +290,7 @@ class HorizontalNavBar extends StatelessWidget {
       ],
       selectedIndex: navigationShell.currentIndex,
       enabled: PlayerViewActivity.isActive(context),
+      blur: PlayerLift.of(context)?.sourceVisible ?? true,
       previewIndex: motion?.indicator,
       onSelected: (index) {
         motion?.cancelPreview?.call();

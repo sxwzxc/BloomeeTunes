@@ -23,17 +23,20 @@ class PlayerLift extends InheritedWidget {
     super.key,
     required this.start,
     required this.openingPreview,
+    this.sourceVisible = true,
     required super.child,
   });
   final MotionDrag? Function(bool opening) start;
   final bool openingPreview;
+  final bool sourceVisible;
 
   static PlayerLift? of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<PlayerLift>();
 
   @override
   bool updateShouldNotify(PlayerLift oldWidget) =>
-      openingPreview != oldWidget.openingPreview;
+      openingPreview != oldWidget.openingPreview ||
+      sourceVisible != oldWidget.sourceVisible;
 }
 
 /// Owns player preparation and transitions independently of navigation rebuilds.
@@ -321,6 +324,7 @@ class _PlayerOverlayWrapperState extends State<PlayerOverlayWrapper>
           child: PlayerLift(
               start: _startLift,
               openingPreview: _preview && !_requested,
+              sourceVisible: !_immersive,
               child: Stack(
                 key: _scene.root,
                 fit: StackFit.expand,

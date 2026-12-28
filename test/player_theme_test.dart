@@ -185,6 +185,17 @@ void main() {
         isFalse);
   });
 
+  test('lyric text scale defaults, clamps, and round-trips', () {
+    expect(PlayerTheme.fromJson('{}').lyricsTextScale, 1);
+    expect(PlayerTheme.fromJson('{"lyricsTextSize":"120"}').lyricsTextSize, 100);
+    expect(PlayerTheme.fromJson('{"lyricsTextSize":700}').lyricsTextSize, 140);
+    expect(PlayerTheme.fromJson('{"lyricsTextSize":0}').lyricsTextSize, 80);
+    final theme = PlayerTheme.defaults.copyWith(lyricsTextSize: 125);
+    expect(theme.lyricsTextScale, 1.25);
+    expect(PlayerTheme.fromJson(theme.toJson()), theme);
+    expect(theme.copyWith(lyricsWordByWord: false).lyricsTextSize, 125);
+  });
+
   test('word-by-word lyrics round-trip and default to on in legacy settings',
       () {
     for (final raw in [null, '{}', '{"lyricsWordByWord":"false"}']) {

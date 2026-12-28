@@ -61,6 +61,7 @@ class _ReadingViewState extends State<_ReadingView> {
   late final AppLifecycleListener _lifecycle;
   late List<ParsedLyric> _source;
   late List<ParsedLyric> _hidden;
+  late List<ParsedLyric> _authored;
   late List<ParsedLyric> _shown;
   late List<String> _candidates;
   var _complete = false;
@@ -69,7 +70,7 @@ class _ReadingViewState extends State<_ReadingView> {
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(onStateChange: (_) => _sync());
+    _lifecycle = AppLifecycleListener(onStateChange: (_) => setState(_sync));
     _loadDocument();
     _sync();
   }
@@ -90,7 +91,7 @@ class _ReadingViewState extends State<_ReadingView> {
     _source = widget.lines;
     if (_source.isEmpty && widget.plainText.isNotEmpty) {
       final lines = widget.plainText.split('\n');
-      if (isJapaneseLyrics(lines)) {
+      if (lines.any(hasJapaneseKana)) {
         _source = [
           for (final line in lines)
             ParsedLyric(text: line, start: Duration.zero),
@@ -101,21 +102,19 @@ class _ReadingViewState extends State<_ReadingView> {
         _source.any((line) => line.ruby.isNotEmpty || _hasLineReading(line))
             ? [for (final line in _source) _withoutReadings(line)]
             : _source;
-    _shown = identical(_hidden, _source)
+    _authored = identical(_hidden, _source)
         ? _source
         : [for (final line in _source) _romanizeAuthoredReadings(line)];
-    _candidates = isJapaneseLyrics(_source.map((line) => line.text))
-        ? [
-            for (final line in _source)
-              if (!_hasLineReading(line) &&
-                  needsJapaneseReading(line.text, covered: line.ruby))
-                line.text,
-          ]
-        : const [];
-    final owner = widget.cacheOwner;
-    final cached = owner == null ? null : _cache[owner];
-    _complete = cached != null || _candidates.isEmpty;
-    if (cached != null) _apply(cached);
+    _shown = _authored;
+    final japanese = isJapaneseLyrics(_source.map((line) => line.text));
+    _candidates = [
+      for (final line in _source)
+        if ((japanese || hasJapaneseKana(line.text)) &&
+            !_hasLineReading(line) &&
+            needsJapaneseReading(line.text, covered: line.ruby))
+          line.text,
+    ];
+    _complete = false;
   }
 
   void _sync() {
@@ -127,6 +126,14 @@ class _ReadingViewState extends State<_ReadingView> {
     }
     if (_complete || _job != null) return;
     final owner = widget.cacheOwner;
+    final cached = owner == null ? null : _cache[owner];
+    if (cached != null || _candidates.isEmpty) {
+      _complete = true;
+      _apply(cached ?? const {});
+      return;
+    }
+    // Show readable kana immediately while the contextual kanji job runs.
+    if (identical(_shown, _authored)) _apply(const {});
     final job = _job = JapaneseLyricReadingJob(_candidates);
     unawaited(job.result.then((readings) {
       if (!mounted || !identical(_job, job)) return;
@@ -140,15 +147,14 @@ class _ReadingViewState extends State<_ReadingView> {
   }
 
   void _apply(LyricReadings readings) {
-    if (readings.isEmpty) return;
-    _shown = [
-      for (final line in _shown)
-        if (readings[line.text] case final generated?
-            when !_hasLineReading(line))
-          _withReadings(line, generated)
-        else
-          line,
-    ];
+    var hasGenerated = false;
+    final shown = _authored.map((line) {
+      if (_hasLineReading(line)) return line;
+      final next = _withReadings(line, readings[line.text] ?? const []);
+      hasGenerated |= !identical(line, next);
+      return next;
+    }).toList();
+    _shown = hasGenerated ? shown : _authored;
   }
 
   void _cancel() {
@@ -214,6 +220,7 @@ ParsedLyric _withoutReadings(ParsedLyric line) {
 }
 
 ParsedLyric _withReadings(ParsedLyric line, List<ParsedLyricRuby> generated) {
+  if (generated.isEmpty && !hasJapaneseKana(line.text)) return line;
   final combined = [
     ...line.ruby,
     for (final reading in generated)
@@ -222,8 +229,13 @@ ParsedLyric _withReadings(ParsedLyric line, List<ParsedLyricRuby> generated) {
           reading.textStart < authored.textEnd))
         _romanizeRuby(reading),
   ];
-  if (combined.length == line.ruby.length) return line;
   combined.sort((a, b) => a.textStart.compareTo(b.textStart));
+  final kana = kanaLyricReadings(line.text, covered: combined);
+  if (kana.isNotEmpty) {
+    combined.addAll(kana);
+    combined.sort((a, b) => a.textStart.compareTo(b.textStart));
+  }
+  if (combined.length == line.ruby.length) return line;
   return ParsedLyric(
     text: line.text,
     start: line.start,

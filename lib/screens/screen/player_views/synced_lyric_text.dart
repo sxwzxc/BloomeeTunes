@@ -3,20 +3,17 @@ import 'dart:ui' as ui;
 
 import 'package:Bloomee/core/theme/player_colors.dart';
 import 'package:Bloomee/core/models/lyrics_models.dart';
-import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:Bloomee/utils/lyrics_timing.dart';
+import 'package:flutter/foundation.dart'
+    show ValueListenable, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 
 import 'lyric_ruby_layout.dart';
 
-const _depthStops = <(double blur, double opacity)>[
-  (0, 1),
-  (1, .79),
-  (1.9, .64),
-  (3.0, .49),
-  (4.2, .35),
-  (5.0, .24),
-  (5.6, .18),
-];
+// Distance from the active line fades the ink instead of stacking an
+// ImageFiltered blur and Opacity layer per row, which re-samples scaled
+// glyphs on fractional desktop scales.
+const _depthStops = <double>[1, .79, .64, .49, .35, .24, .18];
 
 class SyncedLyricLine extends StatefulWidget {
   static const horizontalPadding = 14.0;
@@ -40,6 +37,7 @@ class SyncedLyricLine extends StatefulWidget {
     this.gapAfter = rowGap,
     this.trailingPadding = horizontalPadding,
     this.wordByWord = true,
+    this.trackEnd,
     required this.onSeek,
     required this.onCopy,
     required this.copyHint,
@@ -49,6 +47,7 @@ class SyncedLyricLine extends StatefulWidget {
   final TextStyle textStyle;
   final ValueListenable<double> clock;
   final Duration? nextStart;
+  final Duration? trackEnd;
   final bool active;
   final int distance;
   final bool following;
@@ -77,43 +76,59 @@ class _SyncedLyricLineState extends State<SyncedLyricLine> {
     final distance = widget.active
         ? 0.0
         : widget.distance.clamp(1, _depthStops.length - 1).toDouble();
-    final timed =
-        widget.active && widget.wordByWord && widget.line.words.isNotEmpty;
+    final sweepEnd = lyricSweepEnd(widget.line, widget.nextStart,
+        trackEnd: widget.trackEnd);
+    final timed = widget.active &&
+        widget.wordByWord &&
+        (widget.line.words.isNotEmpty ||
+            (!widget.reducedMotion && sweepEnd != null));
     final colors = PlayerColors.of(context);
     final style = DefaultTextStyle.of(context)
         .style
         .merge(widget.textStyle)
         .copyWith(inherit: false, color: colors.ink);
     final strut = LyricRubyLayout.strutFor(widget.line, style);
-    final text = timed
-        ? _TimedLyricText(
-            line: widget.line,
-            clock: widget.clock,
-            nextStart: widget.nextStart,
+    // Windows composites fractional layout at 125/150/175% and re-samples
+    // scaled glyphs on every clock tick. Keep the focus cue in ink there;
+    // other platforms keep the leading-edge scale.
+    final scales = kIsWeb || defaultTargetPlatform != TargetPlatform.windows;
+
+    Widget group(double opacity) {
+      Color fade(Color color) =>
+          color.withValues(alpha: color.a * opacity);
+      final lineStyle = style.copyWith(color: fade(style.color!));
+      final text = timed
+          ? _TimedLyricText(
+              line: widget.line,
+              clock: widget.clock,
+              nextStart: widget.line.end ?? widget.nextStart,
+              sweepEnd: sweepEnd,
+              style: lineStyle,
+              strut: strut,
+              reducedMotion: widget.reducedMotion,
+              highContrast: widget.highContrast,
+            )
+          : Text(widget.line.text, style: lineStyle, strutStyle: strut);
+      final original = strut == null
+          ? text
+          : LyricRubyLayout(
+              line: widget.line, style: lineStyle, strut: strut, child: text);
+      if (widget.line.supplements.isEmpty) return original;
+      final supplement =
+          widget.highContrast ? colors.ink : colors.secondary;
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          original,
+          LyricSupplementText(
+            supplements: widget.line.supplements,
             style: style,
-            strut: strut,
-            reducedMotion: widget.reducedMotion,
-            highContrast: widget.highContrast,
-          )
-        : Text(widget.line.text, style: style, strutStyle: strut);
-    final original = strut == null
-        ? text
-        : LyricRubyLayout(
-            line: widget.line, style: style, strut: strut, child: text);
-    final group = widget.line.supplements.isEmpty
-        ? original
-        : Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              original,
-              LyricSupplementText(
-                supplements: widget.line.supplements,
-                style: style,
-                color: widget.highContrast ? colors.ink : colors.secondary,
-              ),
-            ],
-          );
+            color: widget.highContrast ? colors.ink : fade(supplement),
+          ),
+        ],
+      );
+    }
     return Padding(
       padding: EdgeInsets.only(
         top: widget.gapBefore / 2 - SyncedLyricLine._innerVerticalPadding,
@@ -144,38 +159,28 @@ class _SyncedLyricLineState extends State<SyncedLyricLine> {
                       depth ? const Duration(milliseconds: 250) : Duration.zero,
                   curve: Curves.easeOutCubic,
                   tween: Tween(end: distance),
-                  child: group,
-                  builder: (context, value, child) {
+                  builder: (context, value, _) {
                     final step = value.floor();
                     final from = _depthStops[step];
                     final to =
                         _depthStops[math.min(step + 1, _depthStops.length - 1)];
                     final fraction = value - step;
-                    final sigma = !depth || widget.active
-                        ? 0.0
-                        : ui.lerpDouble(from.$1, to.$1, fraction)!;
                     final opacity = widget.active
                         ? 1.0
                         : depth
-                            ? ui.lerpDouble(from.$2, to.$2, fraction)!
+                            ? ui.lerpDouble(from, to, fraction)!
                             : widget.highContrast
                                 ? 1.0
                                 : .86;
-                    return Opacity(
-                      opacity: opacity,
-                      child: ImageFiltered(
-                        enabled: sigma > 0.01,
-                        imageFilter:
-                            ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-                        child: Transform.scale(
-                          alignment: AlignmentDirectional.centerStart,
-                          scale: depth
-                              ? ui.lerpDouble(SyncedLyricLine.activeScale, 1,
-                                  value.clamp(0.0, 1.0))!
-                              : 1,
-                          child: child,
-                        ),
-                      ),
+                    final content = group(opacity);
+                    if (!widget.active || !scales) return content;
+                    return Transform.scale(
+                      alignment: AlignmentDirectional.centerStart,
+                      scale: depth
+                          ? ui.lerpDouble(SyncedLyricLine.activeScale, 1,
+                              value.clamp(0.0, 1.0))!
+                          : 1,
+                      child: content,
                     );
                   },
                 ),
@@ -253,6 +258,7 @@ class _TimedLyricText extends StatefulWidget {
     required this.line,
     required this.clock,
     required this.nextStart,
+    required this.sweepEnd,
     required this.style,
     required this.strut,
     required this.reducedMotion,
@@ -262,6 +268,7 @@ class _TimedLyricText extends StatefulWidget {
   final ParsedLyric line;
   final ValueListenable<double> clock;
   final Duration? nextStart;
+  final Duration? sweepEnd;
   final TextStyle style;
   final StrutStyle? strut;
   final bool reducedMotion;
@@ -292,34 +299,37 @@ class _TimedLyricTextState extends State<_TimedLyricText> {
         textDefaults.style.merge(widget.style).copyWith(inherit: false);
     return SizedBox(
       width: double.infinity,
-      child: CustomPaint(
-        foregroundPainter: _TimedLyricPainter(
-          geometry: _geometry,
-          line: widget.line,
-          clock: widget.clock,
-          bright: style,
-          strut: widget.strut,
-          direction: direction,
-          scaler: scaler,
-          locale: locale,
-          heightBehavior: heightBehavior,
-          nextStart: widget.nextStart,
-          reducedMotion: widget.reducedMotion,
-        ),
-        child: Text(
-          widget.line.text,
-          style: style.copyWith(
-            color: PlayerColors.of(context)
-                .ink
-                .withValues(alpha: widget.highContrast ? 0.76 : 0.52),
+      child: RepaintBoundary(
+        child: CustomPaint(
+          foregroundPainter: _TimedLyricPainter(
+            geometry: _geometry,
+            line: widget.line,
+            clock: widget.clock,
+            bright: style,
+            strut: widget.strut,
+            direction: direction,
+            scaler: scaler,
+            locale: locale,
+            heightBehavior: heightBehavior,
+            nextStart: widget.nextStart,
+            sweepEnd: widget.sweepEnd,
+            reducedMotion: widget.reducedMotion,
           ),
-          textDirection: direction,
-          textAlign: TextAlign.start,
-          textScaler: scaler,
-          locale: locale,
-          textHeightBehavior: heightBehavior,
-          textWidthBasis: TextWidthBasis.parent,
-          strutStyle: widget.strut,
+          child: Text(
+            widget.line.text,
+            style: style.copyWith(
+              color: PlayerColors.of(context)
+                  .ink
+                  .withValues(alpha: widget.highContrast ? 0.76 : 0.52),
+            ),
+            textDirection: direction,
+            textAlign: TextAlign.start,
+            textScaler: scaler,
+            locale: locale,
+            textHeightBehavior: heightBehavior,
+            textWidthBasis: TextWidthBasis.parent,
+            strutStyle: widget.strut,
+          ),
         ),
       ),
     );
@@ -355,6 +365,11 @@ class _LyricGeometry {
       ..textHeightBehavior = paint.heightBehavior
       ..layout(minWidth: width, maxWidth: width);
     wordBoxes = [
+      if (paint.line.words.isEmpty)
+        painter.getBoxesForSelection(
+          TextSelection(baseOffset: 0, extentOffset: paint.line.text.length),
+          boxHeightStyle: ui.BoxHeightStyle.max,
+        ),
       for (final word in paint.line.words)
         painter.getBoxesForSelection(
           TextSelection(baseOffset: word.textStart, extentOffset: word.textEnd),
@@ -376,6 +391,7 @@ class _TimedLyricPainter extends CustomPainter {
     required this.locale,
     required this.heightBehavior,
     required this.nextStart,
+    required this.sweepEnd,
     required this.reducedMotion,
   }) : super(repaint: clock);
 
@@ -389,6 +405,7 @@ class _TimedLyricPainter extends CustomPainter {
   final Locale? locale;
   final TextHeightBehavior? heightBehavior;
   final Duration? nextStart;
+  final Duration? sweepEnd;
   final bool reducedMotion;
 
   @override
@@ -398,12 +415,17 @@ class _TimedLyricPainter extends CustomPainter {
     final time = clock.value;
     final sung = Path();
     var hasSung = false;
-    for (var i = 0; i < line.words.length; i++) {
-      final word = line.words[i];
-      final start = word.start.inMilliseconds;
+    final lineOnly = line.words.isEmpty;
+    for (var i = 0; i < geometry.wordBoxes.length; i++) {
+      final word = lineOnly ? null : line.words[i];
+      final start = (word?.start ?? line.start).inMicroseconds / 1000;
       if (time < start) break;
-      final end = word.end?.inMilliseconds ??
-          math.min(start + 650, nextStart?.inMilliseconds ?? start + 650);
+      final explicitEnd = lineOnly ? sweepEnd : word!.end;
+      final limit = nextStart;
+      final end = explicitEnd != null
+          ? explicitEnd.inMicroseconds / 1000
+          : math.min(start + 650,
+              limit == null ? start + 650 : limit.inMicroseconds / 1000);
       final progress = reducedMotion || end <= start
           ? 1.0
           : ((time - start) / (end - start)).clamp(0.0, 1.0);

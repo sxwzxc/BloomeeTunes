@@ -69,6 +69,8 @@ class VisualizerPainter extends CustomPainter {
       : null;
   Size? _coverClipSize;
   Path? _coverClip;
+  late final _auroraSpectrum = Float64List(motion.bars.length);
+  late final _auroraNodes = Float64List(motion.bars.length * 2 + 1);
   VisualParams get p => profile.params;
   double get phase => reduced ? 0 : motion.phase;
   double get energy => motion.energy;
@@ -312,6 +314,38 @@ class VisualizerPainter extends CustomPainter {
     }
   }
 
+  // Seeded keyframes vary the shape even for a steady spectrum. Interpolation
+  // makes the drift continuous and keeps painting a pure function of phase.
+  static double _auroraDrift(double position, int seed) {
+    double key(int i) {
+      var bits = (i * 374761393 + seed * 668265263) & 0xffffffff;
+      bits = ((bits ^ (bits >>> 13)) * 15401) & 0xffffffff;
+      return ((bits ^ (bits >>> 16)) & 0xffff) / 32767.5 - 1;
+    }
+
+    final i = position.floor();
+    final t = position - i;
+    final smooth = t * t * t * (t * (6 * t - 15) + 10);
+    return ui.lerpDouble(key(i), key(i + 1), smooth)!;
+  }
+
+  double _auroraLevel(double fraction) {
+    final last = p.bands - 1;
+    final index = fraction * last;
+    final i = index.floor();
+    final t = index - i;
+    final a = _auroraSpectrum[math.max(0, i - 1)];
+    final b = _auroraSpectrum[i];
+    final c = _auroraSpectrum[math.min(last, i + 1)];
+    final d = _auroraSpectrum[math.min(last, i + 2)];
+    // Cubic B-spline: preserve the spectrum envelope without the slopes
+    // changing abruptly at band boundaries or overshooting the band range.
+    return (a + 4 * b + c +
+            t * (3 * (c - a) +
+                t * (3 * (a - 2 * b + c) + t * (-a + 3 * b - 3 * c + d)))) /
+        6;
+  }
+
   void _aurora(Canvas canvas, Rect r) {
     final count = 2 + (p.density / 20).round();
     final shader = LinearGradient(colors: ink.colors).createShader(r);
@@ -320,30 +354,59 @@ class VisualizerPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
     final width = (r.height * .006).clamp(1.0, 2.5);
-    final points = math.max(80, p.bands * 3);
+    final points = math.max(64, p.bands * 2);
+    final lastBand = p.bands - 1;
+    final bars = motion.bars;
+    for (var i = 0; i <= lastBand; i++) {
+      _auroraSpectrum[i] = (bars[math.max(0, i - 2)] +
+              2 * bars[math.max(0, i - 1)] +
+              3 * bars[i] +
+              2 * bars[math.min(lastBand, i + 1)] +
+              bars[math.min(lastBand, i + 2)]) /
+          9;
+    }
+    const fold = .025;
+    final foldScale = .91 / (math.sqrt(.25 + fold * fold) - fold);
+    final step = r.width / points;
+    final clock = phase;
+    final nodes = _auroraNodes;
     for (var layer = count; layer >= 0; layer--) {
       final depth = layer / count;
-      var previous = Offset(r.left, r.center.dy);
-      final path = Path()..moveTo(previous.dx, previous.dy);
-      for (int i = 1; i <= points; i++) {
+      final seed = layer * 4;
+      final frequency = (1.4 + depth * .52 +
+              .24 * _auroraDrift(clock * .48, seed)) *
+          _tau;
+      final travel = clock * 2.1 + depth * 3.3;
+      final warp = .82 * _auroraDrift(clock * .69, seed + 1);
+      final overtone = .13 + .055 * _auroraDrift(clock * .62, seed + 2);
+      final skew = .95 * _auroraDrift(clock * .86, seed + 3);
+      nodes[0] = nodes[points] = r.center.dy;
+      for (var i = 1; i < points; i++) {
         final t = i / points;
-        final f = ((t - .5).abs() * 1.82 + depth * .085).clamp(0.0, 1.0);
-        const spread = .035;
-        final level = .5 * _sample(motion.bars, f) +
-            .25 *
-                (_sample(motion.bars, f - spread) +
-                    _sample(motion.bars, f + spread));
-        final envelope = math.sin(t * math.pi) * (.18 * bass + level * .82);
-        final phi = t * _tau * (1.4 + depth * .52) + phase * 2.1 + depth * 3.3;
-        final y = .5 +
-            envelope *
-                (.31 * math.sin(phi) + .13 * math.sin(phi * 2.2 - phase * 3));
-        final point = Offset(r.left + t * r.width, r.top + y * r.height);
-        final mid = (previous + point) * .5;
-        path.quadraticBezierTo(previous.dx, previous.dy, mid.dx, mid.dy);
-        previous = point;
+        final x = t - .5;
+        final f = (math.sqrt(x * x + fold * fold) - fold) * foldScale +
+            depth * .085;
+        final taper = math.sin(t * math.pi);
+        final envelope = taper * taper * (.18 * bass + .82 * _auroraLevel(f));
+        final phi = t * frequency + travel + warp * taper;
+        nodes[i] = r.center.dy +
+            r.height *
+                envelope *
+                (.31 * math.sin(phi) +
+                    overtone * math.sin(phi * 2.2 - clock * 3 + skew));
       }
-      path.lineTo(r.right, r.center.dy);
+
+      // Shared tangents keep the joins smooth; the tapered ends meet the
+      // baseline horizontally instead of ending with a straight segment.
+      final path = Path()..moveTo(r.left, nodes[0]);
+      var outgoing = 0.0;
+      for (var i = 1; i <= points; i++) {
+        final x = r.left + i * step;
+        final incoming = i == points ? 0.0 : (nodes[i + 1] - nodes[i - 1]) / 6;
+        path.cubicTo(x - step * 2 / 3, nodes[i - 1] + outgoing,
+            x - step / 3, nodes[i] - incoming, x, nodes[i]);
+        outgoing = incoming;
+      }
       if (glow && layer == 0) {
         canvas.drawPath(
             path,

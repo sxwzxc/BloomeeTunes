@@ -11,11 +11,12 @@ import 'support/player_test_fixture.dart';
 
 void main() {
   test(
-      'ordinary Chinese and kana-only lyrics do not need a Japanese dictionary',
+      'ordinary Chinese is not Japanese and kana-only needs no dictionary',
       () {
     expect(isJapaneseLyrics(['\u6211\u5728\u8fd9\u91cc', '\u9752\u5929']),
         isFalse);
-    expect(isJapaneseLyrics(['\u3053\u3068\u3070\u3060\u3051']), isFalse);
+    expect(isJapaneseLyrics(['\u3053\u3068\u3070\u3060\u3051']), isTrue);
+    expect(needsJapaneseReading('\u3053\u3068\u3070\u3060\u3051'), isFalse);
     expect(
         isJapaneseLyrics([
           '\u98a8\u304c\u5439\u304f',
@@ -71,6 +72,39 @@ void main() {
         'T\u014dky\u014d / kaze!');
     expect(lyricReadingRomaji('\u4e2d\u6587 / \u314e\ud55c / Yoru'),
         '\u4e2d\u6587 / \u314e\ud55c / Yoru');
+  });
+
+  test('kana-only lyrics annotate each spelling unit at its base offset', () {
+    const text = 'A \u304c\u3063\u3053\u3046 / \u30b3\u30fc\u30d2\u30fc';
+    final readings = kanaLyricReadings(text, covered: const [
+      ParsedLyricRuby(textStart: 2, textEnd: 3, reading: 'authored'),
+    ]);
+    expect(
+        readings.map((r) => (text.substring(r.textStart, r.textEnd), r.reading)),
+        [
+          ('\u3063\u3053', 'kko'),
+          ('\u3046', 'u'),
+          ('\u30b3\u30fc', 'koo'),
+          ('\u30d2\u30fc', 'hii'),
+        ]);
+  });
+
+  testWidgets('plain kana-only lyrics show readings without authored markup',
+      (tester) async {
+    const text = '\u30b3\u30fc\u30d2\u30fc';
+    await tester.pumpWidget(const MaterialApp(
+      home: PlainLyricBody(
+        text: text,
+        lines: [],
+        style: TextStyle(fontSize: 25),
+        companionColor: Colors.black,
+      ),
+    ));
+    expect(find.text(text), findsOneWidget);
+    expect(find.text('koo'), findsOneWidget);
+    expect(find.text('hii'), findsOneWidget);
+    expect(PlainLyricBody.copyText(text, const []), text);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('display fills missing readings without replacing authored ones',

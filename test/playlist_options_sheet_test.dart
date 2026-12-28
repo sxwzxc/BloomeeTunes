@@ -92,12 +92,14 @@ class _Backup extends Cubit<BackupState> implements BackupCubit {
 
 class _Playlist extends Cubit<CurrentPlaylistState>
     implements CurrentPlaylistCubit {
-  _Playlist()
-      : super(const CurrentPlaylistState(
+  _Playlist({
+    Playlist playlist = const Playlist(title: 'Library Radio', tracks: []),
+  })
+      : super(CurrentPlaylistState(
           isFetched: true,
           status: CurrentPlaylistLoadStatus.success,
           totalTracks: 81,
-          playlist: Playlist(title: 'Library Radio', tracks: []),
+          playlist: playlist,
         ));
 
   final load = Completer<Playlist>();
@@ -107,6 +109,9 @@ class _Playlist extends Cubit<CurrentPlaylistState>
 
   @override
   Future<Playlist> ensureAllTracksLoaded() => load.future;
+
+  @override
+  Future<void> loadMoreTracks() async {}
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -353,5 +358,67 @@ void main() {
     playlist.load.complete(playlist.state.playlist);
     await tester.pumpAndSettle();
     expect(find.byType(PlaylistEditView), findsOneWidget);
+  });
+
+  testWidgets('Playlist info shows the full count and scrolls to its copy action',
+      (tester) async {
+    const title = 'Library Radio';
+    const url = 'https://example.com/playlists/library-radio';
+    final description =
+        List.filled(20, 'Independent music for late nights.').join(' ');
+    final playlist = _Playlist(
+      playlist: Playlist(
+        title: title,
+        tracks: const [],
+        description: description,
+        permaURL: url,
+      ),
+    );
+    String? copied;
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied = (call.arguments as Map)['text'] as String?;
+      }
+      return null;
+    });
+    addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+
+    await _mount(tester,
+        size: const Size(740, 320),
+        mode: ThemeMode.dark,
+        textScale: 2,
+        detail: playlist);
+    final labels =
+        AppLocalizations.of(tester.element(find.byType(PlaylistView)))!;
+    final info = find.byTooltip(labels.buttonInfo);
+    await Scrollable.ensureVisible(tester.element(info), alignment: .5);
+    await tester.pumpAndSettle();
+    await tester.tap(info);
+    await tester.pumpAndSettle();
+
+    final sheet = find.byKey(const ValueKey('playlist-info-surface'));
+    expect(tester.widget<Material>(sheet).color,
+        AsterTuneTheme.twilightNebula.colors.surfaceContainerLow);
+    expect(find.descendant(of: sheet, matching: find.text(title)),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: sheet, matching: find.text(labels.playlistSongCount(81))),
+        findsOneWidget);
+    final close = find.byTooltip(
+        MaterialLocalizations.of(tester.element(sheet)).closeButtonTooltip);
+    final copy = find.byTooltip(labels.songInfoCopyLink);
+    expect(copy.hitTestable(), findsNothing);
+    await tester.ensureVisible(copy);
+    await tester.pumpAndSettle();
+    await tester.tap(copy);
+    await tester.pump();
+    expect(copied, url);
+    expect(close.hitTestable(), findsOneWidget);
+    await tester.tap(close);
+    await tester.pumpAndSettle();
+    expect(sheet, findsNothing);
   });
 }

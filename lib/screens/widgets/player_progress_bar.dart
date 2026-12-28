@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:Bloomee/blocs/lyrics/lyrics_cubit.dart';
+import 'package:Bloomee/screens/screen/player_views/stem_playback_control.dart';
 import 'package:Bloomee/utils/lyrics_timing.dart';
 
 import 'package:Bloomee/core/theme/player_colors.dart';
@@ -24,13 +25,15 @@ class PlayerProgressBar extends StatefulWidget {
       this.compact = false,
       this.liftAnchor = false,
       this.windowsRail = false,
-      this.minimalLyrics = false});
+      this.minimalLyrics = false,
+      this.stemMode = false});
 
   final bool stage;
   final bool compact;
   final bool liftAnchor;
   final bool windowsRail;
   final bool minimalLyrics;
+  final bool stemMode;
 
   @override
   State<PlayerProgressBar> createState() => _PlayerProgressBarState();
@@ -55,13 +58,72 @@ class _PlayerProgressBarState extends State<PlayerProgressBar> {
   _PendingSeek? _pendingSeek;
   Timer? _seekTimeout;
   late final AppLifecycleListener _lifecycle;
+  late final BloomeePlayerCubit _playerCubit;
+  late final _player = _playerCubit.bloomeePlayer;
+  late final ValueNotifier<Duration> _livePosition;
+  StreamSubscription<MediaItem?>? _mediaSubscription;
+  StreamSubscription<ProgressBarStreams>? _progressSubscription;
+  MediaItem? _media;
+  ProgressBarStreams? _data;
+  bool _active = false;
+  bool _routeCurrent = true;
 
   @override
   void initState() {
     super.initState();
+    _playerCubit = context.read<BloomeePlayerCubit>();
+    _media = _player.mediaItem.valueOrNull;
+    _data = _playerCubit.progressSnapshot;
+    _livePosition = ValueNotifier(_data!.position);
     _lifecycle = AppLifecycleListener(onInactive: () {
       if (_pendingSeek != null) setState(_clearPendingSeek);
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _active = PlayerViewActivity.canUpdate(context);
+    _routeCurrent = ModalRoute.isCurrentOf(context) != false;
+    _syncStreams();
+  }
+
+  void _syncStreams() {
+    if (_active && _progressSubscription == null) {
+      _media = _player.mediaItem.valueOrNull;
+      _data = _playerCubit.progressSnapshot;
+      _livePosition.value = _data!.position;
+      _mediaSubscription = _player.mediaItem.listen((item) {
+        if (mounted && item != _media) {
+          setState(() => _media = item);
+        }
+      });
+      _progressSubscription = _playerCubit.progressStreams.listen(_onProgress);
+    } else if (!_active && _progressSubscription != null) {
+      unawaited(_mediaSubscription?.cancel());
+      unawaited(_progressSubscription?.cancel());
+      _mediaSubscription = null;
+      _progressSubscription = null;
+    }
+  }
+
+  void _onProgress(ProgressBarStreams sample) {
+    if (!mounted) return;
+    final previous = _data;
+    _data = sample;
+    _livePosition.value = sample.position;
+    final pending = _pendingSeek;
+    final reached = pending != null && pending.reachedBy(sample.position);
+    final structural = widget.stage ||
+        previous == null ||
+        previous.duration != sample.duration ||
+        previous.buffered != sample.buffered ||
+        previous.isPlaying != sample.isPlaying;
+    if (reached) {
+      setState(_clearPendingSeek);
+    } else if (structural) {
+      setState(() {});
+    }
   }
 
   void _clearPendingSeek() {
@@ -91,6 +153,9 @@ class _PlayerProgressBarState extends State<PlayerProgressBar> {
 
   @override
   void dispose() {
+    unawaited(_mediaSubscription?.cancel());
+    unawaited(_progressSubscription?.cancel());
+    _livePosition.dispose();
     _lifecycle.dispose();
     _clearPendingSeek();
     super.dispose();
@@ -98,116 +163,110 @@ class _PlayerProgressBarState extends State<PlayerProgressBar> {
 
   @override
   Widget build(BuildContext context) {
-    final playerCubit = context.read<BloomeePlayerCubit>();
-    final player = playerCubit.bloomeePlayer;
-    final active = PlayerViewActivity.canUpdate(context);
+    final playerCubit = _playerCubit;
+    final player = _player;
+    final data = _data;
+    final source = player.seekSource;
+    final total = data?.duration ?? Duration.zero;
+    final key = ValueKey((source, total));
+    final enabled = _active &&
+        source != null &&
+        total > Duration.zero &&
+        _routeCurrent;
+    final pending = _pendingSeek;
+    if (pending != null &&
+        (!enabled ||
+            pending.key != key ||
+            (data != null && pending.reachedBy(data.position)))) {
+      _clearPendingSeek();
+    }
+    String? lyricAt(Duration candidate) {
+      final lyric = context.read<LyricsCubit?>()?.state;
+      if (lyric is! LyricsLoaded ||
+          lyric.track.id != player.currentTrackInfo.id) return null;
+      final lines = lyric.lyrics.parsedLyrics?.lyrics;
+      if (lines == null || lines.isEmpty) return null;
+      final index = lyricIndexAt(
+          lines,
+          candidate + Duration(milliseconds: lyric.lyrics.offset ?? 0));
+      return index < 0 ? null : lines[index].text;
+    }
+
+    void seek(Duration value) {
+      final current = playerCubit.progressSnapshot;
+      if (!enabled ||
+          player.seekSource != source ||
+          current.duration != total ||
+          !_routeCurrent) return;
+      _commitSeek(playerCubit, _PendingSeek(key, current.position, value));
+    }
+
     return RepaintBoundary(
-      child: StreamBuilder<MediaItem?>(
-          stream: active ? player.mediaItem : null,
-          initialData: player.mediaItem.valueOrNull,
-          builder: (context, media) => StreamBuilder<ProgressBarStreams>(
-                stream: active ? playerCubit.progressStreams : null,
-                initialData: playerCubit.progressSnapshot,
-                builder: (context, snapshot) {
-                  final data = snapshot.data;
-                  final source = player.seekSource;
-                  final total = data?.duration ?? Duration.zero;
-                  final key = ValueKey((source, total));
-                  final enabled = active &&
-                      source != null &&
-                      total > Duration.zero &&
-                      ModalRoute.isCurrentOf(context) != false;
-                  final pending = _pendingSeek;
-                  if (pending != null &&
-                      (!enabled ||
-                          pending.key != key ||
-                          (data != null && pending.reachedBy(data.position)))) {
-                    _clearPendingSeek();
-                  }
-                  String? lyricAt(Duration candidate) {
-                    final lyric = context.read<LyricsCubit?>()?.state;
-                    if (lyric is! LyricsLoaded ||
-                        lyric.track.id != player.currentTrackInfo.id)
-                      return null;
-                    final lines = lyric.lyrics.parsedLyrics?.lyrics;
-                    if (lines == null || lines.isEmpty) return null;
-                    final index = lyricIndexAt(
-                        lines,
-                        candidate +
-                            Duration(milliseconds: lyric.lyrics.offset ?? 0));
-                    return index < 0 ? null : lines[index].text;
-                  }
-
-                  void seek(Duration value) {
-                    final current = playerCubit.progressSnapshot;
-                    if (!enabled ||
-                        player.seekSource != source ||
-                        current.duration != total ||
-                        ModalRoute.isCurrentOf(context) == false) return;
-                    _commitSeek(playerCubit,
-                        _PendingSeek(key, current.position, value));
-                  }
-
-                  if (widget.stage) {
-                    return _StageScrubber(
-                      key: key,
-                      data: data ?? playerCubit.progressSnapshot,
-                      pendingPosition: _pendingSeek?.target,
-                      onSeek: enabled ? seek : null,
-                      lyricAt: lyricAt,
-                    );
-                  }
-                  final colors = PlayerColors.of(context);
-                  final labelSize = widget.compact ? 14.0 : 15.0;
-                  final inlineTimes = widget.windowsRail ||
-                      (widget.compact &&
-                          MediaQuery.textScalerOf(context).scale(labelSize) <=
-                              18);
-                  final bar = GradientProgressBar(
-                    key: key,
-                    progress: data?.position ?? Duration.zero,
-                    pendingPosition: _pendingSeek?.target,
-                    total: data?.duration ?? Duration.zero,
-                    onSeek: enabled ? seek : null,
-                    previewLyricAt: lyricAt,
-                    semanticLabel:
-                        AppLocalizations.of(context)!.discordShowProgress,
-                    isPlaying: data?.isPlaying ?? false,
-                    understated: widget.minimalLyrics,
-                    activeGradientColors: [
-                      colors.accent,
-                      Color.lerp(colors.accent, colors.ink, .25)!
-                    ],
-                    inactiveGradientColors: [
-                      colors.rose,
-                      Color.lerp(colors.rose, colors.ink, .25)!
-                    ],
-                    trackHeight:
-                        widget.minimalLyrics || widget.windowsRail ? 3 : 6,
-                    thumbRadius:
-                        widget.minimalLyrics || widget.windowsRail ? 4 : 8,
-                    showTimeLabels: !widget.minimalLyrics,
-                    timeLabelPadding: inlineTimes ? 8 : 5,
-                    timeLabelStyle:
-                        Default_Theme.secondoryTextStyle.merge(TextStyle(
-                      fontSize: labelSize,
-                      color: colors.secondary,
-                    )),
-                    timeLabelLocation: inlineTimes
-                        ? TimeLabelLocation.sides
-                        : TimeLabelLocation.above,
-                    inactiveTrackColor: colors.ink.withValues(alpha: .19),
-                    animationDuration: const Duration(milliseconds: 200),
-                    animationCurve: Curves.easeOutCubic,
-                  );
-                  return widget.liftAnchor
-                      ? PlayerLiftPhase(
-                          anchor: PlayerLiftPart.fullTime,
-                          alpha: (t) => motionInterval(t, .84, .99),
-                          child: bar)
-                      : bar;
-                },
-              )),
+      child: Builder(builder: (context) {
+        if (widget.stage) {
+          return _StageScrubber(
+            key: key,
+            data: data ?? playerCubit.progressSnapshot,
+            pendingPosition: _pendingSeek?.target,
+            onSeek: enabled ? seek : null,
+            lyricAt: lyricAt,
+          );
+        }
+        final colors = PlayerColors.of(context);
+        final labelSize = widget.compact ? 14.0 : 15.0;
+        final showStemMode = widget.stemMode && player.stemService != null;
+        final inlineTimes = !showStemMode && (widget.windowsRail ||
+            (widget.compact &&
+                MediaQuery.textScalerOf(context).scale(labelSize) <= 18));
+        final bar = GradientProgressBar(
+          key: key,
+          progress: data?.position ?? Duration.zero,
+          progressListenable: _livePosition,
+          pendingPosition: _pendingSeek?.target,
+          total: data?.duration ?? Duration.zero,
+          onSeek: enabled ? seek : null,
+          previewLyricAt: lyricAt,
+          semanticLabel: AppLocalizations.of(context)!.discordShowProgress,
+          isPlaying: data?.isPlaying ?? false,
+          understated: widget.minimalLyrics,
+          activeGradientColors: [
+            colors.accent,
+            Color.lerp(colors.accent, colors.ink, .25)!
+          ],
+          inactiveGradientColors: [
+            colors.rose,
+            Color.lerp(colors.rose, colors.ink, .25)!
+          ],
+          trackHeight: widget.minimalLyrics || widget.windowsRail ? 3 : 6,
+          thumbRadius: widget.minimalLyrics || widget.windowsRail ? 4 : 8,
+          showTimeLabels: !widget.minimalLyrics,
+          timeLabelCenter: showStemMode
+              ? _active
+                  ? InlineStemModeButton(player: player)
+                  : const SizedBox(height: 48)
+              : null,
+          timeLabelPadding: inlineTimes ? 8 : showStemMode ? 0 : 5,
+          timeLabelStyle: Default_Theme.secondoryTextStyle.merge(TextStyle(
+            fontSize: labelSize,
+            color: colors.secondary,
+            // Gilroy's proportional digits resize the label every
+            // second; tabular figures keep its edge from moving.
+            fontFeatures: const [FontFeature.tabularFigures()],
+          )),
+          timeLabelLocation: inlineTimes
+              ? TimeLabelLocation.sides
+              : TimeLabelLocation.above,
+          inactiveTrackColor: colors.ink.withValues(alpha: .19),
+          animationDuration: const Duration(milliseconds: 200),
+          animationCurve: Curves.easeOutCubic,
+        );
+        return widget.liftAnchor
+            ? PlayerLiftPhase(
+                anchor: PlayerLiftPart.fullTime,
+                alpha: (t) => motionInterval(t, .84, .99),
+                child: bar)
+            : bar;
+      }),
     );
   }
 }

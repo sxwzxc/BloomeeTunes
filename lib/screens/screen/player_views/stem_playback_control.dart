@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:Bloomee/core/theme/player_colors.dart';
 import 'package:Bloomee/screens/widgets/interaction_sheet.dart';
+import 'package:Bloomee/screens/widgets/interaction_motion.dart';
 import 'package:Bloomee/core/models/exported.dart' show Track;
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
@@ -20,6 +21,159 @@ import 'package:icons_plus/icons_plus.dart';
 import 'package:intl/intl.dart';
 
 import 'stem_track_tile.dart';
+
+class InlineStemModeButton extends StatelessWidget {
+  const InlineStemModeButton({super.key, required this.player});
+
+  final BloomeeMusicPlayer player;
+
+  @override
+  Widget build(BuildContext context) {
+    final service = player.stemService;
+    if (service == null) return const SizedBox.shrink();
+    return StreamBuilder<MediaItem?>(
+      stream: player.mediaItem,
+      initialData: player.mediaItem.valueOrNull,
+      builder: (context, _) {
+        final track = player.currentTrackInfo;
+        return _InlineStemTrack(
+          key: ValueKey(track.id),
+          track: track,
+          service: service,
+          player: player,
+        );
+      },
+    );
+  }
+}
+
+class _InlineStemTrack extends StatefulWidget {
+  const _InlineStemTrack({
+    super.key,
+    required this.track,
+    required this.service,
+    required this.player,
+  });
+
+  final Track track;
+  final StemService service;
+  final BloomeeMusicPlayer player;
+
+  @override
+  State<_InlineStemTrack> createState() => _InlineStemTrackState();
+}
+
+class _InlineStemTrackState extends State<_InlineStemTrack> {
+  late final _modes = widget.player.stemModeStream;
+  late final _jobs = widget.service.updates
+      .where((job) => job.trackId == widget.track.id)
+      .distinct((a, b) =>
+          a.phase == b.phase &&
+          a.determinate == b.determinate &&
+          (a.progress * 100).round() == (b.progress * 100).round());
+  bool _busy = false;
+
+  Future<void> _cycle(AppLocalizations l10n) async {
+    if (_busy) return;
+    final _InlineStemTrack(:player, :service, :track) = widget;
+    bool current() => mounted && player.currentTrackInfo.id == track.id;
+    if (!current()) return;
+    setState(() => _busy = true);
+    try {
+      final next = switch (player.stemMode) {
+        StemMode.original => StemMode.instrumental,
+        StemMode.instrumental => StemMode.vocals,
+        StemMode.vocals => StemMode.original,
+      };
+      if (next != StemMode.original) {
+        final availability = await service.availability(track);
+        if (!current()) return;
+        if (!availability.eligible) {
+          SnackbarService.showMessage(stemIssueLabel(l10n, availability.issue));
+          return;
+        }
+        if (availability.bundle == null) {
+          await service.request(track, StemPriority.manual,
+              notice: StemNotice(title: l10n.stemSeparate, cancel: l10n.buttonCancel));
+          if (current() && service.jobFor(track.id) == null) {
+            SnackbarService.showMessage(l10n.stemUnavailableDevice);
+          }
+          return;
+        }
+      }
+      final result = await player.selectStemMode(next);
+      if (current() && result is EngineFailure) {
+        SnackbarService.showMessage(l10n.stemSwitchError);
+      }
+    } catch (_) {
+      if (current()) SnackbarService.showMessage(l10n.stemOtherError);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final colors = PlayerColors.of(context);
+    return StreamBuilder<StemJob>(
+      stream: _jobs,
+      initialData: widget.service.jobFor(widget.track.id),
+      builder: (context, snapshot) => StreamBuilder<StemMode>(
+        stream: _modes,
+        initialData: widget.player.stemMode,
+        builder: (context, playback) {
+          final mode = playback.requireData;
+          final job = snapshot.data;
+          final working = job != null && !job.phase.terminal;
+          final percent = working && job.determinate
+              ? NumberFormat.percentPattern(l10n.localeName).format(job.progress)
+              : null;
+          final modeLabel = _modeLabel(l10n, mode);
+          final status = working ? _phaseLabel(l10n, job.phase) : null;
+          final failure = job?.phase == StemPhase.failed ||
+              job?.phase == StemPhase.interrupted;
+          final label = percent ?? status ??
+              (_busy ? l10n.stemPreparing : failure ? l10n.stemRetry : modeLabel);
+          final tooltip = failure
+              ? '${stemIssueLabel(l10n, job?.issue)} · ${l10n.stemRetry}'
+              : status == null
+                  ? '${l10n.stemSeparate} · $modeLabel'
+                  : percent == null ? status : '$status · $percent';
+          final tint = mode == StemMode.original ? colors.ink : colors.accent;
+          return MotionBoundary(
+            horizontal: true,
+            vertical: true,
+            child: TextButton(
+              key: const ValueKey('player-inline-stem-mode'),
+              onPressed: _busy || working || widget.track.id == 'Null'
+                  ? null
+                  : () => _cycle(l10n),
+              style: TextButton.styleFrom(
+                minimumSize: const Size.square(48),
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                foregroundColor: tint,
+                disabledForegroundColor: colors.secondary,
+              ),
+              child: Tooltip(
+                message: tooltip,
+                child: Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    )),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
 
 class StemPlaybackButton extends StatelessWidget {
   final BloomeeMusicPlayer player;

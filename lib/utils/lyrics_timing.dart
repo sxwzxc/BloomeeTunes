@@ -16,6 +16,14 @@ int lyricIndexAt(List<ParsedLyric> lines, Duration position) {
   return low - 1;
 }
 
+/// The original time range for a line-only karaoke sweep. A final line
+/// without an authored end can use the track end, on the same offset clock.
+Duration? lyricSweepEnd(ParsedLyric line, Duration? nextStart,
+    {Duration? trackEnd}) {
+  final end = line.end ?? nextStart ?? trackEnd;
+  return end != null && end > line.start ? end : null;
+}
+
 Duration lyricSeekPosition(Duration start, Duration offset, Duration duration) {
   var position = start - offset;
   if (position.isNegative) position = Duration.zero;

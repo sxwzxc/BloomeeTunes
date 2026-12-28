@@ -12,6 +12,8 @@ enum LyricsTransportStyle { none, liquidGlass, minimal }
 
 class PlayerTheme extends Equatable {
   static const defaults = PlayerTheme._();
+  static const minLyricsTextSize = 80;
+  static const maxLyricsTextSize = 140;
 
   const PlayerTheme._({
     this.source = PlayerBackgroundSource.artwork,
@@ -25,6 +27,7 @@ class PlayerTheme extends Equatable {
     this.lyricsTransportStyle = LyricsTransportStyle.liquidGlass,
     this.lyricsWordByWord = true,
     this.lyricsShowPronunciation = true,
+    this.lyricsTextSize = 100,
   });
 
   final PlayerBackgroundSource source;
@@ -38,6 +41,8 @@ class PlayerTheme extends Equatable {
   final LyricsTransportStyle lyricsTransportStyle;
   final bool lyricsWordByWord;
   final bool lyricsShowPronunciation;
+  final int lyricsTextSize;
+  double get lyricsTextScale => lyricsTextSize / 100;
 
   PlayerFlowMode get activeMode => source == PlayerBackgroundSource.wallpaper
       ? PlayerFlowMode.classic
@@ -55,6 +60,7 @@ class PlayerTheme extends Equatable {
     LyricsTransportStyle? lyricsTransportStyle,
     bool? lyricsWordByWord,
     bool? lyricsShowPronunciation,
+    int? lyricsTextSize,
   }) =>
       PlayerTheme._(
         source: source ?? this.source,
@@ -74,6 +80,8 @@ class PlayerTheme extends Equatable {
         lyricsWordByWord: lyricsWordByWord ?? this.lyricsWordByWord,
         lyricsShowPronunciation:
             lyricsShowPronunciation ?? this.lyricsShowPronunciation,
+        lyricsTextSize: (lyricsTextSize ?? this.lyricsTextSize)
+            .clamp(minLyricsTextSize, maxLyricsTextSize),
       );
 
   String toJson() => jsonEncode({
@@ -88,6 +96,7 @@ class PlayerTheme extends Equatable {
         'lyricsTransportStyle': lyricsTransportStyle.name,
         'lyricsWordByWord': lyricsWordByWord,
         'lyricsShowPronunciation': lyricsShowPronunciation,
+        'lyricsTextSize': lyricsTextSize,
       });
 
   static PlayerTheme fromJson(String? raw) {
@@ -117,6 +126,8 @@ class PlayerTheme extends Equatable {
         lyricsShowPronunciation: data['lyricsShowPronunciation'] is bool
             ? data['lyricsShowPronunciation']
             : null,
+        lyricsTextSize:
+            data['lyricsTextSize'] is int ? data['lyricsTextSize'] : null,
       );
     } on FormatException {
       return defaults;
@@ -136,5 +147,6 @@ class PlayerTheme extends Equatable {
         lyricsTransportStyle,
         lyricsWordByWord,
         lyricsShowPronunciation,
+        lyricsTextSize,
       ];
 }

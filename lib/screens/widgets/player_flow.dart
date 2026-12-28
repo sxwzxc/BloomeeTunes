@@ -360,10 +360,12 @@ class _PlayerFlowState extends State<PlayerFlow>
     return PlayerLighting(
       frame: _frame,
       mode: _mode,
+      // Isolate the foreground from the ~30 Hz backdrop repaint and the
+      // backdrop from foreground state changes.
       child: Stack(
           alignment: Alignment.topLeft,
           fit: StackFit.expand,
-          children: [backdrop, child]),
+          children: [backdrop, RepaintBoundary(child: child)]),
     );
   }
 }

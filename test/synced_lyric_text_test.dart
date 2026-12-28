@@ -147,11 +147,11 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets(
-      'a timed lyric sweeps across the actual glyphs and resets on seek',
-      (tester) async {
+  Future<void> checkWipe(WidgetTester tester, bool byWord) async {
     final line = ParsedLyrics(
-      syncedLyrics: '[00:01]<00:01>LLLL<00:03> RRRR<00:05>',
+      syncedLyrics: byWord
+          ? '[00:01]<00:01>LLLL<00:03> RRRR<00:05>'
+          : '[00:01]LLLL RRRR',
       duration: '',
     ).lyrics.single;
     final clock = ValueNotifier(1000.0);
@@ -172,7 +172,7 @@ void main() {
                       textStyle:
                           const TextStyle(fontSize: 24, fontFamily: 'Ahem'),
                       clock: clock,
-                      nextStart: null,
+                      nextStart: const Duration(seconds: 5),
                       active: true,
                       distance: 0,
                       // Measure the word mask without resampling the glyphs.
@@ -234,15 +234,27 @@ void main() {
     expect(complete, greaterThan(partial));
     expect((unstarted, nextUnstarted), (0, 0));
     final (first, second) = await pixelsAt(4500);
-    expect(first, complete);
+    // The soft front of the line sweep can still cover a few edge pixels
+    // of the first word right at the midpoint.
+    expect(first, closeTo(complete, byWord ? 0 : complete * .01));
     expect(second, greaterThan(0));
     expect(await pixelsAt(1000), (0, 0));
 
     await show(reducedMotion: true);
     final (immediate, pending) = await pixelsAt(1000);
     expect(immediate, greaterThan(partial));
-    expect(pending, 0);
+    if (byWord) {
+      expect(pending, 0);
+    } else {
+      expect(pending, greaterThan(0));
+    }
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
-  });
+  }
+
+  for (final byWord in [true, false]) {
+    testWidgets(
+        'a timed lyric sweeps and resets on seek (authored words: $byWord)',
+        (tester) => checkWipe(tester, byWord));
+  }
 }

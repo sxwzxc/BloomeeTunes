@@ -20,6 +20,7 @@ class LiquidTabBar extends StatelessWidget {
     required this.selectedIndex,
     required this.onSelected,
     required this.enabled,
+    this.blur = true,
     this.previewIndex,
   });
 
@@ -27,6 +28,7 @@ class LiquidTabBar extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onSelected;
   final bool enabled;
+  final bool blur;
   final ValueListenable<double?>? previewIndex;
 
   @override
@@ -53,7 +55,7 @@ class LiquidTabBar extends StatelessWidget {
       child: AsterTuneGlassPanel(
         glass: theme.navigation,
         topEdgeOnly: true,
-        blur: enabled,
+        blur: blur,
         child: SafeArea(
           top: false,
           child: Align(

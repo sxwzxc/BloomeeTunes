@@ -94,6 +94,7 @@ class _MiniPlayerCardState extends State<MiniPlayerCard>
   late final AppLifecycleListener _lifecycle;
   Track? _candidate;
   double _direction = 0;
+  double _cardTravel = 0;
   int _gesture = 0;
   bool _commandPending = false;
   bool _commandSentForPreview = false;
@@ -123,7 +124,17 @@ class _MiniPlayerCardState extends State<MiniPlayerCard>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.state.track?.id != widget.state.track?.id ||
         !widget.state.isVisible) {
+      final incoming = _commandSentForPreview &&
+              _candidate?.id == widget.state.track?.id &&
+              widget.state.isVisible &&
+              PlayerViewActivity.isActive(context)
+          ? _trackPosition.value - _direction * _cardTravel
+          : 0.0;
       _invalidateTrack();
+      if (incoming != 0 && !MediaQuery.disableAnimationsOf(context)) {
+        _trackPosition.reset(incoming);
+        _trackPosition.settle(0, velocity: 0, reduced: false);
+      }
     }
   }
 
@@ -161,6 +172,7 @@ class _MiniPlayerCardState extends State<MiniPlayerCard>
     setState(() {
       _candidate = candidate;
       _direction = direction;
+      _cardTravel = width + 8;
     });
     void finish(double velocity, {required bool commit}) {
       if (!mounted || epoch != _gesture) return;
@@ -225,208 +237,142 @@ class _MiniPlayerCardState extends State<MiniPlayerCard>
     return RepaintBoundary(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 6, 14, 8),
-        child: SizedBox(
-            key: scene?.anchor(PlayerLiftPart.miniSurface),
-            child: _MiniPlayerMaterial(
-              key: const ValueKey('mini-player-glass'),
-              playing: widget.state.isPlaying,
-              child: Stack(
-                children: [
+        child: LayoutBuilder(builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          final desktop = MediaQuery.sizeOf(context).width > 800 && width >= 420;
+          final compact = width - 16 < 290;
+          final showArt = width - 16 >= 222;
+          Widget info(Track track, {required bool preview}) =>
+              Row(children: [
+                if (showArt) ...[
                   PlayerLiftPhase(
+                    anchor: preview ? null : PlayerLiftPart.miniCover,
+                    alpha: (_) => preview ? 1 : 0,
+                    child: _Artwork(
+                      imageUrl: track.thumbnail.urlLow ?? track.thumbnail.url,
+                      fallbackUrl: track.thumbnail.url,
+                      size: compact ? 38 : 46,
+                    ),
+                  ),
+                  SizedBox(width: compact ? 8 : 12),
+                ],
+                Expanded(
+                  child: _TrackInfo(
+                    song: track,
+                    isPlaying: !preview && widget.state.isPlaying,
+                    showWave: !preview && !compact,
+                  ),
+                ),
+              ]);
+          const insets = EdgeInsets.fromLTRB(10, 7, 6, 12);
+          return MotionRegion(
+            enabled: mobileMotionPlatform,
+            horizontal: true,
+            vertical: lift != null,
+            axisOnHold: Axis.horizontal,
+            hold: () => _direction != 0 && _trackPosition.settling &&
+                    !_commandSentForPreview
+                ? _beginTrackDrag(_direction, width, player)
+                : null,
+            direction: (axis, delta) => axis == Axis.horizontal || delta < 0,
+            canStart: () =>
+                widget.state.isVisible &&
+                ModalRoute.isCurrentOf(context) != false,
+            start: (axis, delta) => axis == Axis.vertical
+                ? lift?.start(true)
+                : _beginTrackDrag(delta.sign, width, player),
+            child: ListenableBuilder(
+              listenable: _trackPosition,
+              child: SizedBox(
+                key: scene?.anchor(PlayerLiftPart.miniSurface),
+                child: _MiniPlayerMaterial(
+                  key: const ValueKey('mini-player-glass'),
+                  playing: widget.state.isPlaying,
+                  child: Stack(children: [
+                    PlayerLiftPhase(
                       alpha: (t) => 1 - motionInterval(t, .04, .32),
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(10, 7, 6, 12),
-                        child: LayoutBuilder(builder: (context, constraints) {
-                          final desktop =
-                              MediaQuery.sizeOf(context).width > 800 &&
-                                  constraints.maxWidth >= 420;
-                          final compact = constraints.maxWidth < 290;
-                          return Row(
-                            children: [
-                              Expanded(
-                                child:
-                                    LayoutBuilder(builder: (context, infoBox) {
-                                  final width = infoBox.maxWidth;
-                                  return MotionRegion(
-                                      enabled: mobileMotionPlatform,
-                                      horizontal: true,
-                                      vertical: lift != null,
-                                      axisOnHold: Axis.horizontal,
-                                      hold: () => _trackPosition.settling &&
-                                              !_commandSentForPreview
-                                          ? _beginTrackDrag(
-                                              _direction, width, player)
-                                          : null,
-                                      direction: (axis, delta) =>
-                                          axis == Axis.horizontal || delta < 0,
-                                      canStart: () =>
-                                          widget.state.isVisible &&
-                                          ModalRoute.isCurrentOf(context) !=
-                                              false,
-                                      start: (axis, delta) =>
-                                          axis == Axis.vertical
-                                              ? lift?.start(true)
-                                              : _beginTrackDrag(
-                                                  delta.sign, width, player),
-                                      child: Tooltip(
-                                        message: labels.visualizerPlayer,
-                                        child: InkWell(
-                                          borderRadius:
-                                              BorderRadius.circular(12),
-                                          onTap: () => _openPlayer(context),
-                                          child: ConstrainedBox(
-                                            constraints: const BoxConstraints(
-                                                minHeight: 48),
-                                            child: ClipRect(
-                                                child: ListenableBuilder(
-                                                    listenable: _trackPosition,
-                                                    child: Row(children: [
-                                                      if (constraints
-                                                              .maxWidth >=
-                                                          222) ...[
-                                                        PlayerLiftPhase(
-                                                            anchor:
-                                                                PlayerLiftPart
-                                                                    .miniCover,
-                                                            alpha: (_) => 0,
-                                                            child: _Artwork(
-                                                              imageUrl: song
-                                                                      .thumbnail
-                                                                      .urlLow ??
-                                                                  song.thumbnail
-                                                                      .url,
-                                                              fallbackUrl: song
-                                                                  .thumbnail
-                                                                  .url,
-                                                              size: compact
-                                                                  ? 38
-                                                                  : 46,
-                                                            )),
-                                                        SizedBox(
-                                                            width: compact
-                                                                ? 8
-                                                                : 12),
-                                                      ],
-                                                      Expanded(
-                                                          child: _TrackInfo(
-                                                        song: song,
-                                                        isPlaying: widget
-                                                            .state.isPlaying,
-                                                        showWave: !compact,
-                                                      )),
-                                                    ]),
-                                                    builder:
-                                                        (context, child) =>
-                                                            Stack(
-                                                              alignment:
-                                                                  Alignment
-                                                                      .center,
-                                                              children: [
-                                                                Transform.translate(
-                                                                    offset: Offset(
-                                                                        _trackPosition
-                                                                            .value,
-                                                                        0),
-                                                                    transformHitTests:
-                                                                        false,
-                                                                    child:
-                                                                        child),
-                                                                if (_candidate
-                                                                    case final candidate?
-                                                                    when candidate
-                                                                            .id !=
-                                                                        song.id)
-                                                                  if (_trackPosition
-                                                                          .value !=
-                                                                      0)
-                                                                    Positioned.fill(
-                                                                        child: IgnorePointer(
-                                                                            child: ExcludeSemantics(
-                                                                      child: Transform
-                                                                          .translate(
-                                                                        offset: Offset(
-                                                                            _trackPosition.value -
-                                                                                _direction * (width + 8),
-                                                                            0),
-                                                                        child: Row(
-                                                                            children: [
-                                                                              if (constraints.maxWidth >= 222) ...[
-                                                                                _Artwork(imageUrl: candidate.thumbnail.urlLow ?? candidate.thumbnail.url, fallbackUrl: candidate.thumbnail.url, size: compact ? 38 : 46),
-                                                                                SizedBox(width: compact ? 8 : 12),
-                                                                              ],
-                                                                              Expanded(child: _TrackInfo(song: candidate, isPlaying: false, previewStrength: motionInterval(_trackPosition.value.abs() / width, .35, .9), showWave: false)),
-                                                                            ]),
-                                                                      ),
-                                                                    ))),
-                                                                if (_trackPosition
-                                                                            .value !=
-                                                                        0 &&
-                                                                    (_candidate ==
-                                                                            null ||
-                                                                        _candidate?.id ==
-                                                                            song.id))
-                                                                  Positioned.fill(
-                                                                      child: IgnorePointer(
-                                                                          child: ExcludeSemantics(
-                                                                              child: Align(
-                                                                    alignment: _direction <
-                                                                            0
-                                                                        ? Alignment
-                                                                            .centerRight
-                                                                        : Alignment
-                                                                            .centerLeft,
-                                                                    child: Icon(
-                                                                        _direction < 0
-                                                                            ? Icons
-                                                                                .chevron_right_rounded
-                                                                            : Icons
-                                                                                .chevron_left_rounded,
-                                                                        size:
-                                                                            16,
-                                                                        color: AsterTuneTheme.of(context)
-                                                                            .miniSubtitle),
-                                                                  )))),
-                                                              ],
-                                                            ))),
-                                          ),
-                                        ),
-                                      ));
-                                }),
-                              ),
-                              if (desktop)
-                                _ControlButton(
-                                  icon: FontAwesome.backward_step_solid,
-                                  label: labels.trayPrevious,
-                                  size: 20,
-                                  onPressed: player.skipToPrevious,
+                        padding: insets,
+                        child: Row(children: [
+                          Expanded(
+                            child: Tooltip(
+                              message: labels.visualizerPlayer,
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(12),
+                                onTap: () => _openPlayer(context),
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(minHeight: 48),
+                                  child: info(song, preview: false),
                                 ),
-                              _PlayPauseButton(state: widget.state),
-                              _ControlButton(
-                                icon: FontAwesome.forward_step_solid,
-                                label: labels.trayNext,
-                                size: 20,
-                                onPressed: player.skipToNext,
                               ),
-                              _ControlButton(
-                                icon: FontAwesome.plus_solid,
-                                label: labels.menuAddToPlaylist,
-                                size: 18,
-                                onPressed: () {
-                                  context
-                                      .read<AddToPlaylistCubit>()
-                                      .setTrack(song);
-                                  context.pushNamed(
-                                      RoutePaths.addToPlaylistScreen);
-                                },
-                              ),
-                            ],
-                          );
-                        }),
-                      )),
-                  if (!widget.state.isCompleted) const _GlowingProgressBar(),
-                ],
+                            ),
+                          ),
+                          if (desktop)
+                            _ControlButton(
+                              icon: FontAwesome.backward_step_solid,
+                              label: labels.trayPrevious,
+                              size: 20,
+                              onPressed: player.skipToPrevious,
+                            ),
+                          _PlayPauseButton(state: widget.state),
+                          _ControlButton(
+                            icon: FontAwesome.forward_step_solid,
+                            label: labels.trayNext,
+                            size: 20,
+                            onPressed: player.skipToNext,
+                          ),
+                          _ControlButton(
+                            icon: FontAwesome.plus_solid,
+                            label: labels.menuAddToPlaylist,
+                            size: 18,
+                            onPressed: () {
+                              context.read<AddToPlaylistCubit>().setTrack(song);
+                              context.pushNamed(RoutePaths.addToPlaylistScreen);
+                            },
+                          ),
+                        ]),
+                      ),
+                    ),
+                    if (!widget.state.isCompleted) const _GlowingProgressBar(),
+                  ]),
+                ),
               ),
-            )),
+              builder: (context, child) {
+                final offset = _trackPosition.value;
+                final candidate = _candidate;
+                return Stack(children: [
+                  Transform.translate(
+                    key: const ValueKey('mini-player-track-layer'),
+                    offset: Offset(offset, 0),
+                    child: child,
+                  ),
+                  if (offset != 0 && candidate != null && candidate.id != song.id)
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: ExcludeSemantics(
+                          child: Transform.translate(
+                            offset: Offset(offset - _direction * (width + 8), 0),
+                            child: AsterTuneGlassPanel(
+                              glass: AsterTuneTheme.of(context).miniPlayer,
+                              radius: AsterTuneTheme.miniRadius,
+                              solid: true,
+                              child: Padding(
+                                padding: insets,
+                                child: Row(children: [
+                                  Expanded(child: info(candidate, preview: true)),
+                                  SizedBox(width: desktop ? 192 : 144),
+                                ]),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ]);
+              },
+            ),
+          );
+        }),
       ),
     );
   }
@@ -502,13 +448,11 @@ class _TrackInfo extends StatelessWidget {
   final Track song;
   final bool isPlaying;
   final bool showWave;
-  final double? previewStrength;
 
   const _TrackInfo({
     required this.song,
     required this.isPlaying,
     required this.showWave,
-    this.previewStrength,
   });
 
   @override
@@ -533,12 +477,7 @@ class _TrackInfo extends StatelessWidget {
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
                   height: 1.16,
-                  color: previewStrength == null
-                      ? isPlaying
-                          ? theme.miniTitle
-                          : theme.colors.onSurface
-                      : Color.lerp(theme.colors.onSurfaceVariant,
-                          theme.miniTitle, previewStrength!),
+                  color: isPlaying ? theme.miniTitle : theme.colors.onSurface,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -657,37 +596,56 @@ class _WavePainter extends CustomPainter {
       oldDelegate.animation != animation || oldDelegate.color != color;
 }
 
-class _PlayPauseButton extends StatelessWidget {
+class _PlayPauseButton extends StatefulWidget {
   final MiniPlayerState state;
   const _PlayPauseButton({required this.state});
 
   @override
+  State<_PlayPauseButton> createState() => _PlayPauseButtonState();
+}
+
+class _PlayPauseButtonState extends State<_PlayPauseButton> {
+  Timer? _pendingSpinner;
+  late bool _showSpinner;
+  late MiniPlayerState _lastStable;
+
+  bool get _busy => widget.state.isLoading || widget.state.isResolving;
+
+  @override
+  void initState() {
+    super.initState();
+    _showSpinner = _busy;
+    _lastStable = widget.state;
+  }
+
+  @override
+  void didUpdateWidget(covariant _PlayPauseButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_busy) {
+      _pendingSpinner?.cancel();
+      _pendingSpinner = null;
+      _showSpinner = false;
+      _lastStable = widget.state;
+    } else if (!_showSpinner && _pendingSpinner == null) {
+      // A normal handoff often resolves in a few frames. Keep the current
+      // glyph and surface in place unless loading actually persists.
+      _pendingSpinner = Timer(const Duration(milliseconds: 250), () {
+        _pendingSpinner = null;
+        if (mounted && _busy) setState(() => _showSpinner = true);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _pendingSpinner?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final labels = AppLocalizations.of(context)!;
-    final theme = AsterTuneTheme.of(context);
-    if (state.isLoading || state.isResolving) {
-      return Semantics(
-        button: true,
-        enabled: false,
-        label: labels.trayPlay,
-        child: SizedBox.square(
-          dimension: 48,
-          child: Center(
-            child: MediaQuery.disableAnimationsOf(context)
-                ? Icon(Icons.hourglass_top_rounded,
-                    size: 20, color: theme.miniTitle)
-                : SizedBox.square(
-                    dimension: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: theme.miniTitle,
-                    ),
-                  ),
-          ),
-        ),
-      );
-    }
-
+    final state = _lastStable;
     final player = context.read<BloomeePlayerCubit>().bloomeePlayer;
     return _ControlButton(
       icon: state.isCompleted
@@ -700,11 +658,14 @@ class _PlayPauseButton extends StatelessWidget {
           : labels.trayPlay,
       size: 17,
       primary: true,
-      onPressed: state.isCompleted
-          ? player.rewind
-          : state.isPlaying
-              ? player.pause
-              : player.play,
+      loading: _showSpinner,
+      onPressed: _busy
+          ? null
+          : state.isCompleted
+              ? player.rewind
+              : state.isPlaying
+                  ? player.pause
+                  : player.play,
     );
   }
 }
@@ -714,7 +675,8 @@ class _ControlButton extends StatelessWidget {
   final String label;
   final double size;
   final bool primary;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
+  final bool loading;
 
   const _ControlButton({
     required this.icon,
@@ -722,6 +684,7 @@ class _ControlButton extends StatelessWidget {
     required this.size,
     required this.onPressed,
     this.primary = false,
+    this.loading = false,
   });
 
   @override
@@ -729,11 +692,14 @@ class _ControlButton extends StatelessWidget {
     final theme = AsterTuneTheme.of(context);
     final colors = theme.colors;
     final highContrast = MediaQuery.highContrastOf(context);
-    final glyph = Icon(
-      icon,
-      size: size,
-      color: primary ? colors.onPrimary : colors.onSurface,
-    );
+    final foreground = primary ? colors.onPrimary : colors.onSurface;
+    final glyph = !loading || MediaQuery.disableAnimationsOf(context)
+        ? Icon(loading ? Icons.hourglass_top_rounded : icon,
+            size: size, color: foreground)
+        : SizedBox.square(
+            dimension: size,
+            child: CircularProgressIndicator(strokeWidth: 2, color: foreground),
+          );
     final button = IconButton(
       tooltip: label,
       style: IconButton.styleFrom(
@@ -741,10 +707,12 @@ class _ControlButton extends StatelessWidget {
         padding: EdgeInsets.zero,
         visualDensity: VisualDensity.standard,
       ),
-      onPressed: () {
-        HapticFeedback.lightImpact();
-        onPressed();
-      },
+      onPressed: onPressed == null
+          ? null
+          : () {
+              HapticFeedback.lightImpact();
+              onPressed!();
+            },
       icon: primary
           ? Ink(
               width: 38,

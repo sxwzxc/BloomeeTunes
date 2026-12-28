@@ -35,6 +35,9 @@ class _WindowsPlayerStageState extends State<WindowsPlayerStage>
     with TickerProviderStateMixin {
   static const _duration = Duration(milliseconds: 380);
   final _queueFocus = FocusScopeNode(debugLabel: 'Windows player queue');
+  // Lets the lyric column move between the sliding opacity wrapper and the
+  // unlayered resting slot without losing its scroll position.
+  final _lyricsKey = GlobalKey(debugLabel: 'Windows player lyrics');
   late final _lyrics = _controller(widget.lyricsOpen);
   late final _queue = _controller(widget.queueOpen);
   late final _motion = Listenable.merge([_lyrics, _queue]);
@@ -112,18 +115,31 @@ class _WindowsPlayerStageState extends State<WindowsPlayerStage>
               (docked ? drawer + drawerInset + 12 : 0) -
               8;
       final lyrics = RepaintBoundary(
+        key: _lyricsKey,
         child: PlayerViewActivity(
             active: _active && lyricsActive, child: widget.lyrics),
       );
+      // The queue already owns a boundary; keep it inside the slot so the
+      // rest of the player never joins its repaints.
       final queue = RepaintBoundary(
         child: FocusScope(node: _queueFocus, child: widget.queue),
       );
+      final dpr = MediaQuery.devicePixelRatioOf(context);
 
       return ListenableBuilder(
         listenable: _motion,
         builder: (context, _) {
           final l = _lyrics.value;
           final q = _queue.value;
+          // Snap to physical pixels only once the panels have settled, so the
+          // slide animation stays smooth and the resting layout stays crisp.
+          final settled = (l == 0.0 || l == 1.0) && (q == 0.0 || q == 1.0);
+          double align(double value) =>
+              settled ? (value * dpr).round() / dpr : value;
+          Rect alignRect(Rect rect) => settled
+              ? Rect.fromLTRB(align(rect.left), align(rect.top),
+                  align(rect.right), align(rect.bottom))
+              : rect;
           final dockProgress = dock ? q : 0.0;
           final available = w - (drawer + drawerInset + 12) * dockProgress;
           final hasStrip = widget.visualizer != null;
@@ -136,42 +152,53 @@ class _WindowsPlayerStageState extends State<WindowsPlayerStage>
               : _media(splitWidth, h, base * lerpDouble(1, .83, dockProgress)!,
                   infoHeight, gutter,
                   centered: false, hasStrip: hasStrip);
-          final art = Rect.lerp(closed.art, open.art, l)!;
-          final info = Rect.lerp(closed.info, open.info, l)!;
-          final strip = Rect.lerp(closed.strip, open.strip, l)!;
+          final art = alignRect(Rect.lerp(closed.art, open.art, l)!);
+          final info = alignRect(Rect.lerp(closed.info, open.info, l)!);
+          final strip = alignRect(Rect.lerp(closed.strip, open.strip, l)!);
           final lyricsTop = math.min(h, narrow ? open.strip.bottom + 12 : 12.0);
           final lyricsStart = narrow ? 0.0 : splitWidth;
           final lyricsEnd = narrow ? w : available - 8;
-          final lyricsHeight = math.max(0.0, h - lyricsTop - 12);
           final viewportTop = narrow ? lerpDouble(h, lyricsTop, l)! : lyricsTop;
           final viewportStart =
               narrow ? 0.0 : lerpDouble(lyricsEnd, lyricsStart, l)!;
+          final slotStart = align(viewportStart);
+          final slotTop = align(viewportTop);
+          final slotWidth = align(math.max(0.0, lyricsEnd - viewportStart));
+          final slotHeight = align(math.max(0.0, h - viewportTop));
+          final contentWidth = align(lyricsWidth);
+          final contentHeight = align(math.max(0.0, h - lyricsTop - 12));
+          final queueEnd = align(drawerInset - (drawer + drawerInset) * (1 - q));
+          final queueTop = align(math.min(8.0, h));
+          final queueBottom = math.min(12.0, math.max(0.0, h - 8));
+          final queueHeight = align(math.max(0.0, h - queueTop - queueBottom));
+          final lyricsBody = OverflowBox(
+            alignment: AlignmentDirectional.topStart,
+            minWidth: contentWidth,
+            maxWidth: contentWidth,
+            minHeight: contentHeight,
+            maxHeight: contentHeight,
+            child: TickerMode(enabled: lyricsActive, child: lyrics),
+          );
           return Stack(fit: StackFit.expand, children: [
             _position('artwork', art, widget.artwork, blocked: overlay),
             _position('metadata', info, widget.metadata, blocked: overlay),
             if (hasStrip) _position('visualizer', strip, widget.visualizer!),
             PositionedDirectional(
               key: const ValueKey('windows-lyrics-slot'),
-              start: viewportStart,
-              end: w - lyricsEnd,
-              top: viewportTop,
-              bottom: 0,
+              start: slotStart,
+              top: slotTop,
+              width: slotWidth,
+              height: slotHeight,
               child: ClipRect(
                 child: Offstage(
                   offstage: l == 0,
                   child: _gate(
                     blocked: !lyricsActive,
-                    child: Opacity(
-                      opacity: l,
-                      child: OverflowBox(
-                        alignment: AlignmentDirectional.topStart,
-                        minWidth: lyricsWidth,
-                        maxWidth: lyricsWidth,
-                        minHeight: lyricsHeight,
-                        maxHeight: lyricsHeight,
-                        child: TickerMode(enabled: lyricsActive, child: lyrics),
-                      ),
-                    ),
+                    // Fully open means no extra opacity layer for the whole
+                    // lyric column; only the closing transition needs one.
+                    child: l >= 1
+                        ? lyricsBody
+                        : Opacity(opacity: l, child: lyricsBody),
                   ),
                 ),
               ),
@@ -186,10 +213,10 @@ class _WindowsPlayerStageState extends State<WindowsPlayerStage>
               ),
             PositionedDirectional(
               key: const ValueKey('windows-queue-slot'),
-              end: drawerInset - (drawer + drawerInset) * (1 - q),
-              top: math.min(8, h),
-              bottom: math.min(12, math.max(0, h - 8)),
-              width: drawer,
+              end: queueEnd,
+              top: queueTop,
+              width: align(drawer),
+              height: queueHeight,
               child: Offstage(
                 offstage: q == 0,
                 child: _gate(
@@ -212,7 +239,12 @@ class _WindowsPlayerStageState extends State<WindowsPlayerStage>
         top: rect.top,
         width: rect.width,
         height: rect.height,
-        child: _gate(blocked: blocked, child: child),
+        child: _gate(
+          blocked: blocked,
+          // Keep the resting artwork and metadata out of the backdrop's,
+          // visualizer's and halo's repaint layers.
+          child: RepaintBoundary(child: child),
+        ),
       );
 
   Widget _gate({required bool blocked, required Widget child}) => ExcludeFocus(

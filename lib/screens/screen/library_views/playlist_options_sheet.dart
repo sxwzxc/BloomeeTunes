@@ -21,6 +21,8 @@ import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:Bloomee/services/desktop_window.dart';
 import 'package:Bloomee/utils/load_image.dart';
 
+part 'playlist_info_dialog.dart';
+
 enum _PlaylistAction {
   play,
   queue,
@@ -40,8 +42,7 @@ Future<void> showPlaylistOptions(
   final action = await _showOptionsSheet(
     context,
     title: playlist.title,
-    coverUrl:
-        playlist.thumbnail?.url ?? playlist.tracks.firstOrNull?.thumbnail.url,
+    coverUrl: _playlistSheetCover(playlist),
     trackCount: state.totalTracks,
     isLibrary: false,
   );
@@ -137,17 +138,8 @@ Future<_PlaylistAction?> _showOptionsSheet(
   bool isPinned = false,
 }) {
   final canShare = context.read<BackupCubit>().canShareFiles;
-  return showInteractionSheet<_PlaylistAction>(
+  return _showPlaylistSheet<_PlaylistAction>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: false,
-    backgroundColor: Colors.transparent,
-    elevation: 0,
-    constraints: const BoxConstraints(maxWidth: 520),
-    sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
-        ? AnimationStyle.noAnimation
-        : null,
     builder: (context) {
       final l10n = AppLocalizations.of(context)!;
       final groups = <List<_PlaylistOption>>[
@@ -201,7 +193,8 @@ Future<_PlaylistAction?> _showOptionsSheet(
             )
           ],
       ];
-      return _PlaylistOptionsSheet(
+      return _PlaylistSheet(
+        surfaceKey: const ValueKey('playlist-options-surface'),
         title: title,
         coverUrl: coverUrl,
         subtitle: switch (trackCount) {
@@ -209,27 +202,60 @@ Future<_PlaylistAction?> _showOptionsSheet(
           int count => l10n.playlistSongCount(count),
           null => subtitle,
         },
-        hasTracks: trackCount != 0,
-        groups: groups,
+        children: [
+          for (var i = 0; i < groups.length; i++) ...[
+            if (i > 0) const Divider(height: 13, indent: 8, endIndent: 8),
+            for (final (action, icon, label) in groups[i])
+              _PlaylistOptionTile(
+                action: action,
+                icon: icon,
+                label: label,
+                enabled: trackCount != 0 ||
+                    (action != _PlaylistAction.play &&
+                        action != _PlaylistAction.queue),
+              ),
+          ],
+        ],
       );
     },
   );
 }
 
-class _PlaylistOptionsSheet extends StatelessWidget {
-  const _PlaylistOptionsSheet({
+String? _playlistSheetCover(Playlist playlist) =>
+    playlist.thumbnail?.url ?? playlist.tracks.firstOrNull?.thumbnail.url;
+
+Future<T?> _showPlaylistSheet<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+}) =>
+    showInteractionSheet<T>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: false,
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      constraints: const BoxConstraints(maxWidth: 520),
+      sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
+      builder: builder,
+    );
+
+class _PlaylistSheet extends StatelessWidget {
+  const _PlaylistSheet({
+    required this.surfaceKey,
     required this.title,
     required this.coverUrl,
     required this.subtitle,
-    required this.hasTracks,
-    required this.groups,
+    required this.children,
   });
 
+  final Key surfaceKey;
   final String title;
   final String? coverUrl;
   final String? subtitle;
-  final bool hasTracks;
-  final List<List<_PlaylistOption>> groups;
+  final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
@@ -243,7 +269,7 @@ class _PlaylistOptionsSheet extends StatelessWidget {
           maxHeight: MediaQuery.sizeOf(context).height * .85,
         ),
         child: Material(
-          key: const ValueKey('playlist-options-surface'),
+          key: surfaceKey,
           color: colors.surfaceContainerLow,
           elevation: 8,
           shadowColor: appearance?.floatingShadow.color,
@@ -259,40 +285,25 @@ class _PlaylistOptionsSheet extends StatelessWidget {
               SheetHeaderArrival(
                   child: _PlaylistSheetHeader(
                       title: title, coverUrl: coverUrl, subtitle: subtitle)),
-              const Divider(height: 1, indent: 16, endIndent: 16),
-              Flexible(
-                child: ScrollConfiguration(
-                  behavior: ScrollConfiguration.of(context)
-                      .copyWith(scrollbars: false),
-                  child: Scrollbar(
-                    thumbVisibility: true,
-                    child: SingleChildScrollView(
-                      primary: true,
-                      physics: interactionSheetPhysics(context,
-                          fallback: const ScrollPhysics()),
-                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-                      child: Column(
-                        children: [
-                          for (var i = 0; i < groups.length; i++) ...[
-                            if (i > 0)
-                              const Divider(
-                                  height: 13, indent: 8, endIndent: 8),
-                            for (final (action, icon, label) in groups[i])
-                              _PlaylistOptionTile(
-                                action: action,
-                                icon: icon,
-                                label: label,
-                                enabled: hasTracks ||
-                                    (action != _PlaylistAction.play &&
-                                        action != _PlaylistAction.queue),
-                              ),
-                          ],
-                        ],
+              if (children.isNotEmpty) ...[
+                const Divider(height: 1, indent: 16, endIndent: 16),
+                Flexible(
+                  child: ScrollConfiguration(
+                    behavior: ScrollConfiguration.of(context)
+                        .copyWith(scrollbars: false),
+                    child: Scrollbar(
+                      thumbVisibility: true,
+                      child: SingleChildScrollView(
+                        primary: true,
+                        physics: interactionSheetPhysics(context,
+                            fallback: const ScrollPhysics()),
+                        padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                        child: Column(children: children),
                       ),
                     ),
                   ),
                 ),
-              ),
+              ],
             ],
           ),
         ),

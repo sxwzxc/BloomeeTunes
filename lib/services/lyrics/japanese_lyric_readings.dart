@@ -13,6 +13,10 @@ final _kanaReading = RegExp(r'^[\u3041-\u3096\u309d\u309e\u30fc]+$');
 final _readingKanaRun =
     RegExp(r'[\u3041-\u3096\u309d-\u309e\u30a1-\u30fa\u30fd-\u30fe]'
         r'[\u3041-\u3096\u309d-\u309e\u30a1-\u30fa\u30fc-\u30fe]*');
+final _kanaUnit = RegExp(r'[\u3063\u30c3]*'
+    r'[\u3041-\u3096\u309d-\u309e\u30a1-\u30fa\u30fc-\u30fe]'
+    r'[\u3041\u3043\u3045\u3047\u3049\u3083\u3085\u3087\u308e'
+    r'\u30a1\u30a3\u30a5\u30a7\u30a9\u30e3\u30e5\u30e7\u30ee\u30fc]*');
 const _romanizer = KanaKit(
   config:
       KanaKitConfig(passRomaji: true, passKanji: true, upcaseKatakana: false),
@@ -29,18 +33,44 @@ String lyricReadingRomaji(String reading) =>
 bool isJapaneseLyrics(Iterable<String> lines) {
   var kanaLines = 0;
   var hanLines = 0;
-  var hasKanji = false;
   for (final line in lines) {
-    final kanji = _kanji.hasMatch(line);
-    hasKanji |= kanji;
-    if (_kana.hasMatch(line)) {
+    if (hasJapaneseKana(line)) {
       kanaLines++;
-    } else if (kanji) {
+    } else if (_kanji.hasMatch(line)) {
       hanLines++;
     }
   }
   // A single quote in a mostly Chinese song is not a language signal.
-  return hasKanji && kanaLines > 0 && kanaLines >= hanLines;
+  return kanaLines > 0 && kanaLines >= hanLines;
+}
+
+bool hasJapaneseKana(String text) => _kana.hasMatch(text);
+
+/// Fill uncovered kana without consulting the dictionary. Keep each small
+/// spelling unit together so wrapped lines retain readings at the wrap.
+List<ParsedLyricRuby> kanaLyricReadings(String text,
+    {List<ParsedLyricRuby> covered = const []}) {
+  final result = <ParsedLyricRuby>[];
+  void addRange(int start, int end) {
+    if (start >= end) return;
+    for (final match in _kanaUnit.allMatches(text.substring(start, end))) {
+      final source = match[0]!;
+      final reading = lyricReadingRomaji(source);
+      if (reading == source) continue;
+      result.add(ParsedLyricRuby(
+          textStart: start + match.start,
+          textEnd: start + match.end,
+          reading: reading));
+    }
+  }
+
+  var cursor = 0;
+  for (final range in covered) {
+    addRange(cursor, range.textStart);
+    if (range.textEnd > cursor) cursor = range.textEnd;
+  }
+  addRange(cursor, text.length);
+  return result;
 }
 
 bool needsJapaneseReading(String line,
@@ -49,13 +79,14 @@ bool needsJapaneseReading(String line,
     _kanji.allMatches(line).any((base) => !covered.any(
         (ruby) => ruby.textStart <= base.start && ruby.textEnd >= base.end));
 
-/// Runs one bounded batch off the UI isolate, with no retained live tokenizer.
+/// Runs a document off the UI isolate, with a length limit per line and no
+/// retained live tokenizer. Cancelling the last visible consumer stops it.
 class JapaneseLyricReadingJob {
   JapaneseLyricReadingJob(Iterable<String> lines) {
     _events.listen((message) {
       _finish(message is LyricReadings ? message : const {});
     });
-    final batch = lines.where(needsJapaneseReading).toSet().take(320).toList();
+    final batch = lines.where(needsJapaneseReading).toSet().toList();
     unawaited(_spawn(batch));
   }
 

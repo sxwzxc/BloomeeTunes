@@ -99,6 +99,32 @@ void main() {
     }
   });
 
+  test('aurora changes its contour beyond the old harmonic cycle', () async {
+    const profile = VisualizerProfile(VisualStyle.aurora);
+    final motion = VisualizerMotion();
+    addTearDown(motion.dispose);
+    motion.accept(
+      VisualizerFrame.live(
+        Float32List(48)..fillRange(0, 48, .65),
+        Float32List(128),
+      ),
+      profile,
+      reduced: true,
+    );
+    const size = Size(480, 100);
+    final initial = await render(motion, profile, size: size);
+    final staticInitial = await render(motion, profile, size: size, reduced: true);
+
+    // At this offset the previous pair of sinusoids both repeat exactly.
+    motion.phase = 100 * math.pi / 3;
+    final later = await render(motion, profile, size: size);
+    expect(later, isNot(equals(initial)));
+    expect(await render(motion, profile, size: size), orderedEquals(later),
+        reason: 'repainting the same phase does not generate fresh noise');
+    expect(await render(motion, profile, size: size, reduced: true),
+        orderedEquals(staticInitial));
+  });
+
   test('all embedded styles preserve background pixels with a live signal',
       () async {
     final frame = VisualizerFrame.live(

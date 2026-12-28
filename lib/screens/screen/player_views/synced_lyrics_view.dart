@@ -11,7 +11,6 @@ import 'package:Bloomee/screens/widgets/player_view_activity.dart';
 import 'package:Bloomee/utils/lyrics_timing.dart';
 import 'package:flutter/material.dart';
 import 'package:Bloomee/screens/widgets/scroll_edge.dart';
-import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
@@ -20,10 +19,15 @@ import 'lyrics_layout.dart';
 import 'lyrics_readings.dart';
 import 'synced_lyric_text.dart';
 
-const _anchor = 0.36;
-const _followDuration = Duration(milliseconds: 440);
+const _anchor = 0.31;
+const _rowTravelMs = 480;
+const _rowDelayMs = 44;
+const _staggerRows = 5;
+const _settleMs = _rowTravelMs + _rowDelayMs * _staggerRows;
+const _followDuration = Duration(milliseconds: _settleMs);
 const _interludeMinimum = Duration(seconds: 4);
-final _followCurve = _LyricSpring();
+const _followCurve = Interval(0, _rowTravelMs / _settleMs,
+    curve: Curves.easeOutCubic);
 
 class FullscreenSyncedLyrics extends StatefulWidget {
   const FullscreenSyncedLyrics({
@@ -35,6 +39,7 @@ class FullscreenSyncedLyrics extends StatefulWidget {
     this.minimalTransport = false,
     this.inline = false,
     this.wordByWord = true,
+    this.textScale = 1,
   });
 
   final LyricsLoaded state;
@@ -44,6 +49,7 @@ class FullscreenSyncedLyrics extends StatefulWidget {
   final bool minimalTransport;
   final bool inline;
   final bool wordByWord;
+  final double textScale;
 
   @override
   State<FullscreenSyncedLyrics> createState() => _FullscreenSyncedLyricsState();
@@ -54,7 +60,7 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
   final _scrollController = ItemScrollController();
   final _itemPositions = ItemPositionsListener.create();
   late final _wave =
-      AnimationController(vsync: this, duration: _followDuration);
+      AnimationController(vsync: this, duration: _followDuration, value: 1);
   late final AnimationController _clock;
   late final AppLifecycleListener _lifecycle;
   bool _visible = false;
@@ -63,6 +69,7 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
   late List<ParsedLyric> _lines;
   List<ParsedLyric>? _visibleLines;
   late Duration _rawPosition;
+  Duration? _trackEnd;
   late int _currentIndex;
   bool _following = true;
   bool _playing = false;
@@ -89,6 +96,7 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
     final player = context.read<BloomeePlayerCubit>();
     _lines = _displayLines(widget.state.lyrics.parsedLyrics!.lyrics);
     _rawPosition = player.position;
+    _trackEnd = _readTrackEnd(player);
     final position = _rawPosition + widget.lyricOffset;
     _currentIndex = lyricIndexAt(_lines, position);
     _clock = AnimationController.unbounded(
@@ -116,6 +124,7 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
     if (_visible && PlayerViewActivity.windowVisible) {
       final player = context.read<BloomeePlayerCubit>();
       if (_positionSubscription == null) {
+        _playing = player.playing;
         _onPosition(player.position, snap: true);
         _positionSubscription = player.positionStream.listen(_onPosition);
         _playingSubscription =
@@ -157,6 +166,10 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
     final previous = _currentIndex;
     final advancing =
         delta > Duration.zero && delta <= const Duration(milliseconds: 600);
+    if (next >= 0 && next == _lines.length - 1 && widget.wordByWord) {
+      final end = _readTrackEnd(context.read<BloomeePlayerCubit>());
+      if (end != _trackEnd) setState(() => _trackEnd = end);
+    }
     final time = _milliseconds(position);
     if (next == previous &&
         !snap &&
@@ -164,7 +177,7 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
         _playing &&
         !_reducedMotion &&
         next >= 0 &&
-        ((widget.wordByWord && _lines[next].words.isNotEmpty) ||
+        ((widget.wordByWord && _lines[next].text.isNotEmpty) ||
             _pauseEnd(next) != null)) {
       // Ease between actual player samples without running ahead of a pause or seek.
       _clock.animateTo(time,
@@ -175,8 +188,17 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
     if (next == previous) return;
     setState(() => _currentIndex = next);
     if (_following) {
-      _scheduleScroll(wave: !snap && advancing && next == previous + 1);
+      _scheduleScroll(
+          jump: snap, wave: !snap && advancing && next == previous + 1);
     }
+  }
+
+  Duration? _readTrackEnd(BloomeePlayerCubit player) {
+    final playback = player.bloomeePlayer;
+    if (playback.currentTrackInfo.id != widget.state.track.id) return null;
+    final duration = playback.mediaItem.valueOrNull?.duration;
+    if (duration != null && duration > Duration.zero) return duration;
+    return player.duration > Duration.zero ? player.duration : null;
   }
 
   void _scheduleScroll({bool jump = false, bool wave = false}) {
@@ -226,16 +248,17 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
       _scrollController.jumpTo(index: _targetItem, alignment: alignment);
       return;
     }
-    if (wave && !wasMoving && distance > 0 && distance <= 180) {
+    if (wave && !wasMoving && distance > 0 && distance <= 240) {
       _waveAnchor = target;
       _waveDistance = distance;
       _wave.forward(from: 0);
     }
+    final staggered = _wave.isAnimating;
     unawaited(_scrollController.scrollTo(
       index: _targetItem,
       alignment: alignment,
-      duration: _followDuration,
-      curve: _followCurve,
+      duration: staggered ? _followDuration : const Duration(milliseconds: 360),
+      curve: staggered ? _followCurve : Curves.easeOutCubic,
     ));
   }
 
@@ -268,12 +291,12 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
 
   double _lineLag(int index) {
     final t = _wave.value;
-    final delay = (index - _waveAnchor).clamp(0, 4) * 0.095;
+    final delay = (index - _waveAnchor).clamp(0, _staggerRows) * _rowDelayMs;
     if (t == 0 || t == 1 || delay == 0) return 0;
-    final delayed = ((t - delay) / (1 - delay)).clamp(0.0, 1.0);
-    // Compensate the list's movement so upcoming lines start in sequence.
+    final delayed = ((t * _settleMs - delay) / _rowTravelMs).clamp(0.0, 1.0);
+    // Offset the same scroll position differently for each upcoming row.
     return _waveDistance *
-        (_followCurve.transform(t) - _followCurve.transform(delayed));
+        (_followCurve.transform(t) - Curves.easeOutCubic.transform(delayed));
   }
 
   void _resume() {
@@ -369,7 +392,7 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
     _positionSubscription = null;
     _playingSubscription = null;
     _clock.stop();
-    _wave.stop();
+    _wave.value = 1;
   }
 
   bool _onScroll(ScrollNotification notification) {
@@ -379,7 +402,7 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
     final userScroll = notification is UserScrollNotification &&
         notification.direction != ScrollDirection.idle;
     if (directDrag || userScroll) {
-      _wave.stop();
+      _wave.value = 1;
       _pendingJump = _pendingWave = false;
       setState(() => _following = false);
     }
@@ -406,11 +429,11 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
       final size = constraints.biggest;
       final protected = math.min(edgeInset, size.height);
       final focusY = protected + (size.height - protected) * _anchor;
-      final fontSize = widget.inline
+      final fontSize = (widget.inline
           ? (size.width < 380 ? 22.0 : 28.0)
           : widget.isDesktop
               ? 40.0
-              : 30.0;
+              : 30.0) * widget.textScale;
       final estimatedHeight =
           MediaQuery.textScalerOf(context).scale(fontSize) * 1.2 +
               SyncedLyricLine.rowGap;
@@ -473,7 +496,10 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
               : SyncedLyricLine(
                   line: line,
                   clock: _clock,
-                  nextStart: line.end ?? next,
+                  nextStart: next,
+                  trackEnd: _trackEnd == null
+                      ? null
+                      : _trackEnd! + widget.lyricOffset,
                   textStyle: AppTheme.secondoryTextStyle.copyWith(
                     fontSize: fontSize,
                     fontWeight: FontWeight.w700,
@@ -576,18 +602,4 @@ List<ParsedLyric> _displayLines(List<ParsedLyric> lines) {
     }
   }
   return result;
-}
-
-class _LyricSpring extends Curve {
-  final _spring = SpringSimulation(
-    const SpringDescription(mass: 1, stiffness: 190, damping: 28),
-    0,
-    1,
-    0,
-  );
-  static final _seconds = _followDuration.inMilliseconds / 1000;
-  late final _end = _spring.x(_seconds);
-
-  @override
-  double transformInternal(double t) => _spring.x(t * _seconds) / _end;
 }

@@ -117,7 +117,7 @@ class _WindowsTransport extends StatelessWidget {
           ],
         );
     return SizedBox(
-      height: _windowsTransportHeight,
+      height: _windowsTransportHeightFor(player),
       child: DecoratedBox(
         decoration: BoxDecoration(
           color:
@@ -140,10 +140,14 @@ class _WindowsTransport extends StatelessWidget {
             child: Column(
               children: [
                 const PlayerProgressBar(
-                    windowsRail: true, compact: true, liftAnchor: true),
+                    windowsRail: true, compact: true, liftAnchor: true,
+                    stemMode: true),
                 PlayerLiftPhase(
                   alpha: (t) => motionInterval(t, .72, .98),
-                  child: Row(children: [
+                  // Keep the static transport controls out of the progress
+                  // rail's per-frame repaint layer.
+                  child: RepaintBoundary(
+                      child: Row(children: [
                     Expanded(
                         child: Align(
                       alignment: AlignmentDirectional.centerStart,
@@ -210,7 +214,7 @@ class _WindowsTransport extends StatelessWidget {
                         ),
                       ]),
                     )),
-                  ]),
+                  ])),
                 ),
               ],
             ),

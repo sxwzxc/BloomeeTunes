@@ -1,31 +1,35 @@
 // ignore_for_file: public_member_api_docs, sort_constructors_first
 import 'dart:async';
+import 'dart:developer';
+import 'dart:math' as math;
 
 import 'package:Bloomee/core/models/exported.dart';
 import 'package:Bloomee/core/models/media_playlist_model.dart';
 import 'package:Bloomee/services/db/dao/playlist_dao.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:palette_generator/palette_generator.dart';
-import 'package:Bloomee/utils/pallete_generator.dart';
 
 part 'current_playlist_state.dart';
 
 /// Cubit for viewing / managing a single playlist.
 ///
-/// Uses [PlaylistDAO.loadPlaylist] to get a fully-hydrated [Playlist].
+/// Keeps a paged view of the selected playlist up to date with database writes.
 class CurrentPlaylistCubit extends Cubit<CurrentPlaylistState> {
   static const int _pageSize = 40;
 
   Playlist? _playlist;
-  PaletteGenerator? _paletteGenerator;
   final PlaylistDAO _playlistDao;
   int? _playlistId;
   int _loadedCount = 0;
-  bool _isFetchingPage = false;
+  bool _firstPageRequested = false;
   String? _openedStorageKey;
+  Object? _viewOwner;
   int _loadRevision = 0;
   Future<void>? _pageInFlight;
+  Future<void>? _refreshInFlight;
+  StreamSubscription<Playlist?>? _headerSubscription;
+  Playlist? _latestHeader;
+  bool _refreshPending = false;
 
   CurrentPlaylistCubit({
     Playlist? playlist,
@@ -48,11 +52,15 @@ class CurrentPlaylistCubit extends Cubit<CurrentPlaylistState> {
   Future<void> openPlaylist(
     String playlistName, {
     bool deferFirstPage = false,
+    Object? viewOwner,
   }) async {
-    final revision = ++_loadRevision;
+    unawaited(_stopLoading());
+    final revision = _loadRevision;
     _openedStorageKey = playlistName;
-    _isFetchingPage = false;
-    _pageInFlight = null;
+    _viewOwner = viewOwner;
+    _firstPageRequested = !deferFirstPage;
+    _playlist = null;
+    _loadedCount = 0;
     emit(
       state.copyWith(
         isFetched: false,
@@ -64,10 +72,6 @@ class CurrentPlaylistCubit extends Cubit<CurrentPlaylistState> {
         errorMessage: null,
       ),
     );
-
-    _paletteGenerator = null;
-    _loadedCount = 0;
-    _playlistId = null;
 
     final header = await _playlistDao.getPlaylistHeader(playlistName);
     if (isClosed || revision != _loadRevision) return;
@@ -81,10 +85,10 @@ class CurrentPlaylistCubit extends Cubit<CurrentPlaylistState> {
       return;
     }
 
-    _playlistId = header.$1;
     final totalTracks = await _playlistDao.getPlaylistTrackCount(header.$1);
     if (isClosed || revision != _loadRevision) return;
     final basePlaylist = header.$2;
+    _playlistId = header.$1;
 
     _playlist = basePlaylist;
 
@@ -102,23 +106,105 @@ class CurrentPlaylistCubit extends Cubit<CurrentPlaylistState> {
       ),
     );
 
+    _latestHeader = basePlaylist;
+    _headerSubscription = _playlistDao.watchPlaylistHeader(header.$1).listen(
+      (next) {
+        if (revision != _loadRevision || next == _latestHeader) return;
+        _latestHeader = next;
+        _refreshPending = true;
+        _refreshInFlight ??= _refreshTracks(header.$1, revision);
+      },
+      onError: (Object error, StackTrace stack) => log(
+        'Could not watch playlist changes',
+        name: 'CurrentPlaylistCubit',
+        error: error,
+        stackTrace: stack,
+      ),
+    );
+
     if (totalTracks > 0 && !deferFirstPage) {
       await loadMoreTracks();
     }
   }
 
+  Future<void> _refreshTracks(int playlistId, int revision) async {
+    // An in-flight append uses the old offset. Replace it with the new prefix
+    // instead of merging a page from before the membership change.
+    final hadPendingPage = _pageInFlight != null;
+    await _pageInFlight;
+    try {
+      while (!isClosed && revision == _loadRevision && _refreshPending) {
+        _refreshPending = false;
+        final header = _latestHeader;
+        if (header == null) {
+          _playlist = null;
+          _loadedCount = 0;
+          emit(state.copyWith(
+            playlist: Playlist(title: state.playlist.title, tracks: const []),
+            isFetched: false,
+            status: CurrentPlaylistLoadStatus.error,
+            totalTracks: 0,
+            hasMore: false,
+            isLoadingMore: false,
+          ));
+          continue;
+        }
+
+        final limit = !_firstPageRequested
+            ? 0
+            : math.max(
+                _pageSize,
+                _loadedCount +
+                    (hadPendingPage || !state.hasMore ? _pageSize : 0),
+              );
+        try {
+          final (count, tracks) =
+              await _playlistDao.loadTrackWindow(playlistId, limit);
+          if (isClosed || revision != _loadRevision) return;
+          if (_refreshPending) continue;
+          _loadedCount = tracks.length;
+          _playlist = header.copyWith(tracks: tracks);
+          emit(state.copyWith(
+            playlist: _playlist,
+            isFetched: true,
+            totalTracks: count,
+            hasMore: tracks.length < count,
+            isLoadingMore: false,
+            status: tracks.length < count
+                ? CurrentPlaylistLoadStatus.partial
+                : CurrentPlaylistLoadStatus.success,
+          ));
+        } catch (error, stack) {
+          if (isClosed || revision != _loadRevision) return;
+          emit(state.copyWith(isLoadingMore: false));
+          log('Could not refresh playlist tracks',
+              name: 'CurrentPlaylistCubit', error: error, stackTrace: stack);
+        }
+      }
+    } finally {
+      if (revision == _loadRevision) _refreshInFlight = null;
+    }
+  }
+
   /// Load the next track page if available.
   Future<void> loadMoreTracks() {
+    _firstPageRequested = true;
+    final refresh = _refreshInFlight;
+    if (refresh != null) {
+      final revision = _loadRevision;
+      return refresh.then((_) async {
+        if (!isClosed && revision == _loadRevision) {
+          await loadMoreTracks();
+        }
+      });
+    }
     if (_playlistId == null || !state.hasMore) return Future<void>.value();
     return _pageInFlight ??= _loadMoreTracks();
   }
 
   Future<void> _loadMoreTracks() async {
     final revision = _loadRevision;
-    final playlistId = _playlistId;
-    if (playlistId == null || _isFetchingPage || !state.hasMore) return;
-
-    _isFetchingPage = true;
+    final playlistId = _playlistId!;
     emit(state.copyWith(isLoadingMore: true));
 
     try {
@@ -127,7 +213,9 @@ class CurrentPlaylistCubit extends Cubit<CurrentPlaylistState> {
         offset: _loadedCount,
         limit: _pageSize,
       );
-      if (isClosed || revision != _loadRevision) return;
+      if (isClosed || revision != _loadRevision || _refreshInFlight != null) {
+        return;
+      }
 
       final merged = <Track>[
         ...state.playlist.tracks,
@@ -135,7 +223,7 @@ class CurrentPlaylistCubit extends Cubit<CurrentPlaylistState> {
       ];
 
       _loadedCount = merged.length;
-      final hasMore = _loadedCount < state.totalTracks;
+      final hasMore = pageTracks.isNotEmpty && _loadedCount < state.totalTracks;
       _playlist = state.playlist.copyWith(tracks: merged);
 
       emit(
@@ -149,12 +237,10 @@ class CurrentPlaylistCubit extends Cubit<CurrentPlaylistState> {
           errorMessage: null,
         ),
       );
-
-      if (_paletteGenerator == null && merged.isNotEmpty) {
-        _generatePalette(merged.first.thumbnail.url);
-      }
     } catch (error) {
-      if (isClosed || revision != _loadRevision) return;
+      if (isClosed || revision != _loadRevision || _refreshInFlight != null) {
+        return;
+      }
       emit(
         state.copyWith(
           isLoadingMore: false,
@@ -163,57 +249,35 @@ class CurrentPlaylistCubit extends Cubit<CurrentPlaylistState> {
         ),
       );
     } finally {
-      if (revision == _loadRevision) {
-        _isFetchingPage = false;
-        _pageInFlight = null;
-      }
+      if (revision == _loadRevision) _pageInFlight = null;
     }
-  }
-
-  Future<void> _generatePalette(String imageUrl) async {
-    if (imageUrl.isEmpty) return;
-    final revision = _loadRevision;
-    final palette = await getPalleteFromImage(imageUrl);
-    if (isClosed || revision != _loadRevision) return;
-    _paletteGenerator = palette;
-    emit(state.copyWith());
   }
 
   /// Ensure all pages are loaded (needed for play-all / shuffle behavior).
   Future<Playlist> ensureAllTracksLoaded() async {
-    while (state.hasMore) {
+    final revision = _loadRevision;
+    while (!isClosed && revision == _loadRevision) {
+      final refresh = _refreshInFlight;
+      if (refresh != null) {
+        await refresh;
+        continue;
+      }
+      if (!state.hasMore) return state.playlist;
       await loadMoreTracks();
+      if (state.status == CurrentPlaylistLoadStatus.error) break;
     }
-    return state.playlist;
+    return Playlist(title: state.playlist.title, tracks: const []);
   }
 
-  /// Optimistically removes a track from the playlist and persists to DB.
-  ///
-  /// Returns the removed [Track] and its index so the UI can animate removal.
+  /// Remove a track. The committed DB change updates the paged view.
   Future<(Track, int)?> removeTrack(Track track) async {
-    if (_playlist == null || _playlistId == null) return null;
-    final tracks = List<Track>.from(state.playlist.tracks);
+    final playlistId = _playlistId;
+    if (playlistId == null) return null;
+    final tracks = state.playlist.tracks;
     final index = tracks.indexWhere((t) => t.id == track.id);
     if (index == -1) return null;
-
-    final removed = tracks.removeAt(index);
-    _playlist = _playlist!.copyWith(tracks: tracks);
-
-    // Emit immediately for responsive UI
-    emit(
-      state.copyWith(
-        playlist: _playlist,
-        totalTracks: (state.totalTracks - 1).clamp(0, 1 << 30),
-        hasMore: _loadedCount < (state.totalTracks - 1),
-      ),
-    );
-
-    // Persist to DB
-    await _playlistDao.removeTrackFromPlaylist(_playlistId!, track.id);
-
-    _loadedCount = tracks.length;
-
-    return (removed, index);
+    await _playlistDao.removeTrackFromPlaylist(playlistId, track.id);
+    return (tracks[index], index);
   }
 
   String getTitle() => state.playlist.title;
@@ -227,16 +291,17 @@ class CurrentPlaylistCubit extends Cubit<CurrentPlaylistState> {
     return '';
   }
 
-  PaletteGenerator? getCurrentPlaylistPallete() => _paletteGenerator;
-
   /// Persists a fully reordered track list, replacing the old DB order.
   ///
   /// This is the canonical save from the edit view: it does a clean
   /// delete-then-re-insert so gaps from prior deletions never cause
   /// the position-index mismatch that silently broke the old approach.
   Future<void> updatePlaylist(List<Track> reorderedTracks) async {
-    if (_playlist == null || _playlistId == null) return;
+    final playlistId = _playlistId;
+    if (playlistId == null) return;
+    final revision = _loadRevision;
     final fullyLoaded = await ensureAllTracksLoaded();
+    if (revision != _loadRevision || isClosed) return;
     final existingTracks = fullyLoaded.tracks;
 
     if (reorderedTracks.length != existingTracks.length) {
@@ -255,24 +320,14 @@ class CurrentPlaylistCubit extends Cubit<CurrentPlaylistState> {
       );
     }
 
-    // Optimistic in-memory update so callers see the new order immediately.
-    _playlist = _playlist!.copyWith(tracks: List<Track>.from(reorderedTracks));
-    _loadedCount = reorderedTracks.length;
-    emit(state.copyWith(
-      playlist: _playlist,
-      totalTracks: reorderedTracks.length,
-      hasMore: false,
-      status: CurrentPlaylistLoadStatus.success,
-    ));
-    // Persist: full replace keeps positions contiguous and correct.
-    await _playlistDao.setPlaylistTracks(_playlistId!, reorderedTracks);
+    await _playlistDao.setPlaylistTracks(playlistId, reorderedTracks,
+        expectedTrackIds: expectedIds);
   }
 
   /// Reorder tracks. [oldIndex] and [newIndex] are 0-based UI positions.
   Future<void> reorderTrack(int oldIndex, int newIndex) async {
     if (_playlist == null || _playlistId == null) return;
     await _playlistDao.reorderTrack(_playlistId!, oldIndex, newIndex);
-    await openPlaylist(_playlist!.title);
   }
 
   /// Returns the name of the currently loaded playlist, or null if none.
@@ -280,6 +335,35 @@ class CurrentPlaylistCubit extends Cubit<CurrentPlaylistState> {
 
   Future<void> refreshAfterImport() async {
     final key = _openedStorageKey;
-    if (key != null && !isClosed) await openPlaylist(key);
+    if (key != null && !isClosed) {
+      await openPlaylist(key, viewOwner: _viewOwner);
+    }
+  }
+
+  void detachView(Object owner) {
+    if (!identical(owner, _viewOwner)) return;
+    _viewOwner = null;
+    _openedStorageKey = null;
+    _playlist = null;
+    unawaited(_stopLoading());
+  }
+
+  Future<void>? _stopLoading() {
+    _loadRevision++;
+    _playlistId = null;
+    _pageInFlight = null;
+    _refreshInFlight = null;
+    _refreshPending = false;
+    _latestHeader = null;
+    final subscription = _headerSubscription;
+    _headerSubscription = null;
+    return subscription?.cancel();
+  }
+
+  @override
+  Future<void> close() async {
+    final cancellation = _stopLoading();
+    await super.close();
+    await cancellation;
   }
 }

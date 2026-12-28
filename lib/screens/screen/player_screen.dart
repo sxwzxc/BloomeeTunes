@@ -66,6 +66,8 @@ const _portraitCoverMaxWidth = 600.0;
 const _portraitControlsMaxWidth = 460.0;
 const _playButtonSize = 70.0;
 const _windowsTransportHeight = 96.0;
+double _windowsTransportHeightFor(BloomeeMusicPlayer player) =>
+    _windowsTransportHeight + (player.stemService == null ? 0 : 48);
 
 bool get _windowsPlayer =>
     !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
@@ -526,7 +528,8 @@ class _AudioPlayerViewState extends State<AudioPlayerView>
           scaffold,
           Positioned.fill(
             top: insets.top + (windows ? 48 : kToolbarHeight),
-            bottom: insets.bottom + (windows ? _windowsTransportHeight : 0),
+            bottom: insets.bottom +
+                (windows ? _windowsTransportHeightFor(musicPlayer) : 0),
             child: _volumeEdge(supportsAppVolume, 20),
           ),
         ],
@@ -911,7 +914,7 @@ class PlayerCtrlWidgets extends StatelessWidget {
             alpha: (t) => motionInterval(t, .55, .83),
             child: const _SongInfoRow()),
         SizedBox(height: compact ? 8 : 16),
-        PlayerProgressBar(compact: compact, liftAnchor: true),
+        PlayerProgressBar(compact: compact, liftAnchor: true, stemMode: true),
         SizedBox(height: compact ? 4 : 12),
         PlayerLiftPhase(
             alpha: (t) => motionInterval(t, .72, .98),
@@ -1263,12 +1266,14 @@ class _LoopControl extends StatelessWidget {
         final loopMode = snapshot.requireData;
         final l10n = AppLocalizations.of(context)!;
         final (icon, label) = switch (loopMode) {
-          LoopMode.off => (Icons.repeat_rounded, l10n.shortcutRepeatOff),
-          LoopMode.all => (Icons.repeat_on_rounded, l10n.playerLoopAll),
-          LoopMode.one => (Icons.repeat_one_rounded, l10n.playerLoopOne),
+          LoopMode.off => (MingCute.repeat_fill, l10n.shortcutRepeatOff),
+          LoopMode.all => (MingCute.repeat_fill, l10n.playerLoopAll),
+          LoopMode.one => (MingCute.repeat_one_fill, l10n.playerLoopOne),
         };
         return IconButton(
           tooltip: label,
+          isSelected: loopMode != LoopMode.off,
+          style: IconButton.styleFrom(backgroundColor: Colors.transparent),
           icon: Icon(
             icon,
             color: loopMode == LoopMode.off

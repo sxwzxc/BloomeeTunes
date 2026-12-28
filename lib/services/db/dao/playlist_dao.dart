@@ -74,7 +74,7 @@ class PlaylistDAO {
     final row = await getPlaylistByName(name);
     return row == null
         ? null
-        : (row.id, playlistDBToPlaylist(row).copyWith(tracks: const []));
+        : (row.id, playlistDBToPlaylist(row));
   }
 
   Future<List<Track>> loadTracksPage(int playlistId,
@@ -203,15 +203,34 @@ class PlaylistDAO {
   }
 
   /// Replace the full ordered contents of [playlistId] with [tracks].
-  Future<void> setPlaylistTracks(int playlistId, List<Track> tracks) async {
+  /// For reordering, [expectedTrackIds] protects newer membership changes.
+  Future<void> setPlaylistTracks(int playlistId, List<Track> tracks,
+      {Set<String>? expectedTrackIds}) async {
     final isar = await _db;
     isar.writeTxnSync(() {
-      if (isar.playlistDBs.getSync(playlistId) == null) return;
-      isar.playlistEntryDBs
-          .filter()
-          .playlistIdEqualTo(playlistId)
-          .deleteAllSync();
+      final playlist = isar.playlistDBs.getSync(playlistId);
+      if (playlist == null) {
+        if (expectedTrackIds != null) throw StateError('Playlist was deleted.');
+        return;
+      }
+      final entries =
+          isar.playlistEntryDBs.where().playlistIdEqualToAnyPosition(playlistId);
+      if (expectedTrackIds != null) {
+        final current = entries.findAllSync();
+        if (current.length != expectedTrackIds.length ||
+            current.any((entry) {
+              entry.track.loadSync();
+              return !expectedTrackIds.contains(entry.track.value?.mediaId);
+            })) {
+          throw StateError('Playlist membership changed while editing.');
+        }
+      }
+      final removed = entries.deleteAllSync();
       addTracksInTransaction(isar, playlistId, tracks);
+      if (tracks.isEmpty && removed > 0) {
+        playlist.updatedAt = DateTime.now();
+        isar.playlistDBs.putSync(playlist);
+      }
     });
   }
 
@@ -278,6 +297,16 @@ class PlaylistDAO {
         .where()
         .playlistIdEqualToAnyPosition(playlistId)
         .count();
+  }
+
+  /// Read a consistent count and loaded prefix after a membership change.
+  Future<(int, List<Track>)> loadTrackWindow(int playlistId, int limit) async {
+    final isar = await _db;
+    return isar.txn(() async {
+      final count = await getPlaylistTrackCount(playlistId);
+      final tracks = await loadTracksPage(playlistId, offset: 0, limit: limit);
+      return (count, tracks);
+    });
   }
 
   /// Return the first track (by position) of [playlistId], or null if empty.
@@ -625,6 +654,15 @@ class PlaylistDAO {
   Future<Stream<PlaylistDB?>> watchPlaylist(int playlistId) async {
     final isar = await _db;
     return isar.playlistDBs.watchObject(playlistId, fireImmediately: true);
+  }
+
+  /// Membership writes update the playlist row in the same transaction.
+  /// Observe only this playlist and ignore library-only fields such as pinning.
+  Stream<Playlist?> watchPlaylistHeader(int playlistId) async* {
+    final rows = await watchPlaylist(playlistId);
+    yield* rows
+        .map((row) => row == null ? null : playlistDBToPlaylist(row))
+        .distinct();
   }
 
   // ── Standard-playlist helpers ─────────────────────────────────────────────

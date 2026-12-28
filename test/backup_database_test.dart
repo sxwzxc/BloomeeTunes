@@ -572,6 +572,76 @@ void main() {
     await cubit.close();
   });
 
+  test('open playlist refreshes external additions without discarding pages',
+      () async {
+    final id = await playlists.ensurePlaylist('Mix');
+    final initial = List.generate(96, (index) => song('track-$index'));
+    await playlists.addTracksToPlaylist(id, initial);
+    final cubit = CurrentPlaylistCubit(playlistDao: playlists);
+    try {
+      await cubit.openPlaylist('Mix');
+      await cubit.loadMoreTracks();
+      final loadedIds = cubit.state.playlist.tracks.map((t) => t.id).toList();
+      expect(loadedIds, initial.take(80).map((t) => t.id));
+
+      final refreshed = cubit.stream
+          .firstWhere((state) => state.totalTracks == 97)
+          .timeout(const Duration(seconds: 5));
+      await playlists.addTrackToPlaylistByName('Mix', song('from-player'));
+      final state = await refreshed;
+      expect(state.playlist.tracks.map((t) => t.id), loadedIds);
+      expect(state.hasMore, isTrue);
+      final full = await cubit.ensureAllTracksLoaded();
+      expect(full.tracks.map((t) => t.id), [
+        ...initial.map((t) => t.id),
+        'from-player',
+      ]);
+    } finally {
+      await cubit.close();
+    }
+  });
+
+  test('an empty open playlist shows the first externally added track',
+      () async {
+    final id = await playlists.ensurePlaylist('Empty');
+    final cubit = CurrentPlaylistCubit(playlistDao: playlists);
+    try {
+      await cubit.openPlaylist('Empty', deferFirstPage: true);
+      await cubit.loadMoreTracks();
+      final populated = cubit.stream
+          .firstWhere((state) => state.playlist.tracks.isNotEmpty)
+          .timeout(const Duration(seconds: 5));
+      await playlists.addTrackToPlaylistByName('Empty', song('from-player'));
+      final state = await populated;
+      expect(state.totalTracks, 1);
+      expect(state.playlist.tracks.single.id, 'from-player');
+
+      final cleared = cubit.stream
+          .firstWhere((state) => state.totalTracks == 0)
+          .timeout(const Duration(seconds: 5));
+      await playlists.setPlaylistTracks(id, const []);
+      expect((await cleared).playlist.tracks, isEmpty);
+    } finally {
+      await cubit.close();
+    }
+  });
+
+  test('a stale reorder cannot overwrite a track added from outside the editor',
+      () async {
+    final id = await playlists.ensurePlaylist('Mix');
+    await playlists.addTracksToPlaylist(id, [song('first'), song('second')]);
+    final cubit = CurrentPlaylistCubit(playlistDao: playlists);
+    try {
+      await cubit.openPlaylist('Mix');
+      final edit = cubit.state.playlist.tracks.reversed.toList();
+      await playlists.addTrackToPlaylistByName('Mix', song('added'));
+      await expectLater(cubit.updatePlaylist(edit), throwsStateError);
+      expect(await ids('Mix'), ['first', 'second', 'added']);
+    } finally {
+      await cubit.close();
+    }
+  });
+
   test(
       'large shared-track library preserves independent ordering in worker transactions',
       () async {

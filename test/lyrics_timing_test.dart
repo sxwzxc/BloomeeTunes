@@ -40,6 +40,20 @@ void main() {
         const Duration(seconds: 11));
   });
 
+  test('line sweep uses authored end, next start, or final track end', () {
+    const next = Duration(seconds: 20);
+    const trackEnd = Duration(seconds: 50);
+    const authored = ParsedLyric(
+        text: 'Authored',
+        start: Duration(seconds: 10),
+        end: Duration(seconds: 18));
+    expect(lyricSweepEnd(authored, next, trackEnd: trackEnd), authored.end);
+    expect(lyricSweepEnd(lines.first, next, trackEnd: trackEnd), next);
+    expect(lyricSweepEnd(lines.last, null, trackEnd: trackEnd), trackEnd);
+    expect(lyricSweepEnd(lines.last, null), isNull);
+    expect(lyricSweepEnd(lines.last, null, trackEnd: next), isNull);
+  });
+
   test('enhanced LRC keeps exact word ranges and repeated line timing', () {
     final lyrics = ParsedLyrics(
       syncedLyrics: '[ar: Artist]\r\n'

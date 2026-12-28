@@ -1,3 +1,22 @@
+## [6.5.2] - 2026-12-28
+
+### Added
+- **Lyric text size**: The lyrics menu can save an 80% to 140% scale for plain and synced fullscreen lyrics, in addition to system text scaling.
+- **Inline stem mode**: When a track can use stems, the time bar shows a control that cycles original, instrumental, and vocals, and reports separation progress.
+- **Line karaoke**: When a synced line has no word timing, highlighting sweeps across the line from its start to the authored end, the next line, or the track end.
+
+### Changed
+- **Mini player tracks**: Swiping the mini player moves the whole card, including the play button. The next or previous song enters as a preview card. A short load keeps the current play glyph instead of flashing a spinner.
+- **Synced lyrics**: The active group sits around 31% of the readable area. Nearby lines fade by distance. During sequential playback, later rows follow at short intervals. Reduced motion snaps to the reading position.
+- **Lyrics menu**: The menu uses the player action sheet frame, close button, and track header.
+- **Japanese pronunciation**: Authored readings stay in place. Uncovered kana, including kana-only lines, are filled locally. Recognized kanji still use the local dictionary.
+- **Aurora visualizer**: The ribbons follow a smoother spectrum curve and keep a continuous drift.
+- **Playlists**: An open playlist follows membership and order changes. Playlist info uses the same sheet as playlist actions. Removing a song waits for the saved result.
+- **Player controls**: Repeat uses the filled MingCute icons and a selected state when repeat is on.
+
+### Fixed
+- **Windows player jitter**: Resting artwork, titles, lyrics, and the queue snap to physical pixels. The lyric column no longer keeps an extra opacity layer when fully open. Progress updates repaint the rail without rebuilding the surrounding controls, and time labels use tabular figures so the bar does not shift each second. The play button, transport row, and player foreground stay out of the backdrop and halo repaint layers. Classic background grain stays stable at fractional display scaling.
+
 ## [6.5.1] - 2026-12-24
 
 ### Changed

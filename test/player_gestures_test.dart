@@ -36,6 +36,7 @@ import 'package:Bloomee/screens/screen/player_views/music_haptics_view.dart';
 import 'package:Bloomee/screens/screen/player_views/stem_queue_view.dart';
 import 'package:Bloomee/screens/widgets/desktop_player_layout.dart';
 import 'package:Bloomee/screens/widgets/liquid_glass.dart';
+import 'package:Bloomee/screens/widgets/liquid_tab_bar.dart';
 import 'package:Bloomee/screens/widgets/more_bottom_sheet.dart';
 import 'package:Bloomee/screens/widgets/gradient_progress_bar.dart';
 import 'package:Bloomee/screens/widgets/mini_player_widget.dart';
@@ -152,6 +153,7 @@ void main() {
     bool supportsAppVolume = true,
     bool initiallyExpanded = true,
     bool showMini = false,
+    bool showTabs = false,
     Track? initialTrack,
     ThemeMode themeMode = ThemeMode.dark,
     StemService? stemService,
@@ -175,7 +177,24 @@ void main() {
         builder: (_, __) => PlayerOverlayWrapper(
           child: Scaffold(
             body: const Center(child: Text('Previous page')),
-            bottomNavigationBar: showMini ? const MiniPlayerWidget() : null,
+            bottomNavigationBar: showTabs
+                ? Builder(builder: (context) {
+                    final lift = PlayerLift.of(context)!;
+                    return Column(mainAxisSize: MainAxisSize.min, children: [
+                      if (showMini) const MiniPlayerWidget(),
+                      LiquidTabBar(
+                        destinations: const [
+                          (title: 'Library', icon: Icons.book_outlined,
+                              selectedIcon: Icons.book),
+                        ],
+                        selectedIndex: 0,
+                        enabled: !lift.openingPreview,
+                        blur: lift.sourceVisible,
+                        onSelected: (_) {},
+                      ),
+                    ]);
+                  })
+                : showMini ? const MiniPlayerWidget() : null,
           ),
         ),
       ),
@@ -327,14 +346,70 @@ void main() {
     expect(playerScreen, findsNothing);
 
     final horizontal = await tester.startGesture(tester.getCenter(title));
+    final miniSurface = find.byKey(const ValueKey('mini-player-glass'));
+    final playKey = find.descendant(
+        of: miniSurface, matching: find.byTooltip('Pause'));
+    final cardOrigin = tester.getTopLeft(miniSurface);
+    final keyOrigin = tester.getCenter(playKey);
     await horizontal.moveBy(const Offset(-92, 0));
     await tester.pump();
+    expect(tester.getTopLeft(miniSurface), cardOrigin - const Offset(92, 0));
+    expect(tester.getCenter(playKey), keyOrigin - const Offset(92, 0));
     expect(player.nextCommands, 0);
     expect(find.text('Queue track 1'), findsOneWidget);
     await horizontal.up();
     await tester.pumpAndSettle();
     expect(player.nextCommands, 1);
     expect(overlay.state, isFalse);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('footer stays frosted during a cancelled player lift',
+      (tester) async {
+    final player = await mount(tester, const Size(375, 800),
+        initiallyExpanded: false, showMini: true, showTabs: true,
+        reduceMotion: true);
+    final tabs = find.byType(LiquidTabBar);
+    final frost = find.descendant(of: tabs, matching: find.byType(BackdropFilter));
+    expect(frost, findsOneWidget);
+    final title = find.text(player.currentTrackInfo.title);
+    final drag = await tester.startGesture(tester.getCenter(title));
+    await drag.moveBy(const Offset(0, -58));
+    await tester.pump();
+    expect(tester.widget<LiquidTabBar>(tabs).enabled, isFalse);
+    expect(frost, findsOneWidget);
+    await drag.cancel();
+    await tester.pumpAndSettle();
+    expect(tester.widget<LiquidTabBar>(tabs).enabled, isTrue);
+    expect(frost, findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('mini play key ignores brief resolving pulses', (tester) async {
+    final player = await mount(tester, const Size(375, 800),
+        initiallyExpanded: false, showMini: true, reduceMotion: true);
+    final card = find.byKey(const ValueKey('mini-player-glass'));
+    Finder inCard(IconData icon) =>
+        find.descendant(of: card, matching: find.byIcon(icon));
+    final pause = inCard(FontAwesome.pause_solid);
+    final pending = inCard(Icons.hourglass_top_rounded);
+    expect(pause, findsOneWidget);
+    player.isResolving.add(true);
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(pause, findsOneWidget);
+    expect(pending, findsNothing);
+    player.isResolving.add(false);
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(pause, findsOneWidget);
+    player.isResolving.add(true);
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 260));
+    expect(pending, findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -1359,6 +1434,9 @@ void main() {
     expect(player.seeks, hasLength(2));
     expect(displayedTime(), backTime);
     player.seeks.last.completeError(StateError('Seek failed'));
+    // The rejection is delivered as a microtask; one extra pump renders the
+    // restored live position after the pending seek clears.
+    await tester.pump();
     await tester.pump();
     expect(displayedTime(), liveTime);
     await tester.pumpWidget(const SizedBox());
@@ -1371,14 +1449,14 @@ void main() {
     final stem = find.byTooltip('AI vocal separation');
     expect(tester.getCenter(repeat).dx, closeTo(tester.getCenter(stem).dx, 1));
     expect(tester.getCenter(repeat).dy, lessThan(tester.getCenter(stem).dy));
-    expect(find.byIcon(Icons.repeat_rounded), findsOneWidget);
+    expect(find.byIcon(MingCute.repeat_fill), findsOneWidget);
     expect(find.byTooltip('Audio Effects'), findsNothing);
 
     var button = repeat;
     for (final (mode, label, icon) in [
-      (LoopMode.all, 'Loop All', Icons.repeat_on_rounded),
-      (LoopMode.one, 'Loop One', Icons.repeat_one_rounded),
-      (LoopMode.off, 'Repeat off', Icons.repeat_rounded),
+      (LoopMode.all, 'Loop All', MingCute.repeat_fill),
+      (LoopMode.one, 'Loop One', MingCute.repeat_one_fill),
+      (LoopMode.off, 'Repeat off', MingCute.repeat_fill),
     ]) {
       await tester.tap(button);
       await tester.pumpAndSettle();
@@ -1401,6 +1479,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(lyricsPage, findsOneWidget);
     expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('inline stem button cycles cached sources without a sheet',
+      (tester) async {
+    final cache = (await tester.runAsync(TestStemCache.create))!;
+    addTearDown(cache.close);
+    final player = await mount(tester, const Size(375, 800),
+        reduceMotion: true, initialTrack: testStemSong,
+        stemService: cache.service);
+    final button = find.byKey(const ValueKey('player-inline-stem-mode'));
+    expect(button.hitTestable(), findsOneWidget);
+    expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+    expect(tester.getCenter(button).dx, closeTo(375 / 2, 1));
+    expect(tester.getCenter(button).dy,
+        lessThan(tester.getCenter(find.byType(GradientProgressBar)).dy));
+    for (final mode in [StemMode.instrumental, StemMode.vocals, StemMode.original]) {
+      await tester.tap(button);
+      await _pumpWhileFilesSettle(tester, () => player.stemMode == mode);
+      await tester.pump();
+      expect(find.byType(BottomSheet), findsNothing);
+    }
     await tester.pumpWidget(const SizedBox());
   });
 

@@ -228,13 +228,14 @@ class _TrackOptionsBottomSheet extends StatelessWidget {
         constraints: BoxConstraints(
           maxHeight: maxHeight,
         ),
-        child: _TrackMenuSurface(
+        child: ContextActionSheetSurface(
+          surfaceKey: const ValueKey('track-menu-surface'),
           edgeToEdgeGlass: edgeToEdgeGlass,
           child: Column(
             // FIX: Ensure it only takes needed height so top taps can dismiss
             mainAxisSize: MainAxisSize.min,
             children: [
-              _Header(
+              ContextActionSheetHeader(
                 onClose: () => Navigator.pop(context),
               ),
               Padding(
@@ -443,15 +444,21 @@ class _TrackOptionsBottomSheet extends StatelessWidget {
   }
 }
 
-class _TrackMenuSurface extends StatelessWidget {
-  const _TrackMenuSurface({required this.edgeToEdgeGlass, required this.child});
+/// Common surface for contextual actions in the player and lyric views.
+class ContextActionSheetSurface extends StatelessWidget {
+  const ContextActionSheetSurface({
+    super.key,
+    this.surfaceKey,
+    required this.edgeToEdgeGlass,
+    required this.child,
+  });
 
+  final Key? surfaceKey;
   final bool edgeToEdgeGlass;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    const surfaceKey = ValueKey('track-menu-surface');
     const corner = Radius.circular(24);
     final colors = AppTheme.colorsOf(context);
     if (!edgeToEdgeGlass) {
@@ -503,10 +510,10 @@ class _TrackMenuSurface extends StatelessWidget {
   }
 }
 
-class _Header extends StatelessWidget {
+class ContextActionSheetHeader extends StatelessWidget {
   final VoidCallback onClose;
 
-  const _Header({required this.onClose});
+  const ContextActionSheetHeader({super.key, required this.onClose});
 
   @override
   Widget build(BuildContext context) {

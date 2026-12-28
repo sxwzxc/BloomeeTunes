@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -13,6 +14,7 @@ import 'package:Bloomee/core/models/visualizer_frame.dart';
 import 'package:Bloomee/core/models/visualizer_settings.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
+import 'package:Bloomee/routes/direct_back_route.dart';
 import 'package:Bloomee/src/rust/api/plugin/models.dart'
     show Track, Artwork, ImageLayout;
 import 'package:Bloomee/screens/screen/player_views/fullscreen_lyrics_view.dart';
@@ -26,6 +28,7 @@ import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:Bloomee/screens/widgets/scroll_edge.dart';
 import 'package:Bloomee/screens/widgets/up_next_panel.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart';
 import 'package:Bloomee/screens/widgets/player_progress_bar.dart';
@@ -95,6 +98,8 @@ void main() {
       Size size = const Size(1280, 800),
       PlayerTone tone = PlayerTone.system,
       LyricsTransportStyle transport = LyricsTransportStyle.liquidGlass,
+      bool wordByWord = true,
+      double? backDirection,
       TestMusicPlayer? testPlayer,
       double textScale = 1}) async {
     final player = testPlayer ?? TestMusicPlayer();
@@ -128,6 +133,7 @@ void main() {
                   : PlayerTheme.defaults.source,
               animated: false,
               lyricsTransportStyle: transport,
+              lyricsWordByWord: wordByWord,
             ),
           ),
         ),
@@ -147,7 +153,22 @@ void main() {
         theme: AppTheme().defaultThemeData,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: const FullscreenLyricsView(),
+        home: backDirection == null
+            ? const FullscreenLyricsView()
+            : Scaffold(body: Builder(builder: (context) {
+                return Center(
+                  child: TextButton(
+                    onPressed: () =>
+                        Navigator.of(context).push(DirectBackRoute<void>(
+                      bodyGesture: false,
+                      instantEntrance: true,
+                      backDirection: backDirection,
+                      builder: (_) => const FullscreenLyricsView(),
+                    )),
+                    child: const Text('Open test lyrics'),
+                  ),
+                );
+              })),
       ),
     ));
     await tester.pumpAndSettle();
@@ -161,9 +182,94 @@ void main() {
   Finder lyricRow(String line) => find.byWidgetPredicate(
       (widget) => widget is SyncedLyricLine && widget.line.text == line);
 
-  ImageFiltered lyricFilter(WidgetTester tester, String line) =>
-      tester.widget<ImageFiltered>(find.descendant(
-          of: lyricRow(line), matching: find.byType(ImageFiltered)));
+  double lyricAlpha(WidgetTester tester, String line) => tester
+      .widget<Text>(
+          find.descendant(of: lyricRow(line), matching: find.text(line)))
+      .style!
+      .color!
+      .a;
+
+  void expectUnlayered(WidgetTester tester, String line) {
+    expect(find.descendant(of: lyricRow(line), matching: find.byType(ImageFiltered)),
+        findsNothing);
+    expect(find.descendant(of: lyricRow(line), matching: find.byType(Opacity)),
+        findsNothing);
+  }
+
+  testWidgets('only the lyrics header drags back along the entry direction',
+      (tester) async {
+    await mount(tester,
+        backDirection: 1, position: 25, size: const Size(375, 812));
+    await tester.tap(find.text('Open test lyrics'));
+    await tester.pumpAndSettle();
+    final page = find.byType(FullscreenLyricsView);
+    final arrow = find.byType(BackButtonIcon);
+    expect(arrow, findsOneWidget);
+    final header = tester.getRect(find.byKey(const ValueKey('lyrics-back-swipe')));
+    final origin = Offset(header.center.dx, header.bottom - 3);
+    final list = find.byType(ScrollablePositionedList);
+    await tester.drag(list, const Offset(100, 0));
+    await tester.pumpAndSettle();
+    expect(page, findsOneWidget);
+    await tester.dragFrom(origin, const Offset(-95, 0));
+    await tester.pumpAndSettle();
+    expect(page, findsOneWidget);
+
+    final cancelled = await tester.startGesture(origin);
+    await cancelled.moveBy(const Offset(55, 0));
+    await tester.pump();
+    expect(tester.getTopLeft(page).dx, closeTo(55, 1));
+    await cancelled.cancel();
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(page).dx, closeTo(0, 1));
+
+    await tester.dragFrom(origin, const Offset(100, 0));
+    await tester.pumpAndSettle();
+    expect(page, findsNothing);
+    expect(find.text('Open test lyrics').hitTestable(), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  }, variant: const TargetPlatformVariant({TargetPlatform.android}));
+
+  for (final plain in [false, true]) {
+    testWidgets('changes and remembers text size (plain: $plain)',
+        (tester) async {
+      await mount(tester,
+          plain: plain,
+          position: 25,
+          size: const Size(375, 812),
+          reducedMotion: true);
+      final lyric = find.text(
+          plain ? 'First line\nSecond line\nThird line' : 'Line 2');
+      final original = tester.widget<Text>(lyric).style!.fontSize!;
+      final page = find.byType(FullscreenLyricsView);
+      final settings = tester.element(page).read<SettingsCubit>();
+      final menu = find.byKey(const ValueKey('lyrics-menu-surface'));
+      final slider = find.byKey(const ValueKey('lyrics-text-size'));
+
+      Future<void> open() async {
+        await tester.tap(find.byTooltip('More Options'));
+        await tester.pumpAndSettle();
+        expect(menu, findsOneWidget);
+        await tester.ensureVisible(slider);
+      }
+
+      await open();
+      tester.widget<Slider>(slider).onChanged!(130);
+      await tester.pump();
+      expect(tester.widget<Slider>(slider).value, 130);
+      expect(settings.state.playerTheme.lyricsTextSize, 100);
+      tester.widget<Slider>(slider).onChangeEnd!(130);
+      await tester.pumpAndSettle();
+      expect(settings.state.playerTheme.lyricsTextSize, 130);
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(lyric).style!.fontSize,
+          closeTo(original * 1.3, .001));
+      await open();
+      expect(tester.widget<Slider>(slider).value, 130);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
 
   testWidgets(
       'minimal keys shrink on press and commit feedback once on release',
@@ -691,7 +797,7 @@ void main() {
     Rect rect(String text) => tester.getRect(find.text(text));
     final viewport = tester.getRect(find.byType(ScrollablePositionedList));
     final toolbar = tester.getRect(find.byType(ScrollEdgeAppBar)).bottom;
-    final anchor = toolbar + (viewport.bottom - toolbar) * .36;
+    final anchor = toolbar + (viewport.bottom - toolbar) * .31;
     expect(rect('Second').center.dy, closeTo(anchor, 1));
     expect(rect('Second').top - rect('First').bottom, closeTo(34, .01));
     expect(rect('Third').top - rect('Second').bottom, closeTo(42, .01));
@@ -796,7 +902,8 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Follow playback'), findsOneWidget);
-    expect(lyricFilter(tester, 'Line 4').enabled, isFalse);
+    expectUnlayered(tester, 'Line 4');
+    expect(lyricAlpha(tester, 'Line 4'), closeTo(.86, .001));
     final browsed = tester.getTopLeft(lyricRow('Line 4'));
     (player.engine as TestPlayerEngine)
         .positions
@@ -811,33 +918,33 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('following applies a graduated depth of field to whole groups',
+  testWidgets('following fades distant lines in ink without extra layers',
       (tester) async {
     await mount(tester,
         position: 25,
         size: const Size(375, 1000),
-        transport: LyricsTransportStyle.none);
-    for (final (name, blur, opacity) in [
-      ('Line 2', 0.0, 1.0),
-      ('Line 1', 1.0, .79),
-      ('Line 3', 1.0, .79),
-      ('Line 6', 4.2, .35),
-      ('Line 8', 5.6, .18),
+        transport: LyricsTransportStyle.none,
+        wordByWord: false);
+    for (final (name, opacity) in [
+      ('Line 2', 1.0),
+      ('Line 1', .79),
+      ('Line 3', .79),
+      ('Line 6', .35),
+      ('Line 8', .18),
     ]) {
-      final filter = lyricFilter(tester, name);
-      expect(filter.enabled, blur != 0);
-      expect(
-          filter.imageFilter, ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur));
-      final alpha =
-          find.descendant(of: lyricRow(name), matching: find.byType(Opacity));
-      expect(tester.widget<Opacity>(alpha).opacity, closeTo(opacity, .001));
+      expectUnlayered(tester, name);
+      expect(lyricAlpha(tester, name), closeTo(opacity, .001));
     }
-    final activeScale = lyricFilter(tester, 'Line 2').child! as Transform;
-    expect(activeScale.transform.getMaxScaleOnAxis(), closeTo(1.08, .001));
+    final activeScale =
+        find.descendant(of: lyricRow('Line 2'), matching: find.byType(Transform));
+    expect(activeScale, findsOneWidget);
+    expect(
+        tester.widget<Transform>(activeScale).transform.getMaxScaleOnAxis(),
+        closeTo(1.08, .001));
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('first and last rows center on the 36 percent reading anchor',
+  testWidgets('first and last rows center on the 31 percent reading anchor',
       (tester) async {
     const last =
         'The last line is long enough to wrap and still center as a group';
@@ -848,14 +955,16 @@ void main() {
         synced: '[00:01]First line\n[00:02]Middle\n[00:03]$last');
     final viewport = tester.getRect(find.byType(ScrollablePositionedList));
     final toolbar = tester.getRect(find.byType(ScrollEdgeAppBar)).bottom;
-    final anchor = toolbar + (viewport.bottom - toolbar) * .36;
+    final anchor = toolbar + (viewport.bottom - toolbar) * .31;
     expect(tester.getCenter(lyricRow('First line')).dy, closeTo(anchor, 2));
     (player.engine as TestPlayerEngine)
         .positions
         .add(const Duration(seconds: 3));
     await tester.pumpAndSettle();
     expect(tester.getSize(find.text(last)).height, greaterThan(60));
-    expect(tester.getCenter(lyricRow(last)).dy, closeTo(anchor, 2));
+    final lastRow = tester.getRect(lyricRow(last));
+    final clampedAnchor = math.max(anchor, toolbar + lastRow.height / 2);
+    expect(lastRow.center.dy, closeTo(clampedAnchor, 2));
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -917,14 +1026,14 @@ void main() {
       expect(row.top, closeTo(toolbarBottom, 2),
           reason: 'an oversized row begins below the toolbar');
     } else {
-      final anchor = toolbarBottom + readableHeight * .36;
+      final anchor = toolbarBottom + readableHeight * .31;
       final expectedTop = (anchor - row.height / 2)
           .clamp(toolbarBottom, viewport.bottom - row.height);
       expect(row.top, closeTo(expectedTop, 2));
     }
-    final filters =
-        find.descendant(of: current, matching: find.byType(ImageFiltered));
-    expect(tester.widget<ImageFiltered>(filters).enabled, isFalse);
+    expect(
+        find.descendant(of: current, matching: find.byType(ImageFiltered)),
+        findsNothing);
     final transform =
         find.descendant(of: current, matching: find.byType(Transform));
     expect(

@@ -58,7 +58,9 @@ class _FlowPainter extends CustomPainter {
       TileMode.repeated,
       Matrix4.diagonal3Values(1 / devicePixelRatio, 1 / devicePixelRatio, 1)
           .storage,
-      filterQuality: FilterQuality.none,
+      // Linear sampling keeps the 1-device-pixel grain stable when a
+      // fractional DPR or offset lands it between raster pixels.
+      filterQuality: FilterQuality.low,
     );
 
   // Tile at device-pixel scale after interpolation. Stable grain breaks up

@@ -387,7 +387,8 @@ void main() {
         .toList();
     final original = nativeLayers();
     expect(original, hasLength(1));
-    final transport = find.byType(LiquidGlassSurface);
+    final transport = find.byWidgetPredicate(
+        (widget) => widget is LiquidGlassSurface && widget.borderRadius == 28);
     final transportBounds = tester.getRect(transport);
     const colors = PlayerColors(true);
     final fallbackColor = Color.alphaBlend(colors.panel, colors.base);
@@ -404,26 +405,28 @@ void main() {
     await tester.pump();
     final sheet = find.byType(BottomSheet);
     expect(sheet, findsOneWidget);
-    expect(nativeLayers(), isEmpty,
-        reason: 'the Flutter sheet must not composite over the native glass');
+    expect(nativeLayers(), isNot(contains(original.single)),
+        reason: 'the sheet must not composite over the native transport glass');
     expect(tester.getRect(fallback), transportBounds);
     await tester.pumpAndSettle();
-    expect(nativeLayers(), isEmpty);
-    expect(tester.widget<BottomSheet>(sheet).backgroundColor,
-        Theme.of(tester.element(sheet)).colorScheme.surfaceContainerHigh);
+    final sheetGlass = nativeLayers();
+    expect(sheetGlass, hasLength(1));
+    expect(sheetGlass, isNot(original));
+    expect(tester.widget<BottomSheet>(sheet).backgroundColor, Colors.transparent);
 
     Navigator.of(tester.element(sheet)).pop();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(sheet, findsOneWidget,
         reason: 'the sheet is still sliding offscreen');
-    expect(nativeLayers(), isEmpty);
+    expect(nativeLayers(), isNot(contains(original.single)));
     expect(fallback, findsOneWidget);
     await tester.pumpAndSettle();
     expect(sheet, findsNothing);
     expect(fallback, findsNothing);
     expect(nativeLayers(), original);
-    expect(created, hasLength(1), reason: 'the same native view is restored');
+    expect(created, hasLength(2),
+        reason: 'only the sheet is new; the same transport is restored');
 
     await tester.tap(find.byTooltip('More Options'));
     await tester.pumpAndSettle();
@@ -431,7 +434,7 @@ void main() {
     await tester.ensureVisible(minimal);
     await tester.tap(minimal);
     await tester.pumpAndSettle();
-    expect(nativeLayers(), isEmpty,
+    expect(nativeLayers(), hasLength(1),
         reason:
             'switching to the small lens must not place it behind the sheet');
     Navigator.of(tester.element(sheet)).pop();

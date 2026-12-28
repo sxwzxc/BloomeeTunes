@@ -162,7 +162,8 @@ class _PlayPauseButtonState extends State<PlayPauseButton>
         },
       ),
     );
-    if (lighting == null) return button;
+    final buttonLayer = RepaintBoundary(child: button);
+    if (lighting == null) return buttonLayer;
 
     // The light can spill beyond the button without growing its hit target.
     final bleed = size * .48;
@@ -182,7 +183,7 @@ class _PlayPauseButtonState extends State<PlayPauseButton>
             intensity: widget.glowIntensity,
           ),
         ),
-        button,
+        buttonLayer,
       ],
     );
   }

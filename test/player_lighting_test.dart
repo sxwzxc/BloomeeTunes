@@ -52,6 +52,102 @@ void main() {
     expect(frame.railTime, closeTo(7.8, .001));
   });
 
+  testWidgets('played light feathers across the thumb and past the rail edge',
+      (tester) async {
+    const tone = PlayerColors(false);
+    final lighting = ValueNotifier(PlayerLightFrame(
+      palette: tone.defaults,
+      artworkMix: 0,
+      rail: progressRailColors(tone.defaults, tone),
+    ));
+    addTearDown(lighting.dispose);
+    final key = GlobalKey();
+    await tester.pumpWidget(MaterialApp(
+      home: Center(
+        child: RepaintBoundary(
+          key: key,
+          child: SizedBox(
+            width: 260,
+            height: 72,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Center(
+                child: PlayerColorScope(
+                  colors: tone,
+                  child: PlayerLighting(
+                    frame: lighting,
+                    mode: PlayerFlowMode.classic,
+                    child: const GradientProgressBar(
+                      progress: Duration(seconds: 30),
+                      total: Duration(minutes: 1),
+                      showTimeLabels: false,
+                      thumbRadius: 4,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ));
+
+    final rgba = (await tester.runAsync(() async {
+      final boundary =
+          key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final image = await boundary.toImage();
+      try {
+        return await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+      } finally {
+        image.dispose();
+      }
+    }))!;
+    int alpha(int x, int y) => rgba.getUint8((y * 260 + x) * 4 + 3);
+    expect(alpha(20, 38), greaterThan(alpha(16, 38)));
+    expect(alpha(16, 38), greaterThan(0));
+    expect(alpha(2, 38), 0);
+    expect(alpha(140, 41), greaterThan(8),
+        reason: 'the leading light reaches beyond the thin thumb halo');
+    expect(alpha(148, 41), 0,
+        reason: 'the unplayed half beyond the local glow stays clear');
+  });
+
+  testWidgets('a center control fits between the times and keeps semantics',
+      (tester) async {
+    const centerKey = ValueKey('time-label-center');
+    var presses = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: Center(
+        child: SizedBox(
+          width: 200,
+          child: GradientProgressBar(
+            progress: const Duration(seconds: 62),
+            total: const Duration(minutes: 20),
+            timeLabelStyle: const TextStyle(fontSize: 30),
+            timeLabelCenter: Semantics(
+              label: 'Audio mode',
+              button: true,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => presses++,
+                child: const SizedBox(key: centerKey, width: 112, height: 48),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ));
+
+    final center = tester.getRect(find.byKey(centerKey));
+    expect(center.size, const Size(100, 48));
+    expect(tester.getRect(find.text('1:02')).right, center.left);
+    expect(tester.getRect(find.text('20:00')).left, center.right);
+    expect(find.bySemanticsLabel('Audio mode'), findsOneWidget);
+    expect(find.bySemanticsLabel('1:02'), findsNothing);
+    await tester.tapAt(center.center);
+    expect(presses, 1);
+  });
+
   for (final light in [false, true]) {
     testWidgets('local light stays within the controls in light=$light',
         (tester) async {
