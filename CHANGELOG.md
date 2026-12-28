@@ -1,3 +1,9 @@
+## [6.5.7] - 2026-12-28
+
+### Changed
+- **iOS glass**: The tab bar and mini player use native glass. The mini player keeps that glass while a list is scrolling.
+- **Android scrolling**: The mini player and tab bar keep a translucent tint and rim while a page is scrolling, without sampling the moving backdrop.
+
 ## [6.5.6] - 2026-12-28
 
 ### Changed

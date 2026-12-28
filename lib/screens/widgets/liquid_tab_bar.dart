@@ -2,7 +2,10 @@ import 'dart:math' as math;
 
 import 'package:Bloomee/core/theme/astertune_theme.dart';
 import 'package:Bloomee/screens/widgets/astertune_surface.dart';
-import 'package:flutter/foundation.dart';
+import 'package:Bloomee/screens/widgets/liquid_glass.dart';
+import 'package:Bloomee/screens/widgets/player_view_activity.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -44,23 +47,17 @@ class LiquidTabBar extends StatelessWidget {
       height: 1.16,
     );
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle(
-        systemNavigationBarColor: Colors.transparent,
-        systemNavigationBarDividerColor: Colors.transparent,
-        systemNavigationBarContrastEnforced: false,
-        systemNavigationBarIconBrightness:
-            theme.isDark ? Brightness.light : Brightness.dark,
-      ),
-      child: AsterTuneGlassPanel(
-        glass: theme.navigation,
-        topEdgeOnly: true,
-        blur: blur,
-        child: SafeArea(
-          top: false,
-          child: Align(
-            heightFactor: 1,
-            child: ConstrainedBox(
+    final nativeIosGlass = LiquidGlassSurface.useNativeIosGlass &&
+        !MediaQuery.highContrastOf(context);
+    final lightweight = !blur &&
+        !nativeIosGlass &&
+        !kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.android;
+    final content = SafeArea(
+      top: false,
+      child: Align(
+        heightFactor: 1,
+        child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 580),
               child: LayoutBuilder(builder: (context, constraints) {
                 // Give every destination the tallest label slot so selecting a
@@ -166,6 +163,34 @@ class LiquidTabBar extends StatelessWidget {
           ),
         ),
       ),
+    );
+    final panel = nativeIosGlass
+        ? LiquidGlassSurface(
+            borderRadius: 0,
+            blurSigma: theme.navigation.sigma,
+            fallbackBlurSigma: theme.navigation.sigma,
+            tintColor: Colors.transparent,
+            iosStyle: LiquidGlassIosStyle.regular,
+            enabled: PlayerViewActivity.isActive(context),
+            repaintBoundary: false,
+            child: content,
+          )
+        : AsterTuneGlassPanel(
+            glass: theme.navigation,
+            topEdgeOnly: true,
+            blur: blur,
+            lightweight: lightweight,
+            child: content,
+          );
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle(
+        systemNavigationBarColor: Colors.transparent,
+        systemNavigationBarDividerColor: Colors.transparent,
+        systemNavigationBarContrastEnforced: false,
+        systemNavigationBarIconBrightness:
+            theme.isDark ? Brightness.light : Brightness.dark,
+      ),
+      child: panel,
     );
   }
 }

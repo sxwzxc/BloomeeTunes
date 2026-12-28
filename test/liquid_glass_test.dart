@@ -231,20 +231,21 @@ void main() {
       of: find.byType(GlobalFooter),
       matching: find.byType(BackdropFilter),
     );
-    expect(footerFilters, findsOneWidget,
-        reason: 'only the navigation uses Flutter blur');
-    expect(created, hasLength(1));
+    expect(footerFilters, findsNothing,
+        reason: 'iOS navigation and mini player use native glass');
+    expect(created, hasLength(2));
     final params = tester
-        .widget<UiKitView>(find.byType(UiKitView))
-        .creationParams as Map<String, Object?>;
-    expect(params['style'], 'clear');
-    expect(params.containsKey('tintColor'), isFalse);
+        .widgetList<UiKitView>(find.byType(UiKitView))
+        .map((view) => view.creationParams as Map<String, Object?>)
+        .toList();
+    expect(params.map((value) => value['style']), containsAll(['regular', 'clear']));
+    expect(params.every((value) => !value.containsKey('tintColor')), isTrue);
     Set<int> glassLayers() => tester.layers
         .whereType<PlatformViewLayer>()
         .map((layer) => layer.viewId)
         .toSet();
     final miniLayers = glassLayers();
-    expect(miniLayers, hasLength(1));
+    expect(miniLayers, hasLength(2));
 
     final miniCard = find.byKey(const ValueKey('mini-player-glass'));
     final playerScreen = find.byType(AudioPlayerView);
@@ -285,7 +286,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(overlay.state, isTrue);
     expect(footerFilters, findsNothing,
-        reason: 'the covered shell stops sampling the backdrop');
+        reason: 'the covered shell stops native glass composition');
     final playerPage = tester.element(find.byType(AudioPlayerView));
     expect(Theme.of(playerPage).extension<AsterTuneTheme>(), isNull);
     expect(Theme.of(playerPage).colorScheme,
@@ -309,7 +310,7 @@ void main() {
 
     overlay.hidePlayer();
     await tester.pumpAndSettle();
-    expect(footerFilters, findsOneWidget);
+    expect(footerFilters, findsNothing);
     expect(glassLayers(), miniLayers);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());

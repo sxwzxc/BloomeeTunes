@@ -1,5 +1,6 @@
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/core/theme/astertune_theme.dart';
+import 'package:Bloomee/screens/widgets/astertune_surface.dart';
 import 'package:Bloomee/screens/widgets/liquid_tab_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -148,6 +149,27 @@ void main() {
     }, variant: const TargetPlatformVariant({TargetPlatform.android}));
   }
 
+  testWidgets('Android scrolling keeps a translucent lightweight surface',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme().defaultThemeData,
+      home: Scaffold(
+        bottomNavigationBar: LiquidTabBar(
+          destinations: destinations,
+          selectedIndex: 0,
+          enabled: true,
+          blur: false,
+          onSelected: (_) {},
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final panel = tester.widget<AsterTuneGlassPanel>(find.byType(AsterTuneGlassPanel));
+    expect(panel.lightweight, isTrue);
+    expect(panel.solid, isFalse);
+    expect(find.byType(BackdropFilter), findsNothing);
+  }, variant: const TargetPlatformVariant({TargetPlatform.android}));
+
   testWidgets('Keyboard navigation works with an opaque high-contrast bar',
       (tester) async {
     final theme = AppTheme().defaultThemeData;
@@ -177,5 +199,6 @@ void main() {
         find.widgetWithText(TextButton, destinations[1].title));
     expect(button.style!.side!.resolve({WidgetState.focused}),
         BorderSide(color: theme.colorScheme.primary, width: 2));
+    expect(tester.takeException(), isNull);
   });
 }

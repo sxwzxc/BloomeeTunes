@@ -36,6 +36,7 @@ class AsterTuneGlassPanel extends StatelessWidget {
     this.topEdgeOnly = false,
     this.blur = true,
     this.solid = false,
+    this.lightweight = false,
   });
 
   final AsterTuneGlass glass;
@@ -45,6 +46,8 @@ class AsterTuneGlassPanel extends StatelessWidget {
   final bool topEdgeOnly;
   final bool blur;
   final bool solid;
+  /// Keeps the translucent tint and rim without sampling the moving backdrop.
+  final bool lightweight;
   final Widget child;
 
   @override
@@ -55,9 +58,9 @@ class AsterTuneGlassPanel extends StatelessWidget {
         : edge ?? glass.edge;
     final radii = BorderRadius.circular(radius);
     final useOpaqueFill = solid || highContrast;
+    final fill = useOpaqueFill ? glass.opaque : glass.tint;
     Widget panel = DecoratedBox(
-      decoration:
-          BoxDecoration(color: useOpaqueFill ? glass.opaque : glass.tint),
+      decoration: BoxDecoration(color: fill),
       child: DecoratedBox(
         position: DecorationPosition.foreground,
         decoration: BoxDecoration(
@@ -70,7 +73,7 @@ class AsterTuneGlassPanel extends StatelessWidget {
         child: Material(type: MaterialType.transparency, child: child),
       ),
     );
-    if (blur && !useOpaqueFill) {
+    if (blur && !useOpaqueFill && !lightweight) {
       panel = BackdropFilter(
         filter: ui.ImageFilter.blur(
           sigmaX: glass.sigma,

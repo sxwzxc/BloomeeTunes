@@ -19,6 +19,8 @@ import 'package:Bloomee/screens/widgets/player_overlay_wrapper.dart';
 import 'package:Bloomee/screens/widgets/player_lift_presentation.dart';
 import 'package:Bloomee/screens/widgets/interaction_motion.dart';
 import 'package:Bloomee/utils/load_image.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -407,7 +409,7 @@ class _MiniPlayerMaterial extends StatelessWidget {
     final glass = theme.miniPlayer;
     final liquidEnabled = context.select((SettingsCubit? settings) =>
         settings?.state.playerTheme.miniPlayerLiquidGlass ?? true);
-    if (scrolling || !liquidEnabled || MediaQuery.highContrastOf(context)) {
+    if (!liquidEnabled || MediaQuery.highContrastOf(context)) {
       return AsterTuneGlassPanel(
         glass: glass,
         radius: AsterTuneTheme.miniRadius,
@@ -417,18 +419,40 @@ class _MiniPlayerMaterial extends StatelessWidget {
         child: child,
       );
     }
-    // The UIKit container can still forward the active touch to Flutter.
-    // Detaching it mid-drag cancels the swipe, even for pass-through glass.
-    final keepNativeGlass = LiquidGlassSurface.useNativeIosGlass &&
-        PlayerLift.of(context)?.openingPreview == true;
+    if (LiquidGlassSurface.useNativeIosGlass) {
+      // Native UIGlassEffect remains active while the list moves. It is the
+      // platform's optimized glass path and must not be replaced by a matte
+      // fallback during scrolling.
+      return LiquidGlassSurface(
+        borderRadius: AsterTuneTheme.miniRadius,
+        blurSigma: glass.sigma,
+        fallbackBlurSigma: glass.sigma,
+        tintColor: Colors.transparent,
+        iosStyle: LiquidGlassIosStyle.clear,
+        enabled: PlayerViewActivity.isActive(context),
+        repaintBoundary: false,
+        child: Material(type: MaterialType.transparency, child: child),
+      );
+    }
+    if (!kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.android &&
+        scrolling) {
+      return AsterTuneGlassPanel(
+        glass: glass,
+        radius: AsterTuneTheme.miniRadius,
+        shadow: theme.floatingShadow,
+        edge: playing && theme.isDark ? theme.selectionEdge : glass.edge,
+        lightweight: true,
+        child: child,
+      );
+    }
     return LiquidGlassSurface(
       borderRadius: AsterTuneTheme.miniRadius,
       blurSigma: glass.sigma,
       fallbackBlurSigma: glass.sigma,
       tintColor: Colors.transparent,
       iosStyle: LiquidGlassIosStyle.clear,
-      enabled: keepNativeGlass ||
-          (!scrolling && PlayerViewActivity.isActive(context)),
+      enabled: PlayerViewActivity.isActive(context),
       repaintBoundary: false,
       child: Material(type: MaterialType.transparency, child: child),
     );
