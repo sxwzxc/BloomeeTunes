@@ -84,7 +84,8 @@ Future<void> main(List<String> arguments) async {
     await bootstrapApp();
     unawaited(setHighRefreshRate());
     await setupPlayerCubit();
-    DesktopWindow.beforeQuit = bloomeePlayerCubit.bloomeePlayer.flushSession;
+    DesktopWindow.beforeQuit = () => bloomeePlayerCubit.bloomeePlayer
+        .flushSession(forceQueue: !io.Platform.isWindows);
     unawaited(DesktopWindow.attach(startInTray: arguments.contains('--start-in-tray')));
     runApp(WindowFrame(child: MyApp(initialFiles: arguments)));
   } catch (error, stack) {

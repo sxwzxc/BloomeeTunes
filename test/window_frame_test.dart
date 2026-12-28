@@ -1,6 +1,8 @@
 @TestOn('windows')
 library;
 
+import 'dart:async';
+
 import 'package:Bloomee/screens/widgets/window_frame.dart';
 import 'package:Bloomee/services/desktop_window.dart';
 import 'package:flutter/material.dart';
@@ -117,5 +119,27 @@ void main() {
     expect(DesktopWindow.effectiveCloseAction, DesktopCloseAction.minimize);
     DesktopWindow.closeAction.value = DesktopCloseAction.quit;
     expect(DesktopWindow.effectiveCloseAction, DesktopCloseAction.quit);
+  });
+
+  testWidgets('Windows quit hides immediately and bounds the final save wait',
+      (tester) async {
+    final save = Completer<void>();
+    DesktopWindow.beforeQuit = () => save.future;
+    addTearDown(() => DesktopWindow.beforeQuit = null);
+    calls.clear();
+    final quit = DesktopWindow.quit();
+    unawaited(DesktopWindow.quit());
+    try {
+      await tester.pump();
+      expect(calls, contains('hide'));
+      expect(calls, isNot(contains('destroy')),
+          reason: 'the final checkpoint still gets a chance to finish');
+      await tester.pump(const Duration(seconds: 3));
+      expect(calls.where((method) => method == 'destroy'), hasLength(1));
+    } finally {
+      save.complete();
+      await tester.pump();
+      await quit;
+    }
   });
 }

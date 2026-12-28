@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
@@ -101,6 +100,7 @@ void main() {
       bool wordByWord = true,
       double? backDirection,
       TestMusicPlayer? testPlayer,
+      double pixelRatio = 1,
       double textScale = 1}) async {
     final player = testPlayer ?? TestMusicPlayer();
     (player.engine as TestPlayerEngine)
@@ -111,8 +111,8 @@ void main() {
     final lyrics = _Lyrics(LyricsLoaded(
         _document(offset: offset, plain: plain, synced: synced),
         player.currentTrackInfo));
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = pixelRatio;
+    tester.view.physicalSize = size * pixelRatio;
     addTearDown(() async {
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
@@ -190,7 +190,9 @@ void main() {
       .a;
 
   void expectUnlayered(WidgetTester tester, String line) {
-    expect(find.descendant(of: lyricRow(line), matching: find.byType(ImageFiltered)),
+    expect(
+        find.descendant(
+            of: lyricRow(line), matching: find.byType(ImageFiltered)),
         findsNothing);
     expect(find.descendant(of: lyricRow(line), matching: find.byType(Opacity)),
         findsNothing);
@@ -205,7 +207,8 @@ void main() {
     final page = find.byType(FullscreenLyricsView);
     final arrow = find.byType(BackButtonIcon);
     expect(arrow, findsOneWidget);
-    final header = tester.getRect(find.byKey(const ValueKey('lyrics-back-swipe')));
+    final header =
+        tester.getRect(find.byKey(const ValueKey('lyrics-back-swipe')));
     final origin = Offset(header.center.dx, header.bottom - 3);
     final list = find.byType(ScrollablePositionedList);
     await tester.drag(list, const Offset(100, 0));
@@ -238,8 +241,8 @@ void main() {
           position: 25,
           size: const Size(375, 812),
           reducedMotion: true);
-      final lyric = find.text(
-          plain ? 'First line\nSecond line\nThird line' : 'Line 2');
+      final lyric =
+          find.text(plain ? 'First line\nSecond line\nThird line' : 'Line 2');
       final original = tester.widget<Text>(lyric).style!.fontSize!;
       final page = find.byType(FullscreenLyricsView);
       final settings = tester.element(page).read<SettingsCubit>();
@@ -918,31 +921,45 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('following fades distant lines in ink without extra layers',
+  testWidgets('following scales the current line and blurs by distance',
       (tester) async {
     await mount(tester,
         position: 25,
         size: const Size(375, 1000),
         transport: LyricsTransportStyle.none,
+        pixelRatio: 1.25,
         wordByWord: false);
-    for (final (name, opacity) in [
-      ('Line 2', 1.0),
-      ('Line 1', .79),
-      ('Line 3', .79),
-      ('Line 6', .35),
-      ('Line 8', .18),
-    ]) {
-      expectUnlayered(tester, name);
-      expect(lyricAlpha(tester, name), closeTo(opacity, .001));
-    }
-    final activeScale =
-        find.descendant(of: lyricRow('Line 2'), matching: find.byType(Transform));
+    final activeScale = find.descendant(
+        of: lyricRow('Line 2'), matching: find.byType(Transform));
     expect(activeScale, findsOneWidget);
-    expect(
-        tester.widget<Transform>(activeScale).transform.getMaxScaleOnAxis(),
+    expect(tester.widget<Transform>(activeScale).transform.getMaxScaleOnAxis(),
         closeTo(1.08, .001));
+    expectUnlayered(tester, 'Line 2');
+    expect(lyricAlpha(tester, 'Line 2'), 1);
+    for (final (name, opacity, sigma) in [
+      ('Line 1', .79, 1.0),
+      ('Line 3', .79, 1.0),
+      ('Line 4', .64, 1.9),
+      ('Line 6', .35, 4.2),
+      ('Line 8', .18, 5.6),
+    ]) {
+      final filter = find.descendant(
+          of: lyricRow(name), matching: find.byType(ImageFiltered));
+      expect(filter, findsOneWidget, reason: name);
+      expect(tester.widget<ImageFiltered>(filter).imageFilter,
+          ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma));
+      expect(lyricAlpha(tester, name), closeTo(opacity, .001));
+      expect(
+          find.descendant(of: lyricRow(name), matching: find.byType(Opacity)),
+          findsNothing);
+    }
     await tester.pumpWidget(const SizedBox());
-  });
+  },
+      variant: const TargetPlatformVariant({
+        TargetPlatform.android,
+        TargetPlatform.iOS,
+        TargetPlatform.windows,
+      }));
 
   testWidgets('first and last rows center on the 31 percent reading anchor',
       (tester) async {
@@ -1031,8 +1048,7 @@ void main() {
           .clamp(toolbarBottom, viewport.bottom - row.height);
       expect(row.top, closeTo(expectedTop, 2));
     }
-    expect(
-        find.descendant(of: current, matching: find.byType(ImageFiltered)),
+    expect(find.descendant(of: current, matching: find.byType(ImageFiltered)),
         findsNothing);
     final transform =
         find.descendant(of: current, matching: find.byType(Transform));

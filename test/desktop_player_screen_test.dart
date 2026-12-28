@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:Bloomee/blocs/library/cubit/library_items_cubit.dart';
 import 'package:Bloomee/blocs/lyrics/lyrics_cubit.dart';
 import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
@@ -16,6 +18,7 @@ import 'package:Bloomee/screens/widgets/player_flow.dart';
 import 'package:Bloomee/screens/widgets/player_progress_bar.dart';
 import 'package:Bloomee/screens/widgets/visualizer/music_visualizer.dart';
 import 'package:Bloomee/screens/screen/player_views/fullscreen_lyrics_view.dart';
+import 'package:Bloomee/screens/screen/player_views/synced_lyric_text.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -31,11 +34,24 @@ class _Lyrics extends Cubit<LyricsState> implements LyricsCubit {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _SlowVolumeEngine extends TestPlayerEngine {
+  final writes = <double>[];
+  Completer<void>? gate;
+
+  @override
+  Future<void> setVolume(double value) async {
+    writes.add(value);
+    await gate?.future;
+    await super.setVolume(value);
+  }
+}
+
 void main() {
   testWidgets(
       'Windows stage keeps the transport fixed across lyrics and queue modes',
       (tester) async {
-    final player = TestMusicPlayer();
+    final engine = _SlowVolumeEngine();
+    final player = TestMusicPlayer()..engine = engine;
     final cubit = BloomeePlayerCubit(player);
     final mini = MiniPlayerCubit(playerCubit: cubit);
     final overlay = PlayerOverlayCubit()..showPlayer();
@@ -111,6 +127,14 @@ void main() {
     final fixedProgress = tester.getRect(progress);
     final fixedPrevious = tester.getRect(previous);
     final lyricState = tester.state(inline);
+    final lyricRows =
+        find.descendant(of: inline, matching: find.byType(SyncedLyricLine));
+    expect(tester.widgetList<SyncedLyricLine>(lyricRows), isNotEmpty);
+    expect(
+        tester
+            .widgetList<SyncedLyricLine>(lyricRows)
+            .every((row) => !row.depthEffects),
+        isTrue);
     expect(queue, findsNothing);
     expect(closedArt.right, lessThan(tester.getRect(inline).left));
     expect(tester.getRect(graph).top, greaterThan(closedArt.bottom));
@@ -199,6 +223,19 @@ void main() {
     await tester.tapAt(tester.getRect(slider).centerLeft + const Offset(40, 0));
     await tester.pumpAndSettle();
     expect(cubit.volume, lessThan(.7));
+    final writesBeforeDrag = engine.writes.length;
+    final gate = engine.gate = Completer<void>();
+    final change = tester.widget<Slider>(slider).onChanged!;
+    change(.3);
+    change(.4);
+    change(.8);
+    await tester.pump();
+    expect(engine.writes.skip(writesBeforeDrag), [.3]);
+    expect(tester.widget<Slider>(slider).value, .8);
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(engine.writes.skip(writesBeforeDrag), [.3, .8]);
+    expect(cubit.volume, .8);
     await tester.tapAt(const Offset(12, 120));
     await tester.pumpAndSettle();
 

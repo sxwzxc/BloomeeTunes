@@ -4,16 +4,20 @@ import 'dart:ui' as ui;
 import 'package:Bloomee/core/theme/player_colors.dart';
 import 'package:Bloomee/core/models/lyrics_models.dart';
 import 'package:Bloomee/utils/lyrics_timing.dart';
-import 'package:flutter/foundation.dart'
-    show ValueListenable, defaultTargetPlatform, kIsWeb;
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
 import 'lyric_ruby_layout.dart';
 
-// Distance from the active line fades the ink instead of stacking an
-// ImageFiltered blur and Opacity layer per row, which re-samples scaled
-// glyphs on fractional desktop scales.
-const _depthStops = <double>[1, .79, .64, .49, .35, .24, .18];
+const _depthStops = <(double sigma, double opacity)>[
+  (0, 1),
+  (1, .79),
+  (1.9, .64),
+  (3.0, .49),
+  (4.2, .35),
+  (5.0, .24),
+  (5.6, .18),
+];
 
 class SyncedLyricLine extends StatefulWidget {
   static const horizontalPadding = 14.0;
@@ -33,6 +37,7 @@ class SyncedLyricLine extends StatefulWidget {
     required this.following,
     required this.reducedMotion,
     required this.highContrast,
+    this.depthEffects = true,
     this.gapBefore = rowGap,
     this.gapAfter = rowGap,
     this.trailingPadding = horizontalPadding,
@@ -53,6 +58,7 @@ class SyncedLyricLine extends StatefulWidget {
   final bool following;
   final bool reducedMotion;
   final bool highContrast;
+  final bool depthEffects;
   final double gapBefore;
   final double gapAfter;
   final double trailingPadding;
@@ -71,13 +77,15 @@ class _SyncedLyricLineState extends State<SyncedLyricLine> {
 
   @override
   Widget build(BuildContext context) {
-    final browse = !widget.following || _hovered || _focused;
-    final depth = !browse && !widget.reducedMotion && !widget.highContrast;
+    final browse =
+        !widget.following || (!widget.active && (_hovered || _focused));
+    final depth = widget.depthEffects &&
+        !browse && !widget.reducedMotion && !widget.highContrast;
     final distance = widget.active
         ? 0.0
         : widget.distance.clamp(1, _depthStops.length - 1).toDouble();
-    final sweepEnd = lyricSweepEnd(widget.line, widget.nextStart,
-        trackEnd: widget.trackEnd);
+    final sweepEnd =
+        lyricSweepEnd(widget.line, widget.nextStart, trackEnd: widget.trackEnd);
     final timed = widget.active &&
         widget.wordByWord &&
         (widget.line.words.isNotEmpty ||
@@ -88,14 +96,8 @@ class _SyncedLyricLineState extends State<SyncedLyricLine> {
         .merge(widget.textStyle)
         .copyWith(inherit: false, color: colors.ink);
     final strut = LyricRubyLayout.strutFor(widget.line, style);
-    // Windows composites fractional layout at 125/150/175% and re-samples
-    // scaled glyphs on every clock tick. Keep the focus cue in ink there;
-    // other platforms keep the leading-edge scale.
-    final scales = kIsWeb || defaultTargetPlatform != TargetPlatform.windows;
-
     Widget group(double opacity) {
-      Color fade(Color color) =>
-          color.withValues(alpha: color.a * opacity);
+      Color fade(Color color) => color.withValues(alpha: color.a * opacity);
       final lineStyle = style.copyWith(color: fade(style.color!));
       final text = timed
           ? _TimedLyricText(
@@ -114,8 +116,7 @@ class _SyncedLyricLineState extends State<SyncedLyricLine> {
           : LyricRubyLayout(
               line: widget.line, style: lineStyle, strut: strut, child: text);
       if (widget.line.supplements.isEmpty) return original;
-      final supplement =
-          widget.highContrast ? colors.ink : colors.secondary;
+      final supplement = widget.highContrast ? colors.ink : colors.secondary;
       return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -129,6 +130,7 @@ class _SyncedLyricLineState extends State<SyncedLyricLine> {
         ],
       );
     }
+
     return Padding(
       padding: EdgeInsets.only(
         top: widget.gapBefore / 2 - SyncedLyricLine._innerVerticalPadding,
@@ -168,18 +170,30 @@ class _SyncedLyricLineState extends State<SyncedLyricLine> {
                     final opacity = widget.active
                         ? 1.0
                         : depth
-                            ? ui.lerpDouble(from, to, fraction)!
+                            ? ui.lerpDouble(from.$2, to.$2, fraction)!
                             : widget.highContrast
                                 ? 1.0
                                 : .86;
                     final content = group(opacity);
-                    if (!widget.active || !scales) return content;
-                    return Transform.scale(
-                      alignment: AlignmentDirectional.centerStart,
-                      scale: depth
-                          ? ui.lerpDouble(SyncedLyricLine.activeScale, 1,
-                              value.clamp(0.0, 1.0))!
-                          : 1,
+                    if (widget.active) {
+                      final scaled = Transform.scale(
+                        alignment: AlignmentDirectional.centerStart,
+                        scale: depth
+                            ? ui.lerpDouble(SyncedLyricLine.activeScale, 1,
+                                value.clamp(0.0, 1.0))!
+                            : 1,
+                        child: content,
+                      );
+                      // Isolate the word clock outside the scale so the
+                      // glyphs paint at their final size on fractional DPI.
+                      return timed ? RepaintBoundary(child: scaled) : scaled;
+                    }
+                    final sigma =
+                        depth ? ui.lerpDouble(from.$1, to.$1, fraction)! : 0.0;
+                    if (sigma <= .01) return content;
+                    return ImageFiltered(
+                      imageFilter:
+                          ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
                       child: content,
                     );
                   },
@@ -299,37 +313,35 @@ class _TimedLyricTextState extends State<_TimedLyricText> {
         textDefaults.style.merge(widget.style).copyWith(inherit: false);
     return SizedBox(
       width: double.infinity,
-      child: RepaintBoundary(
-        child: CustomPaint(
-          foregroundPainter: _TimedLyricPainter(
-            geometry: _geometry,
-            line: widget.line,
-            clock: widget.clock,
-            bright: style,
-            strut: widget.strut,
-            direction: direction,
-            scaler: scaler,
-            locale: locale,
-            heightBehavior: heightBehavior,
-            nextStart: widget.nextStart,
-            sweepEnd: widget.sweepEnd,
-            reducedMotion: widget.reducedMotion,
+      child: CustomPaint(
+        foregroundPainter: _TimedLyricPainter(
+          geometry: _geometry,
+          line: widget.line,
+          clock: widget.clock,
+          bright: style,
+          strut: widget.strut,
+          direction: direction,
+          scaler: scaler,
+          locale: locale,
+          heightBehavior: heightBehavior,
+          nextStart: widget.nextStart,
+          sweepEnd: widget.sweepEnd,
+          reducedMotion: widget.reducedMotion,
+        ),
+        child: Text(
+          widget.line.text,
+          style: style.copyWith(
+            color: PlayerColors.of(context)
+                .ink
+                .withValues(alpha: widget.highContrast ? 0.76 : 0.52),
           ),
-          child: Text(
-            widget.line.text,
-            style: style.copyWith(
-              color: PlayerColors.of(context)
-                  .ink
-                  .withValues(alpha: widget.highContrast ? 0.76 : 0.52),
-            ),
-            textDirection: direction,
-            textAlign: TextAlign.start,
-            textScaler: scaler,
-            locale: locale,
-            textHeightBehavior: heightBehavior,
-            textWidthBasis: TextWidthBasis.parent,
-            strutStyle: widget.strut,
-          ),
+          textDirection: direction,
+          textAlign: TextAlign.start,
+          textScaler: scaler,
+          locale: locale,
+          textHeightBehavior: heightBehavior,
+          textWidthBasis: TextWidthBasis.parent,
+          strutStyle: widget.strut,
         ),
       ),
     );

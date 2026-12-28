@@ -140,7 +140,9 @@ class _WindowsTransport extends StatelessWidget {
             child: Column(
               children: [
                 const PlayerProgressBar(
-                    windowsRail: true, compact: true, liftAnchor: true,
+                    windowsRail: true,
+                    compact: true,
+                    liftAnchor: true,
                     stemMode: true),
                 PlayerLiftPhase(
                   alpha: (t) => motionInterval(t, .72, .98),
@@ -225,42 +227,88 @@ class _WindowsTransport extends StatelessWidget {
   }
 }
 
-class _WindowsVolume extends StatelessWidget {
+class _WindowsVolume extends StatefulWidget {
   const _WindowsVolume();
 
   @override
+  State<_WindowsVolume> createState() => _WindowsVolumeState();
+}
+
+class _WindowsVolumeState extends State<_WindowsVolume> {
+  late final _player = context.read<BloomeePlayerCubit>();
+  late double _value;
+  late final StreamSubscription<double> _subscription;
+  double? _pending;
+  bool _writing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _value = _player.volume;
+    _subscription = _player.volumeStream.listen((value) {
+      if (mounted && !_writing && _value != value) {
+        setState(() => _value = value);
+      }
+    });
+  }
+
+  void _setVolume(double value) {
+    setState(() => _value = value);
+    _pending = value;
+    if (!_writing) unawaited(_applyVolume());
+  }
+
+  Future<void> _applyVolume() async {
+    _writing = true;
+    try {
+      // Pointer updates are immediate in the UI. Only the newest value waits
+      // behind an in-flight write to the two native playback decks.
+      while (mounted && _pending != null) {
+        final value = _pending!;
+        _pending = null;
+        try {
+          await _player.setVolume(value);
+        } catch (error) {
+          debugPrint('Set player volume: $error');
+        }
+      }
+    } finally {
+      _writing = false;
+      if (mounted && _value != _player.volume) {
+        setState(() => _value = _player.volume);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    unawaited(_subscription.cancel());
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final player = context.read<BloomeePlayerCubit>();
     final label = AppLocalizations.of(context)!.playerVolume;
-    return StreamBuilder<double>(
-      stream: player.volumeStream,
-      initialData: player.volume,
-      builder: (context, snapshot) => MenuAnchor(
-        menuChildren: [
-          SizedBox(
-            width: 180,
-            child: Semantics(
-              label: label,
-              child: Slider(
-                value: snapshot.requireData,
-                onChanged: (value) =>
-                    unawaited(player.setVolume(value).catchError(
-                          (Object error) =>
-                              debugPrint('Set player volume: $error'),
-                        )),
-              ),
+    return MenuAnchor(
+      menuChildren: [
+        SizedBox(
+          width: 180,
+          child: Semantics(
+            label: label,
+            child: Slider(
+              value: _value,
+              onChanged: _setVolume,
             ),
           ),
-        ],
-        builder: (context, controller, _) => IconButton(
-          tooltip: label,
-          icon: Icon(snapshot.requireData == 0
-              ? Icons.volume_off_rounded
-              : Icons.volume_up_rounded),
-          color: PlayerColors.of(context).ink,
-          onPressed: () =>
-              controller.isOpen ? controller.close() : controller.open(),
         ),
+      ],
+      builder: (context, controller, _) => IconButton(
+        tooltip: label,
+        icon: Icon(
+            _value == 0 ? Icons.volume_off_rounded : Icons.volume_up_rounded),
+        color: PlayerColors.of(context).ink,
+        onPressed: () =>
+            controller.isOpen ? controller.close() : controller.open(),
       ),
     );
   }

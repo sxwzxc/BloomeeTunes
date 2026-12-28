@@ -1,3 +1,14 @@
+## [6.5.3] - 2026-12-28
+
+### Changed
+- **Synced lyrics**: The active group stays sharp and scales to 1.08 from the leading edge. Nearby groups fade and blur by distance, from a light blur on adjacent rows to a stronger blur farther away. Browsing, reduced motion, and high contrast keep the rows sharp. Windows inline lyrics skip the blur, scale, and follow wave.
+- **Windows lyrics**: Opening lyrics on the Windows player goes to the lyrics page directly, without sliding two live players through each other.
+- **Windows volume**: The slider follows the pointer immediately. Native volume writes keep only the newest pending value.
+
+### Fixed
+- **Windows player motion**: Artwork and the visualizer keep their destination layout while the queue or lyrics move, and only the composited transform changes. Side time labels keep a reserved width so the seek rail does not shift when the minute rolls over. The Windows rail skips glow and shadow on each progress tick.
+- **Windows quit**: Closing the window hides it immediately and waits at most two seconds for the final save. A clean queue is not rewritten on quit.
+
 ## [6.5.2] - 2026-12-28
 
 ### Added

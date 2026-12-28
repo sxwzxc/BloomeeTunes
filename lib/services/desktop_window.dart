@@ -180,6 +180,7 @@ abstract final class DesktopWindow {
   }
 
   static Future<void> show() async {
+    if (_quitting && Platform.isWindows) return;
     if (await windowManager.isMinimized()) await windowManager.restore();
     await windowManager.show();
     await windowManager.focus();
@@ -195,6 +196,24 @@ abstract final class DesktopWindow {
   static Future<void> quit() async {
     if (_quitting) return;
     _quitting = true;
+    if (Platform.isWindows) {
+      windowManager.removeListener(_listener);
+      // Leave the event loop available for the final writes, but don't keep
+      // a live player visible or make closing depend on an unbounded await.
+      try {
+        await Future.wait<void>([
+          windowManager.hide(),
+          DesktopControls.flushBounds(),
+          if (beforeQuit case final save?) Future<void>.sync(save),
+          DesktopTray.stop(),
+        ]).timeout(const Duration(seconds: 2));
+      } catch (error) {
+        debugPrint('Windows shutdown did not finish all cleanup: $error');
+      } finally {
+        await windowManager.destroy();
+      }
+      return;
+    }
     try {
       await DesktopControls.flushBounds();
       await beforeQuit?.call();

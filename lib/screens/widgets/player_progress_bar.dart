@@ -117,7 +117,7 @@ class _PlayerProgressBarState extends State<PlayerProgressBar> {
     final structural = widget.stage ||
         previous == null ||
         previous.duration != sample.duration ||
-        previous.buffered != sample.buffered ||
+        (!widget.windowsRail && previous.buffered != sample.buffered) ||
         previous.isPlaying != sample.isPlaying;
     if (reached) {
       setState(_clearPendingSeek);
@@ -222,6 +222,7 @@ class _PlayerProgressBarState extends State<PlayerProgressBar> {
           key: key,
           progress: data?.position ?? Duration.zero,
           progressListenable: _livePosition,
+          stableSideLabels: widget.windowsRail,
           pendingPosition: _pendingSeek?.target,
           total: data?.duration ?? Duration.zero,
           onSeek: enabled ? seek : null,

@@ -210,6 +210,12 @@ class _AudioPlayerViewState extends State<AudioPlayerView>
     if (!_canOpenLyrics || _lyricsDirection != null) return;
     final direction =
         Directionality.of(context) == TextDirection.ltr ? -1.0 : 1.0;
+    if (_windowsPlayer) {
+      // Do not slide two full players (with separate live backdrops) through
+      // each other on desktop. The lyrics route already owns its presentation.
+      _pushLyrics(direction);
+      return;
+    }
     _beginLyricsHandoff(direction);
     _lyricsPosition.settle(_window!.width,
         reduced: MediaQuery.disableAnimationsOf(context),

@@ -565,12 +565,12 @@ class BloomeeMusicPlayer extends BaseAudioHandler
     if (!_isDisposed && !_restoringSession) await _session.flush(queue: true);
   }
 
-  Future<void> flushSession() async {
+  Future<void> flushSession({bool forceQueue = true}) async {
     await sessionReady;
     if (_isDisposed) return;
     await _audioSettingsWrite;
     await _stats.flush();
-    await _session.flush(queue: true);
+    await _session.flush(queue: forceQueue);
   }
 
   // ─── Playback State Broadcast ─────────────────────────────────────────────

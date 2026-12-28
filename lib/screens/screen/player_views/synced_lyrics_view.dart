@@ -248,7 +248,7 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
       _scrollController.jumpTo(index: _targetItem, alignment: alignment);
       return;
     }
-    if (wave && !wasMoving && distance > 0 && distance <= 240) {
+    if (!widget.inline && wave && !wasMoving && distance > 0 && distance <= 240) {
       _waveAnchor = target;
       _waveDistance = distance;
       _wave.forward(from: 0);
@@ -455,7 +455,7 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
       final leadingInset = horizontal + SyncedLyricLine.horizontalPadding;
       final scaledTextWidth =
           (size.width - leadingInset - 4) / SyncedLyricLine.activeScale;
-      final trailingPadding = math.max(SyncedLyricLine.horizontalPadding,
+      final trailingPadding = widget.inline ? SyncedLyricLine.horizontalPadding : math.max(SyncedLyricLine.horizontalPadding,
           size.width - leadingInset - horizontal - scaledTextWidth);
       final focusFade = _following && !_reducedMotion && !highContrast;
       final bottomFade =
@@ -513,12 +513,13 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
                   trailingPadding: trailingPadding,
                   wordByWord: widget.wordByWord,
                   reducedMotion: _reducedMotion,
+                  depthEffects: !widget.inline,
                   highContrast: highContrast,
                   onSeek: () => _seek(index),
                   onCopy: _copyLyrics,
                   copyHint: l10n.tooltipCopyToClipboard,
                 );
-          if (_reducedMotion) return child;
+          if (_reducedMotion || widget.inline) return child;
           return AnimatedBuilder(
             animation: _wave,
             child: child,
@@ -534,7 +535,7 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
         children: [
           NotificationListener<ScrollNotification>(
             onNotification: _onScroll,
-            child: ShaderMask(
+            child: widget.inline ? list : ShaderMask(
               blendMode:
                   focusFade || bottomFade ? BlendMode.dstIn : BlendMode.dst,
               shaderCallback: (rect) => LinearGradient(

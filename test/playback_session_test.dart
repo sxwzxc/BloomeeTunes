@@ -32,6 +32,26 @@ void main() {
     muted: true,
   );
 
+  test('final flush saves a pending queue but does not rewrite a clean one',
+      () async {
+    final settings = _Settings();
+    var writes = 0;
+    final session = PlaybackSession(
+      settings,
+      capture: () => saved,
+      saveQueue: () async {
+        writes++;
+      },
+      onFailure: () => fail('Could not save the playback checkpoint'),
+      supportsAppVolume: true,
+    );
+    session.changed(queue: true);
+    await session.flush();
+    await session.flush();
+    expect(writes, 1);
+    expect((await session.restore())?.position, saved.position);
+  });
+
   for (final supportsAppVolume in [false, true]) {
     test(
         'legacy checkpoints preserve position (app volume: $supportsAppVolume)',

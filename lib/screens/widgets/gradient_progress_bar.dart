@@ -160,6 +160,7 @@ class GradientProgressBar extends StatefulWidget {
   /// ticks repaint the rail and re-render labels only when the shown second
   /// changes, instead of rebuilding the whole bar.
   final ValueListenable<Duration>? progressListenable;
+  final bool stableSideLabels;
 
   /// Position just requested by the user, until playback reports it.
   final Duration? pendingPosition;
@@ -222,6 +223,7 @@ class GradientProgressBar extends StatefulWidget {
     super.key,
     required this.progress,
     this.progressListenable,
+    this.stableSideLabels = false,
     this.pendingPosition,
     required this.total,
     this.buffered = Duration.zero,
@@ -315,6 +317,8 @@ class _GradientProgressBarState extends State<GradientProgressBar>
   late final ValueNotifier<double> _ratio;
   int? _pointer;
   Size? _window;
+  (TextStyle, TextScaler, TextDirection, int)? _timeWidthKey;
+  double _timeWidth = 0;
 
   Duration get _rawProgress =>
       widget.progressListenable?.value ?? widget.progress;
@@ -503,6 +507,29 @@ class _GradientProgressBarState extends State<GradientProgressBar>
     );
   }
 
+  double _sideLabelWidth(BuildContext context, TextStyle style) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final direction = Directionality.of(context);
+    final digits = widget.total.inMinutes.toString().length + 2;
+    final resolved = DefaultTextStyle.of(context).style.merge(style);
+    final key = (resolved, scaler, direction, digits);
+    if (_timeWidthKey == key) return _timeWidth;
+    final painter = TextPainter(textScaler: scaler, textDirection: direction);
+    double measure(String text) {
+      painter.text = TextSpan(text: text, style: resolved);
+      painter.layout();
+      return painter.width;
+    }
+    var numeral = 0.0;
+    for (var i = 0; i < 10; i++) {
+      numeral = math.max(numeral, measure('$i'));
+    }
+    _timeWidth = (digits * numeral + measure(':')).ceilToDouble() + 2;
+    _timeWidthKey = key;
+    painter.dispose();
+    return _timeWidth;
+  }
+
   @override
   Widget build(BuildContext context) {
     _shownTime = _formatDuration(_displayProgress);
@@ -540,6 +567,27 @@ class _GradientProgressBarState extends State<GradientProgressBar>
             ],
           );
         case TimeLabelLocation.sides:
+          if (widget.stableSideLabels) {
+            final desired = _sideLabelWidth(context, defaultLabelStyle);
+            return LayoutBuilder(builder: (context, box) {
+              final width = math.min(desired, box.maxWidth * .26);
+              Widget label(Duration duration, TextAlign align) => SizedBox(
+                    width: width,
+                    child: Text(_formatDuration(duration),
+                        style: defaultLabelStyle,
+                        textAlign: align,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis),
+                  );
+              return Row(children: [
+                label(_displayProgress, TextAlign.start),
+                SizedBox(width: widget.timeLabelPadding),
+                Expanded(child: progressBar),
+                SizedBox(width: widget.timeLabelPadding),
+                label(widget.total, TextAlign.end),
+              ]);
+            });
+          }
           return Row(
             children: [
               Text(_formatDuration(_displayProgress), style: defaultLabelStyle),
@@ -720,6 +768,7 @@ class _GradientProgressBarState extends State<GradientProgressBar>
                                               widget.bufferedTrackColor ??
                                                   currentBufferedColor!,
                                           isDragging: _isDragging,
+                                          lightweight: widget.stableSideLabels,
                                           actualRatio: _isDragging &&
                                                   widget.total > Duration.zero
                                               ? widget.progress.inMicroseconds /
@@ -793,6 +842,7 @@ class _GradientProgressBarPainter extends CustomPainter {
   final ValueListenable<PlayerLightFrame>? lighting;
   final PlayerColors tone;
   final bool understated;
+  final bool lightweight;
 
   _GradientProgressBarPainter({
     required this.progressRatio,
@@ -808,6 +858,7 @@ class _GradientProgressBarPainter extends CustomPainter {
     required this.lighting,
     required this.tone,
     required this.understated,
+    required this.lightweight,
     required this.devicePixelRatio,
   }) : super(repaint: Listenable.merge([lighting, progressRatio]));
 
@@ -911,7 +962,7 @@ class _GradientProgressBarPainter extends CustomPainter {
             1
           ]),
       );
-    } else if (isDragging && frame == null) {
+    } else if (isDragging && frame == null && !lightweight) {
       final glowPaint = Paint()
         ..color = thumbInnerColor.withValues(alpha: 0.15)
         ..style = PaintingStyle.fill
@@ -927,7 +978,7 @@ class _GradientProgressBarPainter extends CustomPainter {
               inset: thumbRadius)
           .paint(canvas, size);
     }
-    if (!understated) {
+    if (!understated && !lightweight) {
       final shadowPaint = Paint()
         ..color = Colors.black.withValues(alpha: 0.3)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3);
@@ -964,13 +1015,15 @@ class _GradientProgressBarPainter extends CustomPainter {
     final rect = played.outerRect;
     final end = rect.centerRight;
 
-    canvas.drawRRect(
-      played,
-      paint
-        ..color = start.withValues(
-            alpha: (tone.light ? .46 : .58) * boost * lightGain)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, isDragging ? 5 : 4.6),
-    );
+    if (!lightweight) {
+      canvas.drawRRect(
+        played,
+        paint
+          ..color = start.withValues(
+              alpha: (tone.light ? .46 : .58) * boost * lightGain)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, isDragging ? 5 : 4.6),
+      );
+    }
     // Keep the color ramp anchored to the rail when the played clip grows.
     canvas.drawRRect(
       played,
@@ -1038,6 +1091,7 @@ class _GradientProgressBarPainter extends CustomPainter {
         oldDelegate.thumbRadius != thumbRadius ||
         oldDelegate.lighting != lighting ||
         oldDelegate.tone.light != tone.light ||
+        oldDelegate.lightweight != lightweight ||
         oldDelegate.understated != understated;
   }
 }

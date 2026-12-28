@@ -8,6 +8,68 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('distant lyric ink spreads further than neighboring lyric ink',
+      (tester) async {
+    final clock = ValueNotifier(0.0);
+    addTearDown(clock.dispose);
+    final capture = GlobalKey();
+
+    Future<Uint8List> pixels(int distance, {bool following = true}) async {
+      await tester.pumpWidget(MaterialApp(
+        home: Center(
+          child: RepaintBoundary(
+            key: capture,
+            child: SizedBox(
+              width: 300,
+              child: SyncedLyricLine(
+                line: const ParsedLyric(text: 'TEST', start: Duration.zero),
+                textStyle: const TextStyle(fontSize: 32, fontFamily: 'Ahem'),
+                clock: clock,
+                nextStart: null,
+                active: false,
+                distance: distance,
+                following: following,
+                reducedMotion: false,
+                highContrast: false,
+                onSeek: () {},
+                onCopy: () {},
+                copyHint: 'Copy',
+              ),
+            ),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      final boundary =
+          tester.renderObject<RenderRepaintBoundary>(find.byKey(capture));
+      return (await tester.runAsync(() async {
+        final image = await boundary.toImage();
+        try {
+          final data =
+              await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+          return data!.buffer.asUint8List();
+        } finally {
+          image.dispose();
+        }
+      }))!;
+    }
+
+    final sharp = await pixels(1, following: false);
+    int spreadOutsideGlyphs(Uint8List blurred) {
+      expect(blurred.length, sharp.length);
+      var count = 0;
+      for (var i = 3; i < sharp.length; i += 4) {
+        if (sharp[i] == 0 && blurred[i] > 3) count++;
+      }
+      return count;
+    }
+
+    final near = spreadOutsideGlyphs(await pixels(1));
+    final far = spreadOutsideGlyphs(await pixels(6));
+    expect(near, greaterThan(0), reason: 'dimming alone does not spread ink');
+    expect(far, greaterThan(near));
+  });
+
   for (final direction in TextDirection.values) {
     testWidgets('focus scale keeps the $direction leading edge fixed',
         (tester) async {
@@ -149,9 +211,8 @@ void main() {
 
   Future<void> checkWipe(WidgetTester tester, bool byWord) async {
     final line = ParsedLyrics(
-      syncedLyrics: byWord
-          ? '[00:01]<00:01>LLLL<00:03> RRRR<00:05>'
-          : '[00:01]LLLL RRRR',
+      syncedLyrics:
+          byWord ? '[00:01]<00:01>LLLL<00:03> RRRR<00:05>' : '[00:01]LLLL RRRR',
       duration: '',
     ).lyrics.single;
     final clock = ValueNotifier(1000.0);

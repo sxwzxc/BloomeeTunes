@@ -35,9 +35,6 @@ class _WindowsPlayerStageState extends State<WindowsPlayerStage>
     with TickerProviderStateMixin {
   static const _duration = Duration(milliseconds: 380);
   final _queueFocus = FocusScopeNode(debugLabel: 'Windows player queue');
-  // Lets the lyric column move between the sliding opacity wrapper and the
-  // unlayered resting slot without losing its scroll position.
-  final _lyricsKey = GlobalKey(debugLabel: 'Windows player lyrics');
   late final _lyrics = _controller(widget.lyricsOpen);
   late final _queue = _controller(widget.queueOpen);
   late final _motion = Listenable.merge([_lyrics, _queue]);
@@ -115,7 +112,6 @@ class _WindowsPlayerStageState extends State<WindowsPlayerStage>
               (docked ? drawer + drawerInset + 12 : 0) -
               8;
       final lyrics = RepaintBoundary(
-        key: _lyricsKey,
         child: PlayerViewActivity(
             active: _active && lyricsActive, child: widget.lyrics),
       );
@@ -125,6 +121,48 @@ class _WindowsPlayerStageState extends State<WindowsPlayerStage>
         child: FocusScope(node: _queueFocus, child: widget.queue),
       );
       final dpr = MediaQuery.devicePixelRatioOf(context);
+      final rtl = Directionality.of(context) == TextDirection.rtl;
+      final hasStrip = widget.visualizer != null;
+      final base = math.min(360.0, math.min(w * .24, h * .44));
+      double availableAt(double q) => w - (drawer + drawerInset + 12) * q;
+      double splitAt(double q) => w * lerpDouble(.42, .30, q)!;
+      _MediaRects mediaAt(double l, double q) {
+        final closed = _media(availableAt(q), h, base * 1.2, infoHeight, gutter,
+            centered: true, hasStrip: hasStrip);
+        final open = narrow
+            ? _compactMedia(w, h, infoHeight, hasStrip, gutter)
+            : _media(splitAt(q), h, base * lerpDouble(1, .83, q)!, infoHeight,
+                gutter,
+                centered: false, hasStrip: hasStrip);
+        return (
+          art: Rect.lerp(closed.art, open.art, l)!,
+          info: Rect.lerp(closed.info, open.info, l)!,
+          strip: Rect.lerp(closed.strip, open.strip, l)!,
+        );
+      }
+
+      double snap(double value) => (value * dpr).round() / dpr;
+      Rect snapRect(Rect rect) => Rect.fromLTRB(
+          snap(rect.left), snap(rect.top), snap(rect.right), snap(rect.bottom));
+      final target = mediaAt(widget.lyricsOpen ? 1 : 0, docked ? 1 : 0);
+      final artLayout = snapRect(target.art);
+      final stripLayout = snapRect(target.strip);
+      final lyricsTop = math.min(
+          h,
+          narrow
+              ? _compactMedia(w, h, infoHeight, hasStrip, gutter).strip.bottom +
+                  12
+              : 12.0);
+      final contentWidth = snap(lyricsWidth);
+      final contentHeight = snap(math.max(0.0, h - lyricsTop - 12));
+      final lyricsBody = OverflowBox(
+        alignment: AlignmentDirectional.topStart,
+        minWidth: contentWidth,
+        maxWidth: contentWidth,
+        minHeight: contentHeight,
+        maxHeight: contentHeight,
+        child: TickerMode(enabled: lyricsActive, child: lyrics),
+      );
 
       return ListenableBuilder(
         listenable: _motion,
@@ -141,23 +179,11 @@ class _WindowsPlayerStageState extends State<WindowsPlayerStage>
                   align(rect.right), align(rect.bottom))
               : rect;
           final dockProgress = dock ? q : 0.0;
-          final available = w - (drawer + drawerInset + 12) * dockProgress;
-          final hasStrip = widget.visualizer != null;
-          final base = math.min(360.0, math.min(w * .24, h * .44));
-          final splitWidth = w * lerpDouble(.42, .30, dockProgress)!;
-          final closed = _media(available, h, base * 1.2, infoHeight, gutter,
-              centered: true, hasStrip: hasStrip);
-          final open = narrow
-              ? _compactMedia(w, h, infoHeight, hasStrip, gutter)
-              : _media(splitWidth, h, base * lerpDouble(1, .83, dockProgress)!,
-                  infoHeight, gutter,
-                  centered: false, hasStrip: hasStrip);
-          final art = alignRect(Rect.lerp(closed.art, open.art, l)!);
-          final info = alignRect(Rect.lerp(closed.info, open.info, l)!);
-          final strip = alignRect(Rect.lerp(closed.strip, open.strip, l)!);
-          final lyricsTop = math.min(h, narrow ? open.strip.bottom + 12 : 12.0);
-          final lyricsStart = narrow ? 0.0 : splitWidth;
-          final lyricsEnd = narrow ? w : available - 8;
+          final media = mediaAt(l, dockProgress);
+          final art = alignRect(media.art);
+          final strip = alignRect(media.strip);
+          final lyricsStart = narrow ? 0.0 : splitAt(dockProgress);
+          final lyricsEnd = narrow ? w : availableAt(dockProgress) - 8;
           final viewportTop = narrow ? lerpDouble(h, lyricsTop, l)! : lyricsTop;
           final viewportStart =
               narrow ? 0.0 : lerpDouble(lyricsEnd, lyricsStart, l)!;
@@ -165,24 +191,22 @@ class _WindowsPlayerStageState extends State<WindowsPlayerStage>
           final slotTop = align(viewportTop);
           final slotWidth = align(math.max(0.0, lyricsEnd - viewportStart));
           final slotHeight = align(math.max(0.0, h - viewportTop));
-          final contentWidth = align(lyricsWidth);
-          final contentHeight = align(math.max(0.0, h - lyricsTop - 12));
-          final queueEnd = align(drawerInset - (drawer + drawerInset) * (1 - q));
+          final queueEnd =
+              align(drawerInset - (drawer + drawerInset) * (1 - q));
           final queueTop = align(math.min(8.0, h));
           final queueBottom = math.min(12.0, math.max(0.0, h - 8));
           final queueHeight = align(math.max(0.0, h - queueTop - queueBottom));
-          final lyricsBody = OverflowBox(
-            alignment: AlignmentDirectional.topStart,
-            minWidth: contentWidth,
-            maxWidth: contentWidth,
-            minHeight: contentHeight,
-            maxHeight: contentHeight,
-            child: TickerMode(enabled: lyricsActive, child: lyrics),
-          );
+          final info = alignRect(Rect.fromCenter(
+              center: media.info.center,
+              width: target.info.width,
+              height: target.info.height));
           return Stack(fit: StackFit.expand, children: [
-            _position('artwork', art, widget.artwork, blocked: overlay),
+            _surface('artwork', art, artLayout, widget.artwork,
+                blocked: overlay || art != artLayout, rtl: rtl),
             _position('metadata', info, widget.metadata, blocked: overlay),
-            if (hasStrip) _position('visualizer', strip, widget.visualizer!),
+            if (hasStrip)
+              _surface('visualizer', strip, stripLayout, widget.visualizer!,
+                  rtl: rtl),
             PositionedDirectional(
               key: const ValueKey('windows-lyrics-slot'),
               start: slotStart,
@@ -194,11 +218,7 @@ class _WindowsPlayerStageState extends State<WindowsPlayerStage>
                   offstage: l == 0,
                   child: _gate(
                     blocked: !lyricsActive,
-                    // Fully open means no extra opacity layer for the whole
-                    // lyric column; only the closing transition needs one.
-                    child: l >= 1
-                        ? lyricsBody
-                        : Opacity(opacity: l, child: lyricsBody),
+                    child: Opacity(opacity: l, child: lyricsBody),
                   ),
                 ),
               ),
@@ -215,7 +235,7 @@ class _WindowsPlayerStageState extends State<WindowsPlayerStage>
               key: const ValueKey('windows-queue-slot'),
               end: queueEnd,
               top: queueTop,
-              width: align(drawer),
+              width: snap(drawer),
               height: queueHeight,
               child: Offstage(
                 offstage: q == 0,
@@ -229,6 +249,32 @@ class _WindowsPlayerStageState extends State<WindowsPlayerStage>
         },
       );
     });
+  }
+
+  Widget _surface(String slot, Rect visual, Rect layout, Widget child,
+      {required bool rtl, bool blocked = false}) {
+    // Keep the content at its destination size. Only its composited transform
+    // moves between ticks; in particular, the artwork never reflows per frame.
+    final canScale = !layout.isEmpty && !visual.isEmpty;
+    final width = canScale ? visual.width / layout.width : 1.0;
+    final height = canScale ? visual.height / layout.height : 1.0;
+    final dx = rtl ? layout.left - visual.left : visual.left - layout.left;
+    return PositionedDirectional(
+      key: ValueKey(slot),
+      start: layout.left,
+      top: layout.top,
+      width: layout.width,
+      height: layout.height,
+      child: _gate(
+        blocked: blocked,
+        child: Transform(
+          alignment: AlignmentDirectional.topStart,
+          transform: Matrix4.diagonal3Values(width, height, 1)
+            ..setTranslationRaw(dx, visual.top - layout.top, 0),
+          child: RepaintBoundary(child: child),
+        ),
+      ),
+    );
   }
 
   Widget _position(String slot, Rect rect, Widget child,
