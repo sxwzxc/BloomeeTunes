@@ -121,7 +121,7 @@ void main() {
     expect(DesktopWindow.effectiveCloseAction, DesktopCloseAction.quit);
   });
 
-  testWidgets('Windows quit hides immediately and bounds the final save wait',
+  testWidgets('Windows tray quit does not wait for a slow session save',
       (tester) async {
     final save = Completer<void>();
     DesktopWindow.beforeQuit = () => save.future;
@@ -133,8 +133,8 @@ void main() {
       await tester.pump();
       expect(calls, contains('hide'));
       expect(calls, isNot(contains('destroy')),
-          reason: 'the final checkpoint still gets a chance to finish');
-      await tester.pump(const Duration(seconds: 3));
+          reason: 'the final checkpoint gets a short bounded chance to finish');
+      await tester.pump(const Duration(milliseconds: 400));
       expect(calls.where((method) => method == 'destroy'), hasLength(1));
     } finally {
       save.complete();

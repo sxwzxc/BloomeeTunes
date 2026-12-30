@@ -60,54 +60,56 @@ class _AlbumCardState extends State<AlbumCard> {
               // ─── 1. SQUARE IMAGE CONTAINER ───
               AspectRatio(
                 aspectRatio: 1,
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: Colors.black,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color:
-                          Default_Theme.primaryColor1.withValues(alpha: 0.08),
-                      width: 1,
+                child: RepaintBoundary(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: Colors.black,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color:
+                            Default_Theme.primaryColor1.withValues(alpha: 0.08),
+                        width: 1,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.2),
+                          blurRadius: 8,
+                          offset: const Offset(0, 4),
+                        )
+                      ],
                     ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.2),
-                        blurRadius: 8,
-                        offset: const Offset(0, 4),
-                      )
-                    ],
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(15),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        ArtworkFlight(
-                          tag: tag,
-                          imageUrl: imageUrl,
-                          child: LoadImageCached(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(15),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          ArtworkFlight(
+                            tag: tag,
                             imageUrl: imageUrl,
-                            fallbackUrl: widget.album.thumbnail?.url,
-                            fit: BoxFit.contain,
+                            child: LoadImageCached(
+                              imageUrl: imageUrl,
+                              fallbackUrl: widget.album.thumbnail?.url,
+                              fit: BoxFit.contain,
+                            ),
                           ),
-                        ),
 
-                        // Hover/Tap Overlay
-                        AnimatedOpacity(
-                          duration: const Duration(milliseconds: 200),
-                          opacity: _isHovering ? 1.0 : 0.0,
-                          child: Container(
-                            color: Colors.black.withValues(alpha: 0.4),
-                            child: const Center(
-                              child: Icon(
-                                MingCute.play_circle_fill,
-                                color: Colors.white,
-                                size: 42,
+                          // Hover/Tap Overlay
+                          AnimatedOpacity(
+                            duration: const Duration(milliseconds: 120),
+                            opacity: _isHovering ? 1.0 : 0.0,
+                            child: Container(
+                              color: Colors.black.withValues(alpha: 0.4),
+                              child: const Center(
+                                child: Icon(
+                                  MingCute.play_circle_fill,
+                                  color: Colors.white,
+                                  size: 42,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),

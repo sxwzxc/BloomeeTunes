@@ -60,34 +60,36 @@ class _ArtistCardState extends State<ArtistCard> {
               children: [
                 AspectRatio(
                   aspectRatio: 1.0, // Forces a perfect square footprint
-                  child: ClipOval(
-                    child: Stack(
-                      fit:
-                          StackFit.expand, // Forces children to fill the circle
-                      children: [
-                        LoadImageCached(
-                          imageUrl: widget.artist.thumbnail?.url ?? '',
-                          fit: BoxFit
-                              .cover, // Ensures all resolutions scale correctly
-                        ),
-                        AnimatedContainer(
-                          duration: const Duration(milliseconds: 250),
-                          color: _isHovering
-                              ? Colors.black.withValues(alpha: 0.5)
-                              : Colors.transparent,
-                          child: Center(
-                            child: AnimatedOpacity(
-                              duration: const Duration(milliseconds: 200),
-                              opacity: _isHovering ? 1.0 : 0.0,
-                              child: const Icon(
-                                MingCute.play_circle_line,
-                                color: Colors.white,
-                                size: 50,
+                  child: RepaintBoundary(
+                    child: ClipOval(
+                      child: Stack(
+                        fit: StackFit
+                            .expand, // Forces children to fill the circle
+                        children: [
+                          LoadImageCached(
+                            imageUrl: widget.artist.thumbnail?.url ?? '',
+                            fit: BoxFit
+                                .cover, // Ensures all resolutions scale correctly
+                          ),
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 120),
+                            color: _isHovering
+                                ? Colors.black.withValues(alpha: 0.5)
+                                : Colors.transparent,
+                            child: Center(
+                              child: AnimatedOpacity(
+                                duration: const Duration(milliseconds: 120),
+                                opacity: _isHovering ? 1.0 : 0.0,
+                                child: const Icon(
+                                  MingCute.play_circle_line,
+                                  color: Colors.white,
+                                  size: 50,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),

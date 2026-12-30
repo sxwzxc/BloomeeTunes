@@ -188,6 +188,10 @@ class LibraryDAO {
     return true;
   }
 
+  Future<bool> removeSaved(String mediaId, PlaylistType type) {
+    return removeByMediaId(mediaId, playlistTypeToPlaylistTypeDB(type));
+  }
+
   /// Remove a saved entry by its Isar [id].
   Future<void> removeSavedById(int id) async {
     final isar = await _db;

@@ -6,6 +6,7 @@ import 'package:Bloomee/utils/lyrics_timing.dart';
 
 import 'package:Bloomee/core/theme/player_colors.dart';
 import 'package:audio_service/audio_service.dart' show MediaItem;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
@@ -61,6 +62,7 @@ class _PlayerProgressBarState extends State<PlayerProgressBar> {
   late final BloomeePlayerCubit _playerCubit;
   late final _player = _playerCubit.bloomeePlayer;
   late final ValueNotifier<Duration> _livePosition;
+  late final ValueNotifier<Duration> _liveBuffered;
   StreamSubscription<MediaItem?>? _mediaSubscription;
   StreamSubscription<ProgressBarStreams>? _progressSubscription;
   MediaItem? _media;
@@ -75,6 +77,7 @@ class _PlayerProgressBarState extends State<PlayerProgressBar> {
     _media = _player.mediaItem.valueOrNull;
     _data = _playerCubit.progressSnapshot;
     _livePosition = ValueNotifier(_data!.position);
+    _liveBuffered = ValueNotifier(_data!.buffered);
     _lifecycle = AppLifecycleListener(onInactive: () {
       if (_pendingSeek != null) setState(_clearPendingSeek);
     });
@@ -93,6 +96,7 @@ class _PlayerProgressBarState extends State<PlayerProgressBar> {
       _media = _player.mediaItem.valueOrNull;
       _data = _playerCubit.progressSnapshot;
       _livePosition.value = _data!.position;
+      _liveBuffered.value = _data!.buffered;
       _mediaSubscription = _player.mediaItem.listen((item) {
         if (mounted && item != _media) {
           setState(() => _media = item);
@@ -112,12 +116,11 @@ class _PlayerProgressBarState extends State<PlayerProgressBar> {
     final previous = _data;
     _data = sample;
     _livePosition.value = sample.position;
+    _liveBuffered.value = sample.buffered;
     final pending = _pendingSeek;
     final reached = pending != null && pending.reachedBy(sample.position);
-    final structural = widget.stage ||
-        previous == null ||
+    final structural = previous == null ||
         previous.duration != sample.duration ||
-        (!widget.windowsRail && previous.buffered != sample.buffered) ||
         previous.isPlaying != sample.isPlaying;
     if (reached) {
       setState(_clearPendingSeek);
@@ -156,6 +159,7 @@ class _PlayerProgressBarState extends State<PlayerProgressBar> {
     unawaited(_mediaSubscription?.cancel());
     unawaited(_progressSubscription?.cancel());
     _livePosition.dispose();
+    _liveBuffered.dispose();
     _lifecycle.dispose();
     _clearPendingSeek();
     super.dispose();
@@ -169,10 +173,8 @@ class _PlayerProgressBarState extends State<PlayerProgressBar> {
     final source = player.seekSource;
     final total = data?.duration ?? Duration.zero;
     final key = ValueKey((source, total));
-    final enabled = _active &&
-        source != null &&
-        total > Duration.zero &&
-        _routeCurrent;
+    final enabled =
+        _active && source != null && total > Duration.zero && _routeCurrent;
     final pending = _pendingSeek;
     if (pending != null &&
         (!enabled ||
@@ -187,8 +189,7 @@ class _PlayerProgressBarState extends State<PlayerProgressBar> {
       final lines = lyric.lyrics.parsedLyrics?.lyrics;
       if (lines == null || lines.isEmpty) return null;
       final index = lyricIndexAt(
-          lines,
-          candidate + Duration(milliseconds: lyric.lyrics.offset ?? 0));
+          lines, candidate + Duration(milliseconds: lyric.lyrics.offset ?? 0));
       return index < 0 ? null : lines[index].text;
     }
 
@@ -207,6 +208,7 @@ class _PlayerProgressBarState extends State<PlayerProgressBar> {
           return _StageScrubber(
             key: key,
             data: data ?? playerCubit.progressSnapshot,
+            positionListenable: _livePosition,
             pendingPosition: _pendingSeek?.target,
             onSeek: enabled ? seek : null,
             lyricAt: lyricAt,
@@ -215,14 +217,17 @@ class _PlayerProgressBarState extends State<PlayerProgressBar> {
         final colors = PlayerColors.of(context);
         final labelSize = widget.compact ? 14.0 : 15.0;
         final showStemMode = widget.stemMode && player.stemService != null;
-        final inlineTimes = !showStemMode && (widget.windowsRail ||
-            (widget.compact &&
-                MediaQuery.textScalerOf(context).scale(labelSize) <= 18));
+        final inlineTimes = !showStemMode &&
+            (widget.windowsRail ||
+                (widget.compact &&
+                    MediaQuery.textScalerOf(context).scale(labelSize) <= 18));
         final bar = GradientProgressBar(
           key: key,
           progress: data?.position ?? Duration.zero,
           progressListenable: _livePosition,
+          bufferedListenable: _liveBuffered,
           stableSideLabels: widget.windowsRail,
+          windowsRail: widget.windowsRail,
           pendingPosition: _pendingSeek?.target,
           total: data?.duration ?? Duration.zero,
           onSeek: enabled ? seek : null,
@@ -245,7 +250,11 @@ class _PlayerProgressBarState extends State<PlayerProgressBar> {
               ? InlineStemModeSelector(player: player, active: _active)
               : null,
           timeLabelCenterWidthFactor: .68,
-          timeLabelPadding: inlineTimes ? 8 : showStemMode ? 0 : 5,
+          timeLabelPadding: inlineTimes
+              ? 8
+              : showStemMode
+                  ? 0
+                  : 5,
           timeLabelStyle: Default_Theme.secondoryTextStyle.merge(TextStyle(
             fontSize: labelSize,
             height: showStemMode ? 1.15 : null,
@@ -254,9 +263,8 @@ class _PlayerProgressBarState extends State<PlayerProgressBar> {
             // second; tabular figures keep its edge from moving.
             fontFeatures: const [FontFeature.tabularFigures()],
           )),
-          timeLabelLocation: inlineTimes
-              ? TimeLabelLocation.sides
-              : TimeLabelLocation.above,
+          timeLabelLocation:
+              inlineTimes ? TimeLabelLocation.sides : TimeLabelLocation.above,
           inactiveTrackColor: colors.ink.withValues(alpha: .19),
           animationDuration: const Duration(milliseconds: 200),
           animationCurve: Curves.easeOutCubic,
@@ -276,10 +284,12 @@ class _StageScrubber extends StatefulWidget {
   const _StageScrubber(
       {super.key,
       required this.data,
+      required this.positionListenable,
       required this.pendingPosition,
       required this.onSeek,
       required this.lyricAt});
   final ProgressBarStreams data;
+  final ValueNotifier<Duration> positionListenable;
   final Duration? pendingPosition;
   final ValueChanged<Duration>? onSeek;
   final String? Function(Duration) lyricAt;
@@ -328,79 +338,106 @@ class _StageScrubberState extends State<_StageScrubber> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final data = widget.data;
-    final total =
-        data.duration.inMilliseconds.toDouble().clamp(0.0, double.infinity);
-    final display = widget.pendingPosition ?? data.position;
-    final position =
-        (_draft ?? display.inMilliseconds.toDouble()).clamp(0.0, total);
-    final labelStyle = AppTheme.secondoryTextStyle.copyWith(
-        fontSize: 15, color: AppTheme.primaryColor1.withValues(alpha: .7));
-    return Column(mainAxisSize: MainAxisSize.min, children: [
-      ExcludeSemantics(
-        child:
-            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          Flexible(
-              child: Text(_time(position), maxLines: 1, style: labelStyle)),
-          Flexible(child: Text(_time(total), maxLines: 1, style: labelStyle)),
-        ]),
-      ),
-      SizedBox(
-        height: 48,
-        child: ScrubPreviewBadge(
-            position: _draft == null || total <= 0 ? null : position / total,
-            time: _time(position),
-            lyric: _draft == null
-                ? null
-                : widget.lyricAt(Duration(milliseconds: position.round())),
-            child: Stack(fit: StackFit.expand, children: [
-              MotionBoundary(
-                  horizontal: true,
-                  vertical: true,
-                  child: Listener(
-                      onPointerDown: (event) => _pointer ??= event.pointer,
-                      onPointerUp: (event) {
-                        if (_pointer == event.pointer) _pointer = null;
-                      },
-                      onPointerCancel: (event) {
-                        if (_pointer == event.pointer) _cancel();
-                      },
-                      child: Slider(
-                        label:
-                            AppLocalizations.of(context)!.discordShowProgress,
-                        value: position,
-                        max: total,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        activeColor: data.isPlaying
-                            ? AppTheme.accentColor1
-                            : AppTheme.accentColor2,
-                        semanticFormatterCallback: (value) =>
-                            '${_time(value)} / ${_time(total)}',
-                        onChangeStart: (_) => _cancelled = false,
-                        onChanged: widget.onSeek == null
-                            ? null
-                            : (v) {
-                                if (!_cancelled) setState(() => _draft = v);
-                              },
-                        onChangeEnd: (v) {
-                          if (_cancelled || _draft == null) return;
-                          setState(() => _draft = null);
-                          widget.onSeek
-                              ?.call(Duration(milliseconds: v.round()));
-                        },
-                      ))),
-              if (_draft != null && total > 0)
-                Positioned.fill(
-                    child: IgnorePointer(
-                        child: CustomPaint(
-                  painter: ScrubPositionTick(
-                      fraction: data.position.inMilliseconds / total,
-                      color: AppTheme.primaryColor1.withValues(alpha: .55),
-                      inset: 16),
-                ))),
-            ])),
-      ),
-    ]);
-  }
+  Widget build(BuildContext context) => ValueListenableBuilder<Duration>(
+        valueListenable: widget.positionListenable,
+        builder: (context, livePosition, _) {
+          final data = widget.data;
+          final total = data.duration.inMilliseconds
+              .toDouble()
+              .clamp(0.0, double.infinity);
+          final display = widget.pendingPosition ?? livePosition;
+          final position =
+              (_draft ?? display.inMilliseconds.toDouble()).clamp(0.0, total);
+          final labelStyle = AppTheme.secondoryTextStyle.copyWith(
+              fontSize: 15,
+              color: AppTheme.primaryColor1.withValues(alpha: .7));
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ExcludeSemantics(
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Flexible(
+                        child: Text(_time(position),
+                            maxLines: 1, style: labelStyle)),
+                    Flexible(
+                        child:
+                            Text(_time(total), maxLines: 1, style: labelStyle)),
+                  ],
+                ),
+              ),
+              SizedBox(
+                height: 48,
+                child: ScrubPreviewBadge(
+                  position:
+                      _draft == null || total <= 0 ? null : position / total,
+                  time: _time(position),
+                  lyric: _draft == null
+                      ? null
+                      : widget
+                          .lyricAt(Duration(milliseconds: position.round())),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      MotionBoundary(
+                        horizontal: true,
+                        vertical: true,
+                        child: Listener(
+                          onPointerDown: (event) => _pointer ??= event.pointer,
+                          onPointerUp: (event) {
+                            if (_pointer == event.pointer) _pointer = null;
+                          },
+                          onPointerCancel: (event) {
+                            if (_pointer == event.pointer) _cancel();
+                          },
+                          child: Slider(
+                            label: AppLocalizations.of(context)!
+                                .discordShowProgress,
+                            value: position,
+                            max: total,
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            activeColor: data.isPlaying
+                                ? AppTheme.accentColor1
+                                : AppTheme.accentColor2,
+                            semanticFormatterCallback: (value) =>
+                                '${_time(value)} / ${_time(total)}',
+                            onChangeStart: (_) => _cancelled = false,
+                            onChanged: widget.onSeek == null
+                                ? null
+                                : (v) {
+                                    if (!_cancelled) {
+                                      setState(() => _draft = v);
+                                    }
+                                  },
+                            onChangeEnd: (v) {
+                              if (_cancelled || _draft == null) return;
+                              setState(() => _draft = null);
+                              widget.onSeek
+                                  ?.call(Duration(milliseconds: v.round()));
+                            },
+                          ),
+                        ),
+                      ),
+                      if (_draft != null && total > 0)
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: CustomPaint(
+                              painter: ScrubPositionTick(
+                                fraction: livePosition.inMilliseconds / total,
+                                color: AppTheme.primaryColor1
+                                    .withValues(alpha: .55),
+                                inset: 16,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      );
 }

@@ -76,40 +76,42 @@ class _PlaylistCardState extends State<PlaylistCard> {
   Widget _buildThumbnail(Object tag) {
     return AspectRatio(
       aspectRatio: 1,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(10),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Container(
-              color: Default_Theme.primaryColor2.withValues(alpha: 0.04),
-            ),
-            ArtworkFlight(
-                tag: tag,
-                imageUrl: widget.playlist.thumbnail.url,
-                child: LoadImageCached(
+      child: RepaintBoundary(
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Container(
+                color: Default_Theme.primaryColor2.withValues(alpha: 0.04),
+              ),
+              ArtworkFlight(
+                  tag: tag,
                   imageUrl: widget.playlist.thumbnail.url,
-                  fallbackUrl: widget.playlist.thumbnail.url,
-                  fit: BoxFit.fitWidth,
-                )),
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 150),
-              color: _isHovering
-                  ? Colors.black.withValues(alpha: 0.45)
-                  : Colors.transparent,
-              child: Center(
-                child: AnimatedOpacity(
-                  opacity: _isHovering ? 1.0 : 0.0,
-                  duration: const Duration(milliseconds: 200),
-                  child: const Icon(
-                    MingCute.play_circle_line,
-                    color: Colors.white,
-                    size: 42,
+                  child: LoadImageCached(
+                    imageUrl: widget.playlist.thumbnail.url,
+                    fallbackUrl: widget.playlist.thumbnail.url,
+                    fit: BoxFit.fitWidth,
+                  )),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 90),
+                color: _isHovering
+                    ? Colors.black.withValues(alpha: 0.45)
+                    : Colors.transparent,
+                child: Center(
+                  child: AnimatedOpacity(
+                    opacity: _isHovering ? 1.0 : 0.0,
+                    duration: const Duration(milliseconds: 120),
+                    child: const Icon(
+                      MingCute.play_circle_line,
+                      color: Colors.white,
+                      size: 42,
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

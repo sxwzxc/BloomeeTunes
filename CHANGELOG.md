@@ -1,3 +1,22 @@
+## [6.5.10] - 2026-12-30
+
+### Added
+- **Windows release build**: `setup_windows_build.ps1` installs the Flutter and MSYS2 toolchain. `run_windows_release.ps1` builds the native audio runtime and launches the release app.
+
+### Changed
+- **Playback clock**: Duplicate native position samples and short backwards corrections while playing are ignored. Visual play state stays active through a brief native pause or deck handoff when play intent is still on.
+- **Windows player**: A settled Windows player stays out of the lift and snapshot layers. The transport no longer uses a second lift opacity layer. The flow backdrop stays still. The visualizer runs at 30 Hz and skips the edge ShaderMask.
+- **Windows inline lyrics**: Line changes scroll once over 180 ms. The word clock stays frozen between transitions. Lyrics keep one long-lived track subscription.
+- **Progress rail**: Position and buffer ticks repaint the rail without rebuilding the surrounding controls. Windows skips the moving lighting sheen.
+- **Play controls**: The play button stays mounted across loading, completion, and error. Mini-player play state ignores unrelated track metadata changes.
+- **Library data**: App-wide DAOs and repositories are created once. Library playlist cards watch headers instead of full playlist rows.
+- **Synced lyrics**: Minimizing or hiding the window pauses the follow animation and jumps to the current row after restore. Lyric clock interpolation is capped at 64 ms.
+
+### Fixed
+- **Windows quit**: Closing hides the window first and bounds cleanup to 350 ms. Tray-menu quit avoids platform-channel calls while the native menu is still open.
+- **Windows caption**: Minimizing keeps the immersive caption inset. A brief route-cover flicker waits 250 ms before restoring the caption.
+- **Local MPV prepare**: Re-running prepare-mpv keeps an already patched tree and uses the Python path format that the selected interpreter understands.
+
 ## [6.5.9] - 2026-12-28
 
 ### Fixed

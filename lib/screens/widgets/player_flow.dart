@@ -9,7 +9,9 @@ import 'package:Bloomee/core/theme/player_colors.dart';
 import 'package:Bloomee/screens/widgets/player_lighting.dart';
 import 'package:Bloomee/screens/widgets/player_view_activity.dart';
 import 'package:Bloomee/utils/artwork_glow_color.dart';
-import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:Bloomee/utils/performance_probe.dart';
+import 'package:flutter/foundation.dart'
+    show ValueListenable, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
@@ -74,6 +76,7 @@ class _PlayerFlowState extends State<PlayerFlow>
   PlayerFlowMode get _mode => widget.theme.activeMode;
 
   bool get _motionEnabled =>
+      defaultTargetPlatform != TargetPlatform.windows &&
       !_reduced &&
       widget.theme.animated &&
       widget.theme.source != PlayerBackgroundSource.wallpaper;
@@ -329,6 +332,7 @@ class _PlayerFlowState extends State<PlayerFlow>
 
   @override
   Widget build(BuildContext context) {
+    PerformanceProbe.build(PerfEvent.playerFlowBuild);
     final background = switch (_mode) {
       PlayerFlowMode.classic => CustomPaint(
           painter: _FlowPainter(

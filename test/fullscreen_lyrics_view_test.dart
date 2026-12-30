@@ -1016,6 +1016,31 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('rapid lyric transitions keep the latest target anchored',
+      (tester) async {
+    final (player, _) = await mount(
+      tester,
+      position: 1,
+      synced: '[00:01.00]One\n[00:01.30]Two\n[00:01.60]Three\n[00:01.90]Four',
+      size: const Size(375, 812),
+    );
+    final positions = (player.engine as TestPlayerEngine).positions;
+    positions.add(const Duration(milliseconds: 1300));
+    await tester.pump();
+    positions.add(const Duration(milliseconds: 1600));
+    await tester.pump();
+    positions.add(const Duration(milliseconds: 1900));
+    await tester.pump();
+    await tester.pumpAndSettle();
+    final viewport = tester.getRect(find.byType(ScrollablePositionedList));
+    final toolbar = tester.getRect(find.byType(ScrollEdgeAppBar)).bottom;
+    final anchor = toolbar + (viewport.bottom - toolbar) * .31;
+    expect(tester.getCenter(lyricRow('Four')).dy, closeTo(anchor, 2));
+    expect(find.descendant(of: selectedLines(), matching: find.text('Four')),
+        findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('reduced motion snaps to the focus and keeps wrapped text sharp',
       (tester) async {
     const verse = 'A longer phrase that wraps with the largest text size';

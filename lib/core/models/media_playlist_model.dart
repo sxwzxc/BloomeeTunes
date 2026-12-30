@@ -76,3 +76,23 @@ class Playlist extends Equatable {
     );
   }
 }
+
+/// Database-independent playlist header used by library presentation state.
+class PlaylistHeader extends Equatable {
+  final int id;
+  final String storageKey;
+  final Playlist playlist;
+  final bool isPinned;
+  final int sortOrder;
+
+  const PlaylistHeader({
+    required this.id,
+    required this.storageKey,
+    required this.playlist,
+    required this.isPinned,
+    required this.sortOrder,
+  });
+
+  @override
+  List<Object> get props => [id, storageKey, playlist, isPinned, sortOrder];
+}

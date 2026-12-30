@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'player_flow.dart';
+import 'package:Bloomee/utils/performance_probe.dart';
 
 class PlayerBackdrop extends StatelessWidget {
   const PlayerBackdrop(
@@ -29,6 +30,7 @@ class PlayerBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    PerformanceProbe.build(PerfEvent.playerBackdropBuild);
     final theme = preview ??
         context.select<SettingsCubit, PlayerTheme>((c) => c.state.playerTheme);
     final colors = PlayerColors.resolve(context, theme.tone);

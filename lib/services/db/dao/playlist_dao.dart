@@ -72,9 +72,7 @@ class PlaylistDAO {
 
   Future<(int, Playlist)?> getPlaylistHeader(String name) async {
     final row = await getPlaylistByName(name);
-    return row == null
-        ? null
-        : (row.id, playlistDBToPlaylist(row));
+    return row == null ? null : (row.id, playlistDBToPlaylist(row));
   }
 
   Future<List<Track>> loadTracksPage(int playlistId,
@@ -183,20 +181,32 @@ class PlaylistDAO {
     });
   }
 
-  Future<String> importLocalPlaylist(String preferredName, List<Track> tracks) async {
+  Future<String> importLocalPlaylist(
+      String preferredName, List<Track> tracks) async {
     if (tracks.isEmpty) throw ArgumentError('Playlist has no local audio');
     final preferred = preferredName.trim();
     final base = preferred.isEmpty ? 'Imported playlist' : preferred;
-    const reserved = [SettingKeys.localMusicPlaylist, SettingKeys.downloadPlaylist,
-      SettingKeys.recentlyPlayedPlaylist, likedPlaylist];
+    const reserved = [
+      SettingKeys.localMusicPlaylist,
+      SettingKeys.downloadPlaylist,
+      SettingKeys.recentlyPlayedPlaylist,
+      likedPlaylist
+    ];
     final isar = await _db;
     return isar.writeTxnSync(() {
       var name = base;
-      for (var suffix = 2; reserved.any((item) => item.toLowerCase() == name.toLowerCase()) ||
-          isar.playlistDBs.filter().nameEqualTo(name, caseSensitive: false).countSync() > 0; suffix++) {
+      for (var suffix = 2;
+          reserved.any((item) => item.toLowerCase() == name.toLowerCase()) ||
+              isar.playlistDBs
+                      .filter()
+                      .nameEqualTo(name, caseSensitive: false)
+                      .countSync() >
+                  0;
+          suffix++) {
         name = '$base ($suffix)';
       }
-      final id = isar.playlistDBs.putSync(PlaylistDB(name: name, type: PlaylistTypeDB.userPlaylist));
+      final id = isar.playlistDBs
+          .putSync(PlaylistDB(name: name, type: PlaylistTypeDB.userPlaylist));
       addTracksInTransaction(isar, id, tracks);
       return name;
     });
@@ -213,8 +223,9 @@ class PlaylistDAO {
         if (expectedTrackIds != null) throw StateError('Playlist was deleted.');
         return;
       }
-      final entries =
-          isar.playlistEntryDBs.where().playlistIdEqualToAnyPosition(playlistId);
+      final entries = isar.playlistEntryDBs
+          .where()
+          .playlistIdEqualToAnyPosition(playlistId);
       if (expectedTrackIds != null) {
         final current = entries.findAllSync();
         if (current.length != expectedTrackIds.length ||
@@ -290,6 +301,10 @@ class PlaylistDAO {
     return entries.map((e) => e.track.value).whereType<TrackDB>().toList();
   }
 
+  Future<List<Track>> getPlaylistTrackModels(int playlistId) async {
+    return (await getPlaylistTracks(playlistId)).map(trackDBToTrack).toList();
+  }
+
   /// Return total number of tracks in [playlistId].
   Future<int> getPlaylistTrackCount(int playlistId) async {
     final isar = await _db;
@@ -319,6 +334,11 @@ class PlaylistDAO {
     if (entry == null) return null;
     await entry.track.load();
     return entry.track.value;
+  }
+
+  Future<Track?> getFirstPlaylistTrackModel(int playlistId) async {
+    final row = await getFirstPlaylistTrack(playlistId);
+    return row == null ? null : trackDBToTrack(row);
   }
 
   /// Return an ordered page of tracks for [playlistId].
@@ -643,6 +663,20 @@ class PlaylistDAO {
         .watch(fireImmediately: true);
   }
 
+  Future<Stream<List<PlaylistHeader>>> watchLibraryPlaylistHeaders() async {
+    final source = await watchLibraryPlaylists();
+    return source.map((rows) => [
+          for (final row in rows)
+            PlaylistHeader(
+              id: row.id,
+              storageKey: row.name,
+              playlist: playlistDBToPlaylist(row),
+              isPinned: row.isPinned,
+              sortOrder: row.sortOrder,
+            ),
+        ]);
+  }
+
   Future<Stream<void>> watchPlaylistEntries(int playlistId) async {
     final isar = await _db;
     return isar.playlistEntryDBs
@@ -716,7 +750,8 @@ class PlaylistDAO {
           row.playlistEntries
                   .filter()
                   .playlistIdEqualTo(playlistId)
-                  .findFirstSync() != null) {
+                  .findFirstSync() !=
+              null) {
         continue;
       }
       final entry =

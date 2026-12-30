@@ -7,9 +7,7 @@ import 'package:Bloomee/core/models/library_search_result.dart';
 import 'package:Bloomee/repository/library/library_repository.dart';
 import 'package:Bloomee/services/backup/serial_executor.dart';
 import 'package:Bloomee/services/db/dao/library_dao.dart';
-import 'package:Bloomee/services/db/global_db.dart';
 import 'package:Bloomee/services/db/mappers/media_item_mapper.dart';
-import 'package:Bloomee/services/db/mappers/playlist_mapper.dart';
 import 'package:equatable/equatable.dart';
 import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:Bloomee/services/db/dao/playlist_dao.dart';
@@ -48,7 +46,7 @@ class LibraryItemsCubit extends Cubit<LibraryItemsState> {
   // The watcher fires immediately, which performs the initial fetch.
   Future<void> _initialize() async {
     try {
-      final changes = await _playlistDao.watchLibraryPlaylists();
+      final changes = await _playlistDao.watchLibraryPlaylistHeaders();
       if (isClosed) return;
       _playlistWatcher =
           changes.listen(_fetchPlaylists, onError: _playlistError);
@@ -58,13 +56,13 @@ class LibraryItemsCubit extends Cubit<LibraryItemsState> {
   }
 
   /// Fetch all playlists (user + remote collections) and emit as domain items.
-  Future<void> _fetchPlaylists(List<PlaylistDB> playlists) async {
+  Future<void> _fetchPlaylists(List<PlaylistHeader> playlists) async {
     // Watcher events can overlap; only the latest fetch may emit.
     final generation = ++_fetchGeneration;
     try {
       // Guard against orphan rows with an empty name.
       final items = await _toItemProperties(playlists
-          .where((playlist) => playlist.name.trim().isNotEmpty)
+          .where((playlist) => playlist.storageKey.trim().isNotEmpty)
           .toList());
       if (isClosed || generation != _fetchGeneration) return;
       emit(state.copyWith(playlists: items));
@@ -88,10 +86,10 @@ class LibraryItemsCubit extends Cubit<LibraryItemsState> {
   ///
   /// Only a count and the first track are queried per playlist; loading full
   /// track lists here made the first library open stall on large libraries.
-  Future<List<PlaylistItemProperties>> _toItemProperties(List<PlaylistDB> dbs) {
-    return Future.wait(dbs.map((p) async {
-      // Map using the playlist mapper to get a domain Playlist.
-      final domainPlaylist = playlistDBToPlaylist(p);
+  Future<List<PlaylistItemProperties>> _toItemProperties(
+      List<PlaylistHeader> headers) {
+    return Future.wait(headers.map((header) async {
+      final domainPlaylist = header.playlist;
 
       String? subtitle;
       int? trackCount;
@@ -99,36 +97,36 @@ class LibraryItemsCubit extends Cubit<LibraryItemsState> {
           domainPlaylist.subtitle!.trim().isNotEmpty) {
         subtitle = domainPlaylist.subtitle!.trim();
       } else if (domainPlaylist.type == PlaylistType.userPlaylist) {
-        trackCount = await _playlistDao.getPlaylistTrackCount(p.id);
+        trackCount = await _playlistDao.getPlaylistTrackCount(header.id);
         subtitle = '$trackCount ${trackCount == 1 ? 'track' : 'tracks'}';
       }
 
-      final coverUrl = await _resolveCoverUrl(p);
+      final coverUrl = await _resolveCoverUrl(header);
 
       return PlaylistItemProperties(
         playlistName: domainPlaylist.title,
-        storageKey: p.name,
+        storageKey: header.storageKey,
         subTitle: subtitle,
         trackCount: trackCount,
         coverImgUrl: coverUrl,
         type: domainPlaylist.type,
-        isPinned: p.isPinned,
-        sortOrder: p.sortOrder,
-        playlistId: p.id,
+        isPinned: header.isPinned,
+        sortOrder: header.sortOrder,
+        playlistId: header.id,
       );
     }));
   }
 
   /// Resolve a cover image URL: direct thumbnail for remote, first track for user.
-  Future<String?> _resolveCoverUrl(PlaylistDB playlist) async {
-    // Try direct thumbnail first (works for all types).
+  Future<String?> _resolveCoverUrl(PlaylistHeader header) async {
+    final playlist = header.playlist;
     final thumb = playlist.thumbnail;
     if (thumb != null && thumb.url.isNotEmpty) {
       return thumb.url;
     }
 
     // For artists, try embedded artist thumbnail.
-    if (playlist.type == PlaylistTypeDB.artist &&
+    if (playlist.type == PlaylistType.artist &&
         playlist.artists != null &&
         playlist.artists!.isNotEmpty) {
       final artistThumb = playlist.artists!.first.thumbnail;
@@ -138,9 +136,9 @@ class LibraryItemsCubit extends Cubit<LibraryItemsState> {
     }
 
     // For user playlists, use first track's artwork.
-    if (playlist.type == PlaylistTypeDB.userPlaylist) {
-      final first = await _playlistDao.getFirstPlaylistTrack(playlist.id);
-      final trackUrl = first?.thumbnail?.url;
+    if (playlist.type == PlaylistType.userPlaylist) {
+      final first = await _playlistDao.getFirstPlaylistTrackModel(header.id);
+      final trackUrl = first?.thumbnail.url;
       if (trackUrl != null && trackUrl.isNotEmpty) return trackUrl;
     }
 
@@ -213,8 +211,7 @@ class LibraryItemsCubit extends Cubit<LibraryItemsState> {
     try {
       final playlist = await _playlistDao.getPlaylistByName(playlistName);
       if (playlist == null) return null;
-      final trackDBs = await _playlistDao.getPlaylistTracks(playlist.id);
-      return trackDBs.map(trackDBToTrack).toList();
+      return _playlistDao.getPlaylistTrackModels(playlist.id);
     } catch (e) {
       log('Error getting playlist: $e', name: 'LibraryItemsCubit');
       return null;
@@ -297,8 +294,7 @@ class LibraryItemsCubit extends Cubit<LibraryItemsState> {
 
   /// Remove a saved remote collection by mediaId.
   Future<void> removeRemoteSaved(String mediaId, PlaylistType type) async {
-    final dbType = playlistTypeToPlaylistTypeDB(type);
-    await _libraryDao.removeByMediaId(mediaId, dbType);
+    await _libraryDao.removeSaved(mediaId, type);
     SnackbarService.showMessage('Removed from library');
   }
 

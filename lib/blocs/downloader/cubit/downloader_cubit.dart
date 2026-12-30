@@ -3,7 +3,6 @@ import 'dart:developer';
 
 import 'package:Bloomee/core/models/exported.dart';
 import 'package:Bloomee/services/db/dao/download_dao.dart';
-import 'package:Bloomee/services/db/global_db.dart';
 import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
 
@@ -48,9 +47,6 @@ class DownloaderCubit extends Cubit<DownloaderState> {
       log('Could not load saved audio files: $error', name: 'DownloaderCubit');
     }
   }
-
-  Future<DownloadDB?> getDownloadInfo(Track song) =>
-      _downloadDao.getDownloadRecord(song.id);
 
   Future<void> removeDownload(Track song) async {
     await _downloadDao.removeDownload(song.id);

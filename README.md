@@ -55,6 +55,29 @@ files and link folders on iPhone. Use the scan button in Local Music to
 refresh the library manually. App updates can still be checked from Settings.
 See [Branding](docs/branding.md) for the artwork source and icon regeneration.
 
+### Local Windows release build
+
+Windows development uses the same Flutter version and UCRT64 native audio
+runtime as CI. Install the prerequisites and native dependencies once from an
+**elevated PowerShell** if needed:
+
+```powershell
+.\setup_windows_build.ps1
+```
+
+After changing Dart, Rust, or Windows code, build and launch the release app
+with one command from the repository root:
+
+```powershell
+.\run_windows_release.ps1
+```
+
+The first release build also compiles the local MPV/DSP/Steam Audio runtime and
+can take several minutes. Later runs reuse `build\windows-local\audio`; use
+`-CleanNativeRuntime` only when changing the native runtime sources or toolchain.
+Use `-NoRun` to build without launching, and `-SkipNativeRuntime` only when the
+runtime cache already exists.
+
 Local lyrics also work without plugins. Put a UTF-8 `Song.lrc` next to
 `Song.mp3` in a readable music folder, or store lyrics in the audio file's
 lyrics tag. Lines with LRC timestamps scroll in sync; plain lyrics are shown

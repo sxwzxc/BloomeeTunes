@@ -176,7 +176,6 @@ class _PlayerOverlayWrapperState extends State<PlayerOverlayWrapper>
       if (!mounted || _prepared) return;
       _preparationTimer = Timer(const Duration(milliseconds: 120), () {
         if (!mounted || _prepared) return;
-        if (_freezeDecorativeVisuals) unawaited(_warmPlayerArtwork());
         setState(() => _prepared = true);
       });
     });
@@ -334,6 +333,10 @@ class _PlayerOverlayWrapperState extends State<PlayerOverlayWrapper>
         if (!mounted || _requested != visible || _preview) return;
         if (visible) {
           _playerFocus.requestFocus();
+          // Artwork decoding and palette extraction are optional warm-up work.
+          // Start them after the first visible player frame has been presented
+          // so opening the player does not compete with its critical path.
+          if (_freezeDecorativeVisuals) unawaited(_warmPlayerArtwork());
         } else if (_sourceFocus?.context != null) {
           _sourceFocus?.requestFocus();
         }
@@ -356,6 +359,17 @@ class _PlayerOverlayWrapperState extends State<PlayerOverlayWrapper>
 
   @override
   Widget build(BuildContext context) {
+    // Windows playback is a settled desktop surface. Keep it out of the
+    // lift/snapshot/translate presentation once it is visible. Those layers
+    // are useful for the mobile mini-player handoff, but a continuously
+    // repainted desktop surface can make the compositor re-raster the whole
+    // page and show one-pixel transport jitter.
+    final stableWindowsPlayer = _freezeDecorativeVisuals &&
+        _requested &&
+        _rendered &&
+        !_preview &&
+        !_position.settling &&
+        _flight == null;
     return BlocListener<PlayerOverlayCubit, bool>(
       listener: (context, visible) => _onVisibility(visible),
       child: PlayerLiftPresentation(
@@ -471,18 +485,31 @@ class _PlayerOverlayWrapperState extends State<PlayerOverlayWrapper>
                                           // No full-screen opacity layer. The opaque player
                                           // can be retained and composited as one translated
                                           // layer.
-                                          child: SnapshotWidget(
-                                            controller: _transitionSnapshot,
-                                            mode: SnapshotMode.permissive,
-                                            autoresize: true,
-                                            child: RepaintBoundary(
-                                              child: Theme(
-                                                data: AppTheme.playbackThemeOf(
-                                                    context),
-                                                child: const AudioPlayerView(),
-                                              ),
-                                            ),
-                                          ),
+                                          child: stableWindowsPlayer
+                                              ? RepaintBoundary(
+                                                  child: Theme(
+                                                    data: AppTheme
+                                                        .playbackThemeOf(
+                                                            context),
+                                                    child:
+                                                        const AudioPlayerView(),
+                                                  ),
+                                                )
+                                              : SnapshotWidget(
+                                                  controller:
+                                                      _transitionSnapshot,
+                                                  mode: SnapshotMode.permissive,
+                                                  autoresize: true,
+                                                  child: RepaintBoundary(
+                                                    child: Theme(
+                                                      data: AppTheme
+                                                          .playbackThemeOf(
+                                                              context),
+                                                      child:
+                                                          const AudioPlayerView(),
+                                                    ),
+                                                  ),
+                                                ),
                                         ),
                                       ),
                                     ),

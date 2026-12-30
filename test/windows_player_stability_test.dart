@@ -46,14 +46,14 @@ void main() {
     final context = key.currentContext!;
     expect(PlayerViewActivity.canUpdate(context), isTrue);
 
-    await navigator.currentState!.push<void>(
+    navigator.currentState!.push<void>(
       MaterialPageRoute<void>(builder: (_) => const SizedBox()),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
     expect(PlayerViewActivity.canUpdate(context), isFalse);
 
     navigator.currentState!.pop();
-    await tester.pumpAndSettle();
+    await tester.pump();
     expect(PlayerViewActivity.canUpdate(context), isTrue);
   }, variant: windows);
 

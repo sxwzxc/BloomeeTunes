@@ -160,7 +160,9 @@ class GradientProgressBar extends StatefulWidget {
   /// ticks repaint the rail and re-render labels only when the shown second
   /// changes, instead of rebuilding the whole bar.
   final ValueListenable<Duration>? progressListenable;
+  final ValueListenable<Duration>? bufferedListenable;
   final bool stableSideLabels;
+  final bool windowsRail;
 
   /// Position just requested by the user, until playback reports it.
   final Duration? pendingPosition;
@@ -226,7 +228,9 @@ class GradientProgressBar extends StatefulWidget {
     super.key,
     required this.progress,
     this.progressListenable,
+    this.bufferedListenable,
     this.stableSideLabels = false,
+    this.windowsRail = false,
     this.pendingPosition,
     required this.total,
     this.buffered = Duration.zero,
@@ -327,6 +331,9 @@ class _GradientProgressBarState extends State<GradientProgressBar>
   Duration get _rawProgress =>
       widget.progressListenable?.value ?? widget.progress;
 
+  Duration get _rawBuffered =>
+      widget.bufferedListenable?.value ?? widget.buffered;
+
   @override
   void initState() {
     super.initState();
@@ -346,14 +353,9 @@ class _GradientProgressBarState extends State<GradientProgressBar>
     widget.progressListenable?.addListener(_onLiveProgress);
   }
 
-  String _shownTime = '';
-
   void _onLiveProgress() {
     if (!mounted) return;
     _ratio.value = _progressRatio;
-    final label = _formatDuration(_displayProgress);
-    if (label == _shownTime) return;
-    setState(() => _shownTime = label);
   }
 
   @override
@@ -423,7 +425,7 @@ class _GradientProgressBarState extends State<GradientProgressBar>
 
   double get _bufferedRatio {
     if (widget.total.inMilliseconds == 0) return 0.0;
-    return (widget.buffered.inMilliseconds / widget.total.inMilliseconds)
+    return (_rawBuffered.inMilliseconds / widget.total.inMilliseconds)
         .clamp(0.0, 1.0);
   }
 
@@ -524,6 +526,7 @@ class _GradientProgressBarState extends State<GradientProgressBar>
       painter.layout();
       return painter.width;
     }
+
     var numeral = 0.0;
     for (var i = 0; i < 10; i++) {
       numeral = math.max(numeral, measure('$i'));
@@ -536,7 +539,6 @@ class _GradientProgressBarState extends State<GradientProgressBar>
 
   @override
   Widget build(BuildContext context) {
-    _shownTime = _formatDuration(_displayProgress);
     final defaultLabelStyle = widget.timeLabelStyle ??
         TextStyle(
           fontSize: 12,
@@ -552,11 +554,11 @@ class _GradientProgressBarState extends State<GradientProgressBar>
 
     if (widget.showTimeLabels) {
       switch (widget.timeLabelLocation) {
-        case TimeLabelLocation.above:
+          case TimeLabelLocation.above:
           return Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _buildTimeLabelsRow(defaultLabelStyle),
+              _buildLiveTimeLabels(defaultLabelStyle),
               SizedBox(height: widget.timeLabelPadding),
               progressBar,
             ],
@@ -567,7 +569,7 @@ class _GradientProgressBarState extends State<GradientProgressBar>
             children: [
               progressBar,
               SizedBox(height: widget.timeLabelPadding),
-              _buildTimeLabelsRow(defaultLabelStyle),
+              _buildLiveTimeLabels(defaultLabelStyle),
             ],
           );
         case TimeLabelLocation.sides:
@@ -575,26 +577,30 @@ class _GradientProgressBarState extends State<GradientProgressBar>
             final desired = _sideLabelWidth(context, defaultLabelStyle);
             return LayoutBuilder(builder: (context, box) {
               final width = math.min(desired, box.maxWidth * .26);
-              Widget label(Duration duration, TextAlign align) => SizedBox(
-                    width: width,
-                    child: Text(_formatDuration(duration),
-                        style: defaultLabelStyle,
-                        textAlign: align,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis),
-                  );
-              return Row(children: [
-                label(_displayProgress, TextAlign.start),
-                SizedBox(width: widget.timeLabelPadding),
-                Expanded(child: progressBar),
-                SizedBox(width: widget.timeLabelPadding),
-                label(widget.total, TextAlign.end),
-              ]);
+              Widget labels(Duration live) {
+                Widget label(Duration duration, TextAlign align) => SizedBox(
+                      width: width,
+                      child: Text(_formatDuration(duration),
+                          style: defaultLabelStyle,
+                          textAlign: align,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis),
+                    );
+                return Row(children: [
+                  label(widget.pendingPosition ?? live, TextAlign.start),
+                  SizedBox(width: widget.timeLabelPadding),
+                  Expanded(child: progressBar),
+                  SizedBox(width: widget.timeLabelPadding),
+                  label(widget.total, TextAlign.end),
+                ]);
+              }
+
+              return _buildLiveLabels(labels);
             });
           }
           return Row(
             children: [
-              Text(_formatDuration(_displayProgress), style: defaultLabelStyle),
+              _buildLiveLabel(defaultLabelStyle),
               SizedBox(width: widget.timeLabelPadding),
               Expanded(child: progressBar),
               SizedBox(width: widget.timeLabelPadding),
@@ -608,6 +614,26 @@ class _GradientProgressBarState extends State<GradientProgressBar>
 
     return progressBar;
   }
+
+  Widget _buildLiveLabels(Widget Function(Duration live) builder) {
+    final listenable = widget.progressListenable;
+    if (listenable == null) return builder(_rawProgress);
+    return ValueListenableBuilder<Duration>(
+      valueListenable: listenable,
+      builder: (context, live, _) => builder(live),
+    );
+  }
+
+  Widget _buildLiveLabel(TextStyle style) => _buildLiveLabels(
+        (live) => Text(
+          _formatDuration(widget.pendingPosition ?? live),
+          style: style,
+        ),
+      );
+
+  Widget _buildLiveTimeLabels(TextStyle style) => _buildLiveLabels(
+        (_) => _buildTimeLabelsRow(style),
+      );
 
   Widget _buildTimeLabelsRow(TextStyle style) {
     final center = widget.timeLabelCenter;
@@ -635,6 +661,7 @@ class _GradientProgressBarState extends State<GradientProgressBar>
             : text,
       );
     }
+
     final elapsed = time(_displayProgress, TextAlign.start);
     final total = time(widget.total, TextAlign.end);
     if (center == null) {
@@ -655,9 +682,14 @@ class _GradientProgressBarState extends State<GradientProgressBar>
   }
 
   Widget _buildProgressBar(BoxConstraints constraints, TextStyle labelStyle) {
-    final lighting = widget.understated && MediaQuery.highContrastOf(context)
-        ? null
-        : PlayerLighting.maybeOf(context);
+    // Windows transport is a fixed control surface. Its progress ticks should
+    // repaint only the rail, without a moving lighting sheen or halo that can
+    // make adjacent controls look like they are vibrating.
+    final ValueListenable<PlayerLightFrame>? lighting =
+        widget.windowsRail ||
+                (widget.understated && MediaQuery.highContrastOf(context))
+            ? null
+            : PlayerLighting.maybeOf(context);
     final tone = PlayerColors.of(context);
     final enabled = widget.onSeek != null && widget.total > Duration.zero;
     Duration shift(int seconds) => Duration(
@@ -771,10 +803,13 @@ class _GradientProgressBarState extends State<GradientProgressBar>
                                             _GradientProgressBarPainter(
                                           progressRatio: _ratio,
                                           bufferedRatio: _bufferedRatio,
-                                          devicePixelRatio:
-                                              MediaQuery.maybeDevicePixelRatioOf(
+                                          bufferedPosition:
+                                              widget.bufferedListenable,
+                                          total: widget.total,
+                                          devicePixelRatio: MediaQuery
+                                                  .maybeDevicePixelRatioOf(
                                                       context) ??
-                                                  1.0,
+                                              1.0,
                                           gradientColors: currentGradient,
                                           thumbInnerColor: currentThumbColor,
                                           trackHeight: widget.trackHeight,
@@ -798,8 +833,9 @@ class _GradientProgressBarState extends State<GradientProgressBar>
                                         );
                                         final railHeight =
                                             widget.thumbRadius * 2 + 16;
-                                        final paintWidth = constraints.maxWidth +
-                                            _railGlowBleed * 2;
+                                        final paintWidth =
+                                            constraints.maxWidth +
+                                                _railGlowBleed * 2;
                                         final paintHeight =
                                             math.max(48.0, railHeight);
                                         return SizedBox(
@@ -811,7 +847,8 @@ class _GradientProgressBarState extends State<GradientProgressBar>
                                             minHeight: paintHeight,
                                             maxHeight: paintHeight,
                                             child: RepaintBoundary(
-                                              child: CustomPaint(painter: painter),
+                                              child:
+                                                  CustomPaint(painter: painter),
                                             ),
                                           ),
                                         );
@@ -848,6 +885,8 @@ const _railGlowBleed = 24.0;
 class _GradientProgressBarPainter extends CustomPainter {
   final ValueListenable<double> progressRatio;
   final double bufferedRatio;
+  final ValueListenable<Duration>? bufferedPosition;
+  final Duration total;
   final double devicePixelRatio;
   final List<Color> gradientColors;
   final Color thumbInnerColor;
@@ -865,6 +904,8 @@ class _GradientProgressBarPainter extends CustomPainter {
   _GradientProgressBarPainter({
     required this.progressRatio,
     required this.bufferedRatio,
+    required this.bufferedPosition,
+    required this.total,
     required this.gradientColors,
     required this.thumbInnerColor,
     required this.trackHeight,
@@ -878,7 +919,13 @@ class _GradientProgressBarPainter extends CustomPainter {
     required this.understated,
     required this.lightweight,
     required this.devicePixelRatio,
-  }) : super(repaint: Listenable.merge([lighting, progressRatio]));
+  }) : super(
+          repaint: Listenable.merge([
+            if (lighting != null) lighting,
+            progressRatio,
+            if (bufferedPosition != null) bufferedPosition,
+          ]),
+        );
 
   @override
   void paint(Canvas canvas, Size paintSize) {
@@ -903,14 +950,22 @@ class _GradientProgressBarPainter extends CustomPainter {
     // Thumb position is constrained to stay within visible bounds and
     // snapped to a physical pixel so fractional display scales don't crawl.
     final double ratio = progressRatio.value.clamp(0.0, 1.0);
-    final double thumbX = (((thumbMinX + thumbRange * ratio) * devicePixelRatio)
-                .round() /
-            devicePixelRatio)
-        .clamp(thumbMinX, thumbMaxX);
+    final double thumbX =
+        (((thumbMinX + thumbRange * ratio) * devicePixelRatio).round() /
+                devicePixelRatio)
+            .clamp(thumbMinX, thumbMaxX);
     final thumbCenter = Offset(thumbX, centerY);
-    // Buffered position spans the full track width
-    final double bufferedX =
-        trackStartX + (trackWidth * bufferedRatio.clamp(0.0, 1.0));
+    // Buffered position spans the full track width. Read the live value in
+    // paint so buffer events repaint only this canvas, never the layout.
+    final liveBuffered = bufferedPosition?.value ??
+        (total > Duration.zero
+            ? Duration(
+                microseconds: (bufferedRatio * total.inMicroseconds).round())
+            : Duration.zero);
+    final liveBufferedRatio = total <= Duration.zero
+        ? 0.0
+        : (liveBuffered.inMicroseconds / total.inMicroseconds).clamp(0.0, 1.0);
+    final double bufferedX = trackStartX + (trackWidth * liveBufferedRatio);
     final frame = lighting?.value;
     final thumb = frame?.rail.tip ?? thumbInnerColor;
 
@@ -926,7 +981,7 @@ class _GradientProgressBarPainter extends CustomPainter {
     canvas.drawRRect(inactiveRect, inactivePaint);
 
     // 2. Draw buffered track
-    if (bufferedRatio > 0 && bufferedX > trackStartX) {
+    if (liveBufferedRatio > 0 && bufferedX > trackStartX) {
       final bufferedPaint = Paint()
         ..color = bufferedTrackColor
         ..style = PaintingStyle.fill;
@@ -1000,7 +1055,8 @@ class _GradientProgressBarPainter extends CustomPainter {
       final shadowPaint = Paint()
         ..color = Colors.black.withValues(alpha: 0.3)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3);
-      canvas.drawCircle(thumbCenter + const Offset(0, 1), thumbRadius, shadowPaint);
+      canvas.drawCircle(
+          thumbCenter + const Offset(0, 1), thumbRadius, shadowPaint);
     }
 
     // 6. Draw white outer thumb
@@ -1038,7 +1094,8 @@ class _GradientProgressBarPainter extends CustomPainter {
         paint
           ..color = start.withValues(
               alpha: (tone.light ? .46 : .58) * boost * lightGain)
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, isDragging ? 5 : 4.6),
+          ..maskFilter =
+              MaskFilter.blur(BlurStyle.normal, isDragging ? 5 : 4.6),
       );
     }
     // Keep the color ramp anchored to the rail when the played clip grows.
@@ -1095,6 +1152,8 @@ class _GradientProgressBarPainter extends CustomPainter {
   bool shouldRepaint(covariant _GradientProgressBarPainter oldDelegate) {
     return oldDelegate.progressRatio != progressRatio ||
         oldDelegate.bufferedRatio != bufferedRatio ||
+        oldDelegate.bufferedPosition != bufferedPosition ||
+        oldDelegate.total != total ||
         oldDelegate.devicePixelRatio != devicePixelRatio ||
         oldDelegate.isDragging != isDragging ||
         oldDelegate.actualRatio != actualRatio ||

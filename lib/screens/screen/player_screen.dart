@@ -54,6 +54,7 @@ import 'package:Bloomee/screens/widgets/like_widget.dart';
 import 'package:Bloomee/screens/widgets/play_pause_widget.dart';
 import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
+import 'package:Bloomee/utils/performance_probe.dart';
 import '../../blocs/media_player/bloomee_player_cubit.dart';
 import '../../blocs/mini_player/mini_player_cubit.dart';
 import 'player_views/fullscreen_lyrics_view.dart';
@@ -69,7 +70,9 @@ const _windowsTransportHeight = 96.0;
 double _windowsTransportHeightFor(
         BuildContext context, BloomeeMusicPlayer player) =>
     _windowsTransportHeight +
-    (player.stemService == null ? 0 : InlineStemModeSelector.rowHeightOf(context));
+    (player.stemService == null
+        ? 0
+        : InlineStemModeSelector.rowHeightOf(context));
 
 bool get _windowsPlayer =>
     !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
@@ -264,6 +267,7 @@ class _AudioPlayerViewState extends State<AudioPlayerView>
 
   @override
   Widget build(BuildContext context) {
+    PerformanceProbe.build(PerfEvent.audioPlayerViewBuild);
     final l10n = AppLocalizations.of(context)!;
     final bloomeePlayerCubit = context.read<BloomeePlayerCubit>();
     final musicPlayer = bloomeePlayerCubit.bloomeePlayer;
@@ -537,7 +541,9 @@ class _AudioPlayerViewState extends State<AudioPlayerView>
           Positioned.fill(
             top: insets.top + (windows ? 48 : kToolbarHeight),
             bottom: insets.bottom +
-                (windows ? _windowsTransportHeightFor(context, musicPlayer) : 0),
+                (windows
+                    ? _windowsTransportHeightFor(context, musicPlayer)
+                    : 0),
             child: _volumeEdge(supportsAppVolume, 20),
           ),
         ],
@@ -1362,69 +1368,101 @@ class _PlayPauseButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    PerformanceProbe.build(PerfEvent.playPauseBuild);
     final musicPlayer = context.read<BloomeePlayerCubit>().bloomeePlayer;
-    return BlocBuilder<MiniPlayerCubit, MiniPlayerState>(
-      builder: (context, state) {
-        Widget child;
+    return BlocSelector<MiniPlayerCubit, MiniPlayerState, _TransportView>(
+      selector: (state) => _TransportView(
+        visible: state.isVisible,
+        playing: state.isPlaying,
+        busy: state.isLoading || state.isResolving,
+        completed: state.isCompleted,
+        error: state.hasError,
+      ),
+      builder: (context, view) {
         final colors = PlayerColors.of(context);
         final glowIntensity = colors.light ? 1.0 : .45;
-        final playing =
-            colors.light ? colors.accent : Default_Theme.accentColor1;
-        final paused = colors.light ? colors.rose : Default_Theme.accentColor2;
-        Color buttonColor = paused;
-
-        if (state.isLoading || state.isResolving) {
-          child = const CircularProgressIndicator(
-              strokeWidth: 3, color: Default_Theme.primaryColor1);
-          buttonColor = state.isPlaying ? playing : paused;
-        } else if (state.isCompleted) {
-          child = const Icon(FontAwesome.rotate_right_solid,
-              color: Default_Theme.primaryColor1, size: 32);
-          buttonColor = playing;
-        } else if (state.hasError) {
-          child = const Icon(MingCute.warning_line,
-              color: Default_Theme.primaryColor1, size: 32);
-        } else if (state.isVisible) {
-          return PlayPauseButton(
-            size: size,
-            onPause: musicPlayer.pause,
-            onPlay: musicPlayer.play,
-            isPlaying: state.isPlaying,
-            glowIntensity: glowIntensity,
-          );
-        } else {
-          child = const SizedBox();
-        }
-
-        return GestureDetector(
-          onTap: () {
-            if (state.isCompleted) {
-              musicPlayer.seek(Duration.zero);
-              musicPlayer.play();
-            } else if (state.hasError) {
-              musicPlayer.play();
-            }
-          },
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeOutCubic,
-            width: size,
-            height: size,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: buttonColor,
-              boxShadow: [
-                BoxShadow(
-                  color: buttonColor.withValues(alpha: glowIntensity),
-                  spreadRadius: 1,
-                  blurRadius: 15,
+        final showOverlay = view.busy || view.completed || view.error;
+        return SizedBox(
+          width: size,
+          height: size,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              IgnorePointer(
+                ignoring:
+                    !view.visible || view.busy || view.completed || view.error,
+                child: Opacity(
+                  opacity: view.visible ? 1 : 0,
+                  child: PlayPauseButton(
+                    size: size,
+                    onPause: musicPlayer.pause,
+                    onPlay: musicPlayer.play,
+                    isPlaying: view.playing,
+                    glowIntensity: glowIntensity,
+                  ),
                 ),
-              ],
-            ),
-            child: Center(child: SizedBox(width: 32, height: 32, child: child)),
+              ),
+              if (showOverlay)
+                GestureDetector(
+                  onTap: view.busy
+                      ? null
+                      : () {
+                          if (view.completed) {
+                            musicPlayer.seek(Duration.zero);
+                          }
+                          musicPlayer.play();
+                        },
+                  child: SizedBox(
+                    width: size,
+                    height: size,
+                    child: Center(
+                      child: view.busy
+                          ? const CircularProgressIndicator(
+                              strokeWidth: 3,
+                              color: Default_Theme.primaryColor1,
+                            )
+                          : Icon(
+                              view.completed
+                                  ? FontAwesome.rotate_right_solid
+                                  : MingCute.warning_line,
+                              color: Default_Theme.primaryColor1,
+                              size: size * .46,
+                            ),
+                    ),
+                  ),
+                ),
+            ],
           ),
         );
       },
     );
   }
+}
+
+class _TransportView {
+  final bool visible;
+  final bool playing;
+  final bool busy;
+  final bool completed;
+  final bool error;
+
+  const _TransportView({
+    required this.visible,
+    required this.playing,
+    required this.busy,
+    required this.completed,
+    required this.error,
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      other is _TransportView &&
+      visible == other.visible &&
+      playing == other.playing &&
+      busy == other.busy &&
+      completed == other.completed &&
+      error == other.error;
+
+  @override
+  int get hashCode => Object.hash(visible, playing, busy, completed, error);
 }

@@ -26,6 +26,12 @@ import 'package:Bloomee/services/db/dao/settings_dao.dart';
 import 'package:Bloomee/services/db/dao/download_dao.dart';
 import 'package:Bloomee/services/db/dao/playlist_dao.dart';
 import 'package:Bloomee/services/db/dao/track_dao.dart';
+import 'package:Bloomee/services/db/dao/history_dao.dart';
+import 'package:Bloomee/services/db/dao/library_dao.dart';
+import 'package:Bloomee/services/db/dao/lyrics_dao.dart';
+import 'package:Bloomee/services/db/dao/playback_stats_dao.dart';
+import 'package:Bloomee/repository/bloomee/settings_repository.dart';
+import 'package:Bloomee/repository/library/library_repository.dart';
 import 'package:Bloomee/services/stems/frb_stem_runner.dart';
 import 'package:Bloomee/services/stems/local_stem_source.dart';
 import 'package:Bloomee/services/stems/stem_model.dart';
@@ -59,26 +65,50 @@ class ServiceLocator {
   static late final PluginCacheRepository pluginCache;
   static late final PluginRepositoryService pluginRepositoryService;
 
+  // Application data dependencies. They are created once after the database
+  // opens and reused for the lifetime of the process.
+  static late final SettingsDAO settingsDAO;
+  static late final SettingsRepository settingsRepository;
+  static late final TrackDAO trackDAO;
+  static late final PlaylistDAO playlistDAO;
+  static late final DownloadDAO downloadDAO;
+  static late final HistoryDAO historyDAO;
+  static late final LibraryDAO libraryDAO;
+  static late final LyricsDAO lyricsDAO;
+  static late final PlaybackStatsDAO playbackStatsDAO;
+  static late final LibraryRepository libraryRepository;
+
   /// Wire up all application dependencies.
   ///
   /// Safe to call multiple times; subsequent calls are no-ops.
   static Future<void> setup() async {
     if (_initialized) return;
     _initialized = true;
+    settingsDAO = SettingsDAO(DBProvider.db);
+    settingsRepository = SettingsRepository(settingsDAO);
+    trackDAO = TrackDAO(DBProvider.db);
+    playlistDAO = PlaylistDAO(DBProvider.db, trackDAO);
+    downloadDAO = DownloadDAO(DBProvider.db, trackDAO, playlistDAO);
+    historyDAO = HistoryDAO(DBProvider.db, trackDAO);
+    libraryDAO = LibraryDAO(DBProvider.db);
+    lyricsDAO = LyricsDAO(DBProvider.db);
+    playbackStatsDAO = PlaybackStatsDAO(DBProvider.db);
+    libraryRepository = LibraryRepository(DBProvider.db);
+    _wirePluginDependencies();
     backupRepository = BackupRepository(
         dao: BackupDAO(DBProvider.db),
         database: DBProvider.db,
         supportPath: DBProvider.appSuppDir,
         documentsPath: DBProvider.appDocDir);
     if (Platform.isAndroid || Platform.isIOS || Platform.isWindows) {
-      final tracks = TrackDAO(DBProvider.db);
-      final downloads = DownloadDAO(
-          DBProvider.db, tracks, PlaylistDAO(DBProvider.db, tracks));
+      final downloads = downloadDAO;
       final store = StemStore(DBProvider.appSuppDir);
       stemService = StemService(
           sources: Platform.isIOS
               ? LocalStemSource.ios()
-              : Platform.isWindows ? LocalStemSource.desktop(downloads) : LocalStemSource.android(downloads),
+              : Platform.isWindows
+                  ? LocalStemSource.desktop(downloads)
+                  : LocalStemSource.android(downloads),
           runner: FrbStemRunner(),
           model: EmbeddedStemModel(store.root),
           store: store,

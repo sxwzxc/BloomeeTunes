@@ -25,10 +25,14 @@ void main() {
     expect(lyricIndexAt(lines, Duration.zero), -1);
   });
 
-  test('lyric clock interpolation spans the real sample interval', () {
+  test('lyric clock interpolation stays within one display tick', () {
     expect(
       lyricClockInterpolationDuration(const Duration(milliseconds: 80)),
-      const Duration(milliseconds: 80),
+      const Duration(milliseconds: 64),
+    );
+    expect(
+      lyricClockInterpolationDuration(const Duration(milliseconds: 32)),
+      const Duration(milliseconds: 32),
     );
     expect(
       lyricClockInterpolationDuration(const Duration(milliseconds: 601)),

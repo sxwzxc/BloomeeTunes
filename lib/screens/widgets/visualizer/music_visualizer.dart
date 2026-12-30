@@ -15,6 +15,7 @@ import 'package:Bloomee/screens/widgets/player_lighting.dart';
 import 'package:Bloomee/screens/widgets/player_view_activity.dart';
 import 'package:Bloomee/utils/artwork_glow_color.dart';
 import 'package:Bloomee/utils/load_image.dart';
+import 'package:Bloomee/utils/performance_probe.dart';
 import 'package:flutter/material.dart';
 import 'package:Bloomee/screens/widgets/player_lift_presentation.dart';
 import 'package:flutter/scheduler.dart';
@@ -31,6 +32,7 @@ class PlayerCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    PerformanceProbe.build(PerfEvent.musicVisualizerBuild);
     final player = context.read<BloomeePlayerCubit>().bloomeePlayer;
     return StreamBuilder(
       stream: player.mediaItem,
@@ -355,7 +357,11 @@ class _LiveCanvasState extends State<_LiveCanvas>
 
   void _tick(Duration elapsed) {
     final dt = elapsed - _last;
-    if (dt.inMicroseconds < 15500) return;
+    // The Windows Impeller OpenGL backend is sensitive to two large animated
+    // surfaces competing in the same frame. Keep the visualizer at a stable
+    // 30 Hz there. Mobile and desktop GPU backends keep the original cadence.
+    final frameBudget = Platform.isWindows ? 32000 : 15500;
+    if (dt.inMicroseconds < frameBudget) return;
     _last = elapsed;
     _motion.advance(dt.inMicroseconds / 1e6, widget.profile);
     if (!_motion.moving) _ticker.stop();
@@ -427,7 +433,11 @@ class _LiveCanvasState extends State<_LiveCanvas>
             ),
             child: effect,
           );
-    if (widget.edgeToEdge) {
+    // ShaderMask forces an offscreen full-surface pass on every visualizer
+    // frame. That pass is the main source of frame pacing spikes on Windows
+    // OpenGL. The stage already clips its visualizer slot, so keep the effect
+    // unmasked on Windows and retain the soft edge on other platforms.
+    if (widget.edgeToEdge && !Platform.isWindows) {
       effects = ShaderMask(
         key: const ValueKey('edge-to-edge-effects'),
         blendMode: BlendMode.dstIn,

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
+import 'package:Bloomee/utils/performance_probe.dart';
 
 import 'player_view_activity.dart';
 
@@ -91,6 +92,7 @@ class _WindowsPlayerStageState extends State<WindowsPlayerStage>
 
   @override
   Widget build(BuildContext context) {
+    PerformanceProbe.build(PerfEvent.windowsPlayerStageBuild);
     final text = MediaQuery.textScalerOf(context);
     final infoHeight =
         math.max(56.0, (text.scale(22) + text.scale(15)) * 1.5 + 8);

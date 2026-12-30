@@ -79,7 +79,9 @@ class _PlayPauseButtonState extends State<PlayPauseButton>
   Widget build(BuildContext context) {
     final size = widget.size;
     final colors = PlayerColors.of(context);
-    final glass = PlayerLighting.modeOf(context) == PlayerFlowMode.obsidian;
+    final windows = !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+    final glass = !windows &&
+        PlayerLighting.modeOf(context) == PlayerFlowMode.obsidian;
     final playing = glass
         ? (colors.light ? colors.rose : const Color(0xffffe6f3))
         : (colors.light ? colors.accent : Default_Theme.accentColor1);
@@ -96,7 +98,7 @@ class _PlayPauseButtonState extends State<PlayPauseButton>
     final buttonColor = ColorTween(begin: paused, end: playing)
         .chain(CurveTween(curve: Curves.easeOutCubic))
         .animate(_colorController);
-    final lighting = PlayerLighting.maybeOf(context);
+    final lighting = windows ? null : PlayerLighting.maybeOf(context);
     final reduced = MediaQuery.disableAnimationsOf(context);
 
     final button = GestureDetector(
@@ -220,6 +222,8 @@ class PlayerControlHalo extends StatelessWidget {
 class _PlayHalo extends CustomPainter {
   _PlayHalo(this.frame, this.buttonColor, this.isLight, this.radius,
       this.intensity, this.compact)
+      // The halo owns the lighting repaint. The button geometry and glyph stay
+      // in their separate RepaintBoundary.
       : super(repaint: Listenable.merge([frame, buttonColor]));
 
   final ValueListenable<PlayerLightFrame> frame;

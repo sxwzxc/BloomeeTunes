@@ -9,9 +9,6 @@ import 'package:Bloomee/core/constants/setting_keys.dart';
 import 'package:Bloomee/core/theme/app_theme.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/l10n/language_options.dart';
-import 'package:Bloomee/plugins/services/plugin_repository_service.dart';
-import 'package:Bloomee/services/db/dao/settings_dao.dart';
-import 'package:Bloomee/services/db/db_provider.dart';
 import 'package:Bloomee/services/plugin_bootstrap_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -86,13 +83,13 @@ class _PluginBootstrapOverlayState extends State<PluginBootstrapOverlay>
     _phase.value = _Phase.running;
     _progress.value = 0;
 
-    final settingsDao = SettingsDAO(DBProvider.db);
+    final settingsDao = ServiceLocator.settingsDAO;
     final language = await settingsDao.getSettingStr(SettingKeys.languageCode);
     if (!mounted || token != _runToken) return;
     setState(() {
       _locale = localeForLanguageCode(language ?? '');
     });
-    final repositoryService = PluginRepositoryService(settingsDao: settingsDao);
+    final repositoryService = ServiceLocator.pluginRepositoryService;
 
     final result = await PluginBootstrapService.run(
       pluginService: ServiceLocator.pluginService,

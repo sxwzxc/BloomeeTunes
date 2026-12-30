@@ -17,6 +17,7 @@ class _WindowsPlayerContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    PerformanceProbe.build(PerfEvent.windowsPlayerContentBuild);
     final mode = context.select(
         (VisualizerCubit c) => c.state[VisualSurface.player].playerMode);
     final art = mode == PlayerVisualMode.visualizer
@@ -57,7 +58,10 @@ class _WindowsPlayerContent extends StatelessWidget {
               includeCover: false,
             ))
           : null,
-      lyrics: _WindowsInlineLyrics(player: player),
+      lyrics: _WindowsInlineLyrics(
+        key: ValueKey('windows-inline-lyrics'),
+        player: player,
+      ),
       queue: LayoutBuilder(
           builder: (context, constraints) => UpNextPanel(
                 peekHeight: 60,
@@ -93,6 +97,7 @@ class _WindowsTransport extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    PerformanceProbe.build(PerfEvent.windowsTransportBuild);
     final l10n = AppLocalizations.of(context)!;
     final colors = PlayerColors.of(context);
     final modeButtons = [
@@ -116,112 +121,123 @@ class _WindowsTransport extends StatelessWidget {
               SizedBox.square(dimension: 48, child: child)
           ],
         );
-    return SizedBox(
-      height: _windowsTransportHeightFor(context, player),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color:
-              MediaQuery.highContrastOf(context) ? colors.base : colors.panel,
-          border:
-              Border(top: BorderSide(color: colors.ink.withValues(alpha: .13))),
-        ),
-        child: LayoutBuilder(builder: (context, constraints) {
-          final width = constraints.maxWidth;
-          final wide = width >= 720;
-          final padding = width >= 820
-              ? 32.0
-              : width >= 370
-                  ? 12.0
-                  : 4.0;
-          final volume =
-              player.engine.supportsAppVolume ? const _WindowsVolume() : null;
-          return Padding(
-            padding: EdgeInsets.symmetric(horizontal: padding),
-            child: Column(
-              children: [
-                const PlayerProgressBar(
-                    windowsRail: true,
-                    compact: true,
-                    liftAnchor: true,
-                    stemMode: true),
-                PlayerLiftPhase(
-                  alpha: (t) => motionInterval(t, .72, .98),
-                  // Keep the static transport controls out of the progress
-                  // rail's per-frame repaint layer.
-                  child: RepaintBoundary(
-                      child: Row(children: [
-                    Expanded(
-                        child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: row([
-                        if (wide)
-                          ...modeButtons
-                        else
-                          MenuAnchor(
-                            style: MenuStyle(
-                              backgroundColor:
-                                  WidgetStatePropertyAll(colors.base),
+    return RepaintBoundary(
+      child: SizedBox(
+        height: _windowsTransportHeightFor(context, player),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color:
+                MediaQuery.highContrastOf(context) ? colors.base : colors.panel,
+            border: Border(
+                top: BorderSide(color: colors.ink.withValues(alpha: .13))),
+          ),
+          child: LayoutBuilder(builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            final wide = width >= 720;
+            final padding = width >= 820
+                ? 32.0
+                : width >= 370
+                    ? 12.0
+                    : 4.0;
+            final volume =
+                player.engine.supportsAppVolume ? const _WindowsVolume() : null;
+            return Padding(
+              padding: EdgeInsets.symmetric(horizontal: padding),
+              child: Column(
+                children: [
+                  const SizedBox(
+                    height: 48,
+                    child: PlayerProgressBar(
+                        windowsRail: true,
+                        compact: true,
+                        liftAnchor: false,
+                        stemMode: true),
+                  ),
+                  // The Windows player is already moved as one composited
+                  // surface by PlayerOverlayWrapper. Do not put the bottom
+                  // transport in the mini/full-player lift phase as well. That
+                  // second opacity layer can invalidate the row while playback
+                  // progress is repainting the rail and makes the previous/next
+                  // controls appear to jump by a pixel after restore.
+                  SizedBox(
+                    height: 48,
+                    child: RepaintBoundary(
+                        child: Row(children: [
+                      Expanded(
+                          child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: row([
+                          if (wide)
+                            ...modeButtons
+                          else
+                            MenuAnchor(
+                              style: MenuStyle(
+                                backgroundColor:
+                                    WidgetStatePropertyAll(colors.base),
+                              ),
+                              menuChildren: [row(modeButtons)],
+                              builder: (context, controller, _) => IconButton(
+                                tooltip: MaterialLocalizations.of(context)
+                                    .moreButtonTooltip,
+                                icon: const Icon(Icons.tune_rounded),
+                                color: colors.ink,
+                                onPressed: () => controller.isOpen
+                                    ? controller.close()
+                                    : controller.open(),
+                              ),
                             ),
-                            menuChildren: [row(modeButtons)],
-                            builder: (context, controller, _) => IconButton(
-                              tooltip: MaterialLocalizations.of(context)
-                                  .moreButtonTooltip,
-                              icon: const Icon(Icons.tune_rounded),
-                              color: colors.ink,
-                              onPressed: () => controller.isOpen
-                                  ? controller.close()
-                                  : controller.open(),
-                            ),
+                          if (!wide && volume != null) volume,
+                        ]),
+                      )),
+                      row([
+                        IconButton(
+                          tooltip: l10n.trayPrevious,
+                          color: colors.ink,
+                          onPressed: player.skipToPrevious,
+                          icon:
+                              const Icon(MingCute.skip_previous_fill, size: 30),
+                        ),
+                        const _PlayPauseButton(size: 48),
+                        IconButton(
+                          tooltip: l10n.trayNext,
+                          color: colors.ink,
+                          onPressed: player.skipToNext,
+                          icon:
+                              const Icon(MingCute.skip_forward_fill, size: 30),
+                        ),
+                      ]),
+                      Expanded(
+                          child: Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: row([
+                          if (wide && volume != null) volume,
+                          IconButton(
+                            tooltip: lyricsOpen
+                                ? l10n.visualizerHideLyrics
+                                : l10n.visualizerShowLyrics,
+                            isSelected: lyricsOpen,
+                            color: lyricsOpen ? colors.accent : colors.ink,
+                            icon: const Icon(Icons.lyrics_outlined),
+                            selectedIcon: const Icon(Icons.lyrics_rounded),
+                            onPressed: onLyrics,
                           ),
-                        if (!wide && volume != null) volume,
-                      ]),
-                    )),
-                    row([
-                      IconButton(
-                        tooltip: l10n.trayPrevious,
-                        color: colors.ink,
-                        onPressed: player.skipToPrevious,
-                        icon: const Icon(MingCute.skip_previous_fill, size: 30),
-                      ),
-                      const _PlayPauseButton(size: 48),
-                      IconButton(
-                        tooltip: l10n.trayNext,
-                        color: colors.ink,
-                        onPressed: player.skipToNext,
-                        icon: const Icon(MingCute.skip_forward_fill, size: 30),
-                      ),
-                    ]),
-                    Expanded(
-                        child: Align(
-                      alignment: AlignmentDirectional.centerEnd,
-                      child: row([
-                        if (wide && volume != null) volume,
-                        IconButton(
-                          tooltip: lyricsOpen
-                              ? l10n.visualizerHideLyrics
-                              : l10n.visualizerShowLyrics,
-                          isSelected: lyricsOpen,
-                          color: lyricsOpen ? colors.accent : colors.ink,
-                          icon: const Icon(Icons.lyrics_outlined),
-                          selectedIcon: const Icon(Icons.lyrics_rounded),
-                          onPressed: onLyrics,
-                        ),
-                        IconButton(
-                          tooltip: l10n.playerPlaybackQueue,
-                          isSelected: queueOpen,
-                          color: queueOpen ? colors.accent : colors.ink,
-                          focusNode: queueTrigger,
-                          icon: const Icon(Icons.queue_music_rounded),
-                          onPressed: onQueue,
-                        ),
-                      ]),
-                    )),
-                  ])),
-                ),
-              ],
-            ),
-          );
-        }),
+                          IconButton(
+                            tooltip: l10n.playerPlaybackQueue,
+                            isSelected: queueOpen,
+                            color: queueOpen ? colors.accent : colors.ink,
+                            focusNode: queueTrigger,
+                            icon: const Icon(Icons.queue_music_rounded),
+                            onPressed: onQueue,
+                          ),
+                        ]),
+                      )),
+                    ])),
+                  ),
+                ],
+              ),
+            );
+          }),
+        ),
       ),
     );
   }
@@ -314,65 +330,105 @@ class _WindowsVolumeState extends State<_WindowsVolume> {
   }
 }
 
-class _WindowsInlineLyrics extends StatelessWidget {
-  const _WindowsInlineLyrics({required this.player});
+class _WindowsInlineLyrics extends StatefulWidget {
+  const _WindowsInlineLyrics({super.key, required this.player});
 
   final BloomeeMusicPlayer player;
 
   @override
+  State<_WindowsInlineLyrics> createState() => _WindowsInlineLyricsState();
+}
+
+class _WindowsInlineLyricsState extends State<_WindowsInlineLyrics> {
+  StreamSubscription<MediaItem?>? _mediaSubscription;
+  String? _trackId;
+
+  @override
+  void initState() {
+    super.initState();
+    _trackId = widget.player.currentTrackInfo.id;
+    _subscribeToMedia();
+  }
+
+  void _subscribeToMedia() {
+    // Keep one long-lived, low-frequency track subscription. A StreamBuilder
+    // whose stream is switched on/off with panel activity can reset its
+    // snapshot while the lyrics slot is merely being hidden, which replaces
+    // the scrolling state and is visible as a playback-page jump.
+    _mediaSubscription = widget.player.mediaItem.listen(_onMediaItem);
+  }
+
+  @override
+  void didUpdateWidget(covariant _WindowsInlineLyrics oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.player == widget.player) return;
+    unawaited(_mediaSubscription?.cancel());
+    _trackId = widget.player.currentTrackInfo.id;
+    _subscribeToMedia();
+  }
+
+  void _onMediaItem(MediaItem? item) {
+    final next = item?.id;
+    if (next == null || next == _trackId || !mounted) return;
+    setState(() => _trackId = next);
+  }
+
+  @override
+  void dispose() {
+    unawaited(_mediaSubscription?.cancel());
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final active = PlayerViewActivity.canUpdate(context);
-    return StreamBuilder<MediaItem?>(
-      stream: active ? player.mediaItem : null,
-      initialData: player.mediaItem.valueOrNull,
-      builder: (context, snapshot) {
-        final state = active
-            ? context.watch<LyricsCubit?>()?.state
-            : context.read<LyricsCubit?>()?.state;
-        final l10n = AppLocalizations.of(context)!;
-        final track = player.currentTrackInfo;
-        if (state is LyricsLoaded && state.track.id == track.id) {
-          final doc = state.lyrics;
-          final key =
-              ValueKey((track.id, doc.id, doc.lyricsSynced ?? doc.lyricsPlain));
-          if (doc.hasSyncedContent) {
-            return FullscreenSyncedLyrics(
-              key: key,
-              state: state,
-              lyricOffset: Duration(milliseconds: doc.offset ?? 0),
-              isDesktop: true,
-              inline: true,
-              wordByWord: context.select(
+    final state = context.watch<LyricsCubit?>()?.state;
+    final l10n = AppLocalizations.of(context)!;
+    final track = widget.player.currentTrackInfo;
+    // The cached id only drives the rebuild. Read the player's synchronous
+    // track record for rendering so a media event cannot leave one stale frame
+    // behind while the track object is being swapped.
+    final trackId = track.id;
+    if (state is LyricsLoaded && state.track.id == trackId) {
+      final doc = state.lyrics;
+      final key =
+          ValueKey((trackId, doc.id, doc.lyricsSynced ?? doc.lyricsPlain));
+      if (doc.hasSyncedContent) {
+        return FullscreenSyncedLyrics(
+          key: key,
+          state: state,
+          lyricOffset: Duration(milliseconds: doc.offset ?? 0),
+          isDesktop: true,
+          inline: true,
+          wordByWord: defaultTargetPlatform != TargetPlatform.windows &&
+              context.select(
                   (SettingsCubit c) => c.state.playerTheme.lyricsWordByWord),
-            );
-          }
-          if (doc.hasContent) {
-            return PlainLyrics(
-              key: key,
-              text: doc.lyricsPlain,
-              lines: doc.parsedLyrics?.lyrics ?? const [],
-              desktop: false,
-              minimalTransport: false,
-            );
-          }
-        }
-        final loading = !isTrackNull(track) &&
-            state != null &&
-            (state is LyricsInitial ||
-                state is LyricsLoading ||
-                state.track.id != track.id);
-        return Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Text(
-              loading ? l10n.searchSearching : l10n.playerNoLyricsFound,
-              textAlign: TextAlign.center,
-              style: AppTheme.secondoryTextStyle
-                  .copyWith(color: PlayerColors.of(context).secondary),
-            ),
-          ),
         );
-      },
+      }
+      if (doc.hasContent) {
+        return PlainLyrics(
+          key: key,
+          text: doc.lyricsPlain,
+          lines: doc.parsedLyrics?.lyrics ?? const [],
+          desktop: false,
+          minimalTransport: false,
+        );
+      }
+    }
+    final loading = !isTrackNull(track) &&
+        state != null &&
+        (state is LyricsInitial ||
+            state is LyricsLoading ||
+            state.track.id != trackId);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Text(
+          loading ? l10n.searchSearching : l10n.playerNoLyricsFound,
+          textAlign: TextAlign.center,
+          style: AppTheme.secondoryTextStyle
+              .copyWith(color: PlayerColors.of(context).secondary),
+        ),
+      ),
     );
   }
 }

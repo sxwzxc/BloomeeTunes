@@ -19,6 +19,7 @@ import 'package:Bloomee/screens/screen/library_views/music_tools.dart';
 import 'package:Bloomee/screens/screen/library_views/local_song_order_view.dart';
 import 'package:Bloomee/screens/screen/library_views/playback_stats_view.dart';
 import 'package:Bloomee/plugins/utils/media_id.dart';
+import 'package:Bloomee/core/di/service_locator.dart';
 import 'package:Bloomee/screens/widgets/bloomee_ui_kit/bloomee_dialog.dart';
 import 'package:Bloomee/screens/widgets/more_bottom_sheet.dart';
 import 'package:Bloomee/screens/widgets/sign_board_widget.dart';
@@ -26,8 +27,6 @@ import 'package:Bloomee/screens/widgets/snackbar.dart';
 import 'package:Bloomee/screens/widgets/song_tile.dart';
 import 'package:Bloomee/screens/widgets/song_alphabet_index.dart';
 import 'package:Bloomee/screens/widgets/player_view_activity.dart';
-import 'package:Bloomee/services/db/dao/playback_stats_dao.dart';
-import 'package:Bloomee/services/db/db_provider.dart';
 import 'package:Bloomee/services/library_tools/local_song_order.dart';
 import 'package:Bloomee/services/local_music_service.dart';
 import 'package:Bloomee/services/ios_music_library.dart';
@@ -96,7 +95,7 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
   bool _visible = false;
 
   Stream<List<SongPlaybackStats>> _watchStats() =>
-      widget.watchStats?.call() ?? PlaybackStatsDAO(DBProvider.db).watch();
+      widget.watchStats?.call() ?? ServiceLocator.playbackStatsDAO.watch();
   bool get _isIos => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
   bool get _isWindows =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
@@ -128,7 +127,8 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
   }
 
   void _syncCountWatch() {
-    if (!_visible || !PlayerViewActivity.windowVisible ||
+    if (!_visible ||
+        !PlayerViewActivity.windowVisible ||
         _order.by != LocalSongSort.playCount) {
       unawaited(_countSubscription?.cancel());
       _countSubscription = null;
@@ -136,7 +136,7 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
     }
     if (_countSubscription != null) return;
     final stream = widget.watchStats == null
-        ? PlaybackStatsDAO(DBProvider.db).watchPlayCounts()
+        ? ServiceLocator.playbackStatsDAO.watchPlayCounts()
         : _watchStats().map((entries) => {
               for (final row in entries) songIdentityKey(row.song): row.plays,
             });
@@ -145,8 +145,8 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
         setState(() => _latestCounts = counts);
       }
     }, onError: (Object error, StackTrace stack) {
-      log('Could not read play counts', name: 'LocalMusicScreen',
-          error: error, stackTrace: stack);
+      log('Could not read play counts',
+          name: 'LocalMusicScreen', error: error, stackTrace: stack);
     });
   }
 
@@ -247,16 +247,22 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
     if (_filteredQuery == query) return _filteredRows;
     final previous = _filteredQuery;
     final candidates = previous != null && query.startsWith(previous)
-        ? _filteredRows : _sortedRows;
+        ? _filteredRows
+        : _sortedRows;
     _filteredQuery = query;
     return _filteredRows = candidates.where((row) {
       final track = row.track;
-      final keys = _searchKeys.putIfAbsent(track.id, () => [
-        track.title,
-        track.album?.title,
-        state.files[track.id]?.name,
-        ...track.artists.map((artist) => artist.name)
-      ].whereType<String>().map((value) => value.toLowerCase()).toList());
+      final keys = _searchKeys.putIfAbsent(
+          track.id,
+          () => [
+                track.title,
+                track.album?.title,
+                state.files[track.id]?.name,
+                ...track.artists.map((artist) => artist.name)
+              ]
+                  .whereType<String>()
+                  .map((value) => value.toLowerCase())
+                  .toList());
       return keys.any((value) => value.contains(query));
     }).toList();
   }
@@ -473,7 +479,8 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
             child: BlocBuilder<LocalMusicCubit, LocalMusicState>(
               builder: (context, state) => _buildPage(context, state,
                   counts: _order.by == LocalSongSort.playCount
-                      ? _latestCounts : const {}),
+                      ? _latestCounts
+                      : const {}),
             )));
   }
 
@@ -763,7 +770,8 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
                   final actions = _buildTrackActions(context, state, tracks);
                   final list = tracks.isEmpty
                       ? _noResults(context)
-                      : _buildIndexedTracks(context, rows, tracks, sections, letters);
+                      : _buildIndexedTracks(
+                          context, rows, tracks, sections, letters);
                   return Column(children: [
                     ConstrainedBox(
                       constraints:
@@ -780,9 +788,8 @@ class _LocalMusicScreenState extends State<LocalMusicScreen> {
     return usePageBackdrop ? AsterTuneBackdrop(child: page) : page;
   }
 
-  Widget _buildIndexedTracks(
-      BuildContext context, List<LocalSongRow> rows, List<Track> tracks,
-      Map<String, int> sections, Set<String> letters) {
+  Widget _buildIndexedTracks(BuildContext context, List<LocalSongRow> rows,
+      List<Track> tracks, Map<String, int> sections, Set<String> letters) {
     final bottom = MediaQuery.paddingOf(context).bottom;
     final sectionStyle = Theme.of(context)
         .textTheme

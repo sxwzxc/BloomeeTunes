@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:Bloomee/core/constants/app_brand.dart';
@@ -85,6 +86,37 @@ class ImmersiveCaption extends StatefulWidget {
 
 class _ImmersiveCaptionState extends State<ImmersiveCaption> {
   _ImmersiveRequest? _request;
+  Timer? _releaseTimer;
+  late final AppLifecycleListener _lifecycle;
+  bool _windowVisible = true;
+
+  @override
+  void initState() {
+    super.initState();
+    final lifecycleState = WidgetsBinding.instance.lifecycleState;
+    _windowVisible = lifecycleState != AppLifecycleState.hidden &&
+        lifecycleState != AppLifecycleState.paused &&
+        lifecycleState != AppLifecycleState.detached;
+    _lifecycle = AppLifecycleListener(onStateChange: (state) {
+      final visible = switch (state) {
+        AppLifecycleState.hidden ||
+        AppLifecycleState.paused ||
+        AppLifecycleState.detached => false,
+        _ => true,
+      };
+      if (_windowVisible == visible) return;
+      _windowVisible = visible;
+      if (!visible) {
+        // A minimized Windows window can stay hidden for minutes. Keep the
+        // immersive request while hidden so the app does not switch between
+        // a 0px and 38px top inset and reflow the playback transport.
+        _releaseTimer?.cancel();
+        _releaseTimer = null;
+      } else {
+        _sync();
+      }
+    });
+  }
 
   @override
   void didChangeDependencies() {
@@ -104,21 +136,42 @@ class _ImmersiveCaptionState extends State<ImmersiveCaption> {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
+    _releaseTimer?.cancel();
     _release();
     super.dispose();
   }
 
   /// Covered by a pushed route, the screen gives the caption back.
   void _sync() {
+    if (!_windowVisible) return;
     final wanted = DesktopWindow.isCustomFrame &&
         widget.enabled &&
         (ModalRoute.isCurrentOf(context) ?? true);
-    if (wanted && _request == null) {
-      _request = _ImmersiveRequest(widget.scrim);
-      WindowFrame._immersive.add(_request!);
-      WindowFrame._immersiveChanged();
-    } else if (!wanted) {
-      _release();
+    if (wanted) {
+      _releaseTimer?.cancel();
+      _releaseTimer = null;
+      if (_request == null) {
+        _request = _ImmersiveRequest(widget.scrim);
+        WindowFrame._immersive.add(_request!);
+        WindowFrame._immersiveChanged();
+      }
+      return;
+    }
+    // ModalRoute can briefly report false while a Windows surface is being
+    // hidden and restored. Releasing the immersive request immediately makes
+    // WindowFrame toggle its 38px caption inset, which reflows the whole
+    // playback page. Confirm the route is still covered after a short grace
+    // period before changing the frame geometry.
+    if (_request != null && _releaseTimer == null) {
+      _releaseTimer = Timer(const Duration(milliseconds: 250), () {
+        _releaseTimer = null;
+        if (!mounted) return;
+        final stillWanted = DesktopWindow.isCustomFrame &&
+            widget.enabled &&
+            (ModalRoute.isCurrentOf(context) ?? true);
+        if (!stillWanted) _release();
+      });
     }
   }
 

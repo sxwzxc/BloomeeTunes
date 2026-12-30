@@ -8,7 +8,6 @@ import 'package:Bloomee/services/db/db_provider.dart';
 import 'package:Bloomee/services/desktop_tray.dart';
 import 'package:Bloomee/services/desktop_controls.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/painting.dart';
 import 'package:flutter/widgets.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -116,7 +115,8 @@ abstract final class DesktopWindow {
     if (Platform.isWindows) {
       try {
         await DesktopControls.attach(_dao!);
-        minimizeToTray.value = await _dao!.getSettingBool(_minimizeToTrayKey) ?? false;
+        minimizeToTray.value =
+            await _dao!.getSettingBool(_minimizeToTrayKey) ?? false;
         final top = await _dao!.getSettingBool(_alwaysOnTopKey) ?? false;
         await windowManager.setAlwaysOnTop(top);
         alwaysOnTop.value = top;
@@ -192,23 +192,57 @@ abstract final class DesktopWindow {
 
   static Future<void> toggle() async => await isShown() ? hide() : show();
 
-  /// Quits the app, from the close button or the tray menu.
-  static Future<void> quit() async {
+  static const _windowsQuitCleanupBudget = Duration(milliseconds: 350);
+
+  static Future<void> _finishWindowsQuitCleanup() async {
+    try {
+      await Future.wait<void>([
+        DesktopControls.flushBounds(),
+        if (beforeQuit case final save?) Future<void>.sync(save),
+        DesktopTray.stop(),
+      ]).timeout(_windowsQuitCleanupBudget);
+    } catch (error) {
+      debugPrint('Windows shutdown cleanup did not finish: $error');
+    }
+  }
+
+  /// Quits after a Windows tray-menu selection.
+  ///
+  /// The tray package dispatches the selection while its native
+  /// `TrackPopupMenu` call is still running on the Windows UI thread. Any
+  /// platform-channel call made here can wait for that same thread and leave
+  /// the desktop message loop stuck. Keep this path Dart/DB-only and terminate
+  /// the process once the bounded checkpoint has had a chance to finish.
+  static Future<void> _quitFromWindowsTrayMenu() async {
+    if (_quitting) return;
+    _quitting = true;
+    windowManager.removeListener(_listener);
+    try {
+      await beforeQuit?.call().timeout(const Duration(milliseconds: 350));
+    } catch (error) {
+      debugPrint('Windows tray quit checkpoint did not finish: $error');
+    } finally {
+      exit(0);
+    }
+  }
+
+  static Future<void> quit({bool fromTrayMenu = false}) async {
+    if (fromTrayMenu && Platform.isWindows) {
+      await _quitFromWindowsTrayMenu();
+      return;
+    }
     if (_quitting) return;
     _quitting = true;
     if (Platform.isWindows) {
       windowManager.removeListener(_listener);
-      // Leave the event loop available for the final writes, but don't keep
-      // a live player visible or make closing depend on an unbounded await.
+      // Hide first so the user is no longer looking at a live player. Give
+      // already-ready persistence a short chance to finish, but never let
+      // storage or tray cleanup hold the Windows message loop for long.
       try {
-        await Future.wait<void>([
-          windowManager.hide(),
-          DesktopControls.flushBounds(),
-          if (beforeQuit case final save?) Future<void>.sync(save),
-          DesktopTray.stop(),
-        ]).timeout(const Duration(seconds: 2));
+        await windowManager.hide();
+        await _finishWindowsQuitCleanup();
       } catch (error) {
-        debugPrint('Windows shutdown did not finish all cleanup: $error');
+        debugPrint('Windows shutdown could not hide the window: $error');
       } finally {
         await windowManager.destroy();
       }

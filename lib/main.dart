@@ -10,18 +10,8 @@ import 'package:Bloomee/blocs/history/cubit/history_cubit.dart';
 import 'package:Bloomee/blocs/player_overlay/player_overlay_cubit.dart';
 import 'package:Bloomee/blocs/visualizer/visualizer_cubit.dart';
 import 'package:Bloomee/blocs/settings_cubit/cubit/settings_cubit.dart';
-import 'package:Bloomee/repository/bloomee/settings_repository.dart';
-import 'package:Bloomee/repository/library/library_repository.dart';
-import 'package:Bloomee/services/db/dao/download_dao.dart';
-import 'package:Bloomee/services/db/dao/history_dao.dart';
-import 'package:Bloomee/services/db/dao/lyrics_dao.dart';
-import 'package:Bloomee/services/db/dao/library_dao.dart';
-import 'package:Bloomee/services/db/dao/playlist_dao.dart';
 import 'package:Bloomee/core/di/service_locator.dart';
-import 'package:Bloomee/services/db/dao/track_dao.dart';
 import 'package:Bloomee/services/local_lyrics_service.dart';
-import 'package:Bloomee/services/db/dao/settings_dao.dart';
-import 'package:Bloomee/services/db/db_provider.dart';
 import 'package:Bloomee/blocs/timer/timer_bloc.dart';
 import 'package:Bloomee/screens/widgets/shortcut_indicator_overlay.dart';
 import 'package:Bloomee/screens/widgets/snackbar.dart';
@@ -71,7 +61,8 @@ Future<void> setupPlayerCubit() async {
   await setupAudioSession();
   final player = await PlayerInitializer().getBloomeeMusicPlayer();
   bloomeePlayerCubit = BloomeePlayerCubit(player,
-      engines: player.engines, unmutedVolume: () => player.engine.unmutedVolume);
+      engines: player.engines,
+      unmutedVolume: () => player.engine.unmutedVolume);
 }
 
 Future<void> main(List<String> arguments) async {
@@ -86,7 +77,8 @@ Future<void> main(List<String> arguments) async {
     await setupPlayerCubit();
     DesktopWindow.beforeQuit = () => bloomeePlayerCubit.bloomeePlayer
         .flushSession(forceQueue: !io.Platform.isWindows);
-    unawaited(DesktopWindow.attach(startInTray: arguments.contains('--start-in-tray')));
+    unawaited(DesktopWindow.attach(
+        startInTray: arguments.contains('--start-in-tray')));
     runApp(WindowFrame(child: MyApp(initialFiles: arguments)));
   } catch (error, stack) {
     debugPrint('Application startup failed: $error\n$stack');
@@ -116,13 +108,16 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    bloomeePlayerCubit.setProgressWindowVisible(PlayerViewActivity.windowVisible);
-    _playbackNotices = bloomeePlayerCubit.bloomeePlayer.notices.listen((notice) async {
+    bloomeePlayerCubit
+        .setProgressWindowVisible(PlayerViewActivity.windowVisible);
+    _playbackNotices =
+        bloomeePlayerCubit.bloomeePlayer.notices.listen((notice) async {
       await Future.any([_importReady.future, _disposed.future]);
       if (!mounted) return;
       final l10n = DesktopWindow.labels();
       SnackbarService.showMessage(switch (notice.kind) {
-        PlaybackNoticeKind.retry => l10n.playbackRetry(notice.attempt, notice.limit),
+        PlaybackNoticeKind.retry =>
+          l10n.playbackRetry(notice.attempt, notice.limit),
         PlaybackNoticeKind.skip => l10n.playbackSkipped(notice.title),
         PlaybackNoticeKind.stopped => l10n.playbackStopped,
         PlaybackNoticeKind.focusDenied => l10n.playbackFocusDenied,
@@ -140,7 +135,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    bloomeePlayerCubit.setProgressWindowVisible(PlayerViewActivity.windowVisible);
+    bloomeePlayerCubit
+        .setProgressWindowVisible(PlayerViewActivity.windowVisible);
     if (state == AppLifecycleState.resumed) {
       unawaited(_ensurePlayerHealthyOnResume());
     }
@@ -195,10 +191,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final trackDao = TrackDAO(DBProvider.db);
-    final playlistDao = PlaylistDAO(DBProvider.db, trackDao);
-    final downloadDao = DownloadDAO(DBProvider.db, trackDao, playlistDao);
-    final historyDao = HistoryDAO(DBProvider.db, trackDao);
+    final playlistDao = ServiceLocator.playlistDAO;
+    final downloadDao = ServiceLocator.downloadDAO;
+    final historyDao = ServiceLocator.historyDAO;
 
     return MultiBlocProvider(
       providers: [
@@ -209,15 +204,17 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
             lazy: true),
         BlocProvider(
           create: (_) => VisualizerCubit(
-            SettingsRepository(SettingsDAO(DBProvider.db)),
+            ServiceLocator.settingsRepository,
           ),
         ),
         BlocProvider(
           create: (context) => SettingsCubit(
-            SettingsRepository(SettingsDAO(DBProvider.db)),
+            ServiceLocator.settingsRepository,
             backupRepository: ServiceLocator.backupRepository,
-            applyHaptics: bloomeePlayerCubit.bloomeePlayer.setMusicHapticsConfig,
-            applyEqualizer: bloomeePlayerCubit.bloomeePlayer.applyEqualizerSettings,
+            applyHaptics:
+                bloomeePlayerCubit.bloomeePlayer.setMusicHapticsConfig,
+            applyEqualizer:
+                bloomeePlayerCubit.bloomeePlayer.applyEqualizerSettings,
           ),
           lazy: false,
         ),
@@ -225,14 +222,20 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           final settings = context.read<SettingsCubit>();
           final visualizer = context.read<VisualizerCubit>();
           final player = bloomeePlayerCubit.bloomeePlayer;
-          return BackupCubit(ServiceLocator.backupRepository, ServiceLocator.backupFiles,
+          return BackupCubit(
+              ServiceLocator.backupRepository, ServiceLocator.backupFiles,
               flushPreferences: () => Future.wait<void>([
-                    settings.flush(), visualizer.flush(), player.flushSession(),
+                    settings.flush(),
+                    visualizer.flush(),
+                    player.flushSession(),
                   ]).then((_) {}),
               refreshPreferences: () async {
-                await Future.wait<void>([settings.reload(), visualizer.reload(),
+                await Future.wait<void>([
+                  settings.reload(),
+                  visualizer.reload(),
                   player.reloadPreferences(),
-                  if (ServiceLocator.stemService case final stems?) stems.reloadPreferences(),
+                  if (ServiceLocator.stemService case final stems?)
+                    stems.reloadPreferences(),
                 ]);
               });
         }),
@@ -249,8 +252,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         BlocProvider(
           create: (context) => LibraryItemsCubit(
             playlistDao: playlistDao,
-            libraryDao: LibraryDAO(DBProvider.db),
-            repository: LibraryRepository(DBProvider.db),
+            libraryDao: ServiceLocator.libraryDAO,
+            repository: ServiceLocator.libraryRepository,
           ),
           // Preload so the first Library tab open renders instantly.
           lazy: false,
@@ -262,7 +265,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         BlocProvider(
           create: (context) => LyricsCubit(
             bloomeePlayerCubit,
-            lyricsDao: LyricsDAO(DBProvider.db),
+            lyricsDao: ServiceLocator.lyricsDAO,
             loadLocalLyrics: LocalLyricsService(downloadDao).load,
           ),
         ),
@@ -298,7 +301,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
             return BlocBuilder<SettingsCubit, SettingsState>(
               // Only locale and appearance are read here; rebuilding on
               // every settings write (e.g. picking a search plugin) stutters.
-              buildWhen: (prev, curr) => prev.languageCode != curr.languageCode ||
+              buildWhen: (prev, curr) =>
+                  prev.languageCode != curr.languageCode ||
                   prev.themeMode != curr.themeMode,
               builder: (context, settingsState) {
                 final locale =
@@ -307,46 +311,45 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 
                 return MaterialApp.router(
                   title: AppBrand.name,
-                    localizationsDelegates:
-                        AppLocalizations.localizationsDelegates,
-                    supportedLocales: AppLocalizations.supportedLocales,
-                    locale: locale,
-                    builder: (context, child) {
-                      final brightness = Theme.of(context).brightness;
-                      WidgetsBinding.instance.addPostFrameCallback((_) {
-                        if (mounted) DesktopWindow.applyAppearance(brightness);
-                        if (mounted &&
-                            !_importReady.isCompleted &&
-                            GlobalRoutes.globalRouterKey.currentContext !=
-                                null) {
-                          _importReady.complete();
-                        }
-                      });
-                      return ResponsiveBreakpoints.builder(
-                        breakpoints: [
-                          const Breakpoint(start: 0, end: 450, name: MOBILE),
-                          const Breakpoint(start: 451, end: 800, name: TABLET),
-                          const Breakpoint(
-                              start: 801, end: 1920, name: DESKTOP),
-                          const Breakpoint(
-                              start: 1921, end: double.infinity, name: '4K'),
-                        ],
-                        child: KeyboardShortcutsHandler(
-                          child: DesktopFilesHost(
-                            initialFiles: widget.initialFiles,
-                            child: DesktopSurfaceHost(child: ShortcutIndicatorOverlay(child: child!)),
-                          ),
+                  localizationsDelegates:
+                      AppLocalizations.localizationsDelegates,
+                  supportedLocales: AppLocalizations.supportedLocales,
+                  locale: locale,
+                  builder: (context, child) {
+                    final brightness = Theme.of(context).brightness;
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (mounted) DesktopWindow.applyAppearance(brightness);
+                      if (mounted &&
+                          !_importReady.isCompleted &&
+                          GlobalRoutes.globalRouterKey.currentContext != null) {
+                        _importReady.complete();
+                      }
+                    });
+                    return ResponsiveBreakpoints.builder(
+                      breakpoints: [
+                        const Breakpoint(start: 0, end: 450, name: MOBILE),
+                        const Breakpoint(start: 451, end: 800, name: TABLET),
+                        const Breakpoint(start: 801, end: 1920, name: DESKTOP),
+                        const Breakpoint(
+                            start: 1921, end: double.infinity, name: '4K'),
+                      ],
+                      child: KeyboardShortcutsHandler(
+                        child: DesktopFilesHost(
+                          initialFiles: widget.initialFiles,
+                          child: DesktopSurfaceHost(
+                              child: ShortcutIndicatorOverlay(child: child!)),
                         ),
-                      );
-                    },
-                    scaffoldMessengerKey: SnackbarService.messengerKey,
-                    routerConfig: GlobalRoutes.globalRouter,
-                    theme: AppTheme().lightThemeData,
-                    darkTheme: AppTheme().defaultThemeData,
-                    themeMode: settingsState.themeMode,
-                    themeAnimationDuration: Duration.zero,
-                    scrollBehavior: CustomScrollBehavior(),
-                    debugShowCheckedModeBanner: false,
+                      ),
+                    );
+                  },
+                  scaffoldMessengerKey: SnackbarService.messengerKey,
+                  routerConfig: GlobalRoutes.globalRouter,
+                  theme: AppTheme().lightThemeData,
+                  darkTheme: AppTheme().defaultThemeData,
+                  themeMode: settingsState.themeMode,
+                  themeAnimationDuration: Duration.zero,
+                  scrollBehavior: CustomScrollBehavior(),
+                  debugShowCheckedModeBanner: false,
                 );
               },
             );

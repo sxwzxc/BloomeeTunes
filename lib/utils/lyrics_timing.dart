@@ -33,7 +33,12 @@ Duration? lyricClockInterpolationDuration(Duration delta) {
   if (delta <= Duration.zero || delta > const Duration(milliseconds: 600)) {
     return null;
   }
-  return delta;
+  // Keep the word clock responsive to the next native sample. A long native
+  // polling gap should not leave an animation running long enough for a late
+  // or duplicated sample to reverse it on the following frame.
+  return delta < const Duration(milliseconds: 64)
+      ? delta
+      : const Duration(milliseconds: 64);
 }
 
 Duration lyricSeekPosition(Duration start, Duration offset, Duration duration) {

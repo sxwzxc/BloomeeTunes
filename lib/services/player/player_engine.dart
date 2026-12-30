@@ -26,6 +26,39 @@ import 'visualizer_audio.dart';
 
 enum EngineState { idle, loading, buffering, ready, completed, error }
 
+/// Coherent transport state for visual playback consumers.
+///
+/// Native backends may update their playing and buffering properties in
+/// separate callbacks. The engine publishes this value after the current
+/// synchronous update batch so controls do not observe a half-updated pair.
+class EngineUiSnapshot {
+  final EngineState state;
+  final bool playing;
+  final Duration position;
+  final Duration duration;
+  final Duration buffered;
+
+  const EngineUiSnapshot({
+    required this.state,
+    required this.playing,
+    this.position = Duration.zero,
+    this.duration = Duration.zero,
+    this.buffered = Duration.zero,
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      other is EngineUiSnapshot &&
+      other.state == state &&
+      other.playing == playing &&
+      other.position == position &&
+      other.duration == duration &&
+      other.buffered == buffered;
+
+  @override
+  int get hashCode => Object.hash(state, playing, position, duration, buffered);
+}
+
 enum SteamAudioAvailability {
   checking,
   unsupportedRuntime,
@@ -59,6 +92,50 @@ class EngineCanceled extends EngineResult {}
 
 typedef ReleasePlaybackSource = Future<void> Function();
 
+/// Filters clock samples before they reach playback consumers.
+///
+/// A playing native deck cannot legitimately move backwards between adjacent
+/// samples unless a seek or a deck switch is in progress. Native backends can
+/// still deliver a stale sample from the previous polling interval, so short
+/// backwards corrections are ignored. Large backwards jumps remain available
+/// for recovery paths and are handled by the existing completion and switch
+/// state machines.
+@visibleForTesting
+bool acceptNativePositionSample({
+  required Duration previous,
+  required Duration next,
+  required bool playing,
+  required bool seeking,
+  required bool switchingTrack,
+}) {
+  if (next == previous) return false;
+  if (next > previous || !playing || seeking || switchingTrack) return true;
+  return previous - next > const Duration(milliseconds: 600);
+}
+
+/// Resolves the transport state that should be shown by playback controls.
+///
+/// Native decks can briefly report `playing = false` while they refill a
+/// buffer or while a new active deck is being handed off. Keep the existing
+/// visual playing state during that window when the user's play intent is
+/// still active. Explicit pause, stop, completion and error states always win.
+@visibleForTesting
+bool resolveVisualPlaying({
+  required bool nativePlaying,
+  required bool previousVisualPlaying,
+  required bool playIntent,
+  required bool hasMedia,
+  required EngineState state,
+}) {
+  if (!hasMedia || !playIntent) return false;
+  if (state == EngineState.idle ||
+      state == EngineState.completed ||
+      state == EngineState.error) {
+    return false;
+  }
+  return nativePlaying || previousVisualPlaying;
+}
+
 class _SourceReplacement {
   bool frozen = false;
   Duration? seek;
@@ -73,7 +150,8 @@ class _PreparedAudio {
 
   final PlaybackSlice? slice;
 
-  _PreparedAudio(this.uri, this.analysisUri, this.identity, this.release, this.slice);
+  _PreparedAudio(
+      this.uri, this.analysisUri, this.identity, this.release, this.slice);
 
   ReleasePlaybackSource? takeRelease() {
     final callback = release;
@@ -115,7 +193,8 @@ class PlayerEngine {
   Stream<void> get outputChanges => _outputChanges.stream;
   final _crossfades = StreamController<Object>.broadcast();
   Stream<Object> get crossfadeOpportunities => _crossfades.stream;
-  bool get allowsOverlap => audioOutput.allowsOverlap && !audioOutput.bypassProcessing;
+  bool get allowsOverlap =>
+      audioOutput.allowsOverlap && !audioOutput.bypassProcessing;
   double get unmutedVolume => _mixer.unmutedVolume;
 
   int _generation = 0;
@@ -221,10 +300,13 @@ class PlayerEngine {
   Duration _relative(Player deck, Duration value) =>
       _slices[deck]?.relative(value) ?? value;
 
-  Duration _duration(Player deck) => _slices[deck]?.length ?? deck.state.duration;
+  Duration _duration(Player deck) =>
+      _slices[deck]?.length ?? deck.state.duration;
 
   Future<void> _openDeck(Player deck, Uri uri,
-      {required bool play, Duration? start, PlaybackSlice? slice,
+      {required bool play,
+      Duration? start,
+      PlaybackSlice? slice,
       required bool Function() current}) async {
     await audioOutput.beforeOpen(deck);
     if (!current()) return;
@@ -238,7 +320,8 @@ class PlayerEngine {
         ? DeckSpectrum.mpv(platform)
         : DeckSpectrum.file(uri);
     _primeSpectrum(deck);
-    await deck.open(Media(uri.toString(), start: start, end: slice?.end), play: play);
+    await deck.open(Media(uri.toString(), start: start, end: slice?.end),
+        play: play);
   }
 
   Future<void> _beforeOutputChange() async {
@@ -252,19 +335,20 @@ class PlayerEngine {
   }
 
   Future<void> _afterOutputChange() => _queueAudioUpdate(() async {
-    if (audioOutput.bypassProcessing) _steamAudioPreviewPoint = null;
-    await _applyAudioFilters(playbackAudioSettings);
-    await Future.wait([_playerA.setRate(speed), _playerB.setRate(speed)]);
-    if (_disposed) return;
-    _updateAudioEffectsAvailability();
-    _audioSettings.add(playbackAudioSettings);
-    _outputChanges.add(null);
-  });
+        if (audioOutput.bypassProcessing) _steamAudioPreviewPoint = null;
+        await _applyAudioFilters(playbackAudioSettings);
+        await Future.wait([_playerA.setRate(speed), _playerB.setRate(speed)]);
+        if (_disposed) return;
+        _updateAudioEffectsAvailability();
+        _audioSettings.add(playbackAudioSettings);
+        _outputChanges.add(null);
+      });
 
   void restoreProgress(Duration position, Duration duration) {
     if (_disposed || _hasMedia || state != EngineState.idle) return;
     _positionSubject.add(position);
     _durationSubject.add(duration);
+    _scheduleUiSnapshot();
   }
 
   double _iosPlaybackRate = 0;
@@ -293,6 +377,10 @@ class PlayerEngine {
   final BehaviorSubject<EngineState> _stateSubject =
       BehaviorSubject.seeded(EngineState.idle);
   final BehaviorSubject<bool> _playingSubject = BehaviorSubject.seeded(false);
+  final BehaviorSubject<EngineUiSnapshot> _uiSnapshotSubject =
+      BehaviorSubject.seeded(
+          const EngineUiSnapshot(state: EngineState.idle, playing: false));
+  bool _uiSnapshotScheduled = false;
   final BehaviorSubject<Duration> _positionSubject =
       BehaviorSubject.seeded(Duration.zero);
   final BehaviorSubject<Duration> _durationSubject =
@@ -372,7 +460,8 @@ class PlayerEngine {
     SteamAudioHrtfLibrary? steamAudioHrtfLibrary,
     @visibleForTesting bool? iosSources,
     @visibleForTesting bool? supportsAppVolume,
-  })  : steamAudioHrtfLibrary = steamAudioHrtfLibrary ?? SteamAudioHrtfLibrary(),
+  })  : steamAudioHrtfLibrary =
+            steamAudioHrtfLibrary ?? SteamAudioHrtfLibrary(),
         _iosSources = iosSources ?? Platform.isIOS,
         supportsAppVolume =
             supportsAppVolume ?? !(Platform.isIOS || Platform.isAndroid) {
@@ -387,30 +476,34 @@ class PlayerEngine {
 
     _mixer = DeckMixer(_playerA, _playerB);
     audioOutput = AudioOutput(_playerA, _playerB,
-        active: () => _active, settings: outputSettings,
+        active: () => _active,
+        settings: outputSettings,
         canChangeMode: () => !_hasMedia && state == EngineState.idle)
       ..onBeforeChange = _beforeOutputChange
       ..onAfterChange = _afterOutputChange;
     _nativeConfiguration = Future.wait([
       _configureNativePlayer(_playerA),
       _configureNativePlayer(_playerB),
-    ]).then((supported) {
-      _dspSupport = supported
-          .map((player) => player.dsp)
-          .reduce((a, b) => a.index < b.index ? a : b);
-      _nativePreGainAvailable = supported.every((player) => player.preGain);
-      _nativeSteamAudioAvailable =
-          supported.every((player) => player.steamAudio);
-      _nativeSteamAudioPreviewAvailable =
-          supported.every((player) => player.steamAudioPreview);
-      _nativeSteamAudioAdvancedAvailable =
-          supported.every((player) => player.steamAudioAdvanced);
-      _nativeSteamAudioSourceControlsAvailable =
-          supported.every((player) => player.steamAudioSources);
-    }).then((_) => audioOutput.initialize()).whenComplete(() {
-      _nativeSteamAudioAvailable ??= false;
-      if (!_disposed) _updateAudioEffectsAvailability();
-    });
+    ])
+        .then((supported) {
+          _dspSupport = supported
+              .map((player) => player.dsp)
+              .reduce((a, b) => a.index < b.index ? a : b);
+          _nativePreGainAvailable = supported.every((player) => player.preGain);
+          _nativeSteamAudioAvailable =
+              supported.every((player) => player.steamAudio);
+          _nativeSteamAudioPreviewAvailable =
+              supported.every((player) => player.steamAudioPreview);
+          _nativeSteamAudioAdvancedAvailable =
+              supported.every((player) => player.steamAudioAdvanced);
+          _nativeSteamAudioSourceControlsAvailable =
+              supported.every((player) => player.steamAudioSources);
+        })
+        .then((_) => audioOutput.initialize())
+        .whenComplete(() {
+          _nativeSteamAudioAvailable ??= false;
+          if (!_disposed) _updateAudioEffectsAvailability();
+        });
 
     _activePlayerSubject = BehaviorSubject.seeded(_playerA);
     _subs = _buildSubscriptions();
@@ -535,27 +628,53 @@ class PlayerEngine {
         }),
       _activePlayerSubject.switchMap((p) => p.stream.playing).listen((playing) {
         if (_iosPlayback != null || _replacement?.frozen == true) return;
-        _playingSubject.add(playing && state != EngineState.error);
+        // mpv briefly reports `playing = false` while it refills its read
+        // buffer. The user's playback intent is still active in that window,
+        // so exposing the transient native value makes every play control
+        // swap glyphs and restart its animation. Preserve the pause command,
+        // but keep the visual playing state through buffering.
+        final visualPlaying = resolveVisualPlaying(
+          nativePlaying: playing,
+          previousVisualPlaying: _playingSubject.value,
+          playIntent: _playIntent,
+          hasMedia: _hasMedia,
+          state: state,
+        );
+        _setPlaying(visualPlaying);
+        _scheduleUiSnapshot();
         _deriveState();
       }),
-      _activePlayerSubject.switchMap((p) => p.stream.position
-          .map((value) => _relative(p, value))).listen((pos) {
-        if (_iosPlayback != null || _replacement?.frozen == true) return;
+      _activePlayerSubject
+          .switchMap(
+              (p) => p.stream.position.map((value) => _relative(p, value)))
+          .listen((pos) {
+        // Stop/open can leave one final sample queued on the transport
+        // stream. It belongs to the previous source and must not overwrite
+        // the zeroed snapshot while the next source is loading.
+        if (_iosPlayback != null ||
+            !_hasMedia ||
+            _replacement?.frozen == true) {
+          return;
+        }
+        if (!_acceptNativePosition(pos)) return;
         if (pos > Duration.zero && !_switchingTrack) {
           _lastPlaybackPosition = pos;
         }
         _positionSubject.add(pos);
+        _scheduleUiSnapshot();
         _checkCrossfadeTrigger(pos);
         _syncMusicHaptics();
       }),
       _activePlayerSubject.switchMap((p) => p.stream.duration).listen((d) {
         if (_iosPlayback != null || _replacement?.frozen == true) return;
         _durationSubject.add(_slices[_active]?.length ?? d);
+        _scheduleUiSnapshot();
         _deriveState();
       }),
       _activePlayerSubject.switchMap((p) => p.stream.buffer).listen((value) {
         if (_iosPlayback == null && _replacement?.frozen != true) {
           _bufferedSubject.add(_relative(_active, value));
+          _scheduleUiSnapshot();
         }
       }),
       _activePlayerSubject
@@ -565,10 +684,7 @@ class PlayerEngine {
           .switchMap((p) => p.stream.completed)
           .listen((completed) {
         if (_iosPlayback != null || _replacement?.frozen == true) return;
-        if (completed &&
-            _hasMedia &&
-            !_disposed &&
-            !_switchingTrack) {
+        if (completed && _hasMedia && !_disposed && !_switchingTrack) {
           final pos = recoveryPosition;
           final dur = _durationSubject.value;
           final endedEarly =
@@ -603,20 +719,48 @@ class PlayerEngine {
     }
     if (_iosOpening || !_hasMedia || state == EngineState.completed) return;
     final position = Duration(milliseconds: event['position'] as int);
+    // iOS snapshots also carry duration, buffering, and playing state. Keep
+    // equal-position snapshots so those fields can initialize or refresh even
+    // when the clock itself has not advanced.
+    if (!_acceptNativePosition(position, allowDuplicate: true)) return;
     _lastPlaybackPosition = position;
     _positionSubject.add(position);
     _durationSubject.add(Duration(milliseconds: event['duration'] as int));
     _bufferedSubject.add(Duration(milliseconds: event['buffered'] as int));
-    _playingSubject.add(event['playing'] == true);
+    final nextState =
+        event['buffering'] == true ? EngineState.buffering : EngineState.ready;
+    _setPlaying(resolveVisualPlaying(
+      nativePlaying: event['playing'] == true,
+      previousVisualPlaying: _playingSubject.value,
+      playIntent: _playIntent,
+      hasMedia: _hasMedia,
+      state: nextState,
+    ));
     _iosPlaybackRate = (event['rate'] as num).toDouble();
     _suppressIdleUntilMediaLoads = false;
-    _stateSubject.add(
-        event['buffering'] == true ? EngineState.buffering : EngineState.ready);
+    _setState(nextState);
+    _scheduleUiSnapshot();
     if (event['ended'] == true) {
       _handleCompletion();
     } else {
       _syncMusicHaptics();
     }
+  }
+
+  /// Accept a native clock sample unless it is a short backwards correction
+  /// from the same playing source. Media backends occasionally report a value
+  /// from the previous polling interval after a newer value has already been
+  /// delivered. Forward progress, explicit seeks, pauses, and track changes
+  /// remain lossless.
+  bool _acceptNativePosition(Duration position, {bool allowDuplicate = false}) {
+    if (allowDuplicate && position == _positionSubject.value) return true;
+    return acceptNativePositionSample(
+      previous: _positionSubject.value,
+      next: position,
+      playing: _playingSubject.value,
+      seeking: _seeking,
+      switchingTrack: _switchingTrack,
+    );
   }
 
   Future<void> _closeIosPlayback() async {
@@ -663,8 +807,13 @@ class PlayerEngine {
   void _checkCrossfadeTrigger(Duration pos) {
     if (_disposed || !_hasMedia || crossfadeDuration <= Duration.zero) return;
     final prepared = _preloaded;
-    if (!allowsOverlap || prepared == null || !_playIntent || !playing ||
-        _seeking || _switchingTrack || _standby.state.completed ||
+    if (!allowsOverlap ||
+        prepared == null ||
+        !_playIntent ||
+        !playing ||
+        _seeking ||
+        _switchingTrack ||
+        _standby.state.completed ||
         _standby.state.duration <= Duration.zero) return;
     if (_crossfadeTriggered ||
         _isTransitioning ||
@@ -689,9 +838,37 @@ class PlayerEngine {
     setNextMusicHapticsSource(null);
     _musicHaptics.setSource(null);
     _suppressIdleUntilMediaLoads = false;
-    _playingSubject.add(false);
-    _stateSubject.add(EngineState.error);
+    _setPlaying(false);
+    _setState(EngineState.error);
+    _scheduleUiSnapshot();
     _errorController.add(error);
+  }
+
+  void _setPlaying(bool value) {
+    if (_playingSubject.value == value) return;
+    _playingSubject.add(value);
+  }
+
+  void _setState(EngineState value) {
+    if (_stateSubject.value == value) return;
+    _stateSubject.add(value);
+  }
+
+  void _scheduleUiSnapshot() {
+    if (_disposed || _uiSnapshotScheduled) return;
+    _uiSnapshotScheduled = true;
+    scheduleMicrotask(() {
+      _uiSnapshotScheduled = false;
+      if (_disposed) return;
+      final next = EngineUiSnapshot(
+        state: state,
+        playing: playing,
+        position: position,
+        duration: duration,
+        buffered: buffered,
+      );
+      if (_uiSnapshotSubject.value != next) _uiSnapshotSubject.add(next);
+    });
   }
 
   /// Stops [player] on purpose. The resulting idle state is our own doing,
@@ -734,11 +911,18 @@ class PlayerEngine {
     _switchingTrack = false;
     final p = _active;
     _lastPlaybackPosition = _relative(p, p.state.position);
-    _playingSubject.add(p.state.playing);
+    _setPlaying(resolveVisualPlaying(
+      nativePlaying: p.state.playing,
+      previousVisualPlaying: _playingSubject.value,
+      playIntent: _playIntent,
+      hasMedia: _hasMedia,
+      state: state,
+    ));
     _positionSubject.add(_lastPlaybackPosition);
     _durationSubject.add(_duration(p));
     _bufferedSubject.add(_relative(p, p.state.buffer));
     _activePlayerSubject.add(p);
+    _scheduleUiSnapshot();
     _deriveState();
     final diagnostic = _nativeDiagnostics[p];
     if (diagnostic != null) {
@@ -749,7 +933,9 @@ class PlayerEngine {
   void _handleCompletion() {
     if (_disposed || !_hasMedia || _loopMode == LoopMode.one) return;
     _musicHaptics.suspend();
-    _stateSubject.add(EngineState.completed);
+    _setPlaying(false);
+    _setState(EngineState.completed);
+    _scheduleUiSnapshot();
     _completionController.add(null);
   }
 
@@ -759,22 +945,27 @@ class PlayerEngine {
     }
     if (!_hasMedia) {
       if (!_suppressIdleUntilMediaLoads && state != EngineState.error) {
-        _stateSubject.add(EngineState.idle);
+        _setState(EngineState.idle);
+        _scheduleUiSnapshot();
       }
       return;
     }
     _suppressIdleUntilMediaLoads = false;
     final player = _active;
     if (player.state.buffering) {
-      _stateSubject.add(EngineState.buffering);
+      _setState(EngineState.buffering);
+      _scheduleUiSnapshot();
     } else if (_isTransitioning) {
-      _stateSubject.add(EngineState.ready);
+      _setState(EngineState.ready);
+      _scheduleUiSnapshot();
     } else if (player.state.duration > Duration.zero ||
         player.state.position > Duration.zero ||
         player.state.playing) {
-      _stateSubject.add(EngineState.ready);
+      _setState(EngineState.ready);
+      _scheduleUiSnapshot();
     } else {
-      _stateSubject.add(EngineState.loading);
+      _setState(EngineState.loading);
+      _scheduleUiSnapshot();
     }
     _syncMusicHaptics();
   }
@@ -836,8 +1027,12 @@ class PlayerEngine {
 
   EngineState get state => _stateSubject.value;
   bool get playing => _playingSubject.value;
-  bool get canSamplePlayback => playing && state == EngineState.ready &&
-      !_seeking && !_switchingTrack && _replacement?.frozen != true;
+  bool get canSamplePlayback =>
+      playing &&
+      state == EngineState.ready &&
+      !_seeking &&
+      !_switchingTrack &&
+      _replacement?.frozen != true;
   bool get playbackIntent => _playIntent;
   bool get usingAlternativeSource => _sourceReleases.containsKey(_active);
   Duration get position => _positionSubject.value;
@@ -859,13 +1054,20 @@ class PlayerEngine {
       steamAudioAvailable && _nativeSteamAudioAdvancedAvailable;
   bool get steamAudioSourceControlsAvailable =>
       steamAudioAvailable && _nativeSteamAudioSourceControlsAvailable;
-  double get speed => audioOutput.bypassProcessing ? 1.0 : playbackAudioSettings.speed;
+  double get speed =>
+      audioOutput.bypassProcessing ? 1.0 : playbackAudioSettings.speed;
   LoopMode get loopMode => _loopMode;
-  Stream<EngineState> get stateStream => _stateSubject.stream;
-  Stream<bool> get playingStream => _playingSubject.stream;
-  Stream<Duration> get positionStream => _positionSubject.stream;
-  Stream<Duration> get durationStream => _durationSubject.stream;
-  Stream<Duration> get bufferedStream => _bufferedSubject.stream;
+  Stream<EngineState> get stateStream => _stateSubject.stream.distinct();
+  Stream<bool> get playingStream => _playingSubject.stream.distinct();
+  Stream<EngineUiSnapshot> get uiSnapshotStream => _uiSnapshotSubject.stream;
+  EngineUiSnapshot get uiSnapshot => _uiSnapshotSubject.value;
+  // Native backends can publish the same clock value more than once while
+  // switching from their transport thread to the UI thread. Every playback
+  // surface subscribes to this stream, so duplicate samples should not cause
+  // each surface to restart its own interpolation or repaint work.
+  Stream<Duration> get positionStream => _positionSubject.stream.distinct();
+  Stream<Duration> get durationStream => _durationSubject.stream.distinct();
+  Stream<Duration> get bufferedStream => _bufferedSubject.stream.distinct();
   Stream<double> get volumeStream => _volumeSubject.stream;
   Stream<double> get speedStream =>
       playbackAudioSettingsStream.map((_) => speed).distinct();
@@ -877,7 +1079,8 @@ class PlayerEngine {
     setNextMusicHapticsSource(null);
     _musicHaptics.setSource(null);
     _suppressIdleUntilMediaLoads = true;
-    _stateSubject.add(EngineState.loading);
+    _setState(EngineState.loading);
+    _scheduleUiSnapshot();
   }
 
   Future<EngineResult> openDirect(Uri uri,
@@ -960,7 +1163,9 @@ class PlayerEngine {
         attached = true;
       }
       await _openDeck(player, playbackUri,
-          start: initialPosition, play: autoPlay, slice: slice,
+          start: initialPosition,
+          play: autoPlay,
+          slice: slice,
           current: () => !_disposed && _generation == gen);
       if (release != null) {
         bool current() => !_disposed && _generation == gen;
@@ -1191,7 +1396,8 @@ class PlayerEngine {
         } catch (e) {
           log('Standby file closed. Reopening it.', name: 'PlayerEngine');
           await _openDeck(newPlayer, _iosAccess[newPlayer]?.uri ?? nextUri,
-              play: _playIntent, slice: prepared.slice,
+              play: _playIntent,
+              slice: prepared.slice,
               current: () => !_disposed && _generation == gen);
         }
       }
@@ -1250,7 +1456,8 @@ class PlayerEngine {
       } catch (e) {
         log('Standby file closed. Reopening it.', name: 'PlayerEngine');
         await _openDeck(newPlayer, _iosAccess[newPlayer]?.uri ?? nextUri,
-            play: _playIntent, slice: prepared.slice,
+            play: _playIntent,
+            slice: prepared.slice,
             current: () => !_disposed && _generation == gen);
       }
 
@@ -1263,12 +1470,14 @@ class PlayerEngine {
 
       _mixer.start(duration, () => unawaited(_finishFade(gen, oldPlayer)),
           play: _playIntent,
-          onEnd: onOutgoingEnded == null ? null : () {
-            final state = oldPlayer.state;
-            onOutgoingEnded(state.completed
-                ? outgoingDuration
-                : _relative(oldPlayer, state.position));
-          });
+          onEnd: onOutgoingEnded == null
+              ? null
+              : () {
+                  final state = oldPlayer.state;
+                  onOutgoingEnded(state.completed
+                      ? outgoingDuration
+                      : _relative(oldPlayer, state.position));
+                });
       return EngineSuccess();
     } catch (e) {
       if (_generation != gen) return EngineCanceled();
@@ -1290,8 +1499,10 @@ class PlayerEngine {
     _mixer.cancel();
     if (_pendingPreload case final pending?) {
       _pendingPreload = null;
-      unawaited(preloadNext(pending.uri, analysisUri: pending.analysisUri,
-          identity: pending.identity, slice: pending.slice,
+      unawaited(preloadNext(pending.uri,
+          analysisUri: pending.analysisUri,
+          identity: pending.identity,
+          slice: pending.slice,
           release: pending.takeRelease()));
     }
   }
@@ -1320,7 +1531,8 @@ class PlayerEngine {
     _positionSubject.add(Duration.zero);
     _durationSubject.add(Duration.zero);
     _bufferedSubject.add(Duration.zero);
-    _playingSubject.add(false);
+    _setPlaying(false);
+    _scheduleUiSnapshot();
 
     try {
       await Future.wait([
@@ -1341,7 +1553,8 @@ class PlayerEngine {
     }
 
     if (!_disposed && gen == _generation && !keepLoadingState) {
-      _stateSubject.add(EngineState.idle);
+      _setState(EngineState.idle);
+      _scheduleUiSnapshot();
     }
   }
 
@@ -1371,7 +1584,8 @@ class PlayerEngine {
     final ios = _iosPlayback;
     if (ios == null) {
       if (_replacement?.frozen == true) {
-        _playingSubject.add(false);
+        _setPlaying(false);
+        _scheduleUiSnapshot();
         return;
       }
       _mixer.pause();
@@ -1396,6 +1610,7 @@ class PlayerEngine {
       swap.seek = clamped;
       if (swap.frozen) {
         _positionSubject.add(clamped);
+        _scheduleUiSnapshot();
         return;
       }
     }
@@ -1430,8 +1645,10 @@ class PlayerEngine {
     final applied = _mixer.setVolume(value);
     _volumeSubject.add(_mixer.volume);
     _syncMusicHaptics();
-    await Future.wait([applied, if (_iosPlayback case final ios?)
-      ios.send('volume', _userVolume)]);
+    await Future.wait([
+      applied,
+      if (_iosPlayback case final ios?) ios.send('volume', _userVolume)
+    ]);
   }
 
   Future<void> restoreVolume(double level, {required bool muted}) async {
@@ -1595,7 +1812,8 @@ class PlayerEngine {
       if (descriptor.takeRelease() case final attached?) {
         _sourceReleases[player] = attached;
       }
-      await _openDeck(player, playbackUri, play: false, slice: slice, current: current);
+      await _openDeck(player, playbackUri,
+          play: false, slice: slice, current: current);
       await _waitForSource(player, current);
       if (!current()) return false;
       _preloaded = descriptor;
@@ -1635,7 +1853,8 @@ class PlayerEngine {
   List<EqualizerBand> get equalizerBands => List.unmodifiable(_eqBands);
   bool get equalizerEnabled => _eqEnabled;
 
-  Future<void> configureEqualizer(List<double> gains, {required bool enabled}) async {
+  Future<void> configureEqualizer(List<double> gains,
+      {required bool enabled}) async {
     if (_disposed || gains.length != _eqBands.length) return;
     _eqApplyDebounceTimer?.cancel();
     _eqEnabled = enabled;
@@ -1643,7 +1862,8 @@ class PlayerEngine {
       _eqBands[i].gain = gains[i].clamp(_eqMinGainDb, _eqMaxGainDb);
     }
     _eqEnabledSubject.add(enabled);
-    _eqBandGainsSubject.add(_eqBands.map((band) => band.gain).toList(growable: false));
+    _eqBandGainsSubject
+        .add(_eqBands.map((band) => band.gain).toList(growable: false));
     await _applyEqualizer();
   }
 
@@ -1741,7 +1961,9 @@ class PlayerEngine {
       ]);
 
   String _buildAudioGraph(PlaybackAudioSettings settings,
-          {SteamAudioPoint? preview, bool livePreview = false, String? sofaPath}) =>
+          {SteamAudioPoint? preview,
+          bool livePreview = false,
+          String? sofaPath}) =>
       buildPlaybackAudioFilter(settings,
           dspAvailable: _bloomeeDspAvailable,
           expandedViper: expandedViperAvailable,
@@ -1764,7 +1986,8 @@ class PlayerEngine {
       return null;
     }
     try {
-      final sofa = await steamAudioHrtfLibrary.resolve(steam.rendering.hrtfProfileId);
+      final sofa =
+          await steamAudioHrtfLibrary.resolve(steam.rendering.hrtfProfileId);
       return sofa?.path;
     } catch (error, stack) {
       log('Could not resolve the selected Steam Audio HRTF',
@@ -1897,6 +2120,7 @@ class PlayerEngine {
     _iosAccess.clear();
     await _stateSubject.close();
     await _playingSubject.close();
+    await _uiSnapshotSubject.close();
     await _positionSubject.close();
     await _durationSubject.close();
     await _bufferedSubject.close();

@@ -251,11 +251,11 @@ class _MiniPlayerCardState extends State<MiniPlayerCard>
         padding: const EdgeInsets.fromLTRB(14, 6, 14, 8),
         child: LayoutBuilder(builder: (context, constraints) {
           final width = constraints.maxWidth;
-          final desktop = MediaQuery.sizeOf(context).width > 800 && width >= 420;
+          final desktop =
+              MediaQuery.sizeOf(context).width > 800 && width >= 420;
           final compact = width - 16 < 290;
           final showArt = width - 16 >= 222;
-          Widget info(Track track, {required bool preview}) =>
-              Row(children: [
+          Widget info(Track track, {required bool preview}) => Row(children: [
                 if (showArt) ...[
                   PlayerLiftPhase(
                     anchor: preview ? null : PlayerLiftPart.miniCover,
@@ -282,7 +282,8 @@ class _MiniPlayerCardState extends State<MiniPlayerCard>
             horizontal: true,
             vertical: lift != null,
             axisOnHold: Axis.horizontal,
-            hold: () => _direction != 0 && _trackPosition.settling &&
+            hold: () => _direction != 0 &&
+                    _trackPosition.settling &&
                     !_commandSentForPreview
                 ? _beginTrackDrag(_direction, width, player)
                 : null,
@@ -314,7 +315,8 @@ class _MiniPlayerCardState extends State<MiniPlayerCard>
                                 borderRadius: BorderRadius.circular(12),
                                 onTap: () => _openPlayer(context),
                                 child: ConstrainedBox(
-                                  constraints: const BoxConstraints(minHeight: 48),
+                                  constraints:
+                                      const BoxConstraints(minHeight: 48),
                                   child: info(song, preview: false),
                                 ),
                               ),
@@ -327,7 +329,7 @@ class _MiniPlayerCardState extends State<MiniPlayerCard>
                               size: 20,
                               onPressed: player.skipToPrevious,
                             ),
-                          _PlayPauseButton(state: widget.state),
+                          const _PlayPauseButton(),
                           _ControlButton(
                             icon: FontAwesome.forward_step_solid,
                             label: labels.trayNext,
@@ -359,12 +361,15 @@ class _MiniPlayerCardState extends State<MiniPlayerCard>
                     offset: Offset(offset, 0),
                     child: child,
                   ),
-                  if (offset != 0 && candidate != null && candidate.id != song.id)
+                  if (offset != 0 &&
+                      candidate != null &&
+                      candidate.id != song.id)
                     Positioned.fill(
                       child: IgnorePointer(
                         child: ExcludeSemantics(
                           child: Transform.translate(
-                            offset: Offset(offset - _direction * (width + 8), 0),
+                            offset:
+                                Offset(offset - _direction * (width + 8), 0),
                             child: AsterTuneGlassPanel(
                               glass: AsterTuneTheme.of(context).miniPlayer,
                               radius: AsterTuneTheme.miniRadius,
@@ -372,7 +377,8 @@ class _MiniPlayerCardState extends State<MiniPlayerCard>
                               child: Padding(
                                 padding: insets,
                                 child: Row(children: [
-                                  Expanded(child: info(candidate, preview: true)),
+                                  Expanded(
+                                      child: info(candidate, preview: true)),
                                   SizedBox(width: desktop ? 192 : 144),
                                 ]),
                               ),
@@ -554,7 +560,8 @@ class _NowPlayingWave extends StatefulWidget {
 class _NowPlayingWaveState extends State<_NowPlayingWave>
     with SingleTickerProviderStateMixin {
   late final _controller = AnimationController(
-    vsync: this, duration: const Duration(seconds: 2),
+    vsync: this,
+    duration: const Duration(seconds: 2),
   );
   late final AppLifecycleListener _lifecycle;
   bool _visible = false;
@@ -637,15 +644,35 @@ class _WavePainter extends CustomPainter {
       oldDelegate.animation != animation || oldDelegate.color != color;
 }
 
-class _PlayPauseButton extends StatefulWidget {
-  final MiniPlayerState state;
-  const _PlayPauseButton({required this.state});
+class _PlayPauseButton extends StatelessWidget {
+  const _PlayPauseButton();
 
   @override
-  State<_PlayPauseButton> createState() => _PlayPauseButtonState();
+  Widget build(BuildContext context) {
+    return BlocSelector<MiniPlayerCubit, MiniPlayerState, MiniPlayerState>(
+      selector: (state) => MiniPlayerState(
+        track: state.track,
+        isPlaying: state.isPlaying,
+        isLoading: state.isLoading,
+        isResolving: state.isResolving,
+        isCompleted: state.isCompleted,
+        hasError: state.hasError,
+      ),
+      builder: (context, state) => _PlayPauseButtonBody(state: state),
+    );
+  }
 }
 
-class _PlayPauseButtonState extends State<_PlayPauseButton> {
+class _PlayPauseButtonBody extends StatefulWidget {
+  final MiniPlayerState state;
+
+  const _PlayPauseButtonBody({required this.state});
+
+  @override
+  State<_PlayPauseButtonBody> createState() => _PlayPauseButtonBodyState();
+}
+
+class _PlayPauseButtonBodyState extends State<_PlayPauseButtonBody> {
   Timer? _pendingSpinner;
   late bool _showSpinner;
   late MiniPlayerState _lastStable;
@@ -660,7 +687,7 @@ class _PlayPauseButtonState extends State<_PlayPauseButton> {
   }
 
   @override
-  void didUpdateWidget(covariant _PlayPauseButton oldWidget) {
+  void didUpdateWidget(covariant _PlayPauseButtonBody oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!_busy) {
       _pendingSpinner?.cancel();
@@ -810,9 +837,8 @@ class _GlowingProgressBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = AsterTuneTheme.of(context);
     final player = context.read<BloomeePlayerCubit>();
-    final stream = PlayerViewActivity.canUpdate(context)
-        ? player.progressStreams
-        : null;
+    final stream =
+        PlayerViewActivity.canUpdate(context) ? player.progressStreams : null;
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final highContrast = MediaQuery.highContrastOf(context);
     return PositionedDirectional(

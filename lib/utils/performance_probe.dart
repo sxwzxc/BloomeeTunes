@@ -4,6 +4,14 @@ import 'dart:developer' as developer;
 import 'package:flutter/foundation.dart';
 
 enum PerfEvent {
+  audioPlayerViewBuild,
+  windowsPlayerContentBuild,
+  windowsPlayerStageBuild,
+  windowsTransportBuild,
+  playPauseBuild,
+  playerFlowBuild,
+  playerBackdropBuild,
+  musicVisualizerBuild,
   uiProgressConnect,
   uiProgressDisconnect,
   uiProgressSample,
@@ -33,8 +41,14 @@ abstract final class PerformanceProbe {
   static final _clock = Stopwatch()..start();
 
   static void count(PerfEvent event) {
-    if (_enabled) _counts[event.index]++;
+    if (!_enabled) return;
+    final value = ++_counts[event.index];
+    if (event.index < 8 && value % 10 == 0) {
+      developer.log('ASTERTUNE_PERF ${event.name}=$value', name: 'AsterTune');
+    }
   }
+
+  static void build(PerfEvent event) => count(event);
 
   static void register() {
     if (!_enabled) return;
@@ -45,7 +59,9 @@ abstract final class PerformanceProbe {
       }
       return developer.ServiceExtensionResponse.result(jsonEncode({
         'elapsedMs': _clock.elapsedMilliseconds,
-        'counts': {for (final event in PerfEvent.values) event.name: _counts[event.index]},
+        'counts': {
+          for (final event in PerfEvent.values) event.name: _counts[event.index]
+        },
       }));
     });
   }

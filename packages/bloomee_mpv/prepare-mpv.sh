@@ -37,15 +37,25 @@ patch="$here/mpv-v$version.patch"
 case "$(cat "$source_dir/MPV_VERSION")" in
   "$version-bloomee-dsp4"|"$version-bloomee-dsp4-viper2"|"$version-bloomee-dsp4-viper3")
     printf '%s\n' "$version-bloomee-dsp4-viper3-catalog1" > "$source_dir/MPV_VERSION" ;;
+  "$version-bloomee-dsp4-viper3-catalog1")
+    : ;;
 esac
-if ! git -C "$source_dir" apply --reverse --check "$patch" 2>/dev/null; then
+if ! grep -Fq "extern const struct mp_user_filter_entry af_bloomee_dsp;" "$source_dir/filters/user_filters.c" ||
+  ! grep -Fq "bloomee-dsp-library" "$source_dir/meson.options" ||
+  ! grep -Fq "audio/filter/af_bloomee_dsp.c" "$source_dir/meson.build"; then
   git -C "$source_dir" apply "$patch"
 fi
 cp -- "$here/af_bloomee_dsp.c" "$here/../bloomee_dsp/include/bloomee_dsp.h" \
   "$source_dir/audio/filter/"
-if command -v cygpath >/dev/null; then
-  python3 -I "$(cygpath -m "$here/inject_spectrum.py")" "$(cygpath -m "$source_dir")"
-else
-  python3 -I "$here/inject_spectrum.py" "$source_dir"
+python_script="$here/inject_spectrum.py"
+python_source="$source_dir"
+# GitHub's MSYS2 shell usually inherits Windows Python, while a local MSYS2
+# install may resolve python3 to POSIX Python. Pass the path format that the
+# selected interpreter understands.
+if command -v cygpath >/dev/null 2>&1 &&
+  python3 -c 'import os; raise SystemExit(0 if os.name == "nt" else 1)' >/dev/null 2>&1; then
+  python_script=$(cygpath -m "$python_script")
+  python_source=$(cygpath -m "$python_source")
 fi
+python3 -I "$python_script" "$python_source"
 printf '%s\n' "$source_dir"

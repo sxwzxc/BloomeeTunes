@@ -62,12 +62,23 @@ abstract final class DesktopTray {
   static Future<void> stop() async {
     if (!_available) return;
     _available = false;
-    for (final s in _subscriptions) {
-      await s.cancel();
-    }
+    final subscriptions =
+        List<StreamSubscription<dynamic>>.from(_subscriptions);
     _subscriptions.clear();
     trayManager.removeListener(_listener);
     _shownKey = null;
+
+    // Stream cancellation can wait for an in-flight player event. It is not a
+    // reason to keep the Windows tray/menu shutdown on the critical path.
+    if (Platform.isWindows) {
+      for (final subscription in subscriptions) {
+        unawaited(subscription.cancel().catchError((_) {}));
+      }
+    } else {
+      for (final subscription in subscriptions) {
+        await subscription.cancel();
+      }
+    }
     try {
       await trayManager.destroy();
     } catch (_) {}
@@ -150,7 +161,13 @@ abstract final class DesktopTray {
       case 'toggle_window':
         await DesktopWindow.toggle();
       case 'quit':
-        await DesktopWindow.quit();
+        // Windows may still be inside TrackPopupMenu while it dispatches this
+        // selection. Keep the quit work off this callback stack, and let the
+        // window service use its tray-safe, Dart/DB-only exit path.
+        unawaited(Future<void>.delayed(
+          Duration.zero,
+          () => DesktopWindow.quit(fromTrayMenu: true),
+        ));
     }
   }
 }

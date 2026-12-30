@@ -4,11 +4,10 @@ import 'dart:io';
 import 'package:Bloomee/blocs/lyrics/lyrics_cubit.dart';
 import 'package:Bloomee/blocs/media_player/bloomee_player_cubit.dart';
 import 'package:Bloomee/blocs/visualizer/visualizer_cubit.dart';
+import 'package:Bloomee/core/di/service_locator.dart';
 import 'package:Bloomee/core/models/visualizer_frame.dart';
 import 'package:Bloomee/core/models/visualizer_settings.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
-import 'package:Bloomee/services/db/dao/settings_dao.dart';
-import 'package:Bloomee/services/db/db_provider.dart';
 import 'package:Bloomee/services/desktop_surfaces.dart';
 import 'package:Bloomee/utils/lyrics_timing.dart';
 import 'package:flutter/foundation.dart';
@@ -31,7 +30,6 @@ class _DesktopSurfaceHostState extends State<DesktopSurfaceHost> {
   final _motion = VisualizerMotion();
   final _clock = Stopwatch();
   StreamSubscription<VisualizerFrame>? _spectrum;
-  StreamSubscription<Duration>? _position;
   Timer? _stage;
   Timer? _schedule;
   VisualizerFrame? _latest;
@@ -48,7 +46,7 @@ class _DesktopSurfaceHostState extends State<DesktopSurfaceHost> {
     DesktopSurfaces.visible.addListener(_listen);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      unawaited(DesktopSurfaces.attach(SettingsDAO(DBProvider.db)));
+      unawaited(DesktopSurfaces.attach(ServiceLocator.settingsDAO));
     });
   }
 
@@ -57,8 +55,7 @@ class _DesktopSurfaceHostState extends State<DesktopSurfaceHost> {
     final player = context.read<BloomeePlayerCubit>();
     if (windows.isNotEmpty && _subscriptions.isEmpty) {
       _subscriptions.addAll([
-        player.bloomeePlayer.mediaItem.listen((_) => _scheduleContent()),
-        player.playingStream.listen((_) => _scheduleContent()),
+        player.playbackUiSnapshot.listen((_) => _scheduleContent()),
         context.read<LyricsCubit>().stream.listen((_) => _scheduleContent()),
         context.read<VisualizerCubit>().stream.listen((_) {
           _scheduleContent();
@@ -66,19 +63,15 @@ class _DesktopSurfaceHostState extends State<DesktopSurfaceHost> {
         }),
       ]);
     } else if (windows.isEmpty) {
-      for (final subscription in _subscriptions) unawaited(subscription.cancel());
+      for (final subscription in _subscriptions)
+        unawaited(subscription.cancel());
       _subscriptions.clear();
-    }
-    if (windows.any((name) => name != 'mini')) {
-      _position ??= player.positionStream.listen((_) => _scheduleContent());
-    } else {
-      unawaited(_position?.cancel());
-      _position = null;
     }
     if (windows.contains('stage') && _spectrum == null) {
       _spectrum = player.visualizerFrames.listen((frame) {
         _latest = frame;
-        if (frame.state == SignalState.live || _motion.moving) _ensureStageTick();
+        if (frame.state == SignalState.live || _motion.moving)
+          _ensureStageTick();
       });
       _ensureStageTick();
     } else if (!windows.contains('stage')) {
@@ -96,8 +89,11 @@ class _DesktopSurfaceHostState extends State<DesktopSurfaceHost> {
 
   void _ensureStageTick() {
     if (_spectrum == null || _stage != null) return;
-    _clock..reset()..start();
-    _stage = Timer.periodic(const Duration(milliseconds: 50), (_) => _drawStage());
+    _clock
+      ..reset()
+      ..start();
+    _stage =
+        Timer.periodic(const Duration(milliseconds: 50), (_) => _drawStage());
   }
 
   void _scheduleContent() {
@@ -132,7 +128,9 @@ class _DesktopSurfaceHostState extends State<DesktopSurfaceHost> {
       _clock.stop();
     }
     try {
-      final color = VisualInks.forPalette(profile.params.palette, null).mid.toARGB32() & 0xffffff;
+      final color =
+          VisualInks.forPalette(profile.params.palette, null).mid.toARGB32() &
+              0xffffff;
       await DesktopSurfaces.spectrum([
         for (var i = 0; i < VisualizerFrame.bands; i++)
           _motion.bars[i * profile.params.bands ~/ VisualizerFrame.bands],
@@ -160,7 +158,8 @@ class _DesktopSurfaceHostState extends State<DesktopSurfaceHost> {
     if (lyrics is LyricsLoaded && lyrics.track.id == item?.id) {
       final lines = lyrics.lyrics.parsedLyrics?.lyrics ?? const [];
       if (lines.isNotEmpty) {
-        final position = player.position + Duration(milliseconds: lyrics.lyrics.offset ?? 0);
+        final position =
+            player.position + Duration(milliseconds: lyrics.lyrics.offset ?? 0);
         final index = lyricIndexAt(lines, position);
         if (index >= 0) active = lines[index].text;
         if (index + 1 < lines.length) next = lines[index + 1].text;
@@ -170,9 +169,15 @@ class _DesktopSurfaceHostState extends State<DesktopSurfaceHost> {
     }
     String bounded(String value) => String.fromCharCodes(value.runes.take(500));
     final fields = <Object>[
-      bounded(item?.title ?? labels.trayNothingPlaying), bounded(item?.artist ?? ''),
-      bounded(active), bounded(next), player.playing,
-      labels.trayPrevious, labels.trayPlay, labels.trayPause, labels.trayNext,
+      bounded(item?.title ?? labels.trayNothingPlaying),
+      bounded(item?.artist ?? ''),
+      bounded(active),
+      bounded(next),
+      player.playing,
+      labels.trayPrevious,
+      labels.trayPlay,
+      labels.trayPause,
+      labels.trayNext,
       profile.showLyrics ? bounded(active) : '',
     ];
     if (listEquals(_sent, fields)) return;
@@ -202,7 +207,6 @@ class _DesktopSurfaceHostState extends State<DesktopSurfaceHost> {
     if (_windows) DesktopSurfaces.visible.removeListener(_listen);
     for (final subscription in _subscriptions) unawaited(subscription.cancel());
     unawaited(_spectrum?.cancel());
-    unawaited(_position?.cancel());
     _stage?.cancel();
     _schedule?.cancel();
     _motion.dispose();
