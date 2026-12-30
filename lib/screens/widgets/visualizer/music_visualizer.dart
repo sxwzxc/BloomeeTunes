@@ -13,6 +13,7 @@ import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/screens/widgets/player_flow.dart';
 import 'package:Bloomee/screens/widgets/player_lighting.dart';
 import 'package:Bloomee/screens/widgets/player_view_activity.dart';
+import 'package:Bloomee/screens/widgets/window_frame.dart';
 import 'package:Bloomee/utils/artwork_glow_color.dart';
 import 'package:Bloomee/utils/load_image.dart';
 import 'package:Bloomee/utils/performance_probe.dart';
@@ -221,6 +222,7 @@ class _LiveCanvasState extends State<_LiveCanvas>
   final _motion = VisualizerMotion();
   late final Ticker _ticker;
   late final AppLifecycleListener _lifecycle;
+  late final VoidCallback _windowFocusListener;
   StreamSubscription<VisualizerFrame>? _subscription;
   Duration _last = Duration.zero;
   final _sampleClock = Stopwatch();
@@ -257,6 +259,8 @@ class _LiveCanvasState extends State<_LiveCanvas>
     _motion.intensity = widget.intensity;
     _preparePlasma();
     _lifecycle = AppLifecycleListener(onStateChange: (_) => _listen());
+    _windowFocusListener = _listen;
+    WindowFrame.windowFocus.addListener(_windowFocusListener);
     _loadColor();
   }
 
@@ -305,7 +309,7 @@ class _LiveCanvasState extends State<_LiveCanvas>
   void _listen() {
     final state = WidgetsBinding.instance.lifecycleState;
     final desktop = Platform.isLinux || Platform.isMacOS || Platform.isWindows;
-    if (!_visible) {
+    if (!_visible || !WindowFrame.isWindowFocused) {
       _pauseDecorativeMotion();
       return;
     }
@@ -495,6 +499,7 @@ class _LiveCanvasState extends State<_LiveCanvas>
   @override
   void dispose() {
     _lifecycle.dispose();
+    WindowFrame.windowFocus.removeListener(_windowFocusListener);
     _disconnect();
     _ticker.dispose();
     _plasmaShader?.dispose();

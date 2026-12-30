@@ -136,7 +136,7 @@ class _PlayerLiftArtworkState extends State<PlayerLiftArtwork> {
   Widget _image() {
     final thumbnail = widget.flight.track.thumbnail;
     return RepaintBoundary(
-        child: LoadImageCached(
+        child: LoadImageCached.deterministic(
       imageUrl: thumbnail.url.isEmpty ? thumbnail.urlLow ?? '' : thumbnail.url,
       fallbackUrl: thumbnail.urlLow,
       fit: BoxFit.cover,

@@ -11,6 +11,7 @@ import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:Bloomee/screens/widgets/player_progress_bar.dart';
 import 'package:Bloomee/screens/widgets/windows_player_stage.dart';
 import 'package:Bloomee/screens/screen/player_views/fullscreen_lyrics_view.dart';
+import 'package:Bloomee/screens/screen/player_views/synced_lyric_text.dart';
 import 'package:Bloomee/screens/screen/player_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -26,7 +27,8 @@ class _Lyrics extends Cubit<LyricsState> implements LyricsCubit {
 }
 
 void main() {
-  testWidgets('Windows playback ticks keep settled player geometry fixed',
+  testWidgets(
+      'Windows playback ticks keep geometry fixed and advance word timing',
       (tester) async {
     final player = TestMusicPlayer();
     final engine = player.engine as TestPlayerEngine;
@@ -40,7 +42,9 @@ void main() {
         id: 'doc',
         provider: LyricsProvider.local,
         lyricsPlain: 'Intro\nChorus\nVerse',
-        lyricsSynced: '[00:02]Intro\n[00:25]Chorus\n[00:48]Verse',
+        lyricsSynced: '[00:02]<00:02>Intro<00:04>\n'
+            '[00:25]<00:25>Chorus<00:27>\n'
+            '[00:48]<00:48>Verse<00:50>',
       ),
       player.currentTrackInfo,
     ));
@@ -87,6 +91,20 @@ void main() {
     expect(previous, findsOneWidget);
     expect(stage, findsOneWidget);
     expect(inlineLyrics, findsOneWidget);
+    expect(tester.widget<FullscreenSyncedLyrics>(inlineLyrics).windowsStyle,
+        isTrue);
+
+    final chorus = find.byWidgetPredicate(
+        (widget) => widget is SyncedLyricLine && widget.line.text == 'Chorus');
+    expect(chorus, findsOneWidget);
+    final chorusWidget = tester.widget<SyncedLyricLine>(chorus);
+    expect(chorusWidget.wordByWord, isTrue,
+        reason: 'Windows should honor the word-by-word lyrics setting');
+    final clockBefore = chorusWidget.clock.value;
+    engine.positions.add(const Duration(seconds: 31, milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(chorusWidget.clock.value, greaterThan(clockBefore),
+        reason: 'the inline lyric clock must advance on Windows');
 
     final initial = <String, Rect>{
       'progress': tester.getRect(progress),

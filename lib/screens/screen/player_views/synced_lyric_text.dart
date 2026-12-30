@@ -38,6 +38,7 @@ class SyncedLyricLine extends StatefulWidget {
     required this.reducedMotion,
     required this.highContrast,
     this.depthEffects = true,
+    this.inactiveScale = 1,
     this.gapBefore = rowGap,
     this.gapAfter = rowGap,
     this.trailingPadding = horizontalPadding,
@@ -59,6 +60,7 @@ class SyncedLyricLine extends StatefulWidget {
   final bool reducedMotion;
   final bool highContrast;
   final bool depthEffects;
+  final double inactiveScale;
   final double gapBefore;
   final double gapAfter;
   final double trailingPadding;
@@ -80,7 +82,9 @@ class _SyncedLyricLineState extends State<SyncedLyricLine> {
     final browse =
         !widget.following || (!widget.active && (_hovered || _focused));
     final depth = widget.depthEffects &&
-        !browse && !widget.reducedMotion && !widget.highContrast;
+        !browse &&
+        !widget.reducedMotion &&
+        !widget.highContrast;
     final distance = widget.active
         ? 0.0
         : widget.distance.clamp(1, _depthStops.length - 1).toDouble();
@@ -190,12 +194,25 @@ class _SyncedLyricLineState extends State<SyncedLyricLine> {
                     }
                     final sigma =
                         depth ? ui.lerpDouble(from.$1, to.$1, fraction)! : 0.0;
-                    if (sigma <= .01) return content;
-                    return ImageFiltered(
-                      imageFilter:
-                          ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-                      child: content,
-                    );
+                    final scale = depth
+                        ? ui.lerpDouble(1, widget.inactiveScale,
+                            (value / (_depthStops.length - 1)).clamp(0.0, 1.0))!
+                        : 1.0;
+                    Widget faded = content;
+                    if (sigma > .01) {
+                      faded = ImageFiltered(
+                        imageFilter:
+                            ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+                        child: faded,
+                      );
+                    }
+                    return scale == 1
+                        ? faded
+                        : Transform.scale(
+                            alignment: AlignmentDirectional.centerStart,
+                            scale: scale,
+                            child: faded,
+                          );
                   },
                 ),
               ),

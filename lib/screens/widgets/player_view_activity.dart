@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+import 'window_frame.dart';
+
 /// Visibility for continuously updating UI; audio playback is never paused.
 /// Directly mounted player screens default to active, outside the overlay.
 class PlayerViewActivity extends InheritedWidget {
@@ -29,7 +31,9 @@ class PlayerViewActivity extends InheritedWidget {
   /// accessibility state may still need to update while a player surface is
   /// moving into place, but the decorative backdrop and visualizer do not.
   static bool canAnimate(BuildContext context) =>
-      (_of(context)?.visualsEnabled ?? true) && canUpdate(context);
+      (_of(context)?.visualsEnabled ?? true) &&
+      canUpdate(context) &&
+      WindowFrame.isWindowFocused;
 
   // Inactive can still be visible (e.g. system UI or another focused window).
   static bool get windowVisible =>

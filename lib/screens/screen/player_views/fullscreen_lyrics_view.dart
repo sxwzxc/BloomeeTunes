@@ -881,6 +881,7 @@ class PlainLyrics extends StatelessWidget {
   final List<ParsedLyric> lines;
   final bool desktop;
   final bool minimalTransport;
+  final bool windowsInline;
   final double textScale;
   const PlainLyrics(
       {super.key,
@@ -888,16 +889,26 @@ class PlainLyrics extends StatelessWidget {
       required this.lines,
       required this.desktop,
       required this.minimalTransport,
+      this.windowsInline = false,
       this.textScale = 1});
 
   @override
   Widget build(BuildContext context) {
-    final inset = minimalTransport ? MinimalLyricsLayout.gutter : 32.0;
+    final inset = minimalTransport
+        ? MinimalLyricsLayout.gutter
+        : windowsInline
+            ? 24.0
+            : 32.0;
     final colors = PlayerColors.of(context);
     final style = Default_Theme.secondoryTextStyle.copyWith(
-        fontSize: (desktop ? 25 : 21) * textScale,
-        height: 1.75,
-        fontWeight: FontWeight.w500,
+        fontSize: (windowsInline
+                ? 25
+                : desktop
+                    ? 25
+                    : 21) *
+            textScale,
+        height: windowsInline ? 1.55 : 1.75,
+        fontWeight: windowsInline ? FontWeight.w600 : FontWeight.w500,
         color: colors.ink);
     final scroll = Scrollbar(
       child: SingleChildScrollView(
@@ -938,9 +949,26 @@ class PlainLyrics extends StatelessWidget {
         ),
       );
     }
-    return Center(
+    final content = Center(
         child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 880), child: scroll));
+            constraints: BoxConstraints(maxWidth: windowsInline ? 720 : 880),
+            child: scroll));
+    if (!windowsInline || MediaQuery.highContrastOf(context)) return content;
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (bounds) => const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          Colors.transparent,
+          Colors.white,
+          Colors.white,
+          Colors.transparent
+        ],
+        stops: [.0, .10, .86, 1],
+      ).createShader(bounds),
+      child: content,
+    );
   }
 }
 

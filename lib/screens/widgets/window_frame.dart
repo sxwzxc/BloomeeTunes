@@ -24,6 +24,14 @@ class WindowFrame extends StatefulWidget {
   // trigger the plugin's maximize-based fullscreen events.
   static final _fullscreenRevision = ValueNotifier<int>(0);
 
+  /// Native desktop focus is separate from Flutter's app lifecycle. Decorative
+  /// playback surfaces listen to this value so a visible but unfocused window
+  /// can stop producing frames without affecting audio playback.
+  static final ValueNotifier<bool> windowFocus = ValueNotifier<bool>(true);
+
+  static bool get isWindowFocused =>
+      !DesktopWindow.isCustomFrame || windowFocus.value;
+
   static Future<void> setFullScreen(bool enabled) async {
     await windowManager.setFullScreen(enabled);
     if (Platform.isWindows) _fullscreenRevision.value++;
@@ -33,7 +41,29 @@ class WindowFrame extends StatefulWidget {
   /// the caption.
   static final _immersive = <_ImmersiveRequest>[];
   static final _immersiveRevision = ValueNotifier<int>(0);
+  static final _modalOverlayRevision = ValueNotifier<int>(0);
+  static int _modalOverlayCount = 0;
   static bool _notifyScheduled = false;
+
+  /// Keeps an existing immersive caption while an in-app modal overlay is
+  /// presented. A bottom sheet is not a replacement for the page underneath,
+  /// so it must not reinsert the 38 px caption inset while it is open.
+  static VoidCallback retainImmersiveCaptionForModal() {
+    if (!DesktopWindow.isCustomFrame || _immersive.isEmpty) {
+      return () {};
+    }
+    _modalOverlayCount++;
+    _modalOverlayRevision.value++;
+    _immersiveChanged();
+    var released = false;
+    return () {
+      if (released) return;
+      released = true;
+      if (_modalOverlayCount > 0) _modalOverlayCount--;
+      _modalOverlayRevision.value++;
+      _immersiveChanged();
+    };
+  }
 
   /// Changes land after the current frame: the frame rebuilds the whole app
   /// and must not be marked dirty while a requesting subtree is building.
@@ -93,6 +123,7 @@ class _ImmersiveCaptionState extends State<ImmersiveCaption> {
   @override
   void initState() {
     super.initState();
+    WindowFrame._modalOverlayRevision.addListener(_sync);
     final lifecycleState = WidgetsBinding.instance.lifecycleState;
     _windowVisible = lifecycleState != AppLifecycleState.hidden &&
         lifecycleState != AppLifecycleState.paused &&
@@ -138,6 +169,7 @@ class _ImmersiveCaptionState extends State<ImmersiveCaption> {
   void dispose() {
     _lifecycle.dispose();
     _releaseTimer?.cancel();
+    WindowFrame._modalOverlayRevision.removeListener(_sync);
     _release();
     super.dispose();
   }
@@ -147,7 +179,8 @@ class _ImmersiveCaptionState extends State<ImmersiveCaption> {
     if (!_windowVisible) return;
     final wanted = DesktopWindow.isCustomFrame &&
         widget.enabled &&
-        (ModalRoute.isCurrentOf(context) ?? true);
+        ((ModalRoute.isCurrentOf(context) ?? true) ||
+            WindowFrame._modalOverlayCount > 0);
     if (wanted) {
       _releaseTimer?.cancel();
       _releaseTimer = null;
@@ -169,7 +202,8 @@ class _ImmersiveCaptionState extends State<ImmersiveCaption> {
         if (!mounted) return;
         final stillWanted = DesktopWindow.isCustomFrame &&
             widget.enabled &&
-            (ModalRoute.isCurrentOf(context) ?? true);
+            ((ModalRoute.isCurrentOf(context) ?? true) ||
+                WindowFrame._modalOverlayCount > 0);
         if (!stillWanted) _release();
       });
     }
@@ -205,6 +239,7 @@ class _WindowFrameState extends State<WindowFrame> with WindowListener {
   void initState() {
     super.initState();
     if (!DesktopWindow.isCustomFrame) return;
+    WindowFrame.windowFocus.value = true;
     windowManager.addListener(this);
     WindowFrame._fullscreenRevision.addListener(_syncState);
     WindowFrame._immersiveRevision.addListener(_onImmersiveChanged);
@@ -223,6 +258,7 @@ class _WindowFrameState extends State<WindowFrame> with WindowListener {
   @override
   void dispose() {
     if (DesktopWindow.isCustomFrame) {
+      WindowFrame.windowFocus.value = true;
       windowManager.removeListener(this);
       WindowFrame._fullscreenRevision.removeListener(_syncState);
       WindowFrame._immersiveRevision.removeListener(_onImmersiveChanged);
@@ -251,6 +287,7 @@ class _WindowFrameState extends State<WindowFrame> with WindowListener {
         _maximized = state[0];
         _fullScreen = state[1];
         _focused = state[2];
+        WindowFrame.windowFocus.value = state[2];
       });
     } catch (_) {}
   }
@@ -273,10 +310,16 @@ class _WindowFrameState extends State<WindowFrame> with WindowListener {
   }
 
   @override
-  void onWindowFocus() => _update(() => _focused = true);
+  void onWindowFocus() => _update(() {
+        _focused = true;
+        WindowFrame.windowFocus.value = true;
+      });
 
   @override
-  void onWindowBlur() => _update(() => _focused = false);
+  void onWindowBlur() => _update(() {
+        _focused = false;
+        WindowFrame.windowFocus.value = false;
+      });
 
   void _toggleMaximize() =>
       _maximized ? windowManager.unmaximize() : windowManager.maximize();

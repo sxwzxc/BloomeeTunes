@@ -354,6 +354,8 @@ class BloomeeDialogTile extends StatelessWidget {
           child: LoadImageCached(
             imageUrl: imageUrl!,
             fit: BoxFit.cover,
+            width: 44,
+            height: 44,
           ),
         ),
       );

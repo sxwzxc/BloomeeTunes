@@ -156,19 +156,30 @@ class _LoadImageCachedState extends State<LoadImageCached> {
   /// Compute memCacheWidth based on explicit width + device pixel ratio
   /// for efficient memory usage while maintaining sharpness.
   int? get _memCacheWidth {
-    if (widget.width == null) return 500; // sensible default
+    if (widget.width == null && widget.height == null) return 500;
+    if (widget.width == null) return null;
     final dpr = MediaQuery.devicePixelRatioOf(context);
     return (widget.width! * dpr).ceil().clamp(100, 1500);
+  }
+
+  /// Keep both decode dimensions bounded when a thumbnail has a non-square
+  /// display box. Square artwork still shares the same cache key as before.
+  int? get _memCacheHeight {
+    if (widget.height == null) return null;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    return (widget.height! * dpr).ceil().clamp(100, 1500);
   }
 
   @override
   Widget build(BuildContext context) {
     final cacheWidth = _memCacheWidth;
+    final cacheHeight = _memCacheHeight;
     final content = ValueListenableBuilder<int>(
       valueListenable: _artworkRevision,
       builder: (context, revision, _) => _buildImageContent(
         localArtworkProviders(widget.imageUrl, widget.fallbackUrl),
         cacheWidth,
+        cacheHeight,
         revision,
       ),
     );
@@ -190,7 +201,8 @@ class _LoadImageCachedState extends State<LoadImageCached> {
   }
 
   Widget _buildImageContent(List<FileImage> candidates, int? cacheWidth,
-      int revision, [int index = 0]) {
+      int? cacheHeight, int revision,
+      [int index = 0]) {
     final placeholder = _placeholderImage(widget.placeholderUrl, widget.fit);
     if (index >= candidates.length) return placeholder;
     final file = candidates[index];
@@ -198,7 +210,7 @@ class _LoadImageCachedState extends State<LoadImageCached> {
     // pending decodes with the framework's bounded decoded-image cache.
     return Image(
       key: ValueKey((revision, file.file.path)),
-      image: ResizeImage.resizeIfNeeded(cacheWidth, null, file),
+      image: ResizeImage.resizeIfNeeded(cacheWidth, cacheHeight, file),
       fit: widget.fit,
       width: widget.width,
       height: widget.height,
@@ -206,7 +218,8 @@ class _LoadImageCachedState extends State<LoadImageCached> {
           frame != null || synchronous ? child : placeholder,
       errorBuilder: (context, error, stackTrace) {
         if (revision == _artworkRevision.value) _rememberMiss(file.file.path);
-        return _buildImageContent(candidates, cacheWidth, revision, index + 1);
+        return _buildImageContent(
+            candidates, cacheWidth, cacheHeight, revision, index + 1);
       },
     );
   }

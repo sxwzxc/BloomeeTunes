@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'interaction_motion.dart';
 import 'panel_scroll_handoff.dart';
+import 'window_frame.dart';
 
 /// An opt-in replacement for dismissible action sheets, not for dialogs or
 /// protected progress and editing flows. The Navigator still owns the modal.
@@ -22,21 +23,25 @@ Future<T?> showInteractionSheet<T>({
   Color? barrierColor,
   AnimationStyle? sheetAnimationStyle,
 }) {
+  final releaseImmersiveCaption = WindowFrame.retainImmersiveCaptionForModal();
   if (!mobileMotionPlatform || !enableDrag) {
     return showModalBottomSheet<T>(
-        context: context,
-        builder: builder,
-        isScrollControlled: isScrollControlled,
-        useSafeArea: useSafeArea,
-        useRootNavigator: useRootNavigator,
-        isDismissible: isDismissible,
-        enableDrag: enableDrag,
-        showDragHandle: showDragHandle,
-        constraints: constraints,
-        backgroundColor: backgroundColor,
-        elevation: elevation,
-        barrierColor: barrierColor,
-        sheetAnimationStyle: sheetAnimationStyle);
+            context: context,
+            builder: builder,
+            isScrollControlled: isScrollControlled,
+            useSafeArea: useSafeArea,
+            useRootNavigator: useRootNavigator,
+            isDismissible: isDismissible,
+            enableDrag: enableDrag,
+            showDragHandle: showDragHandle,
+            constraints: constraints,
+            backgroundColor: backgroundColor,
+            elevation: elevation,
+            barrierColor: barrierColor,
+            sheetAnimationStyle: sheetAnimationStyle)
+        .whenComplete(
+      releaseImmersiveCaption,
+    );
   }
   final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
   final originRoute = ModalRoute.of(context);
@@ -65,6 +70,7 @@ Future<T?> showInteractionSheet<T>({
         : sheetAnimationStyle,
   );
   final selected = navigator.push(route);
+  unawaited(route.completed.whenComplete(releaseImmersiveCaption));
   unawaited(route.completed.then((_) {
     if (originRoute?.isCurrent == false || !navigator.mounted) return;
     final current = FocusManager.instance.primaryFocus?.context;

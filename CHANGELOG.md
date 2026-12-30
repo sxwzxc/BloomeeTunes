@@ -1,3 +1,13 @@
+## [6.5.11] - 2026-12-30
+
+### Changed
+- **Windows inline lyrics**: Synced lyrics use a Windows presentation: larger type, tighter row gaps, the active group around 36% of the viewport, depth blur, and inactive rows scaled to 93%. Word-by-word highlighting follows the lyrics setting, and the lyric clock advances on Windows. Plain inline lyrics use a 24 dp inset, tighter line height, and a top and bottom fade.
+- **Artwork decode**: Library cards and player artwork decode at a deterministic cache size. Thumbnails with an explicit width and height keep both decode dimensions bounded.
+- **Unfocused window**: Decorative backdrop and visualizer motion pause while the desktop window is visible but unfocused. Audio playback continues.
+
+### Fixed
+- **Modal sheets**: Opening an action sheet keeps the immersive caption inset, so the player page does not reflow while the sheet is open.
+
 ## [6.5.10] - 2026-12-30
 
 ### Added

@@ -66,7 +66,7 @@ class _ArtistCardState extends State<ArtistCard> {
                         fit: StackFit
                             .expand, // Forces children to fill the circle
                         children: [
-                          LoadImageCached(
+                          LoadImageCached.deterministic(
                             imageUrl: widget.artist.thumbnail?.url ?? '',
                             fit: BoxFit
                                 .cover, // Ensures all resolutions scale correctly

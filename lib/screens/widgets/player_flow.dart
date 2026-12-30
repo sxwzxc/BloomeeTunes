@@ -8,6 +8,7 @@ import 'package:Bloomee/core/models/visualizer_frame.dart';
 import 'package:Bloomee/core/theme/player_colors.dart';
 import 'package:Bloomee/screens/widgets/player_lighting.dart';
 import 'package:Bloomee/screens/widgets/player_view_activity.dart';
+import 'package:Bloomee/screens/widgets/window_frame.dart';
 import 'package:Bloomee/utils/artwork_glow_color.dart';
 import 'package:Bloomee/utils/performance_probe.dart';
 import 'package:flutter/foundation.dart'
@@ -50,6 +51,7 @@ class _PlayerFlowState extends State<PlayerFlow>
   static const _rampSeconds = .65;
   late final Ticker _ticker = createTicker(_tick);
   late final AppLifecycleListener _lifecycle;
+  late final VoidCallback _windowFocusListener;
   late final ValueNotifier<PlayerLightFrame> _frame;
   late PlayerColors _colors;
   Duration _last = Duration.zero;
@@ -85,6 +87,7 @@ class _PlayerFlowState extends State<PlayerFlow>
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     return _motionEnabled &&
         _visible &&
+        WindowFrame.isWindowFocused &&
         (lifecycle == null || lifecycle == AppLifecycleState.resumed);
   }
 
@@ -98,10 +101,17 @@ class _PlayerFlowState extends State<PlayerFlow>
       }
       _syncMotion();
     });
+    _windowFocusListener = () {
+      _sample();
+      _syncMotion();
+    };
+    WindowFrame.windowFocus.addListener(_windowFocusListener);
   }
 
   void _sample() {
-    if (!_visible || !PlayerViewActivity.windowVisible) {
+    if (!_visible ||
+        !PlayerViewActivity.windowVisible ||
+        !WindowFrame.isWindowFocused) {
       if (_sampling) {
         _request++;
         _sampling = false;
@@ -323,6 +333,7 @@ class _PlayerFlowState extends State<PlayerFlow>
   void dispose() {
     _disconnect();
     _lifecycle.dispose();
+    WindowFrame.windowFocus.removeListener(_windowFocusListener);
     _ticker.dispose();
     _frame.dispose();
     _finishFade();

@@ -88,7 +88,7 @@ class _PlaylistCardState extends State<PlaylistCard> {
               ArtworkFlight(
                   tag: tag,
                   imageUrl: widget.playlist.thumbnail.url,
-                  child: LoadImageCached(
+                  child: LoadImageCached.deterministic(
                     imageUrl: widget.playlist.thumbnail.url,
                     fallbackUrl: widget.playlist.thumbnail.url,
                     fit: BoxFit.fitWidth,

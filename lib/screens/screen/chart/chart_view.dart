@@ -683,6 +683,8 @@ class _EditorialHeroMasthead extends StatelessWidget {
               imageUrl: url,
               fallbackUrl: fallbackUrl,
               fit: BoxFit.cover,
+              width: size,
+              height: size,
             )
           : Center(
               child: Icon(MingCute.music_2_line,

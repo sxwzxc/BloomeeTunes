@@ -86,7 +86,7 @@ class _AlbumCardState extends State<AlbumCard> {
                           ArtworkFlight(
                             tag: tag,
                             imageUrl: imageUrl,
-                            child: LoadImageCached(
+                            child: LoadImageCached.deterministic(
                               imageUrl: imageUrl,
                               fallbackUrl: widget.album.thumbnail?.url,
                               fit: BoxFit.contain,

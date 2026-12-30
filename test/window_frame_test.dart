@@ -4,6 +4,7 @@ library;
 import 'dart:async';
 
 import 'package:Bloomee/screens/widgets/window_frame.dart';
+import 'package:Bloomee/screens/widgets/interaction_sheet.dart';
 import 'package:Bloomee/services/desktop_window.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -108,6 +109,32 @@ void main() {
     expect(calls, containsAllInOrder(['minimize', 'maximize', 'close']));
   });
 
+  testWidgets('modal sheets keep an immersive caption layout stable',
+      (tester) async {
+    await tester.pumpWidget(
+      const WindowFrame(
+        child: MaterialApp(
+          home: ImmersiveCaption(
+            child: _ModalSheetProbe(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final open = find.text('open sheet');
+    final initialHeight = MediaQuery.sizeOf(tester.element(open)).height;
+
+    await tester.tap(open);
+    await tester.pumpAndSettle();
+    expect(find.text('sheet'), findsOneWidget);
+    expect(MediaQuery.sizeOf(tester.element(open)).height, initialHeight);
+
+    Navigator.of(tester.element(find.text('sheet'))).pop();
+    await tester.pumpAndSettle();
+    expect(MediaQuery.sizeOf(tester.element(open)).height, initialHeight);
+  });
+
   test('close action: saved values, platform default, tray fallback', () {
     expect(DesktopCloseAction.parse('quit'), DesktopCloseAction.quit);
     expect(DesktopCloseAction.parse('minimize'), DesktopCloseAction.minimize);
@@ -142,4 +169,24 @@ void main() {
       await quit;
     }
   });
+}
+
+class _ModalSheetProbe extends StatelessWidget {
+  const _ModalSheetProbe();
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: Center(
+          child: ElevatedButton(
+            onPressed: () => showInteractionSheet<void>(
+              context: context,
+              builder: (_) => const SizedBox(
+                height: 200,
+                child: Center(child: Text('sheet')),
+              ),
+            ),
+            child: const Text('open sheet'),
+          ),
+        ),
+      );
 }

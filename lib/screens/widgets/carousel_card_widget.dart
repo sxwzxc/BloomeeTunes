@@ -16,7 +16,7 @@ class CarouselCardView extends StatelessWidget {
         height: MediaQuery.of(context).size.height / 1.5,
         child: ClipRRect(
           borderRadius: BorderRadius.circular(25),
-          child: LoadImageCached(imageUrl: coverImageUrl),
+          child: LoadImageCached.deterministic(imageUrl: coverImageUrl),
         ),
       ),
       const Positioned(bottom: 15, right: 20, child: PlayPauseButton()),

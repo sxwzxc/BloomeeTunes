@@ -429,6 +429,8 @@ class _SongInfoCard extends StatelessWidget {
                 fallbackUrl:
                     mediaItem.thumbnail.urlLow ?? mediaItem.thumbnail.url,
                 fit: BoxFit.cover,
+                width: 48,
+                height: 48,
               ),
             ),
           ),
@@ -584,6 +586,8 @@ class _PlaylistTile extends StatelessWidget {
                     imageUrl: playlist.coverImgUrl ?? "",
                     fallbackUrl: playlist.coverImgUrl ?? '',
                     fit: BoxFit.cover,
+                    width: 50,
+                    height: 50,
                   ),
                 ),
               ),
@@ -947,6 +951,8 @@ class _PlaylistAvatar extends StatelessWidget {
           imageUrl: playlist.coverImgUrl ?? "",
           fallbackUrl: playlist.coverImgUrl ?? '',
           fit: BoxFit.cover,
+          width: size,
+          height: size,
         ),
       ),
     );

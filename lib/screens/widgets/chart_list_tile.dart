@@ -94,6 +94,8 @@ class ChartListTile extends StatelessWidget {
                       ? LoadImageCached(
                           imageUrl: imgUrl,
                           fit: BoxFit.cover,
+                          width: isMobile ? 54 : 64,
+                          height: isMobile ? 54 : 64,
                         )
                       : Center(
                           child: Icon(MingCute.music_2_line,

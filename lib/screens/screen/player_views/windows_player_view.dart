@@ -399,9 +399,11 @@ class _WindowsInlineLyricsState extends State<_WindowsInlineLyrics> {
           lyricOffset: Duration(milliseconds: doc.offset ?? 0),
           isDesktop: true,
           inline: true,
-          wordByWord: defaultTargetPlatform != TargetPlatform.windows &&
-              context.select(
-                  (SettingsCubit c) => c.state.playerTheme.lyricsWordByWord),
+          windowsStyle: true,
+          wordByWord: context.select(
+              (SettingsCubit c) => c.state.playerTheme.lyricsWordByWord),
+          textScale: context
+              .select((SettingsCubit c) => c.state.playerTheme.lyricsTextScale),
         );
       }
       if (doc.hasContent) {
@@ -409,8 +411,11 @@ class _WindowsInlineLyricsState extends State<_WindowsInlineLyrics> {
           key: key,
           text: doc.lyricsPlain,
           lines: doc.parsedLyrics?.lyrics ?? const [],
-          desktop: false,
+          desktop: true,
           minimalTransport: false,
+          windowsInline: true,
+          textScale: context
+              .select((SettingsCubit c) => c.state.playerTheme.lyricsTextScale),
         );
       }
     }

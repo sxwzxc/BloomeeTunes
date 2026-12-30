@@ -133,7 +133,7 @@ void main() {
     expect(
         tester
             .widgetList<SyncedLyricLine>(lyricRows)
-            .every((row) => !row.depthEffects),
+            .every((row) => row.depthEffects && row.inactiveScale == .93),
         isTrue);
     expect(queue, findsNothing);
     expect(closedArt.right, lessThan(tester.getRect(inline).left));

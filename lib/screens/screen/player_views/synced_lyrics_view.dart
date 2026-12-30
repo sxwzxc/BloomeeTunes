@@ -38,6 +38,7 @@ class FullscreenSyncedLyrics extends StatefulWidget {
     this.showFollowButton = true,
     this.minimalTransport = false,
     this.inline = false,
+    this.windowsStyle = false,
     this.wordByWord = true,
     this.textScale = 1,
   });
@@ -48,6 +49,12 @@ class FullscreenSyncedLyrics extends StatefulWidget {
   final bool showFollowButton;
   final bool minimalTransport;
   final bool inline;
+
+  /// Apple Music-inspired presentation for the Windows inline player.
+  ///
+  /// This stays separate from [inline] so the compositing/layout behavior can
+  /// remain stable without changing other inline lyric surfaces in the future.
+  final bool windowsStyle;
   final bool wordByWord;
   final double textScale;
 
@@ -197,11 +204,14 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
       if (end != _trackEnd) setState(() => _trackEnd = end);
     }
     final time = _milliseconds(position);
-    if (next == previous &&
+    if (widget.inline) {
+      // Keep the desktop surface geometrically stable while still repainting
+      // the active line for word timing.
+      if (snap || time != _clock.value) _clock.value = time;
+    } else if (next == previous &&
         !snap &&
         interpolation != null &&
         _playing &&
-        !widget.inline &&
         !_reducedMotion &&
         next >= 0 &&
         ((widget.wordByWord && _lines[next].text.isNotEmpty) ||
@@ -209,7 +219,7 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
       // Ease between actual player samples without leaving a gap before the
       // next sample arrives.
       _clock.animateTo(time, duration: interpolation);
-    } else if (!widget.inline && (snap || time != _clock.value)) {
+    } else if (snap || time != _clock.value) {
       _clock.value = time;
     }
     if (next == previous) return;
@@ -285,8 +295,8 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
       // Inline Windows lyrics live in a fixed viewport. A line transition is
       // a discrete content change, so move that viewport once over a short,
       // deterministic interval instead of teleporting the whole list. The
-      // clock itself remains frozen in inline mode, which keeps the text
-      // raster stable between transitions.
+      // lyric clock remains local to the active row, so word highlighting can
+      // repaint without moving the surrounding Windows player layers.
       unawaited(_scrollController.scrollTo(
         index: _targetItem,
         alignment: alignment,
@@ -327,17 +337,16 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
   }
 
   double _gapBefore(int index) {
-    if (index <= 0 || index >= _lines.length) return SyncedLyricLine.rowGap;
+    final rowGap = widget.windowsStyle ? 26.0 : SyncedLyricLine.rowGap;
+    final translatedRowGap =
+        widget.windowsStyle ? 34.0 : SyncedLyricLine.translatedRowGap;
+    if (index <= 0 || index >= _lines.length) return rowGap;
     final previous = _lines[index - 1];
     final next = _lines[index];
-    if (previous.text.isEmpty || next.text.isEmpty) {
-      return SyncedLyricLine.rowGap;
-    }
+    if (previous.text.isEmpty || next.text.isEmpty) return rowGap;
     bool translated(ParsedLyric line) => line.supplements
         .any((entry) => entry.kind == LyricSupplementKind.translation);
-    return translated(previous) || translated(next)
-        ? SyncedLyricLine.translatedRowGap
-        : SyncedLyricLine.rowGap;
+    return translated(previous) || translated(next) ? translatedRowGap : rowGap;
   }
 
   double _lineLag(int index) {
@@ -479,12 +488,19 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
     return LayoutBuilder(builder: (context, constraints) {
       final size = constraints.biggest;
       final protected = math.min(edgeInset, size.height);
-      final focusY = protected + (size.height - protected) * _anchor;
-      final fontSize = (widget.inline
-              ? (size.width < 380 ? 22.0 : 28.0)
-              : widget.isDesktop
-                  ? 40.0
-                  : 30.0) *
+      final focusY = protected +
+          (size.height - protected) * (widget.windowsStyle ? .36 : _anchor);
+      final fontSize = (widget.windowsStyle
+              ? (size.width < 380
+                  ? 24.0
+                  : size.width < 560
+                      ? 28.0
+                      : 32.0)
+              : widget.inline
+                  ? (size.width < 380 ? 22.0 : 28.0)
+                  : widget.isDesktop
+                      ? 40.0
+                      : 30.0) *
           widget.textScale;
       final estimatedHeight =
           MediaQuery.textScalerOf(context).scale(fontSize) * 1.2 +
@@ -512,8 +528,10 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
           : math.max(SyncedLyricLine.horizontalPadding,
               size.width - leadingInset - horizontal - scaledTextWidth);
       final focusFade = _following && !_reducedMotion && !highContrast;
-      final bottomFade =
-          !highContrast && (focusFade || widget.minimalTransport);
+      final edgeFade = !widget.inline || widget.windowsStyle;
+      final topFade = !highContrast && (focusFade || widget.windowsStyle);
+      final bottomFade = !highContrast &&
+          (focusFade || widget.minimalTransport || widget.windowsStyle);
       final list = ScrollablePositionedList.builder(
         itemScrollController: _scrollController,
         itemPositionsListener: _itemPositions,
@@ -567,8 +585,9 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
                   gapAfter: _gapBefore(index + 1),
                   trailingPadding: trailingPadding,
                   wordByWord: widget.wordByWord,
-                  reducedMotion: _reducedMotion || widget.inline,
-                  depthEffects: !widget.inline,
+                  reducedMotion: _reducedMotion,
+                  depthEffects: widget.windowsStyle || !widget.inline,
+                  inactiveScale: widget.windowsStyle ? .93 : 1,
                   highContrast: highContrast,
                   onSeek: () => _seek(index),
                   onCopy: _copyLyrics,
@@ -590,7 +609,7 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
         children: [
           NotificationListener<ScrollNotification>(
             onNotification: _onScroll,
-            child: widget.inline
+            child: !edgeFade
                 ? list
                 : ShaderMask(
                     blendMode: focusFade || bottomFade
@@ -600,7 +619,7 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: [
-                        focusFade && edgeInset <= 0
+                        topFade && edgeInset <= 0
                             ? Colors.transparent
                             : Colors.white,
                         Colors.white,
@@ -609,7 +628,7 @@ class _FullscreenSyncedLyricsState extends State<FullscreenSyncedLyrics>
                       ],
                       stops: [
                         0,
-                        .12,
+                        widget.windowsStyle ? .10 : .12,
                         widget.minimalTransport
                             ? MinimalLyricsLayout.fadeStart(rect.height)
                             : .86,
