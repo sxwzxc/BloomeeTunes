@@ -42,6 +42,17 @@ const _bridge = MethodChannel('ls.bloomee/stem_benchmark');
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('Windows benchmark does not require the mobile foreground bridge',
+      () async {
+    if (!Platform.isWindows) return;
+    final fixture = await _Fixture.create(windows: true, registerBridge: false);
+    addTearDown(fixture.close);
+    final report = await fixture.testModes({StemBenchmarkMode.cpu2});
+    expect(report.status, 'completed');
+    expect(report.results.single.status, 'ok');
+    expect((jsonDecode(report.toJson()) as Map)['foregroundOnly'], isFalse);
+  });
+
   test('reports a failed accelerator alongside completed CPU passes', () async {
     final fixture = await _Fixture.create();
     addTearDown(fixture.close);
@@ -327,7 +338,11 @@ class _Fixture implements StemRunner, StemBenchmarkRunner, StemModel {
 
   _Fixture(this.dir, this.original, this.blockedMode);
 
-  static Future<_Fixture> create({StemBenchmarkMode? blockedMode}) async {
+  static Future<_Fixture> create({
+    StemBenchmarkMode? blockedMode,
+    bool windows = false,
+    bool registerBridge = true,
+  }) async {
     final dir = await Directory.systemTemp.createTemp('bloomee_benchmark_');
     final file = await File.fromUri(dir.uri.resolve('private.flac'))
         .writeAsBytes([1, 2, 3]);
@@ -336,23 +351,26 @@ class _Fixture implements StemRunner, StemBenchmarkRunner, StemModel {
         sources: _TestSource(fixture),
         runner: fixture,
         model: fixture,
-        store: StemStore(dir.path));
+        store: StemStore(dir.path),
+        windows: windows);
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(
-        _bridge,
-        (call) async => switch (call.method) {
-              'begin' => true,
-              'end' => null,
-              'prepareQnn' => fixture._prepareQnn(call.arguments as String),
-              'device' => {
-                  'model': 'Test Phone',
-                  'vulkanAdaptersJson': '[{"name":"Test GPU"}]'
-                },
-              'conditions' => {'thermalStatus': 0},
-              _ => throw MissingPluginException(call.method),
-            });
-    addTearDown(() => messenger.setMockMethodCallHandler(_bridge, null));
+    if (registerBridge) {
+      messenger.setMockMethodCallHandler(
+          _bridge,
+          (call) async => switch (call.method) {
+                'begin' => true,
+                'end' => null,
+                'prepareQnn' => fixture._prepareQnn(call.arguments as String),
+                'device' => {
+                    'model': 'Test Phone',
+                    'vulkanAdaptersJson': '[{"name":"Test GPU"}]'
+                  },
+                'conditions' => {'thermalStatus': 0},
+                _ => throw MissingPluginException(call.method),
+              });
+      addTearDown(() => messenger.setMockMethodCallHandler(_bridge, null));
+    }
     await fixture.service.initialize();
     return fixture;
   }

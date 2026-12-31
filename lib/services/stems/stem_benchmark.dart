@@ -151,7 +151,7 @@ final class StemBenchmark {
     };
     final details = <String, Object?>{
       'startedUtc': DateTime.now().toUtc().toIso8601String(),
-      'foregroundOnly': true,
+      'foregroundOnly': !Platform.isWindows,
       'model': 'UVR-MDX-NET-Inst_HQ_4',
       'modelSha256': stemModelSha256,
       'algorithm': stemAlgorithm,
@@ -192,8 +192,10 @@ final class StemBenchmark {
     }
 
     try {
-      registered = await _channel.invokeMethod<bool>('begin', id) == true;
-      if (!registered) throw const StemException(StemIssue.background);
+      if (!Platform.isWindows) {
+        registered = await _channel.invokeMethod<bool>('begin', id) == true;
+        if (!registered) throw const StemException(StemIssue.background);
+      }
       token.check();
       session.token.nativeCancelled = () => runner.wasCancelled(id);
       await runner.releaseIdleSession();
