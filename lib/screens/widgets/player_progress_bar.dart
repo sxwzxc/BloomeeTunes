@@ -18,6 +18,8 @@ import 'player_lift_presentation.dart';
 import 'scrub_preview.dart';
 import 'player_view_activity.dart';
 
+const windowsStemModeTopGap = 4.0;
+
 /// A scrubber for local playback; decoder read-ahead isn't download progress.
 class PlayerProgressBar extends StatefulWidget {
   const PlayerProgressBar(
@@ -247,7 +249,14 @@ class _PlayerProgressBarState extends State<PlayerProgressBar> {
           thumbRadius: widget.minimalLyrics || widget.windowsRail ? 4 : 8,
           showTimeLabels: !widget.minimalLyrics,
           timeLabelCenter: showStemMode
-              ? InlineStemModeSelector(player: player, active: _active)
+              ? widget.windowsRail
+                  ? Padding(
+                      padding:
+                          const EdgeInsets.only(top: windowsStemModeTopGap),
+                      child: InlineStemModeSelector(
+                          player: player, active: _active),
+                    )
+                  : InlineStemModeSelector(player: player, active: _active)
               : null,
           timeLabelCenterWidthFactor: .68,
           timeLabelPadding: inlineTimes

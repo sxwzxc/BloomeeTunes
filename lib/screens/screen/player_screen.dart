@@ -67,12 +67,20 @@ const _portraitCoverMaxWidth = 600.0;
 const _portraitControlsMaxWidth = 460.0;
 const _playButtonSize = 70.0;
 const _windowsTransportHeight = 96.0;
+const _windowsRailHeight = 48.0;
+double _windowsStemModeExtraHeightFor(
+        BuildContext context, BloomeeMusicPlayer player) =>
+    player.stemService == null
+        ? 0
+        : InlineStemModeSelector.rowHeightOf(context) + windowsStemModeTopGap;
+
+double _windowsProgressHeightFor(
+        BuildContext context, BloomeeMusicPlayer player) =>
+    _windowsRailHeight + _windowsStemModeExtraHeightFor(context, player);
+
 double _windowsTransportHeightFor(
         BuildContext context, BloomeeMusicPlayer player) =>
-    _windowsTransportHeight +
-    (player.stemService == null
-        ? 0
-        : InlineStemModeSelector.rowHeightOf(context));
+    _windowsTransportHeight + _windowsStemModeExtraHeightFor(context, player);
 
 bool get _windowsPlayer =>
     !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;

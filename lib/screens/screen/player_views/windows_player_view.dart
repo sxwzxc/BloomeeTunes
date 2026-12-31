@@ -145,13 +145,14 @@ class _WindowsTransport extends StatelessWidget {
               padding: EdgeInsets.symmetric(horizontal: padding),
               child: Column(
                 children: [
-                  const SizedBox(
-                    height: 48,
-                    child: PlayerProgressBar(
-                        windowsRail: true,
-                        compact: true,
-                        liftAnchor: false,
-                        stemMode: true),
+                  SizedBox(
+                    height: _windowsProgressHeightFor(context, player),
+                    child: const PlayerProgressBar(
+                      windowsRail: true,
+                      compact: true,
+                      liftAnchor: false,
+                      stemMode: true,
+                    ),
                   ),
                   // The Windows player is already moved as one composited
                   // surface by PlayerOverlayWrapper. Do not put the bottom
