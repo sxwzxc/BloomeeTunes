@@ -48,6 +48,31 @@ Track _track(String id) => Track(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('Windows loads the bundled stem model into a verified cache file',
+      () async {
+    if (!Platform.isWindows) return;
+
+    final root = await Directory.systemTemp.createTemp('bloomee_stem_model_');
+    addTearDown(() => root.delete(recursive: true));
+    final store = StemStore(root.path);
+    addTearDown(store.dispose);
+
+    final firstJob = 'c' * 32;
+    final firstWork = await store.createWork(firstJob);
+    final first = await EmbeddedStemModel(store.root)
+        .prepare(firstWork, firstJob, StemCancellation());
+    expect(await first.length(), EmbeddedStemModel.bytes);
+    expect(await stemFileSha256(first.path), stemModelSha256);
+    await store.discardWork(firstWork);
+
+    final secondJob = 'd' * 32;
+    final secondWork = await store.createWork(secondJob);
+    final second = await EmbeddedStemModel(store.root)
+        .prepare(secondWork, secondJob, StemCancellation());
+    expect(second.path, first.path);
+    await store.discardWork(secondWork);
+  });
+
   test('Android prefers QNN HTP and retries inference with four-thread XNNPACK',
       () async {
     final f = await _TestService.create(ios: false, qnn: {

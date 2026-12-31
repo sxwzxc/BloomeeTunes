@@ -63,6 +63,48 @@ final class EmbeddedStemModel implements StemModel {
           _verifiedPath = installed.path;
           return installed;
         }
+      } else if (Platform.isWindows) {
+        final file =
+            File.fromUri(_cache.uri.resolve('model-$stemModelSha256.onnx'));
+        if (await _verify(file, token)) {
+          _verifiedPath = file.path;
+          return file;
+        }
+
+        final temporary = File.fromUri(work.uri.resolve('model.onnx'));
+        final data = await rootBundle.load(_asset);
+        token.check();
+        await temporary.writeAsBytes(
+          data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+          flush: true,
+        );
+        if (!await _verify(temporary, token)) {
+          throw const StemException(
+              StemIssue.model, 'Bundled model failed verification');
+        }
+
+        await _cache.create(recursive: true);
+        token.check();
+        if (await _verify(file, token)) {
+          _verifiedPath = file.path;
+          return file;
+        }
+        try {
+          if (await file.exists()) await file.delete();
+          final installed = await temporary.rename(file.path);
+          if (!await _verify(installed, token)) {
+            throw const StemException(
+                StemIssue.model, 'Bundled model failed verification');
+          }
+          _verifiedPath = installed.path;
+          return installed;
+        } on FileSystemException {
+          if (await _verify(file, token)) {
+            _verifiedPath = file.path;
+            return file;
+          }
+          rethrow;
+        }
       }
       throw const StemException(
           StemIssue.model, 'Bundled model failed verification');
