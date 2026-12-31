@@ -310,16 +310,30 @@ _MediaRects _media(
   final width = math.max(0.0, zone - 2 * gutter);
   final infoGap = height >= 340 ? (centered ? 24.0 : 16.0) : 8.0;
   final stripGap = hasStrip ? (height >= 340 ? 16.0 : 6.0) : 0.0;
-  final stripHeight = hasStrip ? math.min(60.0, height * .18) : 0.0;
+  // Keep the artwork anchored as in the previous Windows layout. The larger
+  // visualizer may use the remaining room, but it must not push the cover
+  // toward the top edge when the window is short.
+  final placementStripHeight = hasStrip ? math.min(128.0, height * .22) : 0.0;
   final size = math.min(
       math.min(side, width),
       math.max(
-          0.0, height - infoHeight - infoGap - stripGap - stripHeight - 16));
+          0.0,
+          height -
+              infoHeight -
+              infoGap -
+              stripGap -
+              placementStripHeight -
+              16));
+  final placementTotal =
+      size + infoGap + infoHeight + stripGap + placementStripHeight;
+  final top = math.max(0.0, (height - placementTotal) * .45);
+  final requestedStripHeight = hasStrip ? math.min(256.0, height * .44) : 0.0;
+  final stripRoom =
+      math.max(0.0, height - top - size - infoGap - infoHeight - stripGap);
+  final stripHeight = math.min(requestedStripHeight, stripRoom);
   final metaWidth = math.min(width, math.max(size, 232.0));
   final stripWidth =
       centered ? math.min(width, (zone * .55).clamp(0.0, 720.0)) : size;
-  final total = size + infoGap + infoHeight + stripGap + stripHeight;
-  final top = math.max(0.0, (height - total) * .45);
   return (
     art: Rect.fromLTWH((zone - size) / 2, top, size, size),
     info: Rect.fromLTWH(
@@ -332,7 +346,10 @@ _MediaRects _media(
 _MediaRects _compactMedia(
     double w, double h, double infoHeight, bool hasStrip, double gutter) {
   final size = math.min(108.0, math.min(w * .24, h * .3));
-  final stripHeight = hasStrip ? math.min(36.0, h * .15) : 0.0;
+  // The compact Windows layout still needs a visible canvas beside the
+  // metadata. It remains bounded so narrow windows do not push the stage
+  // content below the fold.
+  final stripHeight = hasStrip ? math.min(128.0, h * .4) : 0.0;
   final stripGap = hasStrip ? 4.0 : 0.0;
   final height = math.max(size, infoHeight + stripHeight + stripGap);
   final start = gutter + size + 16;

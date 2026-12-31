@@ -138,7 +138,16 @@ void main() {
     expect(queue, findsNothing);
     expect(closedArt.right, lessThan(tester.getRect(inline).left));
     expect(tester.getRect(graph).top, greaterThan(closedArt.bottom));
-    expect(tester.getRect(graph).height, inInclusiveRange(48, 64));
+    expect(tester.getRect(graph).height, inInclusiveRange(192, 256));
+
+    final bothCoverTop = closedArt.top;
+    profiles.update(surface,
+        profiles.state[surface].copyWith(playerMode: PlayerVisualMode.cover));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(cover).top, greaterThan(bothCoverTop));
+    profiles.update(surface,
+        profiles.state[surface].copyWith(playerMode: PlayerVisualMode.both));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip(labels.visualizerHideLyrics));
     await tester.pump();

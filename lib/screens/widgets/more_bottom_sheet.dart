@@ -29,6 +29,7 @@ import 'package:Bloomee/screens/widgets/song_tile.dart';
 import 'package:Bloomee/screens/widgets/stem_cache_actions.dart';
 import 'package:Bloomee/services/stems/stem_exporter.dart';
 import 'package:Bloomee/services/stems/stem_models.dart';
+import 'package:Bloomee/services/stems/stem_service.dart';
 import 'package:Bloomee/services/local_music_service.dart';
 
 enum _TrackMenuAction {
@@ -67,7 +68,11 @@ Future<void> showMoreBottomSheet(
       ? service.bundleChanges
           .where((id) => id == null || id == song.id)
           .startWith(null)
-          .switchMap((_) => Stream.fromFuture(service.availability(song)))
+          // Let the opening frame finish before touching the stem store. The
+          // lookup is independent of the menu's first-paint path and can
+          // otherwise compete with the sheet animation on Windows.
+          .switchMap((_) =>
+              Stream.fromFuture(_availabilityAfterFirstFrame(service, song)))
       : null;
 
   final action = await showInteractionSheet<_TrackMenuAction>(
@@ -181,6 +186,12 @@ Future<void> showMoreBottomSheet(
         vocals ? StemMode.vocals : StemMode.instrumental,
         modeLabel: vocals ? l10n.stemModeVocals : l10n.stemModeInstrumental,
       ));
+}
+
+Future<StemAvailability> _availabilityAfterFirstFrame(
+    StemService service, Track song) async {
+  await WidgetsBinding.instance.endOfFrame;
+  return service.availability(song);
 }
 
 class _TrackOptionsBottomSheet extends StatelessWidget {
@@ -461,6 +472,7 @@ class ContextActionSheetSurface extends StatelessWidget {
   Widget build(BuildContext context) {
     const corner = Radius.circular(24);
     final colors = AppTheme.colorsOf(context);
+    final windows = !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
     if (!edgeToEdgeGlass) {
       final appearance = Theme.of(context).extension<AsterTuneTheme>();
       return Material(
@@ -473,6 +485,17 @@ class ContextActionSheetSurface extends StatelessWidget {
           borderRadius: const BorderRadius.all(corner),
           side: BorderSide(color: colors.outlineVariant),
         ),
+        child: child,
+      );
+    }
+
+    // Keep glass on Windows, but avoid sampling the full player backdrop while
+    // the modal route is moving. The surface starts with a static translucent
+    // fallback and enables the live lens after the route settles.
+    if (windows) {
+      return _WindowsGlassActionSheetSurface(
+        surfaceKey: surfaceKey,
+        colors: colors,
         child: child,
       );
     }
@@ -505,6 +528,107 @@ class ContextActionSheetSurface extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _WindowsGlassActionSheetSurface extends StatefulWidget {
+  const _WindowsGlassActionSheetSurface({
+    required this.surfaceKey,
+    required this.colors,
+    required this.child,
+  });
+
+  final Key? surfaceKey;
+  final ColorScheme colors;
+  final Widget child;
+
+  @override
+  State<_WindowsGlassActionSheetSurface> createState() =>
+      _WindowsGlassActionSheetSurfaceState();
+}
+
+class _WindowsGlassActionSheetSurfaceState
+    extends State<_WindowsGlassActionSheetSurface> {
+  Animation<double>? _animation;
+  bool _glassEnabled = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _bindAnimation();
+  }
+
+  @override
+  void dispose() {
+    _animation?.removeListener(_onAnimationChanged);
+    super.dispose();
+  }
+
+  void _bindAnimation() {
+    final animation = ModalRoute.of(context)?.animation;
+    if (identical(animation, _animation)) return;
+    _animation?.removeListener(_onAnimationChanged);
+    _animation = animation;
+    _animation?.addListener(_onAnimationChanged);
+    _glassEnabled = animation == null || animation.value >= .999;
+  }
+
+  void _onAnimationChanged() {
+    final animation = _animation;
+    final settled = animation == null || animation.value >= .999;
+    if (settled == _glassEnabled) return;
+    setState(() => _glassEnabled = settled);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const corner = Radius.circular(24);
+    final light = widget.colors.brightness == Brightness.light;
+    final staticTint =
+        widget.colors.surface.withValues(alpha: light ? .86 : .84);
+
+    final content = Material(
+      key: widget.surfaceKey,
+      type: MaterialType.transparency,
+      child: SafeArea(
+        top: false,
+        child: Align(
+          alignment: Alignment.topCenter,
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints:
+                const BoxConstraints(maxWidth: kSettingsContentMaxWidth),
+            child: widget.child,
+          ),
+        ),
+      ),
+    );
+
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(top: corner),
+      child: Stack(
+        fit: StackFit.passthrough,
+        children: [
+          if (!_glassEnabled)
+            Positioned.fill(child: ColoredBox(color: staticTint)),
+          LiquidGlassSurface(
+            // Smaller blur and refraction keep the settled Windows lens
+            // legible without redoing the heaviest mobile glass pass.
+            bezelWidth: 10,
+            refraction: .90,
+            blurSigma: 8,
+            fallbackBlurSigma: 10,
+            tintColor:
+                widget.colors.surface.withValues(alpha: light ? .66 : .56),
+            iosTintColor:
+                widget.colors.surface.withValues(alpha: light ? .60 : .50),
+            enabled: _glassEnabled,
+            repaintBoundary: _glassEnabled,
+            child: content,
+          ),
+        ],
       ),
     );
   }

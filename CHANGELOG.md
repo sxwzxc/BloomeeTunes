@@ -1,3 +1,14 @@
+## [6.5.13] - 2026-12-31
+
+### Changed
+- **Windows visualizer**: The player visualizer uses more of the remaining stage height. Artwork stays anchored so a larger strip does not push the cover toward the top on short windows. Compact Windows layouts keep a taller canvas beside the metadata.
+- **Windows action sheets**: Edge-to-edge sheets keep a static translucent surface while the modal route is moving, then enable a lighter glass pass after the route settles.
+- **Windows stem selector**: The inline stem selector sits lower on the Windows player.
+
+### Fixed
+- **Track menu**: Opening a track menu waits until after the first frame before looking up stem availability, so the lookup does not compete with the sheet animation on Windows.
+- **Windows vocal separation**: The bundled stem model loads from Flutter assets. Stem benchmarks can run without the mobile bridge.
+
 ## [6.5.12] - 2026-12-31
 
 ### Fixed
