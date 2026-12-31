@@ -2,6 +2,7 @@
 
 ### Fixed
 - **Playlist tracks**: Loading a playlist's tracks waits for the saved list, so a failed read is caught and the caller receives no tracks instead of an unhandled error.
+- **Windows vocal separation**: Release packages always include the pinned ONNX Runtime and DirectML DLLs, and package verification fails instead of publishing a build with separation disabled.
 
 ## [6.5.11] - 2026-12-30
 

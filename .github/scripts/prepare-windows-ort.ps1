@@ -1,12 +1,16 @@
 $ErrorActionPreference = 'Stop'
 if (-not $env:ORT_VERSION) {
-    Write-Warning 'BLOOMEE_WINDOWS_ORT_VERSION is unset. The package will not include offline inference DLLs.'
-    return
+    $env:ORT_VERSION = '1.24.4'
+    Write-Warning 'BLOOMEE_WINDOWS_ORT_VERSION is unset. Using the pinned default 1.24.4.'
 }
 if ($env:ORT_VERSION -notmatch '^1\.24\.\d+$') {
     throw 'Expected a pinned 1.24.x release of Microsoft.ML.OnnxRuntime.DirectML.'
 }
-if ($env:DIRECTML_VERSION -and $env:DIRECTML_VERSION -notmatch '^\d+\.\d+\.\d+$') {
+if (-not $env:DIRECTML_VERSION) {
+    $env:DIRECTML_VERSION = '1.15.4'
+    Write-Warning 'BLOOMEE_WINDOWS_DIRECTML_VERSION is unset. Using the pinned default 1.15.4.'
+}
+if ($env:DIRECTML_VERSION -notmatch '^\d+\.\d+\.\d+$') {
     throw 'Expected a pinned Microsoft.AI.DirectML release.'
 }
 

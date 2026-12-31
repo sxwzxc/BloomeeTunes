@@ -74,15 +74,17 @@ per-user Open With and single-file Explorer verbs with `-Executable`. Use
   staged libraries and verifies that the MSIX matches the ZIP when requested.
   The build recipe and dependency list are in the
   [native runtime guide](../packages/bloomee_mpv/README.md).
-- Set repository variable `BLOOMEE_WINDOWS_ORT_VERSION` to a verified
-  `Microsoft.ML.OnnxRuntime.DirectML` 1.24.x NuGet version. When the signed
-  package lacks `DirectML.dll`, pin `BLOOMEE_WINDOWS_DIRECTML_VERSION` to its
-  compatible `Microsoft.AI.DirectML` package. Without the ORT version, CI
-  still builds, but offline separation is not bundled. A local build can use
-  `BLOOMEE_ORT_RUNTIME_DIR` to stage both DLLs, or an absolute `ORT_DYLIB_PATH`
-  as a development fallback. CPU is required; DirectML is probed and the
-  existing CPU fallback handles backend failure. Separation runs in the
-  existing job queue and supports single or batch FLAC export.
+- The Windows workflow always stages the pinned
+  `Microsoft.ML.OnnxRuntime.DirectML` `1.24.4` package and
+  `Microsoft.AI.DirectML` `1.15.4` fallback package. Repository variables
+  `BLOOMEE_WINDOWS_ORT_VERSION` and `BLOOMEE_WINDOWS_DIRECTML_VERSION` may
+  override those pins, but leaving them unset still produces a package with
+  offline separation enabled. The package verification step fails if either
+  runtime is missing. A local build can use `BLOOMEE_ORT_RUNTIME_DIR` to stage
+  both DLLs, or an absolute `ORT_DYLIB_PATH` as a development fallback. CPU is
+  required; DirectML is probed and the existing CPU fallback handles backend
+  failure. Separation runs in the existing job queue and supports single or
+  batch FLAC export.
 - Without `BLOOMEE_MPV_RUNTIME_DIR`, local builds still use the stock media_kit
   runtime. Portable update checks require `BLOOMEE_RELEASE_REPOSITORY=owner/repo`
   as a Dart build define. CI opts its prerelease packages into the preview
@@ -90,11 +92,13 @@ per-user Open With and single-file Explorer verbs with `-Executable`. Use
 
 ## Verification Still Needed
 
-The implementation pass used source inspection only. Before shipping, build
-and analyze Windows, then check both packages, cold/hot file opens, Explorer
-drag, Recycle Bin behavior, hotkey conflicts, two monitors and mixed DPI,
-exclusive-device disconnect and CPU/DirectML fallback. Check long translated
-labels and keyboard focus on the settings pages and auxiliary windows.
+The automated Windows release build, ZIP payload check, native stem capability
+probe, and five-second startup check passed for this implementation. Before
+shipping, check both packages on a clean Windows machine, cold/hot file opens,
+Explorer drag, Recycle Bin behavior, hotkey conflicts, two monitors and mixed
+DPI, exclusive-device disconnect and CPU/DirectML fallback. Check long
+translated labels and keyboard focus on the settings pages and auxiliary
+windows.
 
 An older assertion in `test/backup_database_test.dart` expects replacement
 imports to clear an omitted EQ preset. The implementation now preserves it;

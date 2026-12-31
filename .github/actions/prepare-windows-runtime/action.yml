@@ -1,5 +1,5 @@
 name: Prepare Windows audio runtime
-description: Build and verify x64 libmpv, DSP and Steam Audio; optionally stage signed DirectML inference libraries
+description: Build and verify x64 libmpv, DSP, Steam Audio and signed inference libraries
 
 inputs:
   clean_build:
@@ -7,10 +7,10 @@ inputs:
     default: 'false'
   ort_version:
     description: Pinned Microsoft.ML.OnnxRuntime.DirectML 1.24.x NuGet version
-    default: ''
+    default: '1.24.4'
   directml_version:
     description: Pinned Microsoft.AI.DirectML NuGet version when ORT does not ship DirectML.dll
-    default: ''
+    default: '1.15.4'
 
 runs:
   using: composite

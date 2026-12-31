@@ -43,8 +43,8 @@ jobs:
         uses: ./.github/actions/prepare-windows-runtime
         with:
           clean_build: ${{ inputs.clean_build }}
-          ort_version: ${{ vars.BLOOMEE_WINDOWS_ORT_VERSION }}
-          directml_version: ${{ vars.BLOOMEE_WINDOWS_DIRECTML_VERSION }}
+          ort_version: ${{ vars.BLOOMEE_WINDOWS_ORT_VERSION || '1.24.4' }}
+          directml_version: ${{ vars.BLOOMEE_WINDOWS_DIRECTML_VERSION || '1.15.4' }}
 
       - name: Cache Rust Dependencies
         if: inputs.clean_build != true
@@ -71,6 +71,10 @@ jobs:
           --dart-define="BLOOMEE_RELEASE_REPOSITORY=$env:GITHUB_REPOSITORY"
           --dart-define=BLOOMEE_RELEASE_CHANNEL=preview
 
+      - name: Verify Windows stem runtime
+        shell: pwsh
+        run: ./.github/scripts/verify-windows-stem-runtime.ps1 -Bundle 'build/windows/x64/runner/Release'
+
       - name: Package Windows x64 ZIP
         shell: pwsh
         run: |
@@ -89,9 +93,11 @@ jobs:
           PACKAGE_STORE: ${{ inputs.package_store }}
         run: |
           $zip = "dist/astertune_windows_x64_v$env:VERSION+$env:GITHUB_RUN_NUMBER.zip"
-          $options = @()
+          if (-not $env:BLOOMEE_ORT_RUNTIME_DIR) {
+            throw 'Windows inference runtime was not staged.'
+          }
+          $options = @('--ort', $env:BLOOMEE_ORT_RUNTIME_DIR)
           if ($env:PACKAGE_STORE -eq 'true') { $options += @('--msix', "dist/astertune_store_v$env:VERSION.msix") }
-          if ($env:BLOOMEE_ORT_RUNTIME_DIR) { $options += @('--ort', $env:BLOOMEE_ORT_RUNTIME_DIR) }
           python packages/bloomee_mpv/verify_runtime.py windows-packages $zip $env:BLOOMEE_MPV_RUNTIME_DIR @options
           if ($LASTEXITCODE -ne 0) { throw 'Windows package verification failed' }
 

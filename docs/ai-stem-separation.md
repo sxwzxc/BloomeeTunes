@@ -1,18 +1,19 @@
 # Offline AI vocal separation
 
 BloomeeTunes can generate synchronized vocal and instrumental files for
-registered Android local audio, iOS managed imports, and readable local files
-in iOS linked folders. iOS cloud placeholders must be downloaded in Files
-first; separation does not request a download. Network/plugin items,
-system-library tracks, and protected audio are not inputs. They retain their
-existing playback paths. Unsupported decoders produce a localized failure;
-separator codec coverage is the Symphonia configuration in `rust/Cargo.toml`,
-not every format libmpv can play. The feature is not exposed on desktop.
+registered Android local audio, iOS managed imports, readable local files in
+iOS linked folders, and local Windows files when the Windows inference runtime
+is bundled. iOS cloud placeholders must be downloaded in Files first;
+separation does not request a download. Network/plugin items, system-library
+tracks, and protected audio are not inputs. They retain their existing playback
+paths. Unsupported decoders produce a localized failure; separator codec
+coverage is the Symphonia configuration in `rust/Cargo.toml`, not every format
+libmpv can play.
 
-On Android and iOS, tap the microphone in the full player's bottom-left
-controls to start separation, check its progress, or choose Original, Vocals,
-or Instrumental. The player keeps the button visible for unsupported sources
-and explains why separation is unavailable when tapped.
+On Android, iOS, and Windows, tap the microphone in the full player's
+bottom-left controls to start separation, check its progress, or choose
+Original, Vocals, or Instrumental. The player keeps the button visible for
+unsupported sources and explains why separation is unavailable when tapped.
 
 Open **Separation queue** from the full player's overflow menu or player
 settings. The queue accepts a searchable multi-selection from eligible local
