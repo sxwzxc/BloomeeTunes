@@ -211,7 +211,7 @@ class LibraryItemsCubit extends Cubit<LibraryItemsState> {
     try {
       final playlist = await _playlistDao.getPlaylistByName(playlistName);
       if (playlist == null) return null;
-      return _playlistDao.getPlaylistTrackModels(playlist.id);
+      return await _playlistDao.getPlaylistTrackModels(playlist.id);
     } catch (e) {
       log('Error getting playlist: $e', name: 'LibraryItemsCubit');
       return null;

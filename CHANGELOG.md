@@ -1,3 +1,8 @@
+## [6.5.12] - 2026-12-31
+
+### Fixed
+- **Playlist tracks**: Loading a playlist's tracks waits for the saved list, so a failed read is caught and the caller receives no tracks instead of an unhandled error.
+
 ## [6.5.11] - 2026-12-30
 
 ### Changed
